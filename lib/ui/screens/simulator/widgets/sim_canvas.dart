@@ -1,22 +1,19 @@
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../../core/constants/channel_colors.dart';
 import '../../../../core/utils/circuit_group_utils.dart';
-import '../../../../models/connect_item.dart';
 import '../../../../models/part_item.dart';
 import '../../../../providers/connect_provider.dart';
 import '../../../../providers/simulation_controller.dart';
 import '../../parts/part_edit_sheet.dart';
-import '../widgets/sim_node_widget.dart';
+import 'sim_node_widget.dart';
 
 class SimCanvas extends StatefulWidget {
   final List<PartItem> parts;
-  final Function(PartItem) onEditPart;
+  final ValueChanged<PartItem> onEditPart;
   final bool isFullScreen;
 
   const SimCanvas({
@@ -38,7 +35,6 @@ class _SimCanvasState extends State<SimCanvas>
 
   late AnimationController _pulseAnimController;
   bool _snapToGrid = false;
-  bool _showGroupBounds = true;
   bool _showRadar = true;
 
   @override
@@ -46,12 +42,8 @@ class _SimCanvasState extends State<SimCanvas>
     super.initState();
     _pulseAnimController = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 2),
+      duration: const Duration(milliseconds: 1600),
     )..repeat();
-
-    _transformController.addListener(() {
-      if (mounted) setState(() {});
-    });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _fitAllNodes();
@@ -82,18 +74,18 @@ class _SimCanvasState extends State<SimCanvas>
     double maxX = -double.infinity;
     double maxY = -double.infinity;
 
+    const nodeWidth = SimNodeMetrics.nodeWidth;
+
     for (final p in widget.parts) {
+      final nodeHeight = SimNodeMetrics.getNodeHeight(p);
       if (p.x < minX) minX = p.x;
       if (p.y < minY) minY = p.y;
-      if (p.x > maxX) maxX = p.x;
-      if (p.y > maxY) maxY = p.y;
+      if (p.x + nodeWidth > maxX) maxX = p.x + nodeWidth;
+      if (p.y + nodeHeight > maxY) maxY = p.y + nodeHeight;
     }
 
-    const nodeWidth = 260.0;
-    const nodeHeight = 80.0;
-
-    final boundWidth = (maxX - minX + nodeWidth).clamp(200.0, 10000.0);
-    final boundHeight = (maxY - minY + nodeHeight).clamp(150.0, 10000.0);
+    final boundWidth = (maxX - minX).clamp(200.0, 10000.0);
+    final boundHeight = (maxY - minY).clamp(150.0, 10000.0);
 
     final centerX = minX + (boundWidth / 2);
     final centerY = minY + (boundHeight / 2);
@@ -153,7 +145,8 @@ class _SimCanvasState extends State<SimCanvas>
       final exportHeight = (maxY - minY + padding * 2).clamp(300.0, 5000.0);
 
       final recorder = ui.PictureRecorder();
-      final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, exportWidth, exportHeight));
+      final canvas =
+          Canvas(recorder, Rect.fromLTWH(0, 0, exportWidth, exportHeight));
 
       final isDark = Theme.of(context).brightness == Brightness.dark;
       final colorScheme = Theme.of(context).colorScheme;
@@ -176,56 +169,6 @@ class _SimCanvasState extends State<SimCanvas>
       canvas.save();
       canvas.translate(padding - minX, padding - minY);
 
-      final groups = connectProvider.getCircuitGroups();
-      if (_showGroupBounds) {
-        for (final group in groups) {
-          if (group.parts.length < 2) continue;
-          final rect = group.getBoundingBox();
-          final groupColor = group.channels.isNotEmpty
-              ? ChannelColors.getColor(group.channels.first)
-              : colorScheme.primary;
-
-          final fillPaint = Paint()
-            ..color = groupColor.withValues(alpha: isDark ? 0.06 : 0.08)
-            ..style = PaintingStyle.fill;
-          final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(16));
-          canvas.drawRRect(rrect, fillPaint);
-
-          final strokePaint = Paint()
-            ..color = groupColor.withValues(alpha: isDark ? 0.3 : 0.4)
-            ..strokeWidth = 1.5
-            ..style = PaintingStyle.stroke;
-          canvas.drawRRect(rrect, strokePaint);
-
-          final chListStr = group.channels.map((c) => 'CH ${c.toString().padLeft(3, "0")}').join(', ');
-          final labelText = group.name.isNotEmpty
-              ? (chListStr.isNotEmpty ? '${group.name} ($chListStr)' : group.name)
-              : 'グループ ${group.groupId} ($chListStr)';
-          final textSpan = TextSpan(
-            text: labelText,
-            style: TextStyle(
-              color: isDark ? Colors.white70 : Colors.black87,
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-            ),
-          );
-          final textPainter = TextPainter(
-            text: textSpan,
-            textDirection: TextDirection.ltr,
-          )..layout();
-
-          final labelBgPaint = Paint()
-            ..color = groupColor.withValues(alpha: 0.25)
-            ..style = PaintingStyle.fill;
-          final labelRect = RRect.fromRectAndRadius(
-            Rect.fromLTWH(rect.left + 8, rect.top + 6, textPainter.width + 12, textPainter.height + 4),
-            const Radius.circular(6),
-          );
-          canvas.drawRRect(labelRect, labelBgPaint);
-          textPainter.paint(canvas, Offset(rect.left + 14, rect.top + 8));
-        }
-      }
-
       for (final sender in parts) {
         for (int sIdx = 0; sIdx < sender.connects.length; sIdx++) {
           final sendConn = sender.connects[sIdx];
@@ -242,7 +185,8 @@ class _SimCanvasState extends State<SimCanvas>
               if (recvConn.isSend) continue;
               if (recvConn.channelInt != ch) continue;
 
-              final bool isRightSide = receiver.x >= sender.x + SimNodeMetrics.nodeWidth * 0.5;
+              final bool isRightSide =
+                  receiver.x >= sender.x + SimNodeMetrics.nodeWidth * 0.5;
 
               final Offset p1 = isRightSide
                   ? SimNodeMetrics.getSendAnchorPos(sender, sIdx)
@@ -295,13 +239,13 @@ class _SimCanvasState extends State<SimCanvas>
         );
 
         final nodeBg = Paint()
-          ..color = isDark ? const Color(0xFF23272A) : Colors.white
+          ..color = isDark ? const Color(0xFF2B2D31) : Colors.white
           ..style = PaintingStyle.fill;
         canvas.drawRRect(nodeRect, nodeBg);
 
         final nodeStroke = Paint()
           ..color = colorScheme.outlineVariant.withValues(alpha: 0.6)
-          ..strokeWidth = 1.2
+          ..strokeWidth = 1.5
           ..style = PaintingStyle.stroke;
         canvas.drawRRect(nodeRect, nodeStroke);
 
@@ -309,19 +253,21 @@ class _SimCanvasState extends State<SimCanvas>
           text: p.cubeType,
           style: TextStyle(
             color: colorScheme.primary,
-            fontSize: 9,
+            fontSize: 10,
             fontWeight: FontWeight.bold,
           ),
         );
-        final typePainter = TextPainter(text: typeSpan, textDirection: TextDirection.ltr)..layout();
-        typePainter.paint(canvas, Offset(p.x + 10, p.y + 8));
+        final typePainter =
+            TextPainter(text: typeSpan, textDirection: TextDirection.ltr)
+              ..layout();
+        typePainter.paint(canvas, Offset(p.x + 12, p.y + 10));
 
         final nameSpan = TextSpan(
           text: p.partName,
           style: TextStyle(
             color: isDark ? Colors.white : Colors.black87,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
           ),
         );
         final namePainter = TextPainter(
@@ -329,123 +275,104 @@ class _SimCanvasState extends State<SimCanvas>
           textDirection: TextDirection.ltr,
           maxLines: 1,
           ellipsis: '...',
-        )..layout(maxWidth: nodeWidth - 20);
-        namePainter.paint(canvas, Offset(p.x + 10, p.y + 22));
-
-        double badgeX = p.x + 10;
-        double badgeY = p.y + 42;
-        for (final c in p.connects.take(2)) {
-          final chColor = ChannelColors.getColor(c.channelInt);
-          final isSend = c.isSend;
-
-          final badgeText = '${isSend ? "送" : "受"} ${c.formattedChannel}';
-          final badgeSpan = TextSpan(
-            text: badgeText,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 9,
-              fontWeight: FontWeight.bold,
-            ),
-          );
-          final bp = TextPainter(text: badgeSpan, textDirection: TextDirection.ltr)..layout();
-
-          final bRect = RRect.fromRectAndRadius(
-            Rect.fromLTWH(badgeX, badgeY, bp.width + 10, bp.height + 4),
-            const Radius.circular(5),
-          );
-          final bPaint = Paint()..color = chColor;
-          canvas.drawRRect(bRect, bPaint);
-          bp.paint(canvas, Offset(badgeX + 5, badgeY + 2));
-
-          badgeX += bp.width + 16;
-        }
+        )..layout(maxWidth: nodeWidth - 24);
+        namePainter.paint(canvas, Offset(p.x + 12, p.y + 26));
       }
 
       canvas.restore();
 
       final picture = recorder.endRecording();
-      const scaleFactor = 2.0;
-      final image = await picture.toImage(
-        (exportWidth * scaleFactor).toInt(),
-        (exportHeight * scaleFactor).toInt(),
-      );
-      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-      if (byteData == null) return;
+      final img =
+          await picture.toImage(exportWidth.toInt(), exportHeight.toInt());
+      final byteData = await img.toByteData(format: ui.ImageByteFormat.png);
+
+      if (byteData == null) {
+        throw Exception('画像データの生成に失敗しました');
+      }
 
       final pngBytes = byteData.buffer.asUint8List();
-      final tempDir = await getTemporaryDirectory();
-      final filePath =
-          '${tempDir.path}/connect_blueprint_${spaceName}_${DateTime.now().millisecondsSinceEpoch}.png';
-      final file = File(filePath);
-      await file.writeAsBytes(pngBytes);
+      final dateStr = DateTime.now().toIso8601String().substring(0, 10);
+      final filename = 'ConnectDiagram_${spaceName}_$dateStr.png';
 
       await Share.shareXFiles(
-        [XFile(filePath)],
-        subject: 'PSO2NGS コネクト設計図 ($spaceName)',
-        text: 'PSO2NGS クリエイティブスペース コネクト設計図: $spaceName',
+        [
+          XFile.fromData(
+            pngBytes,
+            name: filename,
+            mimeType: 'image/png',
+          )
+        ],
+        subject: 'コネクト回路図 - $spaceName',
       );
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('PNG回路図画像をエクスポートしました')),
+        );
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('画像エクスポートに失敗しました: $e')),
+          SnackBar(content: Text('エクスポートエラー: $e')),
         );
       }
     }
   }
 
+  void _zoom(double factor) {
+    final matrix = _transformController.value.clone();
+    final currentScale = matrix.getMaxScaleOnAxis();
+    final newScale = (currentScale * factor).clamp(0.05, 4.0);
+    final scaleChange = newScale / currentScale;
+
+    final renderBox = context.findRenderObject() as RenderBox?;
+    final viewportSize = renderBox?.size ?? MediaQuery.of(context).size;
+    final focalPoint = Offset(viewportSize.width / 2, viewportSize.height / 2);
+
+    final tx = focalPoint.dx - (focalPoint.dx - matrix.storage[12]) * scaleChange;
+    final ty = focalPoint.dy - (focalPoint.dy - matrix.storage[13]) * scaleChange;
+
+    matrix.storage[0] = newScale;
+    matrix.storage[5] = newScale;
+    matrix.storage[12] = tx;
+    matrix.storage[13] = ty;
+
+    _transformController.value = matrix;
+  }
+
   void _showPartQuickMenu(PartItem part) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
     final provider = context.read<ConnectProvider>();
+    final colorScheme = Theme.of(context).colorScheme;
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      showDragHandle: true,
       builder: (ctx) {
+        final connects = part.connects;
+        final firstCh = connects.isNotEmpty ? connects.first.channelInt : null;
+
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: colorScheme.primaryContainer,
-                        borderRadius: BorderRadius.circular(6),
+                Text(
+                  part.partName,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
                       ),
-                      child: Text(
-                        part.cubeType,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.onPrimaryContainer,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        part.partName,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
                 ),
-                const SizedBox(height: 12),
+                Text(
+                  '種別: ${part.cubeType}',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                ),
+                const Divider(),
                 ListTile(
-                  leading: const Icon(Icons.edit_rounded),
+                  leading: const Icon(Icons.edit_outlined),
                   title: const Text('パーツを編集'),
                   contentPadding: EdgeInsets.zero,
                   onTap: () {
@@ -454,66 +381,31 @@ class _SimCanvasState extends State<SimCanvas>
                   },
                 ),
                 ListTile(
-                  leading: const Icon(Icons.copy_rounded),
-                  title: const Text('パーツを複製 (Duplicate)'),
+                  leading: const Icon(Icons.copy_outlined),
+                  title: const Text('パーツを複製'),
                   contentPadding: EdgeInsets.zero,
-                  onTap: () async {
+                  onTap: () {
                     Navigator.pop(ctx);
-                    final newId = 'part_${DateTime.now().microsecondsSinceEpoch}';
-                    final clonedConnects = part.connects.map((c) {
-                      return ConnectItem(
-                        id: 'c_${DateTime.now().microsecondsSinceEpoch}_${c.id}',
-                        type: c.type,
-                        channelNumber: c.channelNumber,
-                        label: c.label,
-                      );
-                    }).toList();
-
-                    final clonedPart = part.copyWith(
-                      id: newId,
-                      partName: '${part.partName} (コピー)',
-                      x: part.x + 40,
-                      y: part.y + 40,
-                      connects: clonedConnects,
-                    );
-                    await provider.addPart(clonedPart);
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          duration: const Duration(seconds: 2),
-                          content: Text('「${part.partName}」を複製しました'),
-                        ),
-                      );
-                    }
+                    provider.duplicatePart(part);
                   },
                 ),
-                if (part.connects.isNotEmpty)
+                if (firstCh != null)
                   ListTile(
                     leading: const Icon(Icons.filter_center_focus_rounded),
-                    title: const Text('関連チャンネルをフォーカス'),
+                    title: Text('CH $firstCh をフォーカス表示'),
                     contentPadding: EdgeInsets.zero,
                     onTap: () {
                       Navigator.pop(ctx);
-                      final firstCh = part.connects.first.channelInt;
                       provider.setFocusedChannel(firstCh);
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           duration: const Duration(seconds: 1),
-                          content: Text('CH ${firstCh.toString().padLeft(3, "0")} をフォーカスしました'),
+                          content: Text(
+                              'CH ${firstCh.toString().padLeft(3, "0")} をフォーカスしました'),
                         ),
                       );
                     },
                   ),
-                ListTile(
-                  leading: const Icon(Icons.folder_open_rounded),
-                  title: Text(part.tag.isNotEmpty ? 'グループ: ${part.tag}' : 'グループを設定 (タグ)'),
-                  subtitle: const Text('同じグループ(タグ)のパーツを枠で囲みます'),
-                  contentPadding: EdgeInsets.zero,
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _showTagEditDialog(part);
-                  },
-                ),
                 ListTile(
                   leading: Icon(Icons.delete_outline_rounded,
                       color: colorScheme.error),
@@ -555,99 +447,6 @@ class _SimCanvasState extends State<SimCanvas>
     );
   }
 
-  void _showTagEditDialog(PartItem part) {
-    final provider = context.read<ConnectProvider>();
-    final controller = TextEditingController(text: part.tag);
-    final existingTags = provider.tags;
-
-    showDialog(
-      context: context,
-      builder: (dCtx) {
-        final theme = Theme.of(dCtx);
-        return AlertDialog(
-          title: const Text('グループ (タグ) の設定'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '同じグループ(タグ)を設定したパーツ同士がシミュレーター上で1つの回路枠として囲まれます。',
-                  style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: controller,
-                  decoration: const InputDecoration(
-                    labelText: 'グループ名 / タグ',
-                    hintText: '例: ボス部屋, 第1回路, トラップ',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.label_outline_rounded),
-                  ),
-                  autofocus: true,
-                ),
-                if (existingTags.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  Text('既存のグループから選択:', style: theme.textTheme.labelMedium),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: existingTags.map((t) {
-                      return ActionChip(
-                        label: Text(t),
-                        onPressed: () {
-                          controller.text = t;
-                        },
-                      );
-                    }).toList(),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          actions: [
-            if (part.tag.isNotEmpty)
-              TextButton(
-                onPressed: () async {
-                  Navigator.pop(dCtx);
-                  final updated = part.copyWith(tag: '');
-                  await provider.updatePart(updated);
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('グループ設定を解除しました')),
-                    );
-                  }
-                },
-                child: const Text('グループ解除'),
-              ),
-            TextButton(
-              onPressed: () => Navigator.pop(dCtx),
-              child: const Text('キャンセル'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                Navigator.pop(dCtx);
-                final updated = part.copyWith(tag: controller.text.trim());
-                await provider.updatePart(updated);
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(controller.text.trim().isNotEmpty
-                          ? '「${controller.text.trim()}」グループに設定しました'
-                          : 'グループ設定を解除しました'),
-                    ),
-                  );
-                }
-              },
-              child: const Text('保存'),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -658,7 +457,6 @@ class _SimCanvasState extends State<SimCanvas>
 
     final parts = widget.parts;
     final nodeStates = simController.nodeStates;
-    final groups = connectProvider.getCircuitGroups();
 
     double maxPartX = 0.0;
     double maxPartY = 0.0;
@@ -700,8 +498,6 @@ class _SimCanvasState extends State<SimCanvas>
                           size: Size(canvasWidth, canvasHeight),
                           painter: _GridAndConnectPainter(
                             parts: parts,
-                            groups: groups,
-                            showGroupBounds: _showGroupBounds,
                             isDark: isDark,
                             pulseProgress: _pulseAnimController.value,
                             isSimMode: simController.isSimulationMode,
@@ -716,7 +512,8 @@ class _SimCanvasState extends State<SimCanvas>
                     ...parts.map((part) {
                       final simState = nodeStates[part.id];
                       final isNodeFocused = focusedChannel == null ||
-                          part.connects.any((c) => c.channelInt == focusedChannel);
+                          part.connects
+                              .any((c) => c.channelInt == focusedChannel);
 
                       return Positioned(
                         left: part.x,
@@ -724,17 +521,14 @@ class _SimCanvasState extends State<SimCanvas>
                         child: Opacity(
                           opacity: isNodeFocused ? 1.0 : 0.35,
                           child: Draggable(
-                            feedback: Material(
-                              color: Colors.transparent,
-                              child: Opacity(
-                                opacity: 0.8,
-                                child: SimNodeWidget(
-                                  part: part,
-                                  simState: simState,
-                                  isSimMode: simController.isSimulationMode,
-                                  onTap: () {},
-                                  onDoubleTap: () {},
-                                ),
+                            feedback: Opacity(
+                              opacity: 0.8,
+                              child: SimNodeWidget(
+                                part: part,
+                                simState: simState,
+                                isSimMode: simController.isSimulationMode,
+                                onTap: () {},
+                                onDoubleTap: () {},
                               ),
                             ),
                             childWhenDragging: Opacity(
@@ -751,20 +545,24 @@ class _SimCanvasState extends State<SimCanvas>
                               final renderBox =
                                   context.findRenderObject() as RenderBox?;
                               if (renderBox != null) {
-                                final localOffset = renderBox
+                                final localPos = renderBox
                                     .globalToLocal(details.offset);
-                                final sceneOffset =
-                                    _transformController.toScene(localOffset);
+                                final matrix =
+                                    _transformController.value.clone();
+                                final scale = matrix.getMaxScaleOnAxis();
+                                final tx = matrix.storage[12];
+                                final ty = matrix.storage[13];
 
-                                final canvasX = _applyGridSnap(
-                                    sceneOffset.dx.clamp(20.0, canvasWidth - 190.0));
-                                final canvasY = _applyGridSnap(
-                                    sceneOffset.dy.clamp(20.0, canvasHeight - 90.0));
+                                double newX = (localPos.dx - tx) / scale;
+                                double newY = (localPos.dy - ty) / scale;
+
+                                newX = _applyGridSnap(newX);
+                                newY = _applyGridSnap(newY);
 
                                 context.read<ConnectProvider>().updatePartPosition(
                                       part.id,
-                                      canvasX,
-                                      canvasY,
+                                      newX,
+                                      newY,
                                     );
                               }
                             },
@@ -795,32 +593,36 @@ class _SimCanvasState extends State<SimCanvas>
           ),
           if (_showRadar && parts.isNotEmpty)
             Positioned(
-              top: 14,
-              right: 16,
-              child: GestureDetector(
-                onTap: _fitAllNodes,
+              top: 12,
+              right: 12,
+              child: Material(
+                elevation: 6,
+                borderRadius: BorderRadius.circular(12),
+                color: Colors.transparent,
                 child: Container(
-                  width: 120,
-                  height: 90,
+                  width: 140,
+                  height: 140,
                   decoration: BoxDecoration(
-                    color: (isDark ? Colors.black : Colors.white).withValues(alpha: 0.85),
-                    borderRadius: BorderRadius.circular(10),
+                    color: isDark
+                        ? const Color(0xFF1E2228).withValues(alpha: 0.85)
+                        : Colors.white.withValues(alpha: 0.85),
+                    borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: colorScheme.outline.withValues(alpha: 0.3),
-                      width: 1.2,
+                      color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+                      width: 1.5,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.15),
-                        blurRadius: 6,
+                        color: Colors.black.withValues(alpha: 0.2),
+                        blurRadius: 8,
                         offset: const Offset(0, 2),
                       ),
                     ],
                   ),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(9),
+                    borderRadius: BorderRadius.circular(11),
                     child: CustomPaint(
-                      painter: _RadarPainter(
+                      painter: SimMinimapPainter(
                         parts: parts,
                         canvasWidth: canvasWidth,
                         canvasHeight: canvasHeight,
@@ -839,7 +641,7 @@ class _SimCanvasState extends State<SimCanvas>
             Positioned(
               top: 12,
               left: 16,
-              right: _showRadar && parts.isNotEmpty ? 148 : 16,
+              right: _showRadar && parts.isNotEmpty ? 160 : 16,
               child: Material(
                 elevation: 4,
                 borderRadius: BorderRadius.circular(12),
@@ -847,7 +649,8 @@ class _SimCanvasState extends State<SimCanvas>
                     ? colorScheme.errorContainer
                     : colorScheme.tertiaryContainer,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   child: Row(
                     children: [
                       Icon(
@@ -862,13 +665,18 @@ class _SimCanvasState extends State<SimCanvas>
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          connectProvider.getCircuitDiagnosis().items.first.title,
+                          connectProvider
+                              .getCircuitDiagnosis()
+                              .items
+                              .first
+                              .title,
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
-                            color: connectProvider.getCircuitDiagnosis().hasErrors
-                                ? colorScheme.onErrorContainer
-                                : colorScheme.onTertiaryContainer,
+                            color:
+                                connectProvider.getCircuitDiagnosis().hasErrors
+                                    ? colorScheme.onErrorContainer
+                                    : colorScheme.onTertiaryContainer,
                           ),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
@@ -886,30 +694,14 @@ class _SimCanvasState extends State<SimCanvas>
               mainAxisSize: MainAxisSize.min,
               children: [
                 FloatingActionButton.small(
-                  heroTag: 'group_layout',
+                  heroTag: 'auto_layout',
                   backgroundColor: colorScheme.primaryContainer,
                   foregroundColor: colorScheme.onPrimaryContainer,
-                  tooltip: '回路グループ横一列整列',
-                  onPressed: () {
-                    context.read<ConnectProvider>().arrangeByCircuitGroups();
-                    _fitAllNodes();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        duration: Duration(seconds: 1),
-                        content: Text('接続回路グループごとに横一列に整列しました'),
-                      ),
-                    );
-                  },
-                  child: const Icon(Icons.view_column_rounded),
-                ),
-                const SizedBox(height: 8),
-                FloatingActionButton.small(
-                  heroTag: 'auto_layout',
-                  backgroundColor: colorScheme.surfaceContainerHigh,
-                  foregroundColor: colorScheme.onSurfaceVariant,
                   tooltip: 'シグナルフロー自動整列',
                   onPressed: () {
-                    context.read<ConnectProvider>().autoArrangeCurrentSpaceParts();
+                    context
+                        .read<ConnectProvider>()
+                        .autoArrangeCurrentSpaceParts();
                     _fitAllNodes();
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
@@ -924,35 +716,18 @@ class _SimCanvasState extends State<SimCanvas>
                 FloatingActionButton.small(
                   heroTag: 'toggle_radar',
                   backgroundColor: _showRadar
-                      ? colorScheme.tertiaryContainer
+                      ? colorScheme.primaryContainer
                       : colorScheme.surfaceContainerHigh,
                   foregroundColor: _showRadar
-                      ? colorScheme.onTertiaryContainer
+                      ? colorScheme.onPrimaryContainer
                       : colorScheme.onSurfaceVariant,
-                  tooltip: _showRadar ? 'レーダーミニマップ: 表示中' : 'レーダーミニマップ: 非表示',
+                  tooltip: _showRadar ? 'ミニマップ: 表示中' : 'ミニマップ: 非表示',
                   onPressed: () {
                     setState(() {
                       _showRadar = !_showRadar;
                     });
                   },
                   child: const Icon(Icons.radar_rounded),
-                ),
-                const SizedBox(height: 8),
-                FloatingActionButton.small(
-                  heroTag: 'toggle_group_bounds',
-                  backgroundColor: _showGroupBounds
-                      ? colorScheme.secondaryContainer
-                      : colorScheme.surfaceContainerHigh,
-                  foregroundColor: _showGroupBounds
-                      ? colorScheme.onSecondaryContainer
-                      : colorScheme.onSurfaceVariant,
-                  tooltip: _showGroupBounds ? 'グループ枠: 表示中' : 'グループ枠: 非表示',
-                  onPressed: () {
-                    setState(() {
-                      _showGroupBounds = !_showGroupBounds;
-                    });
-                  },
-                  child: const Icon(Icons.crop_free_rounded),
                 ),
                 const SizedBox(height: 8),
                 FloatingActionButton.small(
@@ -972,7 +747,9 @@ class _SimCanvasState extends State<SimCanvas>
                       SnackBar(
                         duration: const Duration(seconds: 1),
                         content: Text(
-                          _snapToGrid ? 'グリッド吸着をONにしました' : 'グリッド吸着をOFFにしました',
+                          _snapToGrid
+                              ? 'グリッド吸着をONにしました'
+                              : 'グリッド吸着をOFFにしました',
                         ),
                       ),
                     );
@@ -1005,7 +782,9 @@ class _SimCanvasState extends State<SimCanvas>
                 ),
                 const SizedBox(height: 8),
                 FloatingActionButton.small(
-                  heroTag: widget.isFullScreen ? 'exit_fullscreen' : 'enter_fullscreen',
+                  heroTag: widget.isFullScreen
+                      ? 'exit_fullscreen'
+                      : 'enter_fullscreen',
                   tooltip: widget.isFullScreen ? '全画面表示を終了' : '全画面表示',
                   onPressed: () {
                     if (widget.isFullScreen) {
@@ -1014,12 +793,16 @@ class _SimCanvasState extends State<SimCanvas>
                       Navigator.of(context, rootNavigator: true).push(
                         MaterialPageRoute(
                           builder: (fullScreenContext) {
-                            final parts = fullScreenContext.watch<ConnectProvider>().currentSpaceParts;
+                            final parts = fullScreenContext
+                                .watch<ConnectProvider>()
+                                .currentSpaceParts;
                             return Scaffold(
                               body: SafeArea(
                                 child: SimCanvas(
                                   parts: parts,
-                                  onEditPart: (part) => PartEditSheet.show(fullScreenContext, part: part),
+                                  onEditPart: (part) => PartEditSheet.show(
+                                      fullScreenContext,
+                                      part: part),
                                   isFullScreen: true,
                                 ),
                               ),
@@ -1029,39 +812,37 @@ class _SimCanvasState extends State<SimCanvas>
                       );
                     }
                   },
-                  child: Icon(widget.isFullScreen ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded),
+                  child: Icon(widget.isFullScreen
+                      ? Icons.fullscreen_exit_rounded
+                      : Icons.fullscreen_rounded),
                 ),
                 const SizedBox(height: 8),
                 FloatingActionButton.small(
                   heroTag: 'zoom_in',
                   tooltip: '拡大',
-                  onPressed: () {
-                    final current = _transformController.value.clone();
-                    current.scaleByDouble(1.25, 1.25, 1.0, 1.0);
-                    _transformController.value = current;
-                  },
+                  onPressed: () => _zoom(1.25),
                   child: const Icon(Icons.add),
                 ),
                 const SizedBox(height: 8),
                 FloatingActionButton.small(
                   heroTag: 'zoom_out',
                   tooltip: '縮小',
-                  onPressed: () {
-                    final current = _transformController.value.clone();
-                    current.scaleByDouble(0.8, 0.8, 1.0, 1.0);
-                    _transformController.value = current;
-                  },
+                  onPressed: () => _zoom(0.8),
                   child: const Icon(Icons.remove),
                 ),
-                const SizedBox(height: 8),
-                FloatingActionButton.small(
-                  heroTag: 'reset_view',
-                  tooltip: '位置リセット',
-                  onPressed: () {
-                    _fitAllNodes();
-                  },
-                  child: const Icon(Icons.center_focus_strong_rounded),
-                ),
+                if (focusedChannel != null) ...[
+                  const SizedBox(height: 8),
+                  FloatingActionButton.small(
+                    heroTag: 'clear_focus',
+                    backgroundColor: colorScheme.errorContainer,
+                    foregroundColor: colorScheme.onErrorContainer,
+                    tooltip: 'フォーカス解除 (全チャンネル表示)',
+                    onPressed: () {
+                      context.read<ConnectProvider>().setFocusedChannel(null);
+                    },
+                    child: const Icon(Icons.close_rounded),
+                  ),
+                ],
               ],
             ),
           ),
@@ -1071,70 +852,8 @@ class _SimCanvasState extends State<SimCanvas>
   }
 }
 
-class _RadarPainter extends CustomPainter {
-  final List<PartItem> parts;
-  final double canvasWidth;
-  final double canvasHeight;
-  final double viewportTx;
-  final double viewportTy;
-  final double scale;
-  final ColorScheme colorScheme;
-  final bool isDark;
-
-  _RadarPainter({
-    required this.parts,
-    required this.canvasWidth,
-    required this.canvasHeight,
-    required this.viewportTx,
-    required this.viewportTy,
-    required this.scale,
-    required this.colorScheme,
-    required this.isDark,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final radarScaleX = size.width / canvasWidth;
-    final radarScaleY = size.height / canvasHeight;
-
-    final dotPaint = Paint()
-      ..color = colorScheme.primary
-      ..style = PaintingStyle.fill;
-
-    for (final p in parts) {
-      final dx = p.x * radarScaleX;
-      final dy = p.y * radarScaleY;
-      canvas.drawCircle(Offset(dx, dy), 2.5, dotPaint);
-    }
-
-    final vpX = (-viewportTx / scale) * radarScaleX;
-    final vpY = (-viewportTy / scale) * radarScaleY;
-    final vpW = (380.0 / scale) * radarScaleX;
-    final vpH = (700.0 / scale) * radarScaleY;
-
-    final viewPaint = Paint()
-      ..color = Colors.amber.withValues(alpha: 0.4)
-      ..style = PaintingStyle.fill;
-    final viewStroke = Paint()
-      ..color = Colors.amber
-      ..strokeWidth = 1.2
-      ..style = PaintingStyle.stroke;
-
-    final viewRect = Rect.fromLTWH(vpX, vpY, vpW, vpH);
-    canvas.drawRect(viewRect, viewPaint);
-    canvas.drawRect(viewRect, viewStroke);
-  }
-
-  @override
-  bool shouldRepaint(covariant _RadarPainter oldDelegate) {
-    return true;
-  }
-}
-
 class _GridAndConnectPainter extends CustomPainter {
   final List<PartItem> parts;
-  final List<CircuitGroup> groups;
-  final bool showGroupBounds;
   final bool isDark;
   final double pulseProgress;
   final bool isSimMode;
@@ -1144,8 +863,6 @@ class _GridAndConnectPainter extends CustomPainter {
 
   _GridAndConnectPainter({
     required this.parts,
-    required this.groups,
-    required this.showGroupBounds,
     required this.isDark,
     required this.pulseProgress,
     required this.isSimMode,
@@ -1168,56 +885,6 @@ class _GridAndConnectPainter extends CustomPainter {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
     }
 
-    if (showGroupBounds) {
-      for (final group in groups) {
-        if (group.parts.length < 2) continue;
-
-        final rect = group.getBoundingBox();
-        final groupColor = group.channels.isNotEmpty
-            ? ChannelColors.getColor(group.channels.first)
-            : primaryColor;
-
-        final fillPaint = Paint()
-          ..color = groupColor.withValues(alpha: isDark ? 0.06 : 0.08)
-          ..style = PaintingStyle.fill;
-        final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(16));
-        canvas.drawRRect(rrect, fillPaint);
-
-        final strokePaint = Paint()
-          ..color = groupColor.withValues(alpha: isDark ? 0.3 : 0.4)
-          ..strokeWidth = 1.5
-          ..style = PaintingStyle.stroke;
-        canvas.drawRRect(rrect, strokePaint);
-
-        final chListStr = group.channels.map((c) => 'CH ${c.toString().padLeft(3, "0")}').join(', ');
-        final labelText = group.name.isNotEmpty
-            ? (chListStr.isNotEmpty ? '${group.name} ($chListStr)' : group.name)
-            : 'グループ ${group.groupId} ($chListStr)';
-        final textSpan = TextSpan(
-          text: labelText,
-          style: TextStyle(
-            color: isDark ? Colors.white70 : Colors.black87,
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
-          ),
-        );
-        final textPainter = TextPainter(
-          text: textSpan,
-          textDirection: TextDirection.ltr,
-        )..layout();
-
-        final labelBgPaint = Paint()
-          ..color = groupColor.withValues(alpha: 0.25)
-          ..style = PaintingStyle.fill;
-        final labelRect = RRect.fromRectAndRadius(
-          Rect.fromLTWH(rect.left + 8, rect.top + 6, textPainter.width + 12, textPainter.height + 4),
-          const Radius.circular(6),
-        );
-        canvas.drawRRect(labelRect, labelBgPaint);
-        textPainter.paint(canvas, Offset(rect.left + 14, rect.top + 8));
-      }
-    }
-
     for (final sender in parts) {
       for (int sIdx = 0; sIdx < sender.connects.length; sIdx++) {
         final sendConn = sender.connects[sIdx];
@@ -1236,7 +903,8 @@ class _GridAndConnectPainter extends CustomPainter {
             if (recvConn.isSend) continue;
             if (recvConn.channelInt != ch) continue;
 
-            final bool isRightSide = receiver.x >= sender.x + SimNodeMetrics.nodeWidth * 0.5;
+            final bool isRightSide =
+                receiver.x >= sender.x + SimNodeMetrics.nodeWidth * 0.5;
 
             final Offset p1 = isRightSide
                 ? SimNodeMetrics.getSendAnchorPos(sender, sIdx)
@@ -1246,7 +914,8 @@ class _GridAndConnectPainter extends CustomPainter {
                 : SimNodeMetrics.getSendAnchorPos(receiver, rIdx);
 
             final alpha = isChFocused ? (isDark ? 0.95 : 0.85) : 0.12;
-            final strokeW = isChFocused ? (focusedChannel == ch ? 3.5 : 2.5) : 1.2;
+            final strokeW =
+                isChFocused ? (focusedChannel == ch ? 3.5 : 2.5) : 1.2;
 
             final linePaint = Paint()
               ..color = chColor.withValues(alpha: alpha)
@@ -1267,9 +936,12 @@ class _GridAndConnectPainter extends CustomPainter {
                 : Offset(p2.dx + controlDist, p2.dy);
 
             path.cubicTo(
-              c1.dx, c1.dy,
-              c2.dx, c2.dy,
-              p2.dx, p2.dy,
+              c1.dx,
+              c1.dy,
+              c2.dx,
+              c2.dy,
+              p2.dx,
+              p2.dy,
             );
 
             canvas.drawPath(path, linePaint);
@@ -1312,4 +984,80 @@ class _GridAndConnectPainter extends CustomPainter {
   bool shouldRepaint(covariant _GridAndConnectPainter oldDelegate) {
     return true;
   }
+}
+
+class SimMinimapPainter extends CustomPainter {
+  final List<PartItem> parts;
+  final double canvasWidth;
+  final double canvasHeight;
+  final double viewportTx;
+  final double viewportTy;
+  final double scale;
+  final ColorScheme colorScheme;
+  final bool isDark;
+
+  SimMinimapPainter({
+    required this.parts,
+    required this.canvasWidth,
+    required this.canvasHeight,
+    required this.viewportTx,
+    required this.viewportTy,
+    required this.scale,
+    required this.colorScheme,
+    required this.isDark,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (parts.isEmpty) return;
+
+    double minX = double.infinity;
+    double minY = double.infinity;
+    double maxX = -double.infinity;
+    double maxY = -double.infinity;
+
+    for (final p in parts) {
+      final h = SimNodeMetrics.getNodeHeight(p);
+      if (p.x < minX) minX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.x + SimNodeMetrics.nodeWidth > maxX) {
+        maxX = p.x + SimNodeMetrics.nodeWidth;
+      }
+      if (p.y + h > maxY) maxY = p.y + h;
+    }
+
+    const padding = 200.0;
+    final totalW = (maxX - minX + padding * 2).clamp(500.0, 20000.0);
+    final totalH = (maxY - minY + padding * 2).clamp(500.0, 20000.0);
+
+    final mapScaleX = size.width / totalW;
+    final mapScaleY = size.height / totalH;
+    final mapScale = math.min(mapScaleX, mapScaleY);
+
+    final offsetX = (size.width - (totalW * mapScale)) / 2;
+    final offsetY = (size.height - (totalH * mapScale)) / 2;
+
+    canvas.save();
+    canvas.translate(offsetX, offsetY);
+    canvas.scale(mapScale);
+    canvas.translate(padding - minX, padding - minY);
+
+    final nodePaint = Paint()
+      ..color = colorScheme.primary.withValues(alpha: 0.7)
+      ..style = PaintingStyle.fill;
+
+    for (final p in parts) {
+      final h = SimNodeMetrics.getNodeHeight(p);
+      final rect = Rect.fromLTWH(p.x, p.y, SimNodeMetrics.nodeWidth, h);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(rect, const Radius.circular(8)),
+        nodePaint,
+      );
+    }
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant SimMinimapPainter oldDelegate) => true;
 }
