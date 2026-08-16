@@ -14,9 +14,9 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   try {
-    await Firebase.initializeApp();
+    await Firebase.initializeApp().timeout(const Duration(seconds: 3));
   } catch (e) {
-    debugPrint('Firebase init error (standalone/offline fallback): $e');
+    debugPrint('Firebase init notice (offline fallback): $e');
   }
 
   final repository = await ConnectRepository.init();
