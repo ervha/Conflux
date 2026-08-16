@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/constants/channel_colors.dart';
@@ -68,7 +69,12 @@ class _SimCanvasState extends State<SimCanvas>
     final centerY = (minY + maxY + 70) / 2;
 
     final mediaSize = MediaQuery.of(context).size;
-    const scale = 0.8;
+    final contentWidth = (maxX - minX + 250).clamp(300.0, 10000.0);
+    final contentHeight = (maxY - minY + 200).clamp(300.0, 10000.0);
+
+    final scaleX = mediaSize.width / contentWidth;
+    final scaleY = mediaSize.height / contentHeight;
+    final scale = math.min(scaleX, scaleY).clamp(0.15, 1.2);
 
     final tx = (mediaSize.width / 2) - (centerX * scale);
     final ty = (mediaSize.height / 3) - (centerY * scale);
@@ -91,25 +97,35 @@ class _SimCanvasState extends State<SimCanvas>
     final parts = widget.parts;
     final nodeStates = simController.nodeStates;
 
+    double maxPartX = 0.0;
+    double maxPartY = 0.0;
+    for (final p in parts) {
+      if (p.x > maxPartX) maxPartX = p.x;
+      if (p.y > maxPartY) maxPartY = p.y;
+    }
+
+    final canvasWidth = math.max(6000.0, maxPartX + 2000.0);
+    final canvasHeight = math.max(6000.0, maxPartY + 2000.0);
+
     return Container(
       color: isDark ? const Color(0xFF14171A) : const Color(0xFFF0F4F8),
       child: Stack(
         children: [
           InteractiveViewer(
             transformationController: _transformController,
-            boundaryMargin: const EdgeInsets.all(1500),
-            minScale: 0.2,
-            maxScale: 3.0,
+            boundaryMargin: EdgeInsets.all(math.max(canvasWidth, canvasHeight) * 0.4),
+            minScale: 0.1,
+            maxScale: 4.0,
             child: SizedBox(
-              width: 3000,
-              height: 3000,
+              width: canvasWidth,
+              height: canvasHeight,
               child: Stack(
                 children: [
                   AnimatedBuilder(
                     animation: _pulseAnimController,
                     builder: (context, _) {
                       return CustomPaint(
-                        size: const Size(3000, 3000),
+                        size: Size(canvasWidth, canvasHeight),
                         painter: _GridAndConnectPainter(
                           parts: parts,
                           isDark: isDark,
@@ -170,8 +186,8 @@ class _SimCanvasState extends State<SimCanvas>
                               final rawX = (localOffset.dx - tx) / scale;
                               final rawY = (localOffset.dy - ty) / scale;
 
-                              final canvasX = _applyGridSnap(rawX.clamp(50, 2800));
-                              final canvasY = _applyGridSnap(rawY.clamp(50, 2800));
+                              final canvasX = _applyGridSnap(rawX.clamp(50.0, canvasWidth - 250.0));
+                              final canvasY = _applyGridSnap(rawY.clamp(50.0, canvasHeight - 250.0));
 
                               context.read<ConnectProvider>().updatePartPosition(
                                     part.id,
