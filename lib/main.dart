@@ -48,7 +48,7 @@ class ConnectApp extends StatelessWidget {
     final themeMode = context.watch<ConnectProvider>().themeMode;
 
     return MaterialApp(
-      title: 'PSO2NGS コネクト管理ツール',
+      title: 'Connect',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
