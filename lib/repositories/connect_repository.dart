@@ -11,6 +11,7 @@ class ConnectRepository {
   static const String _keyTemplates = 'ngs_templates';
   static const String _keyTags = 'ngs_tags';
   static const String _keyThemeMode = 'ngs_theme_mode';
+  static const String _keyChannelMemos = 'ngs_channel_memos';
 
   final SharedPreferences _prefs;
 
@@ -100,6 +101,41 @@ class ConnectRepository {
 
   Future<void> saveThemeMode(String mode) async {
     await _prefs.setString(_keyThemeMode, mode);
+  }
+
+  Map<String, Map<int, String>> loadAllChannelMemos() {
+    final raw = _prefs.getString(_keyChannelMemos);
+    if (raw != null) {
+      try {
+        final decoded = json.decode(raw) as Map<String, dynamic>;
+        final result = <String, Map<int, String>>{};
+        for (final spaceEntry in decoded.entries) {
+          final spaceMap = spaceEntry.value as Map<String, dynamic>;
+          final inner = <int, String>{};
+          for (final memoEntry in spaceMap.entries) {
+            final ch = int.tryParse(memoEntry.key);
+            if (ch != null) {
+              inner[ch] = memoEntry.value.toString();
+            }
+          }
+          result[spaceEntry.key] = inner;
+        }
+        return result;
+      } catch (_) {}
+    }
+    return {};
+  }
+
+  Future<void> saveAllChannelMemos(Map<String, Map<int, String>> allMemos) async {
+    final map = <String, Map<String, String>>{};
+    for (final spaceEntry in allMemos.entries) {
+      final inner = <String, String>{};
+      for (final memoEntry in spaceEntry.value.entries) {
+        inner[memoEntry.key.toString()] = memoEntry.value;
+      }
+      map[spaceEntry.key] = inner;
+    }
+    await _prefs.setString(_keyChannelMemos, json.encode(map));
   }
 
   List<PartItem> _generateInitialSampleData() {

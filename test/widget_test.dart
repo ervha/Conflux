@@ -1,11 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:connect_app/core/constants/cube_constants.dart';
 import 'package:connect_app/core/utils/file_io_utils.dart';
 import 'package:connect_app/core/utils/validation_utils.dart';
 import 'package:connect_app/models/connect_item.dart';
 import 'package:connect_app/models/part_item.dart';
+import 'package:connect_app/providers/connect_provider.dart';
+import 'package:connect_app/providers/simulation_controller.dart';
+import 'package:connect_app/repositories/connect_repository.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('Connect App Models and Utils Tests', () {
     test('ConnectItem serialization and formatted channel test', () {
       final item = ConnectItem(
@@ -79,6 +85,166 @@ void main() {
       final loadedPart = (parsed['parts'] as List<PartItem>).first;
       expect(loadedPart.partName, 'テストスイッチ');
       expect(loadedPart.connects.first.formattedChannel, '010');
+    });
+  });
+
+  group('ConnectProvider Advanced Features Tests', () {
+    late ConnectProvider provider;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final repo = ConnectRepository(prefs);
+      provider = ConnectProvider(repo);
+    });
+
+    test('Channel Memo should be saved and retrieved', () async {
+      await provider.setChannelMemo(5, 'ボス部屋ゲート');
+      expect(provider.getChannelMemo(5), 'ボス部屋ゲート');
+
+      final matrix = provider.getChannelMatrix();
+      if (matrix.containsKey(5)) {
+        expect(matrix[5]!.memo, 'ボス部屋ゲート');
+      }
+    });
+
+    test('Shift Channels should offset channel numbers correctly', () async {
+      final part = PartItem(
+        id: 'shift_test',
+        space: provider.currentSpace,
+        partName: 'シフト対象',
+        cubeType: CubeType.buttonOrSwitch,
+        connects: [
+          ConnectItem(
+            id: 'c_shift',
+            type: ConnectDefinitions.sendOn,
+            channelNumber: '005',
+          ),
+        ],
+      );
+      await provider.addPart(part);
+
+      final count = await provider.shiftChannels(offset: 10);
+      expect(count > 0, true);
+
+      final updated = provider.allParts.firstWhere((p) => p.id == 'shift_test');
+      expect(updated.connects.first.formattedChannel, '015');
+    });
+
+    test('Replace Channel should substitute specific channel correctly', () async {
+      final part = PartItem(
+        id: 'replace_test',
+        space: provider.currentSpace,
+        partName: '置換対象',
+        cubeType: CubeType.buttonOrSwitch,
+        connects: [
+          ConnectItem(
+            id: 'c_rep',
+            type: ConnectDefinitions.sendOn,
+            channelNumber: '002',
+          ),
+        ],
+      );
+      await provider.addPart(part);
+
+      final count = await provider.replaceChannel(2, 50);
+      expect(count > 0, true);
+
+      final updated = provider.allParts.firstWhere((p) => p.id == 'replace_test');
+      expect(updated.connects.first.formattedChannel, '050');
+    });
+
+    test('Clone Space should duplicate all parts and memos', () async {
+      final originalSpace = provider.currentSpace;
+      await provider.setChannelMemo(1, 'メインゲート');
+
+      await provider.cloneSpace(originalSpace, '複製スペース');
+      expect(provider.spaces.contains('複製スペース'), true);
+      expect(provider.currentSpace, '複製スペース');
+
+      final clonedParts = provider.currentSpaceParts;
+      expect(clonedParts.isNotEmpty, true);
+      expect(provider.getChannelMemo(1), 'メインゲート');
+    });
+
+    test('Batch delete and batch tag should work correctly', () async {
+      final p1 = PartItem(
+        id: 'p1',
+        space: provider.currentSpace,
+        partName: 'バッチ1',
+        cubeType: CubeType.buttonOrSwitch,
+      );
+      final p2 = PartItem(
+        id: 'p2',
+        space: provider.currentSpace,
+        partName: 'バッチ2',
+        cubeType: CubeType.buttonOrSwitch,
+      );
+      await provider.addPart(p1);
+      await provider.addPart(p2);
+
+      await provider.batchAddTagToParts(['p1', 'p2'], '一括エリア');
+      final updatedP1 = provider.allParts.firstWhere((p) => p.id == 'p1');
+      expect(updatedP1.tagList.contains('一括エリア'), true);
+
+      await provider.batchDeleteParts(['p1', 'p2']);
+      expect(provider.allParts.any((p) => p.id == 'p1'), false);
+      expect(provider.allParts.any((p) => p.id == 'p2'), false);
+    });
+  });
+
+  group('SimulationController Logic Propagation Tests', () {
+    test('Simulation button trigger and counter increment test', () {
+      final controller = SimulationController();
+      final btn = PartItem(
+        id: 'btn_1',
+        space: 'スペース1',
+        partName: 'スイッチ',
+        cubeType: CubeType.buttonOrSwitch,
+        connects: [
+          ConnectItem(
+            id: 'c1',
+            type: ConnectDefinitions.sendOn,
+            channelNumber: '001',
+          ),
+        ],
+      );
+
+      final counter = PartItem(
+        id: 'cnt_1',
+        space: 'スペース1',
+        partName: 'カウンター',
+        cubeType: CubeType.counter,
+        targetCount: 2,
+        connects: [
+          ConnectItem(
+            id: 'c2',
+            type: ConnectDefinitions.incrementCount,
+            channelNumber: '001',
+          ),
+          ConnectItem(
+            id: 'c3',
+            type: ConnectDefinitions.sendCountReached,
+            channelNumber: '002',
+          ),
+        ],
+      );
+
+      controller.updateParts([btn, counter]);
+      controller.toggleSimulationMode();
+
+      expect(controller.nodeStates['btn_1']!.isPoweredOn, false);
+      expect(controller.nodeStates['cnt_1']!.currentCount, 0);
+
+      controller.userTriggerPart(btn);
+      expect(controller.nodeStates['btn_1']!.isPoweredOn, true);
+      expect(controller.nodeStates['cnt_1']!.currentCount, 1);
+
+      controller.userTriggerPart(btn);
+      controller.userTriggerPart(btn);
+      expect(controller.nodeStates['cnt_1']!.currentCount, 2);
+
+      controller.dispose();
     });
   });
 }

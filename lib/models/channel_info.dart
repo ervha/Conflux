@@ -13,11 +13,13 @@ class ChannelConnection {
 
 class ChannelInfo {
   final int channelNumber;
+  final String memo;
   final List<ChannelConnection> senders;
   final List<ChannelConnection> receivers;
 
   ChannelInfo({
     required this.channelNumber,
+    this.memo = '',
     List<ChannelConnection>? senders,
     List<ChannelConnection>? receivers,
   })  : senders = senders ?? [],

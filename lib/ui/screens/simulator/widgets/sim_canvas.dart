@@ -20,9 +20,65 @@ class SimCanvas extends StatefulWidget {
   State<SimCanvas> createState() => _SimCanvasState();
 }
 
-class _SimCanvasState extends State<SimCanvas> {
+class _SimCanvasState extends State<SimCanvas>
+    with SingleTickerProviderStateMixin {
   final TransformationController _transformController =
       TransformationController();
+  late AnimationController _pulseAnimController;
+  bool _snapToGrid = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulseAnimController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 2),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _pulseAnimController.dispose();
+    _transformController.dispose();
+    super.dispose();
+  }
+
+  double _applyGridSnap(double val) {
+    if (!_snapToGrid) return val;
+    const gridSize = 40.0;
+    return (val / gridSize).round() * gridSize;
+  }
+
+  void _fitAllNodes() {
+    if (widget.parts.isEmpty) return;
+
+    double minX = double.infinity;
+    double minY = double.infinity;
+    double maxX = -double.infinity;
+    double maxY = -double.infinity;
+
+    for (final p in widget.parts) {
+      if (p.x < minX) minX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y > maxY) maxY = p.y;
+    }
+
+    final centerX = (minX + maxX + 170) / 2;
+    final centerY = (minY + maxY + 70) / 2;
+
+    final mediaSize = MediaQuery.of(context).size;
+    const scale = 0.8;
+
+    final tx = (mediaSize.width / 2) - (centerX * scale);
+    final ty = (mediaSize.height / 3) - (centerY * scale);
+
+    final matrix = Matrix4.identity()
+      ..translateByDouble(tx, ty, 0, 1)
+      ..scaleByDouble(scale, scale, 1.0, 1.0);
+
+    _transformController.value = matrix;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -47,14 +103,21 @@ class _SimCanvasState extends State<SimCanvas> {
               height: 3000,
               child: Stack(
                 children: [
-                  CustomPaint(
-                    size: const Size(3000, 3000),
-                    painter: _GridAndConnectPainter(
-                      parts: parts,
-                      isDark: isDark,
-                      gridColor: colorScheme.outlineVariant
-                          .withValues(alpha: isDark ? 0.15 : 0.25),
-                    ),
+                  AnimatedBuilder(
+                    animation: _pulseAnimController,
+                    builder: (context, _) {
+                      return CustomPaint(
+                        size: const Size(3000, 3000),
+                        painter: _GridAndConnectPainter(
+                          parts: parts,
+                          isDark: isDark,
+                          pulseProgress: _pulseAnimController.value,
+                          isSimMode: simController.isSimulationMode,
+                          gridColor: colorScheme.outlineVariant
+                              .withValues(alpha: isDark ? 0.15 : 0.25),
+                        ),
+                      );
+                    },
                   ),
                   ...parts.map((part) {
                     final simState = nodeStates[part.id];
@@ -96,13 +159,16 @@ class _SimCanvasState extends State<SimCanvas> {
                             final tx = matrix.storage[12];
                             final ty = matrix.storage[13];
 
-                            final canvasX = (localOffset.dx - tx) / scale;
-                            final canvasY = (localOffset.dy - ty) / scale;
+                            final rawX = (localOffset.dx - tx) / scale;
+                            final rawY = (localOffset.dy - ty) / scale;
+
+                            final canvasX = _applyGridSnap(rawX.clamp(50, 2800));
+                            final canvasY = _applyGridSnap(rawY.clamp(50, 2800));
 
                             context.read<ConnectProvider>().updatePartPosition(
                                   part.id,
-                                  canvasX.clamp(50, 2800),
-                                  canvasY.clamp(50, 2800),
+                                  canvasX,
+                                  canvasY,
                                 );
                           }
                         },
@@ -129,37 +195,75 @@ class _SimCanvasState extends State<SimCanvas> {
             ),
           ),
           Positioned(
+            left: 16,
+            bottom: 16,
+            child: FloatingActionButton.small(
+              heroTag: 'toggle_grid_snap',
+              backgroundColor: _snapToGrid
+                  ? colorScheme.primaryContainer
+                  : colorScheme.surfaceContainerHigh,
+              foregroundColor: _snapToGrid
+                  ? colorScheme.onPrimaryContainer
+                  : colorScheme.onSurfaceVariant,
+              tooltip: _snapToGrid ? 'グリッド吸着: ON' : 'グリッド吸着: OFF',
+              onPressed: () {
+                setState(() {
+                  _snapToGrid = !_snapToGrid;
+                });
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    duration: const Duration(seconds: 1),
+                    content: Text(
+                      _snapToGrid ? 'グリッド吸着をONにしました' : 'グリッド吸着をOFFにしました',
+                    ),
+                  ),
+                );
+              },
+              child: const Icon(Icons.grid_4x4_rounded),
+            ),
+          ),
+          Positioned(
             right: 16,
             bottom: 16,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 FloatingActionButton.small(
+                  heroTag: 'fit_nodes',
+                  tooltip: '全体を表示',
+                  onPressed: _fitAllNodes,
+                  child: const Icon(Icons.fit_screen_rounded),
+                ),
+                const SizedBox(height: 8),
+                FloatingActionButton.small(
                   heroTag: 'zoom_in',
-                  child: const Icon(Icons.add),
+                  tooltip: '拡大',
                   onPressed: () {
                     final current = _transformController.value.clone();
                     current.scaleByDouble(1.2, 1.2, 1.0, 1.0);
                     _transformController.value = current;
                   },
+                  child: const Icon(Icons.add),
                 ),
                 const SizedBox(height: 8),
                 FloatingActionButton.small(
                   heroTag: 'zoom_out',
-                  child: const Icon(Icons.remove),
+                  tooltip: '縮小',
                   onPressed: () {
                     final current = _transformController.value.clone();
                     current.scaleByDouble(0.833, 0.833, 1.0, 1.0);
                     _transformController.value = current;
                   },
+                  child: const Icon(Icons.remove),
                 ),
                 const SizedBox(height: 8),
                 FloatingActionButton.small(
                   heroTag: 'reset_view',
-                  child: const Icon(Icons.center_focus_strong_rounded),
+                  tooltip: '位置リセット',
                   onPressed: () {
                     _transformController.value = Matrix4.identity();
                   },
+                  child: const Icon(Icons.center_focus_strong_rounded),
                 ),
               ],
             ),
@@ -173,11 +277,15 @@ class _SimCanvasState extends State<SimCanvas> {
 class _GridAndConnectPainter extends CustomPainter {
   final List<PartItem> parts;
   final bool isDark;
+  final double pulseProgress;
+  final bool isSimMode;
   final Color gridColor;
 
   _GridAndConnectPainter({
     required this.parts,
     required this.isDark,
+    required this.pulseProgress,
+    required this.isSimMode,
     required this.gridColor,
   });
 
@@ -248,6 +356,27 @@ class _GridAndConnectPainter extends CustomPainter {
               ..style = PaintingStyle.fill;
             canvas.drawCircle(senderCenter, 4, dotPaint);
             canvas.drawCircle(receiverCenter, 4, dotPaint);
+
+            final pathMetrics = path.computeMetrics().toList();
+            if (pathMetrics.isNotEmpty) {
+              final metric = pathMetrics.first;
+              final length = metric.length;
+              final distance = (length * pulseProgress) % length;
+              final tangent = metric.getTangentForOffset(distance);
+
+              if (tangent != null) {
+                final pulsePaint = Paint()
+                  ..color = isDark ? Colors.white : chColor
+                  ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3)
+                  ..style = PaintingStyle.fill;
+                canvas.drawCircle(tangent.position, 5, pulsePaint);
+
+                final corePaint = Paint()
+                  ..color = Colors.white
+                  ..style = PaintingStyle.fill;
+                canvas.drawCircle(tangent.position, 2.5, corePaint);
+              }
+            }
           }
         }
       }

@@ -25,45 +25,166 @@ class SpaceSelectorBar extends StatelessWidget {
             return ActionChip(
               avatar: Icon(Icons.add, size: 18, color: colorScheme.primary),
               label: const Text('スペース追加'),
-              onPressed: () => _showAddSpaceDialog(context),
+              onPressed: () => _showAddOrCloneSpaceDialog(context),
             );
           }
 
           final spaceName = spaces[index];
           final isSelected = spaceName == currentSpace;
 
-          return InputChip(
-            selected: isSelected,
-            showCheckmark: false,
-            label: Text(
-              spaceName,
-              style: TextStyle(
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                color: isSelected
-                    ? colorScheme.onSecondaryContainer
-                    : colorScheme.onSurfaceVariant,
+          return GestureDetector(
+            onLongPress: () => _showSpaceOptionsSheet(context, spaceName),
+            child: InputChip(
+              selected: isSelected,
+              showCheckmark: false,
+              label: Text(
+                spaceName,
+                style: TextStyle(
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                  color: isSelected
+                      ? colorScheme.onSecondaryContainer
+                      : colorScheme.onSurfaceVariant,
+                ),
               ),
+              backgroundColor: colorScheme.surfaceContainerHigh,
+              selectedColor: colorScheme.secondaryContainer,
+              onPressed: () => provider.selectSpace(spaceName),
+              avatar: isSelected
+                  ? Icon(Icons.layers_rounded,
+                      size: 16, color: colorScheme.primary)
+                  : null,
             ),
-            backgroundColor: colorScheme.surfaceContainerHigh,
-            selectedColor: colorScheme.secondaryContainer,
-            onPressed: () => provider.selectSpace(spaceName),
-            onDeleted: spaces.length > 1
-                ? () => _showDeleteSpaceDialog(context, spaceName)
-                : null,
-            deleteIcon: Icon(Icons.close, size: 16, color: colorScheme.error),
-            avatar: isSelected
-                ? Icon(Icons.layers_rounded,
-                    size: 16, color: colorScheme.primary)
-                : null,
           );
         },
       ),
     );
   }
 
-  void _showAddSpaceDialog(BuildContext context) {
+  void _showSpaceOptionsSheet(BuildContext context, String spaceName) {
+    final provider = context.read<ConnectProvider>();
+
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('スペース名を変更'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _showRenameSpaceDialog(context, spaceName);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.copy_rounded),
+              title: const Text('スペースを複製 (クローン)'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _showCloneSpaceDialog(context, spaceName);
+              },
+            ),
+            if (provider.spaces.length > 1)
+              ListTile(
+                leading: Icon(Icons.delete_outline,
+                    color: Theme.of(context).colorScheme.error),
+                title: Text(
+                  'スペースを削除',
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _showDeleteSpaceDialog(context, spaceName);
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showRenameSpaceDialog(BuildContext context, String currentName) {
+    final controller = TextEditingController(text: currentName);
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('スペース名を変更'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: '新しいスペース名',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('キャンセル'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final name = controller.text.trim();
+              if (name.isNotEmpty && name != currentName) {
+                context.read<ConnectProvider>().renameSpace(currentName, name);
+                Navigator.pop(ctx);
+              }
+            },
+            child: const Text('変更'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showCloneSpaceDialog(BuildContext context, String sourceSpace) {
+    final controller = TextEditingController(text: '$sourceSpace (コピー)');
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('スペースを複製'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('「$sourceSpace」内のすべてのパーツと設定を複製します。'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: '新しいスペース名',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('キャンセル'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final name = controller.text.trim();
+              if (name.isNotEmpty) {
+                context.read<ConnectProvider>().cloneSpace(sourceSpace, name);
+                Navigator.pop(ctx);
+              }
+            },
+            child: const Text('複製'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showAddOrCloneSpaceDialog(BuildContext context) {
+    final provider = context.read<ConnectProvider>();
     final controller = TextEditingController(
-      text: 'スペース${context.read<ConnectProvider>().spaces.length + 1}',
+      text: 'スペース${provider.spaces.length + 1}',
     );
 
     showDialog(
@@ -87,7 +208,7 @@ class SpaceSelectorBar extends StatelessWidget {
             onPressed: () {
               final name = controller.text.trim();
               if (name.isNotEmpty) {
-                context.read<ConnectProvider>().addSpace(name);
+                provider.addSpace(name);
                 Navigator.pop(ctx);
               }
             },

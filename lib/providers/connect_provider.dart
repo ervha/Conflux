@@ -16,10 +16,13 @@ class ConnectProvider extends ChangeNotifier {
   List<PartItem> _parts = [];
   List<PartTemplate> _templates = [];
   List<String> _tags = [];
+  Map<String, Map<int, String>> _allChannelMemos = {};
   ThemeMode _themeMode = ThemeMode.system;
 
   String _searchQuery = '';
   String? _selectedTagFilter;
+  String? _selectedCubeTypeFilter;
+  String _sortBy = 'default';
 
   final List<List<PartItem>> _undoStack = [];
   final List<List<PartItem>> _redoStack = [];
@@ -36,6 +39,8 @@ class ConnectProvider extends ChangeNotifier {
   ThemeMode get themeMode => _themeMode;
   String get searchQuery => _searchQuery;
   String? get selectedTagFilter => _selectedTagFilter;
+  String? get selectedCubeTypeFilter => _selectedCubeTypeFilter;
+  String get sortBy => _sortBy;
   bool get canUndo => _undoStack.isNotEmpty;
   bool get canRedo => _redoStack.isNotEmpty;
 
@@ -44,9 +49,15 @@ class ConnectProvider extends ChangeNotifier {
   }
 
   List<PartItem> get filteredParts {
-    return currentSpaceParts.where((p) {
+    var list = currentSpaceParts.where((p) {
       if (_selectedTagFilter != null && _selectedTagFilter!.isNotEmpty) {
         if (!p.tagList.contains(_selectedTagFilter)) {
+          return false;
+        }
+      }
+
+      if (_selectedCubeTypeFilter != null && _selectedCubeTypeFilter!.isNotEmpty) {
+        if (p.cubeType != _selectedCubeTypeFilter) {
           return false;
         }
       }
@@ -65,6 +76,18 @@ class ConnectProvider extends ChangeNotifier {
 
       return inName || inCube || inTag || inDesc || inConnects;
     }).toList();
+
+    if (_sortBy == 'name') {
+      list.sort((a, b) => a.partName.compareTo(b.partName));
+    } else if (_sortBy == 'channel') {
+      list.sort((a, b) {
+        final aCh = a.connects.isNotEmpty ? a.connects.first.channelInt : 9999;
+        final bCh = b.connects.isNotEmpty ? b.connects.first.channelInt : 9999;
+        return aCh.compareTo(bCh);
+      });
+    }
+
+    return list;
   }
 
   void _loadAll() {
@@ -75,6 +98,7 @@ class ConnectProvider extends ChangeNotifier {
     _parts = _repository.loadParts();
     _templates = _repository.loadTemplates();
     _tags = _repository.loadTags();
+    _allChannelMemos = _repository.loadAllChannelMemos();
 
     final themeStr = _repository.loadThemeMode();
     if (themeStr == 'light') {
@@ -137,11 +161,26 @@ class ConnectProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setSelectedCubeTypeFilter(String? cubeType) {
+    if (_selectedCubeTypeFilter == cubeType) {
+      _selectedCubeTypeFilter = null;
+    } else {
+      _selectedCubeTypeFilter = cubeType;
+    }
+    notifyListeners();
+  }
+
+  void setSortBy(String sortBy) {
+    _sortBy = sortBy;
+    notifyListeners();
+  }
+
   void selectSpace(String spaceName) {
     if (_spaces.contains(spaceName)) {
       _currentSpace = spaceName;
       _searchQuery = '';
       _selectedTagFilter = null;
+      _selectedCubeTypeFilter = null;
       notifyListeners();
     }
   }
@@ -152,6 +191,38 @@ class ConnectProvider extends ChangeNotifier {
     _spaces.add(trimmed);
     _currentSpace = trimmed;
     await _repository.saveSpaces(_spaces);
+    notifyListeners();
+  }
+
+  Future<void> cloneSpace(String sourceSpace, String newSpaceName) async {
+    final trimmed = newSpaceName.trim();
+    if (trimmed.isEmpty || _spaces.contains(trimmed)) return;
+
+    _pushHistory();
+    _spaces.add(trimmed);
+
+    final sourceParts = _parts.where((p) => p.space == sourceSpace).toList();
+    for (final p in sourceParts) {
+      final newPartId = 'part_${_uuid.v4()}';
+      final clonedConnects = p.connects.map((c) {
+        return c.copyWith(id: 'conn_${_uuid.v4()}');
+      }).toList();
+
+      _parts.add(p.copyWith(
+        id: newPartId,
+        space: trimmed,
+        connects: clonedConnects,
+      ));
+    }
+
+    if (_allChannelMemos.containsKey(sourceSpace)) {
+      _allChannelMemos[trimmed] = Map.from(_allChannelMemos[sourceSpace]!);
+      await _repository.saveAllChannelMemos(_allChannelMemos);
+    }
+
+    _currentSpace = trimmed;
+    await _repository.saveSpaces(_spaces);
+    await _repository.saveParts(_parts);
     notifyListeners();
   }
 
@@ -356,14 +427,183 @@ class ConnectProvider extends ChangeNotifier {
     return FileIOUtils.exportToCsv(currentSpaceParts);
   }
 
+  String getChannelMemo(int channelNumber) {
+    return _allChannelMemos[_currentSpace]?[channelNumber] ?? '';
+  }
+
+  Future<void> setChannelMemo(int channelNumber, String memo) async {
+    _allChannelMemos.putIfAbsent(_currentSpace, () => {});
+    final trimmed = memo.trim();
+    if (trimmed.isEmpty) {
+      _allChannelMemos[_currentSpace]!.remove(channelNumber);
+    } else {
+      _allChannelMemos[_currentSpace]![channelNumber] = trimmed;
+    }
+    await _repository.saveAllChannelMemos(_allChannelMemos);
+    notifyListeners();
+  }
+
+  Future<int> shiftChannels({
+    required int offset,
+    int? fromChannel,
+    int? toChannel,
+  }) async {
+    if (offset == 0) return 0;
+    _pushHistory();
+
+    int modifiedCount = 0;
+    _parts = _parts.map((p) {
+      if (p.space != _currentSpace) return p;
+
+      bool partModified = false;
+      final updatedConnects = p.connects.map((c) {
+        final currentCh = c.channelInt;
+        if (fromChannel != null && currentCh < fromChannel) return c;
+        if (toChannel != null && currentCh > toChannel) return c;
+
+        final newCh = (currentCh + offset).clamp(1, 999);
+        if (newCh != currentCh) {
+          partModified = true;
+          modifiedCount++;
+          return c.copyWith(channelNumber: newCh.toString().padLeft(3, '0'));
+        }
+        return c;
+      }).toList();
+
+      if (partModified) {
+        return p.copyWith(connects: updatedConnects);
+      }
+      return p;
+    }).toList();
+
+    if (_allChannelMemos.containsKey(_currentSpace)) {
+      final oldMemos = _allChannelMemos[_currentSpace]!;
+      final newMemos = <int, String>{};
+      for (final entry in oldMemos.entries) {
+        final currentCh = entry.key;
+        if ((fromChannel == null || currentCh >= fromChannel) &&
+            (toChannel == null || currentCh <= toChannel)) {
+          final newCh = (currentCh + offset).clamp(1, 999);
+          newMemos[newCh] = entry.value;
+        } else {
+          newMemos[currentCh] = entry.value;
+        }
+      }
+      _allChannelMemos[_currentSpace] = newMemos;
+      await _repository.saveAllChannelMemos(_allChannelMemos);
+    }
+
+    await _repository.saveParts(_parts);
+    notifyListeners();
+    return modifiedCount;
+  }
+
+  Future<int> replaceChannel(int oldChannel, int newChannel) async {
+    if (oldChannel == newChannel || newChannel < 1 || newChannel > 999) return 0;
+    _pushHistory();
+
+    int modifiedCount = 0;
+    final newChStr = newChannel.toString().padLeft(3, '0');
+
+    _parts = _parts.map((p) {
+      if (p.space != _currentSpace) return p;
+
+      bool partModified = false;
+      final updatedConnects = p.connects.map((c) {
+        if (c.channelInt == oldChannel) {
+          partModified = true;
+          modifiedCount++;
+          return c.copyWith(channelNumber: newChStr);
+        }
+        return c;
+      }).toList();
+
+      if (partModified) {
+        return p.copyWith(connects: updatedConnects);
+      }
+      return p;
+    }).toList();
+
+    if (_allChannelMemos.containsKey(_currentSpace)) {
+      final memo = _allChannelMemos[_currentSpace]!.remove(oldChannel);
+      if (memo != null && memo.isNotEmpty) {
+        _allChannelMemos[_currentSpace]![newChannel] = memo;
+      }
+      await _repository.saveAllChannelMemos(_allChannelMemos);
+    }
+
+    await _repository.saveParts(_parts);
+    notifyListeners();
+    return modifiedCount;
+  }
+
+  Future<void> batchDeleteParts(List<String> partIds) async {
+    if (partIds.isEmpty) return;
+    _pushHistory();
+    _parts.removeWhere((p) => p.space == _currentSpace && partIds.contains(p.id));
+    await _repository.saveParts(_parts);
+    notifyListeners();
+  }
+
+  Future<void> batchAddTagToParts(List<String> partIds, String tag) async {
+    final trimmed = tag.trim();
+    if (trimmed.isEmpty || partIds.isEmpty) return;
+
+    _pushHistory();
+    _parts = _parts.map((p) {
+      if (p.space == _currentSpace && partIds.contains(p.id)) {
+        final currentTags = p.tagList;
+        if (!currentTags.contains(trimmed)) {
+          final newTagStr = p.tag.isEmpty ? trimmed : '${p.tag}, $trimmed';
+          return p.copyWith(tag: newTagStr);
+        }
+      }
+      return p;
+    }).toList();
+
+    _autoAddTags([trimmed]);
+    await _repository.saveParts(_parts);
+    notifyListeners();
+  }
+
+  Map<String, dynamic> getSpaceStats() {
+    final parts = currentSpaceParts;
+    final matrix = getChannelMatrix();
+    final diags = getDiagnostics();
+
+    final cubeCounts = <String, int>{};
+    int totalConnects = 0;
+
+    for (final p in parts) {
+      cubeCounts[p.cubeType] = (cubeCounts[p.cubeType] ?? 0) + 1;
+      totalConnects += p.connects.length;
+    }
+
+    return {
+      'totalParts': parts.length,
+      'totalConnects': totalConnects,
+      'usedChannelsCount': matrix.length,
+      'errorCount': diags.where((d) => d.severity == DiagnosticSeverity.error).length,
+      'warningCount': diags.where((d) => d.severity == DiagnosticSeverity.warning).length,
+      'cubeCounts': cubeCounts,
+    };
+  }
+
   Map<int, ChannelInfo> getChannelMatrix() {
     final matrix = <int, ChannelInfo>{};
     final parts = currentSpaceParts;
+    final memos = _allChannelMemos[_currentSpace] ?? {};
 
     for (final part in parts) {
       for (final connect in part.connects) {
         final ch = connect.channelInt;
-        matrix.putIfAbsent(ch, () => ChannelInfo(channelNumber: ch));
+        matrix.putIfAbsent(
+          ch,
+          () => ChannelInfo(
+            channelNumber: ch,
+            memo: memos[ch] ?? '',
+          ),
+        );
 
         final connObj = ChannelConnection(part: part, connect: connect);
         if (connect.isSend) {
