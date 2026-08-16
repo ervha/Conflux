@@ -1,20 +1,39 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'core/theme/app_theme.dart';
+import 'providers/auth_provider.dart';
 import 'providers/connect_provider.dart';
 import 'providers/simulation_controller.dart';
 import 'repositories/connect_repository.dart';
+import 'services/auth_service.dart';
+import 'services/firestore_sync_service.dart';
 import 'ui/screens/main_navigation_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  try {
+    await Firebase.initializeApp();
+  } catch (e) {
+    debugPrint('Firebase init error (standalone/offline fallback): $e');
+  }
+
   final repository = await ConnectRepository.init();
+  final authService = AuthService();
+  final syncService = FirestoreSyncService();
 
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => ConnectProvider(repository)),
         ChangeNotifierProvider(create: (_) => SimulationController()),
+        ChangeNotifierProvider(
+          create: (_) => AuthProvider(
+            authService: authService,
+            syncService: syncService,
+          ),
+        ),
       ],
       child: const ConnectApp(),
     ),

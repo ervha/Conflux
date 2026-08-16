@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "957693044847",
+    "project_id": "connect-4fa3c",
+    "storage_bucket": "connect-4fa3c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:957693044847:android:0726c323e5473b7b28059a",
+        "android_client_info": {
+          "package_name": "com.reiun.connect"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "957693044847-11amfkerjbq2shb9vdtn2u0eco65grg0.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCX1Yxb_9nqS3iL0daOoCoL46ZiZ5JH1EM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "957693044847-11amfkerjbq2shb9vdtn2u0eco65grg0.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

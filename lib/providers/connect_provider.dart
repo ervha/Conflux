@@ -49,6 +49,7 @@ class ConnectProvider extends ChangeNotifier {
         ..._customPresets,
       ];
   List<String> get tags => _tags;
+  Map<String, Map<int, String>> get allChannelMemos => _allChannelMemos;
   ThemeMode get themeMode => _themeMode;
   String get searchQuery => _searchQuery;
   String? get selectedTagFilter => _selectedTagFilter;
@@ -865,6 +866,29 @@ class ConnectProvider extends ChangeNotifier {
     final otherParts = _parts.where((p) => p.space != _currentSpace).toList();
     _parts = [...otherParts, ...arranged];
     _repository.saveParts(_parts);
+    notifyListeners();
+  }
+
+  void restoreAllData({
+    required List<String> spaces,
+    required List<PartItem> parts,
+    required Map<String, Map<int, String>> allMemos,
+    required List<BlueprintPreset> customPresets,
+  }) {
+    _pushHistory();
+    _spaces = spaces.isNotEmpty ? spaces : ['スペース1'];
+    if (!_spaces.contains(_currentSpace)) {
+      _currentSpace = _spaces.first;
+    }
+    _parts = parts;
+    _allChannelMemos = allMemos;
+    _customPresets = customPresets;
+
+    _repository.saveSpaces(_spaces);
+    _repository.saveParts(_parts);
+    _repository.saveCustomPresets(_customPresets);
+    _repository.saveAllChannelMemos(_allChannelMemos);
+
     notifyListeners();
   }
 }
