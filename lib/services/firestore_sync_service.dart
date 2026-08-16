@@ -53,6 +53,10 @@ class FirestoreSyncService {
       }, SetOptions(merge: true));
     } catch (e) {
       debugPrint('Firestore Save Error: $e');
+      final errStr = e.toString().toLowerCase();
+      if (errStr.contains('permission') || errStr.contains('denied') || errStr.contains('権限')) {
+        throw Exception('Firebase Console の Firestore「ルール」で書き込み権限が許可されていません。\nFirestoreの「ルール」タブでアクセス許可を設定してください。');
+      }
       rethrow;
     }
   }
@@ -111,6 +115,10 @@ class FirestoreSyncService {
       );
     } catch (e) {
       debugPrint('Firestore Load Error: $e');
+      final errStr = e.toString().toLowerCase();
+      if (errStr.contains('permission') || errStr.contains('denied') || errStr.contains('権限')) {
+        throw Exception('Firebase Console の Firestore「ルール」で読み取り権限が許可されていません。\nFirestoreの「ルール」タブでアクセス許可を設定してください。');
+      }
       rethrow;
     }
   }
