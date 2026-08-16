@@ -247,27 +247,28 @@ class SimNodeWidget extends StatelessWidget {
                 final chColor = ChannelColors.getColor(chInt);
                 final isRxSatisfied = !conn.isSend && receivedChannels.contains(chInt);
 
+                final VoidCallback? onConnectTap;
+                if (isSimMode) {
+                  if (conn.isSend) {
+                    onConnectTap = () {
+                      context
+                          .read<SimulationController>()
+                          .triggerPartChannelSend(part, conn);
+                    };
+                  } else {
+                    onConnectTap = null;
+                  }
+                } else {
+                  onConnectTap = () {
+                    context.read<ConnectProvider>().setFocusedChannel(chInt);
+                  };
+                }
+
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 3),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(6),
-                    onTap: () {
-                      if (isSimMode) {
-                        if (conn.isSend) {
-                          context
-                              .read<SimulationController>()
-                              .triggerPartChannelSend(part, conn);
-                        } else {
-                          context
-                              .read<SimulationController>()
-                              .triggerPartChannelReceive(part, conn);
-                        }
-                      } else {
-                        context
-                            .read<ConnectProvider>()
-                            .setFocusedChannel(chInt);
-                      }
-                    },
+                    onTap: onConnectTap,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 4),
