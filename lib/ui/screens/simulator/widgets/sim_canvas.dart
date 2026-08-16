@@ -203,32 +203,98 @@ class _SimCanvasState extends State<SimCanvas>
               ),
             ),
           ),
+          if (connectProvider.getCircuitDiagnosis().hasIssues)
+            Positioned(
+              top: 12,
+              left: 16,
+              right: 16,
+              child: Material(
+                elevation: 4,
+                borderRadius: BorderRadius.circular(12),
+                color: connectProvider.getCircuitDiagnosis().hasErrors
+                    ? colorScheme.errorContainer
+                    : colorScheme.tertiaryContainer,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  child: Row(
+                    children: [
+                      Icon(
+                        connectProvider.getCircuitDiagnosis().hasErrors
+                            ? Icons.warning_amber_rounded
+                            : Icons.info_outline_rounded,
+                        color: connectProvider.getCircuitDiagnosis().hasErrors
+                            ? colorScheme.onErrorContainer
+                            : colorScheme.onTertiaryContainer,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          connectProvider.getCircuitDiagnosis().items.first.title,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: connectProvider.getCircuitDiagnosis().hasErrors
+                                ? colorScheme.onErrorContainer
+                                : colorScheme.onTertiaryContainer,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           Positioned(
             left: 16,
             bottom: 16,
-            child: FloatingActionButton.small(
-              heroTag: 'toggle_grid_snap',
-              backgroundColor: _snapToGrid
-                  ? colorScheme.primaryContainer
-                  : colorScheme.surfaceContainerHigh,
-              foregroundColor: _snapToGrid
-                  ? colorScheme.onPrimaryContainer
-                  : colorScheme.onSurfaceVariant,
-              tooltip: _snapToGrid ? 'グリッド吸着: ON' : 'グリッド吸着: OFF',
-              onPressed: () {
-                setState(() {
-                  _snapToGrid = !_snapToGrid;
-                });
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    duration: const Duration(seconds: 1),
-                    content: Text(
-                      _snapToGrid ? 'グリッド吸着をONにしました' : 'グリッド吸着をOFFにしました',
-                    ),
-                  ),
-                );
-              },
-              child: const Icon(Icons.grid_4x4_rounded),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FloatingActionButton.small(
+                  heroTag: 'auto_layout',
+                  backgroundColor: colorScheme.surfaceContainerHigh,
+                  foregroundColor: colorScheme.onSurfaceVariant,
+                  tooltip: 'シグナルフロー自動整列',
+                  onPressed: () {
+                    context.read<ConnectProvider>().autoArrangeCurrentSpaceParts();
+                    _fitAllNodes();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        duration: Duration(seconds: 1),
+                        content: Text('ノードをシグナルフロー順に自動整列しました'),
+                      ),
+                    );
+                  },
+                  child: const Icon(Icons.account_tree_rounded),
+                ),
+                const SizedBox(height: 8),
+                FloatingActionButton.small(
+                  heroTag: 'toggle_grid_snap',
+                  backgroundColor: _snapToGrid
+                      ? colorScheme.primaryContainer
+                      : colorScheme.surfaceContainerHigh,
+                  foregroundColor: _snapToGrid
+                      ? colorScheme.onPrimaryContainer
+                      : colorScheme.onSurfaceVariant,
+                  tooltip: _snapToGrid ? 'グリッド吸着: ON' : 'グリッド吸着: OFF',
+                  onPressed: () {
+                    setState(() {
+                      _snapToGrid = !_snapToGrid;
+                    });
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        duration: const Duration(seconds: 1),
+                        content: Text(
+                          _snapToGrid ? 'グリッド吸着をONにしました' : 'グリッド吸着をOFFにしました',
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Icon(Icons.grid_4x4_rounded),
+                ),
+              ],
             ),
           ),
           Positioned(

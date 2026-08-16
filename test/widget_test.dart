@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:connect_app/core/constants/cube_constants.dart';
+import 'package:connect_app/core/utils/auto_layout_utils.dart';
+import 'package:connect_app/core/utils/circuit_analyzer_utils.dart';
 import 'package:connect_app/core/utils/file_io_utils.dart';
 import 'package:connect_app/core/utils/validation_utils.dart';
 import 'package:connect_app/models/connect_item.dart';
@@ -280,6 +282,58 @@ void main() {
       expect(imported, true);
       expect(provider.spaces.contains('Base64復元スペース'), true);
       expect(provider.currentSpace, 'Base64復元スペース');
+    });
+
+    test('AutoLayoutUtils and CircuitAnalyzerUtils tests', () {
+      final pA = PartItem(
+        id: 'p_a',
+        space: 'スペース1',
+        partName: 'スイッチA',
+        cubeType: CubeType.buttonOrSwitch,
+        x: 500,
+        y: 500,
+        connects: [
+          ConnectItem(
+            id: 'ca1',
+            type: ConnectDefinitions.sendOn,
+            channelNumber: '001',
+          ),
+          ConnectItem(
+            id: 'ca2',
+            type: ConnectDefinitions.receive,
+            channelNumber: '002',
+          ),
+        ],
+      );
+
+      final pB = PartItem(
+        id: 'p_b',
+        space: 'スペース1',
+        partName: 'スイッチB',
+        cubeType: CubeType.buttonOrSwitch,
+        x: 100,
+        y: 100,
+        connects: [
+          ConnectItem(
+            id: 'cb1',
+            type: ConnectDefinitions.receive,
+            channelNumber: '001',
+          ),
+          ConnectItem(
+            id: 'cb2',
+            type: ConnectDefinitions.sendOn,
+            channelNumber: '002',
+          ),
+        ],
+      );
+
+      final report = CircuitAnalyzerUtils.analyzeCircuit([pA, pB]);
+      expect(report.hasErrors, true);
+      expect(report.items.any((i) => i.title.contains('無限ループ')), true);
+
+      final arranged = AutoLayoutUtils.arrangeNodes([pA, pB]);
+      expect(arranged.length, 2);
+      expect(arranged.first.x, isNotNull);
     });
   });
 }

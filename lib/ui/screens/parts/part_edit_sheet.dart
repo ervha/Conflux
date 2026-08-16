@@ -166,6 +166,10 @@ class _PartEditSheetState extends State<PartEditSheet> {
 
   void _addConnectRow() {
     final nextCh = context.read<ConnectProvider>().getNextAvailableChannel();
+    _addConnectRowWithChannel(nextCh.toString().padLeft(3, '0'));
+  }
+
+  void _addConnectRowWithChannel(String chStr) {
     final maxSend = CubeType.getMaxSendLimit(_selectedCube);
     final currentSendCount = _connects.where((c) => c.isSend).length;
 
@@ -178,7 +182,7 @@ class _PartEditSheetState extends State<PartEditSheet> {
         id: 'conn_${_uuid.v4()}',
         type: type,
         label: '',
-        channelNumber: nextCh.toString().padLeft(3, '0'),
+        channelNumber: chStr,
       ));
     });
     _validate();
@@ -474,6 +478,60 @@ class _PartEditSheetState extends State<PartEditSheet> {
                     onPressed: _addConnectRow,
                   ),
                 ],
+              ),
+              Consumer<ConnectProvider>(
+                builder: (context, provider, _) {
+                  final recent = provider.getRecentUsedChannels();
+                  final nextAvailable = provider.getNextAvailableChannel();
+
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          ActionChip(
+                            avatar: const Icon(Icons.auto_awesome, size: 14),
+                            label: Text('推奨空き: CH ${nextAvailable.toString().padLeft(3, "0")}'),
+                            backgroundColor: colorScheme.primaryContainer.withValues(alpha: 0.6),
+                            onPressed: () {
+                              final chStr = nextAvailable.toString().padLeft(3, '0');
+                              if (_connects.isNotEmpty) {
+                                setState(() {
+                                  _connects.last = _connects.last.copyWith(channelNumber: chStr);
+                                });
+                              } else {
+                                _addConnectRowWithChannel(chStr);
+                              }
+                              _validate();
+                            },
+                          ),
+                          const SizedBox(width: 6),
+                          ...recent.map((ch) {
+                            final chStr = ch.toString().padLeft(3, '0');
+                            final memo = provider.getChannelMemo(ch);
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: ActionChip(
+                                label: Text(memo.isNotEmpty ? 'CH $chStr ($memo)' : 'CH $chStr'),
+                                onPressed: () {
+                                  if (_connects.isNotEmpty) {
+                                    setState(() {
+                                      _connects.last = _connects.last.copyWith(channelNumber: chStr);
+                                    });
+                                  } else {
+                                    _addConnectRowWithChannel(chStr);
+                                  }
+                                  _validate();
+                                },
+                              ),
+                            );
+                          }),
+                        ],
+                      ),
+                    ),
+                  );
+                },
               ),
               ..._connects.asMap().entries.map((entry) {
                 final idx = entry.key;

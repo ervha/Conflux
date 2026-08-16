@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../core/constants/builtin_presets.dart';
+import '../core/utils/auto_layout_utils.dart';
+import '../core/utils/circuit_analyzer_utils.dart';
 import '../core/utils/file_io_utils.dart';
 import '../core/utils/validation_utils.dart';
 import '../models/blueprint_preset.dart';
@@ -815,5 +817,36 @@ class ConnectProvider extends ChangeNotifier {
       }
     }
     return 1;
+  }
+
+  void autoArrangeCurrentSpaceParts() {
+    final current = currentSpaceParts;
+    if (current.isEmpty) return;
+
+    _pushHistory();
+    final arranged = AutoLayoutUtils.arrangeNodes(current);
+
+    final otherParts = _parts.where((p) => p.space != _currentSpace).toList();
+    _parts = [...otherParts, ...arranged];
+    _repository.saveParts(_parts);
+    notifyListeners();
+  }
+
+  CircuitDiagnosisReport getCircuitDiagnosis() {
+    return CircuitAnalyzerUtils.analyzeCircuit(currentSpaceParts);
+  }
+
+  List<int> getRecentUsedChannels() {
+    final list = <int>{};
+    for (final p in currentSpaceParts.reversed) {
+      for (final c in p.connects) {
+        if (c.channelInt > 0) {
+          list.add(c.channelInt);
+          if (list.length >= 8) break;
+        }
+      }
+      if (list.length >= 8) break;
+    }
+    return list.toList();
   }
 }
