@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../../core/constants/channel_colors.dart';
 import '../../../../core/constants/cube_constants.dart';
 import '../../../../models/part_item.dart';
 import '../../../../models/simulation_state.dart';
+import '../../../../providers/connect_provider.dart';
+import '../../../../providers/simulation_controller.dart';
 
 class SimNodeWidget extends StatelessWidget {
   final PartItem part;
@@ -34,9 +37,10 @@ class SimNodeWidget extends StatelessWidget {
     final timerSec = simState?.currentTimerSeconds ?? part.timerSeconds;
     final isTimerRunning = simState?.isTimerRunning ?? false;
     final isDelayPending = simState?.isDelayPending ?? false;
+    final receivedChannels = simState?.receivedChannels ?? {};
     final msg = simState?.currentDisplayMessage ?? '';
 
-    Color borderColor = colorScheme.outlineVariant;
+    Color borderColor = colorScheme.outlineVariant.withValues(alpha: 0.7);
     if (isHighlighted) {
       borderColor = Colors.amber;
     } else if (isPoweredOn) {
@@ -48,18 +52,18 @@ class SimNodeWidget extends StatelessWidget {
       onDoubleTap: onDoubleTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        width: 170,
+        width: 200,
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: !isEnabled
               ? (isDark ? Colors.grey[900] : Colors.grey[200])
               : isPoweredOn
-                  ? colorScheme.primaryContainer.withValues(alpha: 0.7)
+                  ? colorScheme.primaryContainer.withValues(alpha: 0.6)
                   : colorScheme.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: borderColor,
-            width: isHighlighted ? 2.5 : (isPoweredOn ? 2 : 1),
+            width: isHighlighted ? 2.5 : (isPoweredOn ? 2 : 1.2),
           ),
           boxShadow: isHighlighted
               ? [
@@ -71,8 +75,8 @@ class SimNodeWidget extends StatelessWidget {
                 ]
               : [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.08),
-                    blurRadius: 4,
+                    color: Colors.black.withValues(alpha: 0.1),
+                    blurRadius: 6,
                     offset: const Offset(0, 2),
                   ),
                 ],
@@ -97,6 +101,24 @@ class SimNodeWidget extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                if (part.cubeType == CubeType.buttonOrSwitch)
+                  Container(
+                    margin: const EdgeInsets.only(right: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: isPoweredOn ? Colors.green : Colors.grey,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      isPoweredOn ? 'ON' : 'OFF',
+                      style: const TextStyle(
+                        fontSize: 9,
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
                 if (!isEnabled)
                   Container(
                     padding:
@@ -126,6 +148,7 @@ class SimNodeWidget extends StatelessWidget {
               part.partName,
               style: theme.textTheme.labelLarge?.copyWith(
                 fontWeight: FontWeight.bold,
+                fontSize: 13,
                 color: isEnabled
                     ? colorScheme.onSurface
                     : colorScheme.onSurface.withValues(alpha: 0.5),
@@ -215,42 +238,122 @@ class SimNodeWidget extends StatelessWidget {
               ),
             ],
             const SizedBox(height: 6),
-            Wrap(
-              spacing: 3,
-              runSpacing: 3,
+            Column(
               children: part.connects.map((conn) {
                 final chInt = conn.channelInt;
                 final chColor = ChannelColors.getColor(chInt);
-                return Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: ChannelColors.getLightBackground(chInt, isDark),
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(
-                      color: ChannelColors.getBorderColor(chInt, isDark),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        conn.isSend
-                            ? Icons.arrow_upward_rounded
-                            : Icons.arrow_downward_rounded,
-                        size: 10,
-                        color: chColor,
-                      ),
-                      const SizedBox(width: 2),
-                      Text(
-                        'CH${conn.formattedChannel}',
-                        style: TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.bold,
-                          color: chColor,
+                final isRxSatisfied = !conn.isSend && receivedChannels.contains(chInt);
+
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 3),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(6),
+                    onTap: () {
+                      if (isSimMode) {
+                        if (conn.isSend) {
+                          context
+                              .read<SimulationController>()
+                              .triggerPartChannelSend(part, conn);
+                        } else {
+                          context
+                              .read<SimulationController>()
+                              .triggerPartChannelReceive(part, conn);
+                        }
+                      } else {
+                        context
+                            .read<ConnectProvider>()
+                            .setFocusedChannel(chInt);
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: (isDark ? Colors.black26 : Colors.white)
+                            .withValues(alpha: 0.8),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border(
+                          left: BorderSide(color: chColor, width: 3.5),
+                          top: BorderSide(
+                              color: colorScheme.outlineVariant
+                                  .withValues(alpha: 0.3)),
+                          right: BorderSide(
+                              color: colorScheme.outlineVariant
+                                  .withValues(alpha: 0.3)),
+                          bottom: BorderSide(
+                              color: colorScheme.outlineVariant
+                                  .withValues(alpha: 0.3)),
                         ),
                       ),
-                    ],
+                      child: Row(
+                        children: [
+                          Icon(
+                            conn.isSend
+                                ? Icons.arrow_upward_rounded
+                                : Icons.arrow_downward_rounded,
+                            size: 11,
+                            color: chColor,
+                          ),
+                          const SizedBox(width: 3),
+                          Expanded(
+                            child: Text(
+                              '[${conn.typeLabel}] ${conn.label}',
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w600,
+                                color: isDark ? Colors.white70 : Colors.black87,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 4, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: chColor,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              'ID:${conn.formattedChannel}',
+                              style: const TextStyle(
+                                fontSize: 8.5,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                          if (isRxSatisfied) ...[
+                            const SizedBox(width: 3),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 3, vertical: 1),
+                              decoration: BoxDecoration(
+                                color: Colors.green,
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                              child: const Text(
+                                '受信済',
+                                style: TextStyle(
+                                  fontSize: 7.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
+                          if (isSimMode && conn.isSend) ...[
+                            const SizedBox(width: 3),
+                            Icon(
+                              Icons.play_circle_fill_rounded,
+                              size: 13,
+                              color: chColor,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
                   ),
                 );
               }).toList(),

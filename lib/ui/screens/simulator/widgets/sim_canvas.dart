@@ -88,8 +88,8 @@ class _SimCanvasState extends State<SimCanvas>
       if (p.y > maxY) maxY = p.y;
     }
 
-    const nodeWidth = 170.0;
-    const nodeHeight = 70.0;
+    const nodeWidth = 200.0;
+    const nodeHeight = 80.0;
 
     final boundWidth = (maxX - minX + nodeWidth).clamp(200.0, 10000.0);
     final boundHeight = (maxY - minY + nodeHeight).clamp(150.0, 10000.0);
@@ -137,8 +137,8 @@ class _SimCanvasState extends State<SimCanvas>
       double maxX = -double.infinity;
       double maxY = -double.infinity;
 
-      const nodeWidth = 170.0;
-      const nodeHeight = 70.0;
+      const nodeWidth = 200.0;
+      const nodeHeight = 80.0;
 
       for (final p in parts) {
         if (p.x < minX) minX = p.x;
@@ -932,8 +932,8 @@ class _GridAndConnectPainter extends CustomPainter {
       }
     }
 
-    const nodeWidth = 170.0;
-    const nodeHeight = 70.0;
+    const nodeWidth = 200.0;
+    const nodeHeight = 80.0;
 
     for (final sender in parts) {
       for (final sendConn in sender.sendConnects) {

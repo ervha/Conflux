@@ -184,6 +184,31 @@ class SimulationController extends ChangeNotifier {
     });
   }
 
+  void triggerPartChannelSend(PartItem part, ConnectItem sendConn) {
+    if (!_isSimulationMode) return;
+    final state = _nodeStates[part.id];
+    if (state == null || !state.isEnabled) return;
+
+    _dispatchSignal(part, sendConn);
+
+    state.isHighlighted = true;
+    state.lastTriggeredTime = DateTime.now();
+    notifyListeners();
+
+    Future.delayed(const Duration(milliseconds: 300), () {
+      state.isHighlighted = false;
+      notifyListeners();
+    });
+  }
+
+  void triggerPartChannelReceive(PartItem part, ConnectItem recvConn) {
+    if (!_isSimulationMode) return;
+    final state = _nodeStates[part.id];
+    if (state == null || !state.isEnabled) return;
+
+    _handleReceiveSignal(part, recvConn, part);
+  }
+
   void _triggerPartSendConnects(PartItem senderPart, {String? specificType}) {
     final sends = senderPart.sendConnects;
     if (sends.isEmpty) return;
