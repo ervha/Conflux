@@ -36,6 +36,7 @@ class _SimCanvasState extends State<SimCanvas>
   late AnimationController _pulseAnimController;
   bool _snapToGrid = false;
   bool _showGroupBounds = true;
+  bool _showRadar = true;
 
   @override
   void initState() {
@@ -44,6 +45,10 @@ class _SimCanvasState extends State<SimCanvas>
       vsync: this,
       duration: const Duration(seconds: 2),
     )..repeat();
+
+    _transformController.addListener(() {
+      if (mounted) setState(() {});
+    });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _fitAllNodes();
@@ -84,8 +89,8 @@ class _SimCanvasState extends State<SimCanvas>
     const nodeWidth = 170.0;
     const nodeHeight = 70.0;
 
-    final boundWidth = (maxX - minX + nodeWidth).clamp(200.0, 5000.0);
-    final boundHeight = (maxY - minY + nodeHeight).clamp(150.0, 5000.0);
+    final boundWidth = (maxX - minX + nodeWidth).clamp(200.0, 10000.0);
+    final boundHeight = (maxY - minY + nodeHeight).clamp(150.0, 10000.0);
 
     final centerX = minX + (boundWidth / 2);
     final centerY = minY + (boundHeight / 2);
@@ -94,11 +99,11 @@ class _SimCanvasState extends State<SimCanvas>
     final viewportSize = renderBox?.size ?? MediaQuery.of(context).size;
 
     final targetWidth = viewportSize.width * 0.85;
-    final targetHeight = (viewportSize.height - 120) * 0.85;
+    final targetHeight = (viewportSize.height - 140) * 0.85;
 
     final scaleX = targetWidth / boundWidth;
     final scaleY = targetHeight / boundHeight;
-    final scale = math.min(scaleX, scaleY).clamp(0.4, 1.1);
+    final scale = math.min(scaleX, scaleY).clamp(0.25, 1.2);
 
     final tx = (viewportSize.width / 2) - (centerX * scale);
     final ty = ((viewportSize.height - 80) / 2) - (centerY * scale);
@@ -161,8 +166,13 @@ class _SimCanvasState extends State<SimCanvas>
       if (p.y > maxPartY) maxPartY = p.y;
     }
 
-    final canvasWidth = math.max(4000.0, maxPartX + 1500.0);
-    final canvasHeight = math.max(4000.0, maxPartY + 1500.0);
+    final canvasWidth = math.max(8000.0, maxPartX + 3000.0);
+    final canvasHeight = math.max(8000.0, maxPartY + 3000.0);
+
+    final matrix = _transformController.value;
+    final currentScale = matrix.getMaxScaleOnAxis().clamp(0.01, 10.0);
+    final currentTx = matrix.storage[12];
+    final currentTy = matrix.storage[13];
 
     return Container(
       color: isDark ? const Color(0xFF14171A) : const Color(0xFFF0F4F8),
@@ -170,9 +180,9 @@ class _SimCanvasState extends State<SimCanvas>
         children: [
           InteractiveViewer(
             transformationController: _transformController,
-            boundaryMargin: const EdgeInsets.all(600),
-            minScale: 0.2,
-            maxScale: 3.5,
+            boundaryMargin: const EdgeInsets.all(4000),
+            minScale: 0.1,
+            maxScale: 4.0,
             child: RepaintBoundary(
               key: _canvasRepaintKey,
               child: SizedBox(
@@ -240,10 +250,10 @@ class _SimCanvasState extends State<SimCanvas>
                               if (renderBox != null) {
                                 final localOffset = renderBox
                                     .globalToLocal(details.offset);
-                                final matrix = _transformController.value;
-                                final scale = matrix.getMaxScaleOnAxis();
-                                final tx = matrix.storage[12];
-                                final ty = matrix.storage[13];
+                                final m = _transformController.value;
+                                final scale = m.getMaxScaleOnAxis();
+                                final tx = m.storage[12];
+                                final ty = m.storage[13];
 
                                 final rawX = (localOffset.dx - tx) / scale;
                                 final rawY = (localOffset.dy - ty) / scale;
@@ -284,11 +294,53 @@ class _SimCanvasState extends State<SimCanvas>
               ),
             ),
           ),
+          if (_showRadar && parts.isNotEmpty)
+            Positioned(
+              top: 14,
+              right: 16,
+              child: GestureDetector(
+                onTap: _fitAllNodes,
+                child: Container(
+                  width: 120,
+                  height: 90,
+                  decoration: BoxDecoration(
+                    color: (isDark ? Colors.black : Colors.white).withValues(alpha: 0.85),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: colorScheme.outline.withValues(alpha: 0.3),
+                      width: 1.2,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.15),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(9),
+                    child: CustomPaint(
+                      painter: _RadarPainter(
+                        parts: parts,
+                        canvasWidth: canvasWidth,
+                        canvasHeight: canvasHeight,
+                        viewportTx: currentTx,
+                        viewportTy: currentTy,
+                        scale: currentScale,
+                        colorScheme: colorScheme,
+                        isDark: isDark,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           if (connectProvider.getCircuitDiagnosis().hasIssues)
             Positioned(
               top: 12,
               left: 16,
-              right: 16,
+              right: _showRadar && parts.isNotEmpty ? 148 : 16,
               child: Material(
                 elevation: 4,
                 borderRadius: BorderRadius.circular(12),
@@ -296,23 +348,24 @@ class _SimCanvasState extends State<SimCanvas>
                     ? colorScheme.errorContainer
                     : colorScheme.tertiaryContainer,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   child: Row(
                     children: [
                       Icon(
                         connectProvider.getCircuitDiagnosis().hasErrors
                             ? Icons.warning_amber_rounded
                             : Icons.info_outline_rounded,
+                        size: 18,
                         color: connectProvider.getCircuitDiagnosis().hasErrors
                             ? colorScheme.onErrorContainer
                             : colorScheme.onTertiaryContainer,
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           connectProvider.getCircuitDiagnosis().items.first.title,
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 11,
                             fontWeight: FontWeight.bold,
                             color: connectProvider.getCircuitDiagnosis().hasErrors
                                 ? colorScheme.onErrorContainer
@@ -367,6 +420,23 @@ class _SimCanvasState extends State<SimCanvas>
                     );
                   },
                   child: const Icon(Icons.account_tree_rounded),
+                ),
+                const SizedBox(height: 8),
+                FloatingActionButton.small(
+                  heroTag: 'toggle_radar',
+                  backgroundColor: _showRadar
+                      ? colorScheme.tertiaryContainer
+                      : colorScheme.surfaceContainerHigh,
+                  foregroundColor: _showRadar
+                      ? colorScheme.onTertiaryContainer
+                      : colorScheme.onSurfaceVariant,
+                  tooltip: _showRadar ? 'レーダーミニマップ: 表示中' : 'レーダーミニマップ: 非表示',
+                  onPressed: () {
+                    setState(() {
+                      _showRadar = !_showRadar;
+                    });
+                  },
+                  child: const Icon(Icons.radar_rounded),
                 ),
                 const SizedBox(height: 8),
                 FloatingActionButton.small(
@@ -471,6 +541,66 @@ class _SimCanvasState extends State<SimCanvas>
         ],
       ),
     );
+  }
+}
+
+class _RadarPainter extends CustomPainter {
+  final List<PartItem> parts;
+  final double canvasWidth;
+  final double canvasHeight;
+  final double viewportTx;
+  final double viewportTy;
+  final double scale;
+  final ColorScheme colorScheme;
+  final bool isDark;
+
+  _RadarPainter({
+    required this.parts,
+    required this.canvasWidth,
+    required this.canvasHeight,
+    required this.viewportTx,
+    required this.viewportTy,
+    required this.scale,
+    required this.colorScheme,
+    required this.isDark,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final radarScaleX = size.width / canvasWidth;
+    final radarScaleY = size.height / canvasHeight;
+
+    final dotPaint = Paint()
+      ..color = colorScheme.primary
+      ..style = PaintingStyle.fill;
+
+    for (final p in parts) {
+      final dx = p.x * radarScaleX;
+      final dy = p.y * radarScaleY;
+      canvas.drawCircle(Offset(dx, dy), 2.5, dotPaint);
+    }
+
+    final vpX = (-viewportTx / scale) * radarScaleX;
+    final vpY = (-viewportTy / scale) * radarScaleY;
+    final vpW = (380.0 / scale) * radarScaleX;
+    final vpH = (700.0 / scale) * radarScaleY;
+
+    final viewPaint = Paint()
+      ..color = Colors.amber.withValues(alpha: 0.4)
+      ..style = PaintingStyle.fill;
+    final viewStroke = Paint()
+      ..color = Colors.amber
+      ..strokeWidth = 1.2
+      ..style = PaintingStyle.stroke;
+
+    final viewRect = Rect.fromLTWH(vpX, vpY, vpW, vpH);
+    canvas.drawRect(viewRect, viewPaint);
+    canvas.drawRect(viewRect, viewStroke);
+  }
+
+  @override
+  bool shouldRepaint(covariant _RadarPainter oldDelegate) {
+    return true;
   }
 }
 
