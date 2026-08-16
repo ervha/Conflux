@@ -106,7 +106,7 @@ class _SimCanvasState extends State<SimCanvas>
 
     final scaleX = targetWidth / boundWidth;
     final scaleY = targetHeight / boundHeight;
-    final scale = math.min(scaleX, scaleY).clamp(0.25, 1.2);
+    final scale = math.min(scaleX, scaleY).clamp(0.05, 1.2);
 
     final tx = (viewportSize.width / 2) - (centerX * scale);
     final ty = ((viewportSize.height - 80) / 2) - (centerY * scale);
@@ -169,8 +169,8 @@ class _SimCanvasState extends State<SimCanvas>
       if (p.y > maxPartY) maxPartY = p.y;
     }
 
-    final canvasWidth = math.max(8000.0, maxPartX + 3000.0);
-    final canvasHeight = math.max(8000.0, maxPartY + 3000.0);
+    final canvasWidth = math.max(12000.0, maxPartX + 5000.0);
+    final canvasHeight = math.max(12000.0, maxPartY + 5000.0);
 
     final matrix = _transformController.value;
     final currentScale = matrix.getMaxScaleOnAxis().clamp(0.01, 10.0);
@@ -183,8 +183,9 @@ class _SimCanvasState extends State<SimCanvas>
         children: [
           InteractiveViewer(
             transformationController: _transformController,
-            boundaryMargin: const EdgeInsets.all(4000),
-            minScale: 0.1,
+            boundaryMargin: const EdgeInsets.all(6000),
+            constrained: false,
+            minScale: 0.05,
             maxScale: 4.0,
             child: RepaintBoundary(
               key: _canvasRepaintKey,
@@ -192,6 +193,7 @@ class _SimCanvasState extends State<SimCanvas>
                 width: canvasWidth,
                 height: canvasHeight,
                 child: Stack(
+                  clipBehavior: Clip.none,
                   children: [
                     AnimatedBuilder(
                       animation: _pulseAnimController,
@@ -253,18 +255,13 @@ class _SimCanvasState extends State<SimCanvas>
                               if (renderBox != null) {
                                 final localOffset = renderBox
                                     .globalToLocal(details.offset);
-                                final m = _transformController.value;
-                                final scale = m.getMaxScaleOnAxis();
-                                final tx = m.storage[12];
-                                final ty = m.storage[13];
-
-                                final rawX = (localOffset.dx - tx) / scale;
-                                final rawY = (localOffset.dy - ty) / scale;
+                                final sceneOffset =
+                                    _transformController.toScene(localOffset);
 
                                 final canvasX = _applyGridSnap(
-                                    rawX.clamp(30.0, canvasWidth - 220.0));
+                                    sceneOffset.dx.clamp(20.0, canvasWidth - 190.0));
                                 final canvasY = _applyGridSnap(
-                                    rawY.clamp(30.0, canvasHeight - 120.0));
+                                    sceneOffset.dy.clamp(20.0, canvasHeight - 90.0));
 
                                 context.read<ConnectProvider>().updatePartPosition(
                                       part.id,
