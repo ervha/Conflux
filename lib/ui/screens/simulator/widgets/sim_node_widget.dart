@@ -29,7 +29,8 @@ class SimNodeWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     final isEnabled = simState?.isEnabled ?? !part.initialDisabled;
     final isVisible = simState?.isVisible ?? part.isVisible;
@@ -323,11 +324,13 @@ class SimNodeWidget extends StatelessWidget {
             ),
             const SizedBox(height: SimNodeMetrics.subInfoBottomMargin),
 
-            // 5. コネクト行リスト
+            // 5. コネクト行リスト（視認性抜群のバッジ＆ピル複合スタイル）
             ...part.connects.asMap().entries.map((entry) {
               final conn = entry.value;
               final chInt = conn.channelInt;
               final chColor = ChannelColors.getColor(chInt);
+              final bg = ChannelColors.getLightBackground(chInt, isDark);
+              final borderCol = ChannelColors.getBorderColor(chInt, isDark);
               final isRxSatisfied =
                   !conn.isSend && receivedChannels.contains(chInt);
 
@@ -360,31 +363,9 @@ class SimNodeWidget extends StatelessWidget {
                 margin: const EdgeInsets.only(
                     bottom: SimNodeMetrics.connectRowMargin),
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF313338)
-                      : const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border(
-                    left: BorderSide(color: chColor, width: 4.5),
-                    top: BorderSide(
-                      color: isDark
-                          ? const Color(0xFF3F4248)
-                          : const Color(0xFFCBD5E1),
-                      width: 1.0,
-                    ),
-                    right: BorderSide(
-                      color: isDark
-                          ? const Color(0xFF3F4248)
-                          : const Color(0xFFCBD5E1),
-                      width: 1.0,
-                    ),
-                    bottom: BorderSide(
-                      color: isDark
-                          ? const Color(0xFF3F4248)
-                          : const Color(0xFFCBD5E1),
-                      width: 1.0,
-                    ),
-                  ),
+                  color: bg,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: borderCol, width: 1.0),
                 ),
                 child: GestureDetector(
                   onTap: onConnectTap,
@@ -393,6 +374,7 @@ class SimNodeWidget extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(
                         horizontal: SimNodeMetrics.connectRowPaddingH),
                     child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         // 左端アンカー点（● 直径 8.0px）
                         Container(
@@ -404,7 +386,38 @@ class SimNodeWidget extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        // コネクトラベル名
+
+                        // 送信・受信アイコン
+                        Icon(
+                          conn.isSend
+                              ? Icons.arrow_upward_rounded
+                              : Icons.arrow_downward_rounded,
+                          size: 14,
+                          color: chColor,
+                        ),
+                        const SizedBox(width: 4),
+
+                        // CH 001 バッジ（鮮明な塗りつぶしバッジ）
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 5, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: chColor,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            'CH ${conn.formattedChannel}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.2,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+
+                        // 動作詳細・ラベルテキスト（太字ではっきりと表示）
                         Expanded(
                           child: Text(
                             labelText,
@@ -417,25 +430,7 @@ class SimNodeWidget extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        const SizedBox(width: 4),
-                        // ID: 〇〇〇 バッジ
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: chColor,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            'ID: ${conn.formattedChannel}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10.0,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 0.3,
-                            ),
-                          ),
-                        ),
+
                         if (isRxSatisfied) ...[
                           const SizedBox(width: 4),
                           Container(
@@ -449,13 +444,14 @@ class SimNodeWidget extends StatelessWidget {
                               '受信済',
                               style: TextStyle(
                                 color: Colors.white,
-                                fontSize: 9.5,
+                                fontSize: 9.0,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
                           ),
                         ],
                         const SizedBox(width: 6),
+
                         // 右端アンカー点（● 直径 8.0px）
                         Container(
                           width: SimNodeMetrics.anchorDiameter,

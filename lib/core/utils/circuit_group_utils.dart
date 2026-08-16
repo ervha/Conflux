@@ -4,7 +4,7 @@ import '../../core/constants/cube_constants.dart';
 import '../../models/part_item.dart';
 
 class SimNodeMetrics {
-  static const double nodeWidth = 280.0;
+  static const double nodeWidth = 290.0;
   static const double cardPadding = 12.0;
 
   static const double topBadgesHeight = 22.0;
@@ -18,7 +18,7 @@ class SimNodeMetrics {
   static const double subInfoHeight = 16.0;
   static const double subInfoBottomMargin = 8.0;
 
-  static const double connectRowHeight = 36.0;
+  static const double connectRowHeight = 42.0;
   static const double connectRowMargin = 6.0;
   static const double connectRowPaddingH = 8.0;
   static const double anchorDiameter = 8.0;
