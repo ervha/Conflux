@@ -55,7 +55,7 @@ class SimNodeWidget extends StatelessWidget {
       onLongPress: onLongPress,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        width: 220,
+        width: 260,
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: !isEnabled
@@ -264,25 +264,34 @@ class SimNodeWidget extends StatelessWidget {
                   };
                 }
 
+                final rowBg = isDark
+                    ? const Color(0xFF252830)
+                    : ChannelColors.getLightBackground(chInt, false);
+                final textColor =
+                    isDark ? Colors.white : const Color(0xFF1A1C1E);
+
                 return Padding(
-                  padding: const EdgeInsets.only(bottom: 3),
+                  padding: const EdgeInsets.only(bottom: 4),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(6),
                     onTap: onConnectTap,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 4),
+                          horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
-                        color: ChannelColors.getLightBackground(chInt, isDark),
+                        color: rowBg,
                         borderRadius: BorderRadius.circular(6),
                         border: Border(
-                          left: BorderSide(color: chColor, width: 3.5),
+                          left: BorderSide(color: chColor, width: 4.5),
                           top: BorderSide(
-                              color: ChannelColors.getBorderColor(chInt, isDark)),
+                              color: ChannelColors.getBorderColor(chInt, isDark),
+                              width: 1.2),
                           right: BorderSide(
-                              color: ChannelColors.getBorderColor(chInt, isDark)),
+                              color: ChannelColors.getBorderColor(chInt, isDark),
+                              width: 1.2),
                           bottom: BorderSide(
-                              color: ChannelColors.getBorderColor(chInt, isDark)),
+                              color: ChannelColors.getBorderColor(chInt, isDark),
+                              width: 1.2),
                         ),
                       ),
                       child: Row(
@@ -291,38 +300,37 @@ class SimNodeWidget extends StatelessWidget {
                             conn.isSend
                                 ? Icons.arrow_upward_rounded
                                 : Icons.arrow_downward_rounded,
-                            size: 13,
+                            size: 15,
                             color: chColor,
                           ),
-                          const SizedBox(width: 4),
+                          const SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               conn.displayText,
                               style: TextStyle(
-                                fontSize: 10,
+                                fontSize: 11.5,
                                 fontWeight: FontWeight.bold,
-                                color: isDark
-                                    ? Colors.white
-                                    : colorScheme.onSurface,
+                                color: textColor,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          const SizedBox(width: 4),
+                          const SizedBox(width: 6),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 5, vertical: 2),
+                                horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
                               color: chColor,
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
-                              'CH ${conn.formattedChannel}',
+                              'ID:${conn.formattedChannel}',
                               style: const TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.bold,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w900,
                                 color: Colors.white,
+                                letterSpacing: 0.2,
                               ),
                             ),
                           ),
@@ -330,7 +338,7 @@ class SimNodeWidget extends StatelessWidget {
                             const SizedBox(width: 4),
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 4, vertical: 1.5),
+                                  horizontal: 4, vertical: 2),
                               decoration: BoxDecoration(
                                 color: Colors.green,
                                 borderRadius: BorderRadius.circular(4),
@@ -338,7 +346,7 @@ class SimNodeWidget extends StatelessWidget {
                               child: const Text(
                                 '受信済',
                                 style: TextStyle(
-                                  fontSize: 8,
+                                  fontSize: 8.5,
                                   fontWeight: FontWeight.bold,
                                   color: Colors.white,
                                 ),
@@ -346,10 +354,10 @@ class SimNodeWidget extends StatelessWidget {
                             ),
                           ],
                           if (isSimMode && conn.isSend) ...[
-                            const SizedBox(width: 4),
+                            const SizedBox(width: 6),
                             Icon(
                               Icons.play_circle_fill_rounded,
-                              size: 15,
+                              size: 18,
                               color: chColor,
                             ),
                           ],
