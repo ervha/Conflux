@@ -8,6 +8,7 @@ import '../models/simulation_state.dart';
 
 class SimulationController extends ChangeNotifier {
   bool _isSimulationMode = false;
+  bool _isPaused = false;
   double _speedMultiplier = 1.0;
   final Map<String, NodeSimulationState> _nodeStates = {};
   final List<SimulationSignalEvent> _eventLogs = [];
@@ -15,6 +16,7 @@ class SimulationController extends ChangeNotifier {
   List<PartItem> _currentParts = [];
 
   bool get isSimulationMode => _isSimulationMode;
+  bool get isPaused => _isPaused;
   double get speedMultiplier => _speedMultiplier;
   Map<String, NodeSimulationState> get nodeStates => _nodeStates;
   List<SimulationSignalEvent> get eventLogs => _eventLogs;
@@ -41,12 +43,29 @@ class SimulationController extends ChangeNotifier {
 
   void toggleSimulationMode() {
     _isSimulationMode = !_isSimulationMode;
+    _isPaused = false;
     if (_isSimulationMode) {
       _startTicker();
     } else {
       _stopTicker();
     }
     notifyListeners();
+  }
+
+  void togglePause() {
+    if (!_isSimulationMode) return;
+    _isPaused = !_isPaused;
+    if (_isPaused) {
+      _stopTicker();
+    } else {
+      _startTicker();
+    }
+    notifyListeners();
+  }
+
+  void stepTick() {
+    if (!_isSimulationMode) return;
+    _onTick(0.1);
   }
 
   void setSpeedMultiplier(double speed) {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../../providers/connect_provider.dart';
 import '../../../../providers/simulation_controller.dart';
 import 'sim_log_sheet.dart';
 
@@ -11,8 +12,15 @@ class SimControlBar extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final simController = context.watch<SimulationController>();
+    final connectProvider = context.watch<ConnectProvider>();
+
     final isSimMode = simController.isSimulationMode;
+    final isPaused = simController.isPaused;
     final speed = simController.speedMultiplier;
+    final focusedChannel = connectProvider.focusedChannel;
+
+    final matrix = connectProvider.getChannelMatrix();
+    final channels = matrix.keys.toList()..sort();
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -45,10 +53,36 @@ class SimControlBar extends StatelessWidget {
               ),
               onPressed: () => simController.toggleSimulationMode(),
             ),
+            if (isSimMode) ...[
+              const SizedBox(width: 8),
+              IconButton.filledTonal(
+                icon: Icon(
+                  isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                  size: 20,
+                ),
+                tooltip: isPaused ? 'シミュレーション再開' : '一時停止',
+                onPressed: () => simController.togglePause(),
+              ),
+              if (isPaused) ...[
+                const SizedBox(width: 4),
+                IconButton.filledTonal(
+                  icon: const Icon(Icons.skip_next_rounded, size: 20),
+                  tooltip: '1ステップ進める',
+                  onPressed: () => simController.stepTick(),
+                ),
+              ],
+            ],
             const SizedBox(width: 8),
             PopupMenuButton<double>(
               initialValue: speed,
               tooltip: 'シミュレーション速度',
+              onSelected: (val) => simController.setSpeedMultiplier(val),
+              itemBuilder: (ctx) => [
+                const PopupMenuItem(value: 0.5, child: Text('0.5x (低速)')),
+                const PopupMenuItem(value: 1.0, child: Text('1.0x (標準)')),
+                const PopupMenuItem(value: 2.0, child: Text('2.0x (倍速)')),
+                const PopupMenuItem(value: 5.0, child: Text('5.0x (高速)')),
+              ],
               child: Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -71,18 +105,69 @@ class SimControlBar extends StatelessWidget {
                   ],
                 ),
               ),
-              onSelected: (val) => simController.setSpeedMultiplier(val),
+            ),
+            const SizedBox(width: 8),
+            PopupMenuButton<int?>(
+              tooltip: 'チャンネルフォーカス',
+              onSelected: (val) => connectProvider.setFocusedChannel(val),
               itemBuilder: (ctx) => [
-                const PopupMenuItem(value: 0.5, child: Text('0.5x (低速)')),
-                const PopupMenuItem(value: 1.0, child: Text('1.0x (標準)')),
-                const PopupMenuItem(value: 2.0, child: Text('2.0x (倍速)')),
-                const PopupMenuItem(value: 5.0, child: Text('5.0x (高速)')),
+                CheckedPopupMenuItem(
+                  checked: focusedChannel == null,
+                  value: null,
+                  child: const Text('全チャンネル表示'),
+                ),
+                ...channels.map((ch) {
+                  final formatted = ch.toString().padLeft(3, '0');
+                  final memo = connectProvider.getChannelMemo(ch);
+                  return CheckedPopupMenuItem(
+                    checked: focusedChannel == ch,
+                    value: ch,
+                    child: Text(memo.isNotEmpty
+                        ? 'CH $formatted: $memo'
+                        : 'CH $formatted'),
+                  );
+                }),
               ],
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: focusedChannel != null
+                      ? colorScheme.primaryContainer
+                      : colorScheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.filter_center_focus_rounded,
+                      size: 16,
+                      color: focusedChannel != null
+                          ? colorScheme.onPrimaryContainer
+                          : null,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      focusedChannel != null
+                          ? 'CH ${focusedChannel.toString().padLeft(3, "0")}'
+                          : 'フォーカス',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                        color: focusedChannel != null
+                            ? colorScheme.onPrimaryContainer
+                            : null,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
             const SizedBox(width: 8),
             OutlinedButton.icon(
               icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('状態リセット'),
+              label: const Text('リセット'),
               onPressed: () => simController.resetAllStates(),
             ),
             const SizedBox(width: 8),

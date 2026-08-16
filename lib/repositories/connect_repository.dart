@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../models/blueprint_preset.dart';
 import '../../models/connect_item.dart';
 import '../../models/part_item.dart';
 import '../../models/part_template.dart';
@@ -12,6 +13,7 @@ class ConnectRepository {
   static const String _keyTags = 'ngs_tags';
   static const String _keyThemeMode = 'ngs_theme_mode';
   static const String _keyChannelMemos = 'ngs_channel_memos';
+  static const String _keyCustomPresets = 'ngs_custom_presets';
 
   final SharedPreferences _prefs;
 
@@ -136,6 +138,24 @@ class ConnectRepository {
       map[spaceEntry.key] = inner;
     }
     await _prefs.setString(_keyChannelMemos, json.encode(map));
+  }
+
+  List<BlueprintPreset> loadCustomPresets() {
+    final raw = _prefs.getString(_keyCustomPresets);
+    if (raw != null) {
+      try {
+        final list = (json.decode(raw) as List<dynamic>)
+            .map((e) => BlueprintPreset.fromJson(e as Map<String, dynamic>))
+            .toList();
+        return list;
+      } catch (_) {}
+    }
+    return [];
+  }
+
+  Future<void> saveCustomPresets(List<BlueprintPreset> presets) async {
+    final list = presets.map((p) => p.toJson()).toList();
+    await _prefs.setString(_keyCustomPresets, json.encode(list));
   }
 
   List<PartItem> _generateInitialSampleData() {

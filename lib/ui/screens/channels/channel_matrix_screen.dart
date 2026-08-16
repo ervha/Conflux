@@ -517,6 +517,35 @@ class _ChannelMatrixScreenState extends State<ChannelMatrixScreen>
                                             const Spacer(),
                                             IconButton(
                                               icon: Icon(
+                                                provider.focusedChannel == ch
+                                                    ? Icons.filter_center_focus
+                                                    : Icons.filter_center_focus_outlined,
+                                                size: 20,
+                                                color: provider.focusedChannel == ch
+                                                    ? colorScheme.primary
+                                                    : colorScheme.onSurfaceVariant,
+                                              ),
+                                              tooltip: provider.focusedChannel == ch
+                                                  ? 'フォーカス解除'
+                                                  : 'シミュレーターでフォーカス',
+                                              onPressed: () {
+                                                provider.setFocusedChannel(
+                                                  provider.focusedChannel == ch ? null : ch,
+                                                );
+                                                ScaffoldMessenger.of(context).showSnackBar(
+                                                  SnackBar(
+                                                    duration: const Duration(seconds: 1),
+                                                    content: Text(
+                                                      provider.focusedChannel == ch
+                                                          ? 'CH ${ch.toString().padLeft(3, "0")} をフォーカスしました'
+                                                          : 'チャンネルフォーカスを解除しました',
+                                                    ),
+                                                  ),
+                                                );
+                                              },
+                                            ),
+                                            IconButton(
+                                              icon: Icon(
                                                 info.memo.isNotEmpty
                                                     ? Icons.note_alt_rounded
                                                     : Icons.note_add_outlined,

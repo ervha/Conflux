@@ -244,7 +244,42 @@ void main() {
       controller.userTriggerPart(btn);
       expect(controller.nodeStates['cnt_1']!.currentCount, 2);
 
+      controller.togglePause();
+      expect(controller.isPaused, true);
+
+      controller.stepTick();
       controller.dispose();
+    });
+
+    test('ConnectProvider Preset and Base64 Quick Sharing test', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final repo = ConnectRepository(prefs);
+      final provider = ConnectProvider(repo);
+
+      expect(provider.allPresets.isNotEmpty, true);
+      final firstPreset = provider.allPresets.first;
+
+      await provider.applyPreset(
+        firstPreset,
+        createNewSpace: true,
+        newSpaceName: 'プリセット検証スペース',
+      );
+
+      expect(provider.spaces.contains('プリセット検証スペース'), true);
+      expect(provider.currentSpace, 'プリセット検証スペース');
+      expect(provider.currentSpaceParts.length, firstPreset.parts.length);
+
+      final b64 = provider.exportCurrentSpaceAsBase64();
+      expect(b64.isNotEmpty, true);
+
+      final imported = await provider.importSpaceFromBase64(
+        b64,
+        spaceName: 'Base64復元スペース',
+      );
+      expect(imported, true);
+      expect(provider.spaces.contains('Base64復元スペース'), true);
+      expect(provider.currentSpace, 'Base64復元スペース');
     });
   });
 }

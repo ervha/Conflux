@@ -1,7 +1,10 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
+import '../core/constants/builtin_presets.dart';
 import '../core/utils/file_io_utils.dart';
 import '../core/utils/validation_utils.dart';
+import '../models/blueprint_preset.dart';
 import '../models/channel_info.dart';
 import '../models/part_item.dart';
 import '../models/part_template.dart';
@@ -15,6 +18,7 @@ class ConnectProvider extends ChangeNotifier {
   String _currentSpace = 'スペース1';
   List<PartItem> _parts = [];
   List<PartTemplate> _templates = [];
+  List<BlueprintPreset> _customPresets = [];
   List<String> _tags = [];
   Map<String, Map<int, String>> _allChannelMemos = {};
   ThemeMode _themeMode = ThemeMode.system;
@@ -23,6 +27,7 @@ class ConnectProvider extends ChangeNotifier {
   String? _selectedTagFilter;
   String? _selectedCubeTypeFilter;
   String _sortBy = 'default';
+  int? _focusedChannel;
 
   final List<List<PartItem>> _undoStack = [];
   final List<List<PartItem>> _redoStack = [];
@@ -35,12 +40,18 @@ class ConnectProvider extends ChangeNotifier {
   String get currentSpace => _currentSpace;
   List<PartItem> get allParts => _parts;
   List<PartTemplate> get templates => _templates;
+  List<BlueprintPreset> get customPresets => _customPresets;
+  List<BlueprintPreset> get allPresets => [
+        ...BuiltinPresets.getPresets(),
+        ..._customPresets,
+      ];
   List<String> get tags => _tags;
   ThemeMode get themeMode => _themeMode;
   String get searchQuery => _searchQuery;
   String? get selectedTagFilter => _selectedTagFilter;
   String? get selectedCubeTypeFilter => _selectedCubeTypeFilter;
   String get sortBy => _sortBy;
+  int? get focusedChannel => _focusedChannel;
   bool get canUndo => _undoStack.isNotEmpty;
   bool get canRedo => _redoStack.isNotEmpty;
 
@@ -97,6 +108,7 @@ class ConnectProvider extends ChangeNotifier {
     }
     _parts = _repository.loadParts();
     _templates = _repository.loadTemplates();
+    _customPresets = _repository.loadCustomPresets();
     _tags = _repository.loadTags();
     _allChannelMemos = _repository.loadAllChannelMemos();
 
@@ -109,6 +121,11 @@ class ConnectProvider extends ChangeNotifier {
       _themeMode = ThemeMode.system;
     }
 
+    notifyListeners();
+  }
+
+  void setFocusedChannel(int? channel) {
+    _focusedChannel = channel;
     notifyListeners();
   }
 
@@ -367,6 +384,131 @@ class ConnectProvider extends ChangeNotifier {
     _templates.removeWhere((t) => t.name == templateName);
     await _repository.saveTemplates(_templates);
     notifyListeners();
+  }
+
+  Future<void> saveSpaceAsPreset(String title, String category, String description) async {
+    final newId = 'preset_${_uuid.v4()}';
+    final partsCopy = currentSpaceParts.map((p) => p.copyWith()).toList();
+    final memosCopy = Map<int, String>.from(_allChannelMemos[_currentSpace] ?? {});
+
+    final preset = BlueprintPreset(
+      id: newId,
+      title: title.trim().isEmpty ? 'マイプリセット' : title.trim(),
+      category: category.trim().isEmpty ? 'カスタム' : category.trim(),
+      description: description.trim(),
+      parts: partsCopy,
+      channelMemos: memosCopy,
+    );
+
+    _customPresets.add(preset);
+    await _repository.saveCustomPresets(_customPresets);
+    notifyListeners();
+  }
+
+  Future<void> deleteCustomPreset(String id) async {
+    _customPresets.removeWhere((p) => p.id == id);
+    await _repository.saveCustomPresets(_customPresets);
+    notifyListeners();
+  }
+
+  Future<void> applyPreset(
+    BlueprintPreset preset, {
+    bool createNewSpace = false,
+    String? newSpaceName,
+  }) async {
+    _pushHistory();
+    String targetSpace = _currentSpace;
+
+    if (createNewSpace && newSpaceName != null && newSpaceName.trim().isNotEmpty) {
+      targetSpace = newSpaceName.trim();
+      if (!_spaces.contains(targetSpace)) {
+        _spaces.add(targetSpace);
+      }
+    }
+
+    for (final p in preset.parts) {
+      final newPartId = 'part_${_uuid.v4()}';
+      final clonedConnects = p.connects.map((c) {
+        return c.copyWith(id: 'conn_${_uuid.v4()}');
+      }).toList();
+
+      _parts.add(p.copyWith(
+        id: newPartId,
+        space: targetSpace,
+        connects: clonedConnects,
+      ));
+      _autoAddTags(p.tagList);
+    }
+
+    if (preset.channelMemos.isNotEmpty) {
+      _allChannelMemos.putIfAbsent(targetSpace, () => {});
+      _allChannelMemos[targetSpace]!.addAll(preset.channelMemos);
+      await _repository.saveAllChannelMemos(_allChannelMemos);
+    }
+
+    _currentSpace = targetSpace;
+    await _repository.saveSpaces(_spaces);
+    await _repository.saveParts(_parts);
+    notifyListeners();
+  }
+
+  String exportCurrentSpaceAsBase64() {
+    final payload = {
+      'space': _currentSpace,
+      'parts': currentSpaceParts.map((p) => p.toJson()).toList(),
+      'channelMemos': _allChannelMemos[_currentSpace]?.map((k, v) => MapEntry(k.toString(), v)) ?? {},
+    };
+    final jsonStr = json.encode(payload);
+    return base64Url.encode(utf8.encode(jsonStr));
+  }
+
+  Future<bool> importSpaceFromBase64(String base64Str, {String? spaceName}) async {
+    try {
+      final jsonStr = utf8.decode(base64Url.decode(base64Str.trim()));
+      final payload = json.decode(jsonStr) as Map<String, dynamic>;
+
+      _pushHistory();
+      final targetSpace = spaceName ?? payload['space'] as String? ?? 'インポートスペース';
+      if (!_spaces.contains(targetSpace)) {
+        _spaces.add(targetSpace);
+      }
+
+      final rawParts = (payload['parts'] as List<dynamic>?) ?? [];
+      for (final raw in rawParts) {
+        final p = PartItem.fromJson(raw as Map<String, dynamic>);
+        final newPartId = 'part_${_uuid.v4()}';
+        final clonedConnects = p.connects.map((c) {
+          return c.copyWith(id: 'conn_${_uuid.v4()}');
+        }).toList();
+
+        _parts.add(p.copyWith(
+          id: newPartId,
+          space: targetSpace,
+          connects: clonedConnects,
+        ));
+        _autoAddTags(p.tagList);
+      }
+
+      final rawMemos = (payload['channelMemos'] as Map<String, dynamic>?) ?? {};
+      if (rawMemos.isNotEmpty) {
+        _allChannelMemos.putIfAbsent(targetSpace, () => {});
+        for (final entry in rawMemos.entries) {
+          final ch = int.tryParse(entry.key);
+          if (ch != null) {
+            _allChannelMemos[targetSpace]![ch] = entry.value.toString();
+          }
+        }
+        await _repository.saveAllChannelMemos(_allChannelMemos);
+      }
+
+      _currentSpace = targetSpace;
+      await _repository.saveSpaces(_spaces);
+      await _repository.saveParts(_parts);
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<bool> importJsonData(String jsonString) async {

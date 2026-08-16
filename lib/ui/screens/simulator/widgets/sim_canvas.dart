@@ -85,6 +85,8 @@ class _SimCanvasState extends State<SimCanvas>
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final simController = context.watch<SimulationController>();
+    final connectProvider = context.watch<ConnectProvider>();
+    final focusedChannel = connectProvider.focusedChannel;
 
     final parts = widget.parts;
     final nodeStates = simController.nodeStates;
@@ -113,6 +115,7 @@ class _SimCanvasState extends State<SimCanvas>
                           isDark: isDark,
                           pulseProgress: _pulseAnimController.value,
                           isSimMode: simController.isSimulationMode,
+                          focusedChannel: focusedChannel,
                           gridColor: colorScheme.outlineVariant
                               .withValues(alpha: isDark ? 0.15 : 0.25),
                         ),
@@ -121,14 +124,30 @@ class _SimCanvasState extends State<SimCanvas>
                   ),
                   ...parts.map((part) {
                     final simState = nodeStates[part.id];
+                    final isNodeFocused = focusedChannel == null ||
+                        part.connects.any((c) => c.channelInt == focusedChannel);
+
                     return Positioned(
                       left: part.x,
                       top: part.y,
-                      child: Draggable(
-                        feedback: Material(
-                          color: Colors.transparent,
-                          child: Opacity(
-                            opacity: 0.8,
+                      child: Opacity(
+                        opacity: isNodeFocused ? 1.0 : 0.4,
+                        child: Draggable(
+                          feedback: Material(
+                            color: Colors.transparent,
+                            child: Opacity(
+                              opacity: 0.8,
+                              child: SimNodeWidget(
+                                part: part,
+                                simState: simState,
+                                isSimMode: simController.isSimulationMode,
+                                onTap: () {},
+                                onDoubleTap: () {},
+                              ),
+                            ),
+                          ),
+                          childWhenDragging: Opacity(
+                            opacity: 0.3,
                             child: SimNodeWidget(
                               part: part,
                               simState: simState,
@@ -137,55 +156,45 @@ class _SimCanvasState extends State<SimCanvas>
                               onDoubleTap: () {},
                             ),
                           ),
-                        ),
-                        childWhenDragging: Opacity(
-                          opacity: 0.3,
+                          onDragEnd: (details) {
+                            final renderBox =
+                                context.findRenderObject() as RenderBox?;
+                            if (renderBox != null) {
+                              final localOffset = renderBox
+                                  .globalToLocal(details.offset);
+                              final matrix = _transformController.value;
+                              final scale = matrix.getMaxScaleOnAxis();
+                              final tx = matrix.storage[12];
+                              final ty = matrix.storage[13];
+
+                              final rawX = (localOffset.dx - tx) / scale;
+                              final rawY = (localOffset.dy - ty) / scale;
+
+                              final canvasX = _applyGridSnap(rawX.clamp(50, 2800));
+                              final canvasY = _applyGridSnap(rawY.clamp(50, 2800));
+
+                              context.read<ConnectProvider>().updatePartPosition(
+                                    part.id,
+                                    canvasX,
+                                    canvasY,
+                                  );
+                            }
+                          },
                           child: SimNodeWidget(
                             part: part,
                             simState: simState,
                             isSimMode: simController.isSimulationMode,
-                            onTap: () {},
-                            onDoubleTap: () {},
-                          ),
-                        ),
-                        onDragEnd: (details) {
-                          final renderBox =
-                              context.findRenderObject() as RenderBox?;
-                          if (renderBox != null) {
-                            final localOffset = renderBox
-                                .globalToLocal(details.offset);
-                            final matrix = _transformController.value;
-                            final scale = matrix.getMaxScaleOnAxis();
-                            final tx = matrix.storage[12];
-                            final ty = matrix.storage[13];
-
-                            final rawX = (localOffset.dx - tx) / scale;
-                            final rawY = (localOffset.dy - ty) / scale;
-
-                            final canvasX = _applyGridSnap(rawX.clamp(50, 2800));
-                            final canvasY = _applyGridSnap(rawY.clamp(50, 2800));
-
-                            context.read<ConnectProvider>().updatePartPosition(
-                                  part.id,
-                                  canvasX,
-                                  canvasY,
-                                );
-                          }
-                        },
-                        child: SimNodeWidget(
-                          part: part,
-                          simState: simState,
-                          isSimMode: simController.isSimulationMode,
-                          onTap: () {
-                            if (simController.isSimulationMode) {
-                              simController.userTriggerPart(part);
-                            } else {
+                            onTap: () {
+                              if (simController.isSimulationMode) {
+                                simController.userTriggerPart(part);
+                              } else {
+                                widget.onEditPart(part);
+                              }
+                            },
+                            onDoubleTap: () {
                               widget.onEditPart(part);
-                            }
-                          },
-                          onDoubleTap: () {
-                            widget.onEditPart(part);
-                          },
+                            },
+                          ),
                         ),
                       ),
                     );
@@ -279,6 +288,7 @@ class _GridAndConnectPainter extends CustomPainter {
   final bool isDark;
   final double pulseProgress;
   final bool isSimMode;
+  final int? focusedChannel;
   final Color gridColor;
 
   _GridAndConnectPainter({
@@ -286,6 +296,7 @@ class _GridAndConnectPainter extends CustomPainter {
     required this.isDark,
     required this.pulseProgress,
     required this.isSimMode,
+    this.focusedChannel,
     required this.gridColor,
   });
 
@@ -309,6 +320,7 @@ class _GridAndConnectPainter extends CustomPainter {
     for (final sender in parts) {
       for (final sendConn in sender.sendConnects) {
         final ch = sendConn.channelInt;
+        final isChFocused = focusedChannel == null || focusedChannel == ch;
         final chColor = ChannelColors.getColor(ch);
 
         final senderCenter = Offset(
@@ -328,9 +340,12 @@ class _GridAndConnectPainter extends CustomPainter {
               receiver.y + nodeHeight / 2,
             );
 
+            final alpha = isChFocused ? 0.85 : 0.12;
+            final strokeW = isChFocused ? (focusedChannel == ch ? 3.5 : 2.5) : 1.2;
+
             final linePaint = Paint()
-              ..color = chColor.withValues(alpha: 0.75)
-              ..strokeWidth = 2.5
+              ..color = chColor.withValues(alpha: alpha)
+              ..strokeWidth = strokeW
               ..style = PaintingStyle.stroke;
 
             final path = Path();
@@ -352,29 +367,31 @@ class _GridAndConnectPainter extends CustomPainter {
             canvas.drawPath(path, linePaint);
 
             final dotPaint = Paint()
-              ..color = chColor
+              ..color = chColor.withValues(alpha: alpha)
               ..style = PaintingStyle.fill;
-            canvas.drawCircle(senderCenter, 4, dotPaint);
-            canvas.drawCircle(receiverCenter, 4, dotPaint);
+            canvas.drawCircle(senderCenter, isChFocused ? 4 : 2, dotPaint);
+            canvas.drawCircle(receiverCenter, isChFocused ? 4 : 2, dotPaint);
 
-            final pathMetrics = path.computeMetrics().toList();
-            if (pathMetrics.isNotEmpty) {
-              final metric = pathMetrics.first;
-              final length = metric.length;
-              final distance = (length * pulseProgress) % length;
-              final tangent = metric.getTangentForOffset(distance);
+            if (isChFocused) {
+              final pathMetrics = path.computeMetrics().toList();
+              if (pathMetrics.isNotEmpty) {
+                final metric = pathMetrics.first;
+                final length = metric.length;
+                final distance = (length * pulseProgress) % length;
+                final tangent = metric.getTangentForOffset(distance);
 
-              if (tangent != null) {
-                final pulsePaint = Paint()
-                  ..color = isDark ? Colors.white : chColor
-                  ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3)
-                  ..style = PaintingStyle.fill;
-                canvas.drawCircle(tangent.position, 5, pulsePaint);
+                if (tangent != null) {
+                  final pulsePaint = Paint()
+                    ..color = isDark ? Colors.white : chColor
+                    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3)
+                    ..style = PaintingStyle.fill;
+                  canvas.drawCircle(tangent.position, 5, pulsePaint);
 
-                final corePaint = Paint()
-                  ..color = Colors.white
-                  ..style = PaintingStyle.fill;
-                canvas.drawCircle(tangent.position, 2.5, corePaint);
+                  final corePaint = Paint()
+                    ..color = Colors.white
+                    ..style = PaintingStyle.fill;
+                  canvas.drawCircle(tangent.position, 2.5, corePaint);
+                }
               }
             }
           }
