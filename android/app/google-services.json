@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "957693044847-a1t510hid1nb9klj1r5kilo9s3trj3mj.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.reiun.connect",
+            "certificate_hash": "0afd44c1d867bfc81db01c5a138d865df307daea"
+          }
+        },
+        {
           "client_id": "957693044847-11amfkerjbq2shb9vdtn2u0eco65grg0.apps.googleusercontent.com",
           "client_type": 3
         }

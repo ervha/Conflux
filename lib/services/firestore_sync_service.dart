@@ -1,20 +1,20 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
-import '../models/blueprint_preset.dart';
+import '../models/blueprint_template.dart';
 import '../models/part_item.dart';
 
 class CloudBackupData {
   final List<String> spaces;
   final List<PartItem> parts;
   final Map<String, Map<int, String>> allMemos;
-  final List<BlueprintPreset> presets;
+  final List<BlueprintTemplate> templates;
   final DateTime updatedAt;
 
   CloudBackupData({
     required this.spaces,
     required this.parts,
     required this.allMemos,
-    required this.presets,
+    required this.templates,
     required this.updatedAt,
   });
 }
@@ -27,13 +27,13 @@ class FirestoreSyncService {
     required List<String> spaces,
     required List<PartItem> parts,
     required Map<String, Map<int, String>> allMemos,
-    required List<BlueprintPreset> presets,
+    required List<BlueprintTemplate> templates,
   }) async {
     try {
       final docRef = _firestore.collection('users').doc(userId);
 
       final partsJson = parts.map((p) => p.toJson()).toList();
-      final presetsJson = presets.map((p) => p.toJson()).toList();
+      final templatesJson = templates.map((t) => t.toJson()).toList();
 
       final memosJson = <String, dynamic>{};
       allMemos.forEach((space, memoMap) {
@@ -48,7 +48,7 @@ class FirestoreSyncService {
         'spaces': spaces,
         'parts': partsJson,
         'memos': memosJson,
-        'presets': presetsJson,
+        'templates': templatesJson,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
     } catch (e) {
@@ -77,10 +77,12 @@ class FirestoreSyncService {
               .toList() ??
           [];
 
-      final presets = (data['presets'] as List<dynamic>?)
-              ?.map((e) => BlueprintPreset.fromJson(Map<String, dynamic>.from(e as Map)))
-              .toList() ??
+      final rawTemplates = data['templates'] as List<dynamic>? ??
+          data['presets'] as List<dynamic>? ??
           [];
+      final templates = rawTemplates
+          .map((e) => BlueprintTemplate.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
 
       final rawMemos = data['memos'] as Map<String, dynamic>? ?? {};
       final allMemos = <String, Map<int, String>>{};
@@ -104,7 +106,7 @@ class FirestoreSyncService {
         spaces: spaces,
         parts: parts,
         allMemos: allMemos,
-        presets: presets,
+        templates: templates,
         updatedAt: updatedAt,
       );
     } catch (e) {

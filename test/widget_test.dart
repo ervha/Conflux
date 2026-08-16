@@ -6,6 +6,7 @@ import 'package:connect_app/core/utils/circuit_analyzer_utils.dart';
 import 'package:connect_app/core/utils/circuit_group_utils.dart';
 import 'package:connect_app/core/utils/file_io_utils.dart';
 import 'package:connect_app/core/utils/validation_utils.dart';
+import 'package:connect_app/models/blueprint_template.dart';
 import 'package:connect_app/models/connect_item.dart';
 import 'package:connect_app/models/part_item.dart';
 import 'package:connect_app/providers/connect_provider.dart';
@@ -159,6 +160,12 @@ void main() {
 
     test('Clone Space should duplicate all parts and memos', () async {
       final originalSpace = provider.currentSpace;
+      await provider.addPart(PartItem(
+        id: 'clone_test_part',
+        space: originalSpace,
+        partName: 'クローン元パーツ',
+        cubeType: CubeType.buttonOrSwitch,
+      ));
       await provider.setChannelMemo(1, 'メインゲート');
 
       await provider.cloneSpace(originalSpace, '複製スペース');
@@ -167,6 +174,7 @@ void main() {
 
       final clonedParts = provider.currentSpaceParts;
       expect(clonedParts.isNotEmpty, true);
+      expect(clonedParts.first.partName, 'クローン元パーツ');
       expect(provider.getChannelMemo(1), 'メインゲート');
     });
 
@@ -254,25 +262,60 @@ void main() {
       controller.dispose();
     });
 
-    test('ConnectProvider Preset and Base64 Quick Sharing test', () async {
+    test('ConnectProvider BlueprintTemplate creation, application, and deletion test', () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       final repo = ConnectRepository(prefs);
       final provider = ConnectProvider(repo);
 
-      expect(provider.allPresets.isNotEmpty, true);
-      final firstPreset = provider.allPresets.first;
+      // 初回インストール時は空でスタートすることを確認
+      expect(provider.templates.isEmpty, true);
+      expect(provider.currentSpaceParts.isEmpty, true);
 
-      await provider.applyPreset(
-        firstPreset,
-        createNewSpace: true,
-        newSpaceName: 'プリセット検証スペース',
+      // テンプレートの作成と保存
+      final tpl = BlueprintTemplate(
+        id: 'test_tpl_1',
+        name: 'テスト用スイッチ',
+        description: 'テスト説明',
+        category: 'テスト',
+        parts: [
+          PartItem(
+            id: 'p1',
+            space: '',
+            partName: 'スイッチ1',
+            cubeType: CubeType.buttonOrSwitch,
+            connects: [
+              ConnectItem(
+                id: 'c1',
+                type: ConnectDefinitions.send,
+                label: '送信',
+                channelNumber: '001',
+              ),
+            ],
+          ),
+        ],
       );
 
-      expect(provider.spaces.contains('プリセット検証スペース'), true);
-      expect(provider.currentSpace, 'プリセット検証スペース');
-      expect(provider.currentSpaceParts.length, firstPreset.parts.length);
+      await provider.saveTemplate(tpl);
+      expect(provider.templates.length, 1);
+      expect(provider.templates.first.name, 'テスト用スイッチ');
 
+      // テンプレートの展開
+      await provider.applyTemplate(
+        tpl,
+        createNewSpace: true,
+        newSpaceName: 'テンプレート展開スペース',
+      );
+
+      expect(provider.spaces.contains('テンプレート展開スペース'), true);
+      expect(provider.currentSpace, 'テンプレート展開スペース');
+      expect(provider.currentSpaceParts.length, 1);
+
+      // テンプレートの削除
+      await provider.deleteTemplate('test_tpl_1');
+      expect(provider.templates.isEmpty, true);
+
+      // Base64共有の検証
       final b64 = provider.exportCurrentSpaceAsBase64();
       expect(b64.isNotEmpty, true);
 

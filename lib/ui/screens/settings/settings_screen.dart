@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
-import '../../../models/blueprint_preset.dart';
+import '../../../models/blueprint_template.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/connect_provider.dart';
 
@@ -16,7 +16,6 @@ class SettingsScreen extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final provider = context.watch<ConnectProvider>();
     final templates = provider.templates;
-    final presets = provider.allPresets;
     final tags = provider.tags;
 
     return Scaffold(
@@ -29,86 +28,61 @@ class SettingsScreen extends StatelessWidget {
           _buildSectionHeader(context, 'Google アカウント & クラウド同期 (Firebase)'),
           _buildAccountSection(context),
           const SizedBox(height: 20),
-          _buildSectionHeader(context, 'ブループリント・プリセット (${presets.length})'),
+          _buildSectionHeader(context, 'ブループリント & テンプレート (${templates.length})'),
           Card(
             child: Column(
               children: [
-                ...presets.map((preset) {
-                  final isCustom = provider.customPresets.any((p) => p.id == preset.id);
-
-                  return ListTile(
-                    leading: Icon(
-                      isCustom ? Icons.bookmark_added_rounded : Icons.extension_rounded,
-                      color: colorScheme.primary,
+                if (templates.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(
+                      child: Text('登録されているブループリント/テンプレートはありません'),
                     ),
-                    title: Text(
-                      preset.title,
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    subtitle: Text(
-                      '${preset.category} | パーツ ${preset.parts.length} 個\n${preset.description}',
-                      style: TextStyle(
-                        color: colorScheme.onSurfaceVariant,
-                        fontSize: 12,
+                  )
+                else
+                  ...templates.map((template) {
+                    return ListTile(
+                      leading: Icon(
+                        template.isSinglePart ? Icons.dashboard_customize_rounded : Icons.account_tree_rounded,
+                        color: colorScheme.primary,
                       ),
-                    ),
-                    isThreeLine: preset.description.isNotEmpty,
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        FilledButton.tonal(
-                          child: const Text('展開'),
-                          onPressed: () => _showApplyPresetDialog(context, preset),
+                      title: Text(
+                        template.name,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      subtitle: Text(
+                        '${template.category} | パーツ ${template.parts.length} 個\n${template.description}',
+                        style: TextStyle(
+                          color: colorScheme.onSurfaceVariant,
+                          fontSize: 12,
                         ),
-                        if (isCustom)
+                      ),
+                      isThreeLine: template.description.isNotEmpty,
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          FilledButton.tonal(
+                            child: const Text('展開'),
+                            onPressed: () => _showApplyTemplateDialog(context, template),
+                          ),
                           IconButton(
                             icon: Icon(Icons.delete_outline, color: colorScheme.error),
-                            onPressed: () => provider.deleteCustomPreset(preset.id),
+                            onPressed: () => _confirmDeleteTemplate(context, template),
                           ),
-                      ],
-                    ),
-                  );
-                }),
+                        ],
+                      ),
+                    );
+                  }),
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.save_as_rounded),
-                  title: const Text('現在のスペースをプリセット保存'),
-                  subtitle: Text('「${provider.currentSpace}」の構成をマイプリセットとして登録'),
+                  title: const Text('現在のスペースをテンプレート保存'),
+                  subtitle: Text('「${provider.currentSpace}」の構成を回路ブループリントとして登録'),
                   trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => _showSavePresetDialog(context),
+                  onTap: () => _showSaveTemplateDialog(context),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 20),
-          _buildSectionHeader(context, 'パーツテンプレート (${templates.length})'),
-          Card(
-            child: templates.isEmpty
-                ? const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text('保存されているテンプレートはありません'),
-                  )
-                : ListView.separated(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: templates.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
-                    itemBuilder: (ctx, index) {
-                      final tpl = templates[index];
-                      return ListTile(
-                        title: Text(tpl.name,
-                            style: const TextStyle(fontWeight: FontWeight.bold)),
-                        subtitle: Text(
-                          '${tpl.cubeType} / コネクト: ${tpl.connects.length}個',
-                          style: TextStyle(color: colorScheme.onSurfaceVariant),
-                        ),
-                        trailing: IconButton(
-                          icon: Icon(Icons.delete_outline, color: colorScheme.error),
-                          onPressed: () => provider.deleteTemplate(tpl.name),
-                        ),
-                      );
-                    },
-                  ),
           ),
           const SizedBox(height: 20),
           _buildSectionHeader(context, 'カスタムタグ (${tags.length})'),
@@ -529,26 +503,28 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  void _showApplyPresetDialog(BuildContext context, BlueprintPreset preset) {
+  void _showApplyTemplateDialog(BuildContext context, BlueprintTemplate template) {
     final provider = context.read<ConnectProvider>();
     bool createNew = false;
-    final spaceNameCtrl = TextEditingController(text: preset.title);
+    final spaceNameCtrl = TextEditingController(text: template.name);
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text('プリセット「${preset.title}」を展開'),
+          title: Text('テンプレート「${template.name}」を展開'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '収録パーツ: ${preset.parts.length} 個\nカテゴリ: ${preset.category}',
+                '収録パーツ: ${template.parts.length} 個\nカテゴリ: ${template.category}',
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
-              const SizedBox(height: 8),
-              Text(preset.description),
+              if (template.description.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(template.description),
+              ],
               const SizedBox(height: 16),
               SegmentedButton<bool>(
                 segments: const [
@@ -590,14 +566,14 @@ class SettingsScreen extends StatelessWidget {
             FilledButton(
               child: const Text('展開する'),
               onPressed: () {
-                provider.applyPreset(
-                  preset,
+                provider.applyTemplate(
+                  template,
                   createNewSpace: createNew,
                   newSpaceName: spaceNameCtrl.text.trim(),
                 );
                 Navigator.pop(ctx);
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('プリセット「${preset.title}」を展開しました')),
+                  SnackBar(content: Text('テンプレート「${template.name}」を展開しました')),
                 );
               },
             ),
@@ -607,23 +583,54 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  void _showSavePresetDialog(BuildContext context) {
+  void _confirmDeleteTemplate(BuildContext context, BlueprintTemplate template) {
     final provider = context.read<ConnectProvider>();
-    final titleCtrl = TextEditingController(text: '${provider.currentSpace} プリセット');
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('テンプレートの削除'),
+        content: Text('「${template.name}」を削除してもよろしいですか？'),
+        actions: [
+          TextButton(
+            child: const Text('キャンセル'),
+            onPressed: () => Navigator.pop(ctx),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
+            child: const Text('削除'),
+            onPressed: () {
+              provider.deleteTemplate(template.id);
+              Navigator.pop(ctx);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('「${template.name}」を削除しました')),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showSaveTemplateDialog(BuildContext context) {
+    final provider = context.read<ConnectProvider>();
+    final titleCtrl = TextEditingController(text: '${provider.currentSpace} テンプレート');
     final descCtrl = TextEditingController();
-    String category = 'カスタム';
+    String category = '回路設計図';
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('マイプリセットとして保存'),
+          title: const Text('現在のスペースをテンプレート保存'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: titleCtrl,
-                decoration: const InputDecoration(labelText: 'プリセット名'),
+                decoration: const InputDecoration(labelText: 'テンプレート名'),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -635,10 +642,11 @@ class SettingsScreen extends StatelessWidget {
                 initialValue: category,
                 decoration: const InputDecoration(labelText: 'カテゴリ'),
                 items: const [
-                  DropdownMenuItem(value: 'カスタム', child: Text('カスタム')),
+                  DropdownMenuItem(value: '回路設計図', child: Text('回路設計図')),
                   DropdownMenuItem(value: '論理回路', child: Text('論理回路')),
                   DropdownMenuItem(value: 'ギミック', child: Text('ギミック')),
                   DropdownMenuItem(value: 'アトラクション', child: Text('アトラクション')),
+                  DropdownMenuItem(value: 'パーツ単体', child: Text('パーツ単体')),
                 ],
                 onChanged: (val) => setDialogState(() => category = val!),
               ),
@@ -653,14 +661,14 @@ class SettingsScreen extends StatelessWidget {
               child: const Text('保存'),
               onPressed: () {
                 if (titleCtrl.text.trim().isEmpty) return;
-                provider.saveSpaceAsPreset(
+                provider.saveSpaceAsTemplate(
                   titleCtrl.text.trim(),
                   category,
                   descCtrl.text.trim(),
                 );
                 Navigator.pop(ctx);
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('マイプリセットを保存しました')),
+                  const SnackBar(content: Text('テンプレートを保存しました')),
                 );
               },
             ),

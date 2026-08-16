@@ -1,16 +1,14 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
-import '../core/constants/builtin_presets.dart';
 import '../core/utils/auto_layout_utils.dart';
 import '../core/utils/circuit_analyzer_utils.dart';
 import '../core/utils/circuit_group_utils.dart';
 import '../core/utils/file_io_utils.dart';
 import '../core/utils/validation_utils.dart';
-import '../models/blueprint_preset.dart';
+import '../models/blueprint_template.dart';
 import '../models/channel_info.dart';
 import '../models/part_item.dart';
-import '../models/part_template.dart';
 import '../repositories/connect_repository.dart';
 
 class ConnectProvider extends ChangeNotifier {
@@ -20,8 +18,7 @@ class ConnectProvider extends ChangeNotifier {
   List<String> _spaces = ['スペース1'];
   String _currentSpace = 'スペース1';
   List<PartItem> _parts = [];
-  List<PartTemplate> _templates = [];
-  List<BlueprintPreset> _customPresets = [];
+  List<BlueprintTemplate> _templates = [];
   List<String> _tags = [];
   Map<String, Map<int, String>> _allChannelMemos = {};
   ThemeMode _themeMode = ThemeMode.system;
@@ -42,12 +39,8 @@ class ConnectProvider extends ChangeNotifier {
   List<String> get spaces => _spaces;
   String get currentSpace => _currentSpace;
   List<PartItem> get allParts => _parts;
-  List<PartTemplate> get templates => _templates;
-  List<BlueprintPreset> get customPresets => _customPresets;
-  List<BlueprintPreset> get allPresets => [
-        ...BuiltinPresets.getPresets(),
-        ..._customPresets,
-      ];
+  List<BlueprintTemplate> get templates => _templates;
+  List<BlueprintTemplate> get allTemplates => _templates;
   List<String> get tags => _tags;
   Map<String, Map<int, String>> get allChannelMemos => _allChannelMemos;
   ThemeMode get themeMode => _themeMode;
@@ -112,7 +105,6 @@ class ConnectProvider extends ChangeNotifier {
     }
     _parts = _repository.loadParts();
     _templates = _repository.loadTemplates();
-    _customPresets = _repository.loadCustomPresets();
     _tags = _repository.loadTags();
     _allChannelMemos = _repository.loadAllChannelMemos();
 
@@ -373,8 +365,8 @@ class ConnectProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> saveTemplate(PartTemplate template) async {
-    final existingIndex = _templates.indexWhere((t) => t.name == template.name);
+  Future<void> saveTemplate(BlueprintTemplate template) async {
+    final existingIndex = _templates.indexWhere((t) => t.id == template.id || t.name == template.name);
     if (existingIndex != -1) {
       _templates[existingIndex] = template;
     } else {
@@ -384,39 +376,43 @@ class ConnectProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> deleteTemplate(String templateName) async {
-    _templates.removeWhere((t) => t.name == templateName);
+  Future<void> deleteTemplate(String id) async {
+    _templates.removeWhere((t) => t.id == id || t.name == id);
     await _repository.saveTemplates(_templates);
     notifyListeners();
   }
 
-  Future<void> saveSpaceAsPreset(String title, String category, String description) async {
-    final newId = 'preset_${_uuid.v4()}';
-    final partsCopy = currentSpaceParts.map((p) => p.copyWith()).toList();
-    final memosCopy = Map<int, String>.from(_allChannelMemos[_currentSpace] ?? {});
-
-    final preset = BlueprintPreset(
+  Future<void> savePartAsTemplate(PartItem part, {String? category, String? description}) async {
+    final newId = 'tpl_${_uuid.v4()}';
+    final template = BlueprintTemplate(
       id: newId,
-      title: title.trim().isEmpty ? 'マイプリセット' : title.trim(),
-      category: category.trim().isEmpty ? 'カスタム' : category.trim(),
+      name: part.partName,
+      description: description ?? part.description,
+      category: category ?? (part.tagList.isNotEmpty ? part.tagList.first : 'パーツ'),
+      parts: [part.copyWith(id: 'tpl_part_1', space: '')],
+    );
+    await saveTemplate(template);
+  }
+
+  Future<void> saveSpaceAsTemplate(String name, String category, String description) async {
+    final newId = 'tpl_${_uuid.v4()}';
+    final partsCopy = currentSpaceParts.map((p) => p.copyWith()).toList();
+
+    final template = BlueprintTemplate(
+      id: newId,
+      name: name.trim().isEmpty ? 'マイテンプレート' : name.trim(),
+      category: category.trim().isEmpty ? '回路設計図' : category.trim(),
       description: description.trim(),
       parts: partsCopy,
-      channelMemos: memosCopy,
     );
 
-    _customPresets.add(preset);
-    await _repository.saveCustomPresets(_customPresets);
+    _templates.add(template);
+    await _repository.saveTemplates(_templates);
     notifyListeners();
   }
 
-  Future<void> deleteCustomPreset(String id) async {
-    _customPresets.removeWhere((p) => p.id == id);
-    await _repository.saveCustomPresets(_customPresets);
-    notifyListeners();
-  }
-
-  Future<void> applyPreset(
-    BlueprintPreset preset, {
+  Future<void> applyTemplate(
+    BlueprintTemplate template, {
     bool createNewSpace = false,
     String? newSpaceName,
   }) async {
@@ -430,7 +426,7 @@ class ConnectProvider extends ChangeNotifier {
       }
     }
 
-    for (final p in preset.parts) {
+    for (final p in template.parts) {
       final newPartId = 'part_${_uuid.v4()}';
       final clonedConnects = p.connects.map((c) {
         return c.copyWith(id: 'conn_${_uuid.v4()}');
@@ -442,12 +438,6 @@ class ConnectProvider extends ChangeNotifier {
         connects: clonedConnects,
       ));
       _autoAddTags(p.tagList);
-    }
-
-    if (preset.channelMemos.isNotEmpty) {
-      _allChannelMemos.putIfAbsent(targetSpace, () => {});
-      _allChannelMemos[targetSpace]!.addAll(preset.channelMemos);
-      await _repository.saveAllChannelMemos(_allChannelMemos);
     }
 
     _currentSpace = targetSpace;
@@ -873,7 +863,7 @@ class ConnectProvider extends ChangeNotifier {
     required List<String> spaces,
     required List<PartItem> parts,
     required Map<String, Map<int, String>> allMemos,
-    required List<BlueprintPreset> customPresets,
+    required List<BlueprintTemplate> templates,
   }) {
     _pushHistory();
     _spaces = spaces.isNotEmpty ? spaces : ['スペース1'];
@@ -882,11 +872,11 @@ class ConnectProvider extends ChangeNotifier {
     }
     _parts = parts;
     _allChannelMemos = allMemos;
-    _customPresets = customPresets;
+    _templates = templates;
 
     _repository.saveSpaces(_spaces);
     _repository.saveParts(_parts);
-    _repository.saveCustomPresets(_customPresets);
+    _repository.saveTemplates(_templates);
     _repository.saveAllChannelMemos(_allChannelMemos);
 
     notifyListeners();
