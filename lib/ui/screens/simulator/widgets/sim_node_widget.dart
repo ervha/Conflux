@@ -55,7 +55,7 @@ class SimNodeWidget extends StatelessWidget {
       onLongPress: onLongPress,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        width: 200,
+        width: 220,
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: !isEnabled
@@ -291,15 +291,15 @@ class SimNodeWidget extends StatelessWidget {
                             conn.isSend
                                 ? Icons.arrow_upward_rounded
                                 : Icons.arrow_downward_rounded,
-                            size: 12,
+                            size: 13,
                             color: chColor,
                           ),
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
-                              '[${conn.typeLabel}] ${conn.label}',
+                              conn.displayText,
                               style: TextStyle(
-                                fontSize: 9.5,
+                                fontSize: 10,
                                 fontWeight: FontWeight.bold,
                                 color: isDark
                                     ? Colors.white
@@ -312,15 +312,15 @@ class SimNodeWidget extends StatelessWidget {
                           const SizedBox(width: 4),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 5, vertical: 1.5),
+                                horizontal: 5, vertical: 2),
                             decoration: BoxDecoration(
                               color: chColor,
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
-                              'ID:${conn.formattedChannel}',
+                              'CH ${conn.formattedChannel}',
                               style: const TextStyle(
-                                fontSize: 8.5,
+                                fontSize: 9,
                                 fontWeight: FontWeight.bold,
                                 color: Colors.white,
                               ),

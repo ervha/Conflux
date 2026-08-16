@@ -337,4 +337,63 @@ class ConnectDefinitions {
         return type;
     }
   }
+
+  static String getShortLabel(String type) {
+    switch (type) {
+      case send:
+        return '送信';
+      case sendOn:
+        return '送信(ON時)';
+      case sendOff:
+        return '送信(OFF時)';
+      case sendTimerExpire:
+        return '送信(タイマー達成)';
+      case sendEffectEnd:
+        return '送信(演出終了後)';
+      case sendLogicSatisfied:
+        return '送信(論理達成)';
+      case sendCountReached:
+        return '送信(カウント達成)';
+      case sendDelayElapsed:
+        return '送信(遅延後)';
+      case sendRandom:
+        return '送信(ランダム)';
+      case sendActionInteract:
+        return '送信(操作/接触)';
+      case receive:
+        return '受信';
+      case enable:
+        return '動作(有効化)';
+      case disable:
+        return '動作(無効化)';
+      case toggleVisible:
+        return '動作(表示切替)';
+      case toggleTouchable:
+        return '動作(接触切替)';
+      case toggleAccessible:
+        return '動作(アクセス切替)';
+      case toggleOnOff:
+        return '動作(ON/OFF切替)';
+      case timerStartStop:
+        return '動作(開始/停止)';
+      case timerAddSub:
+        return '動作(秒数加減)';
+      case timerReset:
+        return '動作(タイマーリセット)';
+      case playTextEffect:
+        return '動作(テキスト演出)';
+      case playSoundEffect:
+        return '動作(SE再生)';
+      case resetReceived:
+        return '動作(受信リセット)';
+      case incrementCount:
+        return '動作(カウント+1)';
+      case resetCount:
+        return '動作(カウントリセット)';
+      case showMessage:
+        return '動作(メッセージ)';
+      default:
+        return isSendType(type) ? '送信' : '受信';
+    }
+  }
 }

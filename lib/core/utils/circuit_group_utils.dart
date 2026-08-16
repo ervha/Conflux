@@ -21,7 +21,7 @@ class CircuitGroup {
     double maxX = -double.infinity;
     double maxY = -double.infinity;
 
-    const nodeWidth = 200.0;
+    const nodeWidth = 220.0;
     const nodeHeight = 80.0;
 
     for (final p in parts) {

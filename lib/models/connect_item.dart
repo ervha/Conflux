@@ -27,6 +27,15 @@ class ConnectItem {
 
   String get typeLabel => ConnectDefinitions.getLabel(type);
 
+  String get shortTypeLabel => ConnectDefinitions.getShortLabel(type);
+
+  String get displayText {
+    if (label.trim().isNotEmpty) {
+      return '[$shortTypeLabel] $label';
+    }
+    return '[$shortTypeLabel]';
+  }
+
   Map<String, dynamic> toJson() {
     return {
       'id': id,
