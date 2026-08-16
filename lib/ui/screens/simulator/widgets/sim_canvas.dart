@@ -83,19 +83,25 @@ class _SimCanvasState extends State<SimCanvas>
 
     const nodeWidth = 170.0;
     const nodeHeight = 70.0;
-    final centerX = (minX + maxX + nodeWidth) / 2;
-    final centerY = (minY + maxY + nodeHeight) / 2;
 
-    final mediaSize = MediaQuery.of(context).size;
-    final contentWidth = (maxX - minX + nodeWidth + 160).clamp(300.0, 20000.0);
-    final contentHeight = (maxY - minY + nodeHeight + 160).clamp(300.0, 20000.0);
+    final boundWidth = (maxX - minX + nodeWidth).clamp(200.0, 5000.0);
+    final boundHeight = (maxY - minY + nodeHeight).clamp(150.0, 5000.0);
 
-    final scaleX = mediaSize.width / contentWidth;
-    final scaleY = (mediaSize.height * 0.7) / contentHeight;
-    final scale = math.min(scaleX, scaleY).clamp(0.08, 1.2);
+    final centerX = minX + (boundWidth / 2);
+    final centerY = minY + (boundHeight / 2);
 
-    final tx = (mediaSize.width / 2) - (centerX * scale);
-    final ty = (mediaSize.height / 3) - (centerY * scale);
+    final renderBox = context.findRenderObject() as RenderBox?;
+    final viewportSize = renderBox?.size ?? MediaQuery.of(context).size;
+
+    final targetWidth = viewportSize.width * 0.85;
+    final targetHeight = (viewportSize.height - 120) * 0.85;
+
+    final scaleX = targetWidth / boundWidth;
+    final scaleY = targetHeight / boundHeight;
+    final scale = math.min(scaleX, scaleY).clamp(0.4, 1.1);
+
+    final tx = (viewportSize.width / 2) - (centerX * scale);
+    final ty = ((viewportSize.height - 80) / 2) - (centerY * scale);
 
     final matrix = Matrix4.identity()
       ..translateByDouble(tx, ty, 0, 1)
@@ -155,8 +161,8 @@ class _SimCanvasState extends State<SimCanvas>
       if (p.y > maxPartY) maxPartY = p.y;
     }
 
-    final canvasWidth = math.max(10000.0, maxPartX + 4000.0);
-    final canvasHeight = math.max(10000.0, maxPartY + 4000.0);
+    final canvasWidth = math.max(4000.0, maxPartX + 1500.0);
+    final canvasHeight = math.max(4000.0, maxPartY + 1500.0);
 
     return Container(
       color: isDark ? const Color(0xFF14171A) : const Color(0xFFF0F4F8),
@@ -164,9 +170,9 @@ class _SimCanvasState extends State<SimCanvas>
         children: [
           InteractiveViewer(
             transformationController: _transformController,
-            boundaryMargin: const EdgeInsets.all(5000),
-            minScale: 0.05,
-            maxScale: 5.0,
+            boundaryMargin: const EdgeInsets.all(600),
+            minScale: 0.2,
+            maxScale: 3.5,
             child: RepaintBoundary(
               key: _canvasRepaintKey,
               child: SizedBox(
@@ -243,9 +249,9 @@ class _SimCanvasState extends State<SimCanvas>
                                 final rawY = (localOffset.dy - ty) / scale;
 
                                 final canvasX = _applyGridSnap(
-                                    rawX.clamp(50.0, canvasWidth - 250.0));
+                                    rawX.clamp(30.0, canvasWidth - 220.0));
                                 final canvasY = _applyGridSnap(
-                                    rawY.clamp(50.0, canvasHeight - 250.0));
+                                    rawY.clamp(30.0, canvasHeight - 120.0));
 
                                 context.read<ConnectProvider>().updatePartPosition(
                                       part.id,
@@ -424,7 +430,7 @@ class _SimCanvasState extends State<SimCanvas>
                 const SizedBox(height: 8),
                 FloatingActionButton.small(
                   heroTag: 'fit_nodes',
-                  tooltip: '全体を表示',
+                  tooltip: 'パーツを画面中央にフィット',
                   onPressed: _fitAllNodes,
                   child: const Icon(Icons.fit_screen_rounded),
                 ),
@@ -455,7 +461,7 @@ class _SimCanvasState extends State<SimCanvas>
                   heroTag: 'reset_view',
                   tooltip: '位置リセット',
                   onPressed: () {
-                    _transformController.value = Matrix4.identity();
+                    _fitAllNodes();
                   },
                   child: const Icon(Icons.center_focus_strong_rounded),
                 ),
