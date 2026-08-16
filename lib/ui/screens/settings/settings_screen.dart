@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../../core/constants/app_constants.dart';
 import '../../../models/blueprint_template.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/connect_provider.dart';
@@ -274,11 +275,11 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           _buildSectionHeader(context, 'アプリ情報'),
-          const Card(
+          Card(
             child: ListTile(
-              leading: Icon(Icons.info_outline_rounded),
-              title: Text('Connect App for PSO2NGS'),
-              subtitle: Text('バージョン: v0.8.0 (ビルド 10)\nFirebase & Google ログイン & Firestore クラウド同期対応'),
+              leading: const Icon(Icons.info_outline_rounded),
+              title: const Text(AppConstants.appDescription),
+              subtitle: Text('バージョン: ${AppConstants.fullVersionString}\nFirebase & Google ログイン & Firestore クラウド同期対応'),
             ),
           ),
           const SizedBox(height: 40),
