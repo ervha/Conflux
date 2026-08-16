@@ -290,6 +290,7 @@ class SimulationController extends ChangeNotifier {
     } else if (receiverPart.cubeType == CubeType.counter) {
       if (recvConn.type == ConnectDefinitions.resetCount) {
         state.currentCount = 0;
+        state.hasSentOnce = false;
       } else {
         state.currentCount++;
         _addLog(SimulationSignalEvent(
@@ -302,29 +303,37 @@ class SimulationController extends ChangeNotifier {
               '${receiverPart.partName}: カウント+1 (${state.currentCount}/${receiverPart.targetCount})',
         ));
         if (state.currentCount >= receiverPart.targetCount) {
-          _triggerPartSendConnects(receiverPart,
-              specificType: ConnectDefinitions.sendCountReached);
+          if (!state.hasSentOnce) {
+            state.hasSentOnce = true;
+            _triggerPartSendConnects(receiverPart,
+                specificType: ConnectDefinitions.sendCountReached);
+          }
         }
       }
     } else if (receiverPart.cubeType == CubeType.logicAnd) {
       if (recvConn.type == ConnectDefinitions.resetReceived) {
-        state.isLogicCondition1Met = false;
-        state.isLogicCondition2Met = false;
+        state.receivedChannels.clear();
+        state.hasSentOnce = false;
       } else {
-        if (!state.isLogicCondition1Met) {
-          state.isLogicCondition1Met = true;
-        } else {
-          state.isLogicCondition2Met = true;
-        }
+        state.receivedChannels.add(recvConn.channelInt);
 
-        if (state.isLogicCondition1Met && state.isLogicCondition2Met) {
+        final requiredChannels = receiverPart.receiveConnects
+            .map((c) => c.channelInt)
+            .where((ch) => ch > 0)
+            .toSet();
+
+        final allSatisfied = requiredChannels.isNotEmpty &&
+            requiredChannels.every((ch) => state.receivedChannels.contains(ch));
+
+        if (allSatisfied && !state.hasSentOnce) {
+          state.hasSentOnce = true;
           _addLog(SimulationSignalEvent(
             id: DateTime.now().microsecondsSinceEpoch.toString(),
             channelNumber: recvConn.channelInt,
             fromPartId: senderPart.id,
             toPartId: receiverPart.id,
             signalType: recvConn.type,
-            actionLabel: '${receiverPart.partName}: AND条件達成 送信',
+            actionLabel: '${receiverPart.partName}: AND全受信条件達成 送信',
           ));
           _triggerPartSendConnects(receiverPart,
               specificType: ConnectDefinitions.sendLogicSatisfied);
@@ -368,6 +377,11 @@ class SimulationController extends ChangeNotifier {
     } else if (receiverPart.cubeType == CubeType.buttonOrSwitch) {
       if (recvConn.type == ConnectDefinitions.toggleOnOff) {
         state.isPoweredOn = !state.isPoweredOn;
+      }
+    } else {
+      // 汎用パーツで受信時に送信コネクトがあればリレー送信
+      if (receiverPart.sendConnects.isNotEmpty) {
+        _triggerPartSendConnects(receiverPart);
       }
     }
 

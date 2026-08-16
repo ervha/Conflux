@@ -2,7 +2,6 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -120,12 +119,228 @@ class _SimCanvasState extends State<SimCanvas>
 
   Future<void> _exportCanvasAsPng() async {
     try {
-      final spaceName = context.read<ConnectProvider>().currentSpace;
-      final boundary = _canvasRepaintKey.currentContext?.findRenderObject()
-          as RenderRepaintBoundary?;
-      if (boundary == null) return;
+      final connectProvider = context.read<ConnectProvider>();
+      final spaceName = connectProvider.currentSpace;
+      final parts = widget.parts;
 
-      final image = await boundary.toImage(pixelRatio: 2.0);
+      if (parts.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('エクスポートするパーツがありません')),
+          );
+        }
+        return;
+      }
+
+      double minX = double.infinity;
+      double minY = double.infinity;
+      double maxX = -double.infinity;
+      double maxY = -double.infinity;
+
+      const nodeWidth = 170.0;
+      const nodeHeight = 70.0;
+
+      for (final p in parts) {
+        if (p.x < minX) minX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.x + nodeWidth > maxX) maxX = p.x + nodeWidth;
+        if (p.y + nodeHeight > maxY) maxY = p.y + nodeHeight;
+      }
+
+      const padding = 60.0;
+      final exportWidth = (maxX - minX + padding * 2).clamp(400.0, 5000.0);
+      final exportHeight = (maxY - minY + padding * 2).clamp(300.0, 5000.0);
+
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, exportWidth, exportHeight));
+
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      final colorScheme = Theme.of(context).colorScheme;
+
+      final bgPaint = Paint()
+        ..color = isDark ? const Color(0xFF14171A) : const Color(0xFFF0F4F8);
+      canvas.drawRect(Rect.fromLTWH(0, 0, exportWidth, exportHeight), bgPaint);
+
+      final gridPaint = Paint()
+        ..color = (isDark ? Colors.white : Colors.black).withValues(alpha: 0.05)
+        ..strokeWidth = 0.8;
+      const gridSize = 40.0;
+      for (double x = 0; x < exportWidth; x += gridSize) {
+        canvas.drawLine(Offset(x, 0), Offset(x, exportHeight), gridPaint);
+      }
+      for (double y = 0; y < exportHeight; y += gridSize) {
+        canvas.drawLine(Offset(0, y), Offset(exportWidth, y), gridPaint);
+      }
+
+      canvas.save();
+      canvas.translate(padding - minX, padding - minY);
+
+      final groups = connectProvider.getCircuitGroups();
+      if (_showGroupBounds) {
+        for (final group in groups) {
+          if (group.parts.length < 2) continue;
+          final rect = group.getBoundingBox();
+          final groupColor = group.channels.isNotEmpty
+              ? ChannelColors.getColor(group.channels.first)
+              : colorScheme.primary;
+
+          final fillPaint = Paint()
+            ..color = groupColor.withValues(alpha: isDark ? 0.06 : 0.08)
+            ..style = PaintingStyle.fill;
+          final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(16));
+          canvas.drawRRect(rrect, fillPaint);
+
+          final strokePaint = Paint()
+            ..color = groupColor.withValues(alpha: isDark ? 0.3 : 0.4)
+            ..strokeWidth = 1.5
+            ..style = PaintingStyle.stroke;
+          canvas.drawRRect(rrect, strokePaint);
+
+          final chListStr = group.channels.map((c) => 'CH ${c.toString().padLeft(3, "0")}').join(', ');
+          final labelText = '回路グループ ${group.groupId} ($chListStr)';
+          final textSpan = TextSpan(
+            text: labelText,
+            style: TextStyle(
+              color: isDark ? Colors.white70 : Colors.black87,
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+            ),
+          );
+          final textPainter = TextPainter(
+            text: textSpan,
+            textDirection: TextDirection.ltr,
+          )..layout();
+
+          final labelBgPaint = Paint()
+            ..color = groupColor.withValues(alpha: 0.25)
+            ..style = PaintingStyle.fill;
+          final labelRect = RRect.fromRectAndRadius(
+            Rect.fromLTWH(rect.left + 8, rect.top + 6, textPainter.width + 12, textPainter.height + 4),
+            const Radius.circular(6),
+          );
+          canvas.drawRRect(labelRect, labelBgPaint);
+          textPainter.paint(canvas, Offset(rect.left + 14, rect.top + 8));
+        }
+      }
+
+      for (final sender in parts) {
+        for (final sendConn in sender.sendConnects) {
+          final ch = sendConn.channelInt;
+          final chColor = ChannelColors.getColor(ch);
+          final senderCenter = Offset(sender.x + nodeWidth, sender.y + nodeHeight / 2);
+
+          for (final receiver in parts) {
+            if (receiver.id == sender.id) continue;
+            final hasMatch = receiver.receiveConnects.any((r) => r.channelInt == ch);
+            if (hasMatch) {
+              final receiverCenter = Offset(receiver.x, receiver.y + nodeHeight / 2);
+              final dx = (receiverCenter.dx - senderCenter.dx).abs();
+              final controlDist = math.max(60.0, dx * 0.45);
+
+              final p1 = Offset(senderCenter.dx + controlDist, senderCenter.dy);
+              final p2 = Offset(receiverCenter.dx - controlDist, receiverCenter.dy);
+
+              final path = Path()
+                ..moveTo(senderCenter.dx, senderCenter.dy)
+                ..cubicTo(p1.dx, p1.dy, p2.dx, p2.dy, receiverCenter.dx, receiverCenter.dy);
+
+              final glowPaint = Paint()
+                ..color = chColor.withValues(alpha: 0.2)
+                ..strokeWidth = 5.0
+                ..style = PaintingStyle.stroke;
+              canvas.drawPath(path, glowPaint);
+
+              final linePaint = Paint()
+                ..color = chColor
+                ..strokeWidth = 2.2
+                ..style = PaintingStyle.stroke;
+              canvas.drawPath(path, linePaint);
+            }
+          }
+        }
+      }
+
+      for (final p in parts) {
+        final nodeRect = RRect.fromRectAndRadius(
+          Rect.fromLTWH(p.x, p.y, nodeWidth, nodeHeight),
+          const Radius.circular(14),
+        );
+
+        final nodeBg = Paint()
+          ..color = isDark ? const Color(0xFF23272A) : Colors.white
+          ..style = PaintingStyle.fill;
+        canvas.drawRRect(nodeRect, nodeBg);
+
+        final nodeStroke = Paint()
+          ..color = colorScheme.outlineVariant.withValues(alpha: 0.6)
+          ..strokeWidth = 1.2
+          ..style = PaintingStyle.stroke;
+        canvas.drawRRect(nodeRect, nodeStroke);
+
+        final typeSpan = TextSpan(
+          text: p.cubeType,
+          style: TextStyle(
+            color: colorScheme.primary,
+            fontSize: 9,
+            fontWeight: FontWeight.bold,
+          ),
+        );
+        final typePainter = TextPainter(text: typeSpan, textDirection: TextDirection.ltr)..layout();
+        typePainter.paint(canvas, Offset(p.x + 10, p.y + 8));
+
+        final nameSpan = TextSpan(
+          text: p.partName,
+          style: TextStyle(
+            color: isDark ? Colors.white : Colors.black87,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        );
+        final namePainter = TextPainter(
+          text: nameSpan,
+          textDirection: TextDirection.ltr,
+          maxLines: 1,
+          ellipsis: '...',
+        )..layout(maxWidth: nodeWidth - 20);
+        namePainter.paint(canvas, Offset(p.x + 10, p.y + 22));
+
+        double badgeX = p.x + 10;
+        double badgeY = p.y + 42;
+        for (final c in p.connects.take(2)) {
+          final chColor = ChannelColors.getColor(c.channelInt);
+          final isSend = c.isSend;
+
+          final badgeText = '${isSend ? "送" : "受"} ${c.formattedChannel}';
+          final badgeSpan = TextSpan(
+            text: badgeText,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 9,
+              fontWeight: FontWeight.bold,
+            ),
+          );
+          final bp = TextPainter(text: badgeSpan, textDirection: TextDirection.ltr)..layout();
+
+          final bRect = RRect.fromRectAndRadius(
+            Rect.fromLTWH(badgeX, badgeY, bp.width + 10, bp.height + 4),
+            const Radius.circular(5),
+          );
+          final bPaint = Paint()..color = chColor;
+          canvas.drawRRect(bRect, bPaint);
+          bp.paint(canvas, Offset(badgeX + 5, badgeY + 2));
+
+          badgeX += bp.width + 16;
+        }
+      }
+
+      canvas.restore();
+
+      final picture = recorder.endRecording();
+      const scaleFactor = 2.0;
+      final image = await picture.toImage(
+        (exportWidth * scaleFactor).toInt(),
+        (exportHeight * scaleFactor).toInt(),
+      );
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       if (byteData == null) return;
 

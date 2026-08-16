@@ -12,6 +12,8 @@ class NodeSimulationState {
   double delayProgress;
   bool isLogicCondition1Met;
   bool isLogicCondition2Met;
+  Set<int> receivedChannels;
+  bool hasSentOnce;
   String currentDisplayMessage;
   DateTime? lastTriggeredTime;
   bool isHighlighted;
@@ -30,10 +32,12 @@ class NodeSimulationState {
     this.delayProgress = 0.0,
     this.isLogicCondition1Met = false,
     this.isLogicCondition2Met = false,
+    Set<int>? receivedChannels,
+    this.hasSentOnce = false,
     this.currentDisplayMessage = '',
     this.lastTriggeredTime,
     this.isHighlighted = false,
-  });
+  }) : receivedChannels = receivedChannels ?? {};
 
   void reset({
     required bool initialDisabled,
@@ -54,6 +58,8 @@ class NodeSimulationState {
     delayProgress = 0.0;
     isLogicCondition1Met = false;
     isLogicCondition2Met = false;
+    receivedChannels.clear();
+    hasSentOnce = false;
     currentDisplayMessage = '';
     lastTriggeredTime = null;
     isHighlighted = false;
