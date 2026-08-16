@@ -365,6 +365,12 @@ class ConnectProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> clearAllTags() async {
+    _tags.clear();
+    await _repository.saveTags(_tags);
+    notifyListeners();
+  }
+
   Future<void> saveTemplate(BlueprintTemplate template) async {
     final existingIndex = _templates.indexWhere((t) => t.id == template.id || t.name == template.name);
     if (existingIndex != -1) {

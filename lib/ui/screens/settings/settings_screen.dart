@@ -106,10 +106,48 @@ class SettingsScreen extends StatelessWidget {
                     Text('登録されたタグはありません',
                         style: TextStyle(color: colorScheme.onSurfaceVariant)),
                   const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.add),
-                    label: const Text('新しいタグを追加'),
-                    onPressed: () => _showAddTagDialog(context),
+                  Row(
+                    children: [
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.add),
+                        label: const Text('新しいタグを追加'),
+                        onPressed: () => _showAddTagDialog(context),
+                      ),
+                      if (tags.isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        TextButton.icon(
+                          icon: Icon(Icons.delete_sweep_rounded,
+                              color: colorScheme.error),
+                          label: Text('すべて削除',
+                              style: TextStyle(color: colorScheme.error)),
+                          onPressed: () async {
+                            final confirm = await showDialog<bool>(
+                              context: context,
+                              builder: (dCtx) => AlertDialog(
+                                title: const Text('カスタムタグの全削除'),
+                                content: const Text('登録されているすべてのタグを削除しますか？'),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(dCtx, false),
+                                    child: const Text('キャンセル'),
+                                  ),
+                                  FilledButton(
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: colorScheme.error,
+                                    ),
+                                    onPressed: () => Navigator.pop(dCtx, true),
+                                    child: const Text('全削除'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (confirm == true) {
+                              await provider.clearAllTags();
+                            }
+                          },
+                        ),
+                      ],
+                    ],
                   ),
                 ],
               ),

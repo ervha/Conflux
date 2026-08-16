@@ -101,10 +101,10 @@ class ConnectRepository {
         final list = (json.decode(raw) as List<dynamic>)
             .map((e) => e.toString())
             .toList();
-        if (list.isNotEmpty) return list;
+        return list;
       } catch (_) {}
     }
-    return ['ギミック', '照明', 'ドア', 'スイッチ', '共通', 'トラップ'];
+    return [];
   }
 
   Future<void> saveTags(List<String> tags) async {
