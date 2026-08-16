@@ -11,16 +11,19 @@ import '../../../../core/utils/circuit_group_utils.dart';
 import '../../../../models/part_item.dart';
 import '../../../../providers/connect_provider.dart';
 import '../../../../providers/simulation_controller.dart';
+import '../../parts/part_edit_sheet.dart';
 import '../widgets/sim_node_widget.dart';
 
 class SimCanvas extends StatefulWidget {
   final List<PartItem> parts;
   final Function(PartItem) onEditPart;
+  final bool isFullScreen;
 
   const SimCanvas({
     super.key,
     required this.parts,
     required this.onEditPart,
+    this.isFullScreen = false,
   });
 
   @override
@@ -503,6 +506,34 @@ class _SimCanvasState extends State<SimCanvas>
                   tooltip: 'パーツを画面中央にフィット',
                   onPressed: _fitAllNodes,
                   child: const Icon(Icons.fit_screen_rounded),
+                ),
+                const SizedBox(height: 8),
+                FloatingActionButton.small(
+                  heroTag: widget.isFullScreen ? 'exit_fullscreen' : 'enter_fullscreen',
+                  tooltip: widget.isFullScreen ? '全画面表示を終了' : '全画面表示',
+                  onPressed: () {
+                    if (widget.isFullScreen) {
+                      Navigator.of(context).pop();
+                    } else {
+                      Navigator.of(context, rootNavigator: true).push(
+                        MaterialPageRoute(
+                          builder: (fullScreenContext) {
+                            final parts = fullScreenContext.watch<ConnectProvider>().currentSpaceParts;
+                            return Scaffold(
+                              body: SafeArea(
+                                child: SimCanvas(
+                                  parts: parts,
+                                  onEditPart: (part) => PartEditSheet.show(fullScreenContext, part: part),
+                                  isFullScreen: true,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      );
+                    }
+                  },
+                  child: Icon(widget.isFullScreen ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded),
                 ),
                 const SizedBox(height: 8),
                 FloatingActionButton.small(
