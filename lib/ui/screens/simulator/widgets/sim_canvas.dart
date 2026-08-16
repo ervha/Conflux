@@ -169,68 +169,6 @@ class _SimCanvasState extends State<SimCanvas>
       canvas.save();
       canvas.translate(padding - minX, padding - minY);
 
-      for (final sender in parts) {
-        for (int sIdx = 0; sIdx < sender.connects.length; sIdx++) {
-          final sendConn = sender.connects[sIdx];
-          if (!sendConn.isSend) continue;
-          final ch = sendConn.channelInt;
-          if (ch <= 0) continue;
-          final chColor = ChannelColors.getColor(ch);
-
-          for (final receiver in parts) {
-            if (receiver.id == sender.id) continue;
-
-            for (int rIdx = 0; rIdx < receiver.connects.length; rIdx++) {
-              final recvConn = receiver.connects[rIdx];
-              if (recvConn.isSend) continue;
-              if (recvConn.channelInt != ch) continue;
-
-              final bool isRightSide =
-                  receiver.x >= sender.x + SimNodeMetrics.nodeWidth * 0.5;
-
-              final Offset p1 = isRightSide
-                  ? SimNodeMetrics.getSendAnchorPos(sender, sIdx)
-                  : SimNodeMetrics.getRecvAnchorPos(sender, sIdx);
-              final Offset p2 = isRightSide
-                  ? SimNodeMetrics.getRecvAnchorPos(receiver, rIdx)
-                  : SimNodeMetrics.getSendAnchorPos(receiver, rIdx);
-
-              final dx = (p2.dx - p1.dx).abs();
-              final controlDist = math.max(60.0, dx * 0.5);
-
-              final c1 = isRightSide
-                  ? Offset(p1.dx + controlDist, p1.dy)
-                  : Offset(p1.dx - controlDist, p1.dy);
-              final c2 = isRightSide
-                  ? Offset(p2.dx - controlDist, p2.dy)
-                  : Offset(p2.dx + controlDist, p2.dy);
-
-              final path = Path()
-                ..moveTo(p1.dx, p1.dy)
-                ..cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, p2.dx, p2.dy);
-
-              final glowPaint = Paint()
-                ..color = chColor.withValues(alpha: 0.25)
-                ..strokeWidth = 5.0
-                ..style = PaintingStyle.stroke;
-              canvas.drawPath(path, glowPaint);
-
-              final linePaint = Paint()
-                ..color = chColor
-                ..strokeWidth = 2.2
-                ..style = PaintingStyle.stroke;
-              canvas.drawPath(path, linePaint);
-
-              final dotPaint = Paint()
-                ..color = chColor
-                ..style = PaintingStyle.fill;
-              canvas.drawCircle(p1, 4.0, dotPaint);
-              canvas.drawCircle(p2, 4.0, dotPaint);
-            }
-          }
-        }
-      }
-
       for (final p in parts) {
         final nodeHeight = SimNodeMetrics.getNodeHeight(p);
         final nodeRect = RRect.fromRectAndRadius(
@@ -277,6 +215,68 @@ class _SimCanvasState extends State<SimCanvas>
           ellipsis: '...',
         )..layout(maxWidth: nodeWidth - 24);
         namePainter.paint(canvas, Offset(p.x + 12, p.y + 26));
+      }
+
+      for (final sender in parts) {
+        for (int sIdx = 0; sIdx < sender.connects.length; sIdx++) {
+          final sendConn = sender.connects[sIdx];
+          if (!sendConn.isSend) continue;
+          final ch = sendConn.channelInt;
+          if (ch <= 0) continue;
+          final chColor = ChannelColors.getColor(ch);
+
+          for (final receiver in parts) {
+            if (receiver.id == sender.id) continue;
+
+            for (int rIdx = 0; rIdx < receiver.connects.length; rIdx++) {
+              final recvConn = receiver.connects[rIdx];
+              if (recvConn.isSend) continue;
+              if (recvConn.channelInt != ch) continue;
+
+              final bool isRightSide =
+                  receiver.x >= sender.x + SimNodeMetrics.nodeWidth * 0.5;
+
+              final Offset p1 = isRightSide
+                  ? SimNodeMetrics.getSendAnchorPos(sender, sIdx)
+                  : SimNodeMetrics.getRecvAnchorPos(sender, sIdx);
+              final Offset p2 = isRightSide
+                  ? SimNodeMetrics.getRecvAnchorPos(receiver, rIdx)
+                  : SimNodeMetrics.getSendAnchorPos(receiver, rIdx);
+
+              final dx = (p2.dx - p1.dx).abs();
+              final controlDist = math.max(60.0, dx * 0.5);
+
+              final c1 = isRightSide
+                  ? Offset(p1.dx + controlDist, p1.dy)
+                  : Offset(p1.dx - controlDist, p1.dy);
+              final c2 = isRightSide
+                  ? Offset(p2.dx - controlDist, p2.dy)
+                  : Offset(p2.dx + controlDist, p2.dy);
+
+              final path = Path()
+                ..moveTo(p1.dx, p1.dy)
+                ..cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, p2.dx, p2.dy);
+
+              final glowPaint = Paint()
+                ..color = chColor.withValues(alpha: 0.3)
+                ..strokeWidth = 6.0
+                ..style = PaintingStyle.stroke;
+              canvas.drawPath(path, glowPaint);
+
+              final linePaint = Paint()
+                ..color = chColor
+                ..strokeWidth = 2.4
+                ..style = PaintingStyle.stroke;
+              canvas.drawPath(path, linePaint);
+
+              final dotPaint = Paint()
+                ..color = chColor
+                ..style = PaintingStyle.fill;
+              canvas.drawCircle(p1, 4.5, dotPaint);
+              canvas.drawCircle(p2, 4.5, dotPaint);
+            }
+          }
+        }
       }
 
       canvas.restore();
@@ -329,8 +329,10 @@ class _SimCanvasState extends State<SimCanvas>
     final viewportSize = renderBox?.size ?? MediaQuery.of(context).size;
     final focalPoint = Offset(viewportSize.width / 2, viewportSize.height / 2);
 
-    final tx = focalPoint.dx - (focalPoint.dx - matrix.storage[12]) * scaleChange;
-    final ty = focalPoint.dy - (focalPoint.dy - matrix.storage[13]) * scaleChange;
+    final tx =
+        focalPoint.dx - (focalPoint.dx - matrix.storage[12]) * scaleChange;
+    final ty =
+        focalPoint.dy - (focalPoint.dy - matrix.storage[13]) * scaleChange;
 
     matrix.storage[0] = newScale;
     matrix.storage[5] = newScale;
@@ -491,24 +493,15 @@ class _SimCanvasState extends State<SimCanvas>
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    AnimatedBuilder(
-                      animation: _pulseAnimController,
-                      builder: (context, _) {
-                        return CustomPaint(
-                          size: Size(canvasWidth, canvasHeight),
-                          painter: _GridAndConnectPainter(
-                            parts: parts,
-                            isDark: isDark,
-                            pulseProgress: _pulseAnimController.value,
-                            isSimMode: simController.isSimulationMode,
-                            focusedChannel: focusedChannel,
-                            gridColor: colorScheme.outlineVariant
-                                .withValues(alpha: isDark ? 0.15 : 0.25),
-                            primaryColor: colorScheme.primary,
-                          ),
-                        );
-                      },
+                    // レイヤー1: 背景グリッド線
+                    CustomPaint(
+                      size: Size(canvasWidth, canvasHeight),
+                      painter: _GridPainter(
+                        gridColor: colorScheme.outlineVariant
+                            .withValues(alpha: isDark ? 0.15 : 0.25),
+                      ),
                     ),
+                    // レイヤー2: パーツノード本体
                     ...parts.map((part) {
                       final simState = nodeStates[part.id];
                       final isNodeFocused = focusedChannel == null ||
@@ -586,6 +579,23 @@ class _SimCanvasState extends State<SimCanvas>
                         ),
                       );
                     }),
+                    // レイヤー3: 前面接続線（パーツ表示の前側でアンカー同士を直結、IgnorePointerで操作邪魔なし）
+                    IgnorePointer(
+                      child: AnimatedBuilder(
+                        animation: _pulseAnimController,
+                        builder: (context, _) {
+                          return CustomPaint(
+                            size: Size(canvasWidth, canvasHeight),
+                            painter: _ConnectLinesPainter(
+                              parts: parts,
+                              isDark: isDark,
+                              pulseProgress: _pulseAnimController.value,
+                              focusedChannel: focusedChannel,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -852,24 +862,10 @@ class _SimCanvasState extends State<SimCanvas>
   }
 }
 
-class _GridAndConnectPainter extends CustomPainter {
-  final List<PartItem> parts;
-  final bool isDark;
-  final double pulseProgress;
-  final bool isSimMode;
-  final int? focusedChannel;
+class _GridPainter extends CustomPainter {
   final Color gridColor;
-  final Color primaryColor;
 
-  _GridAndConnectPainter({
-    required this.parts,
-    required this.isDark,
-    required this.pulseProgress,
-    required this.isSimMode,
-    this.focusedChannel,
-    required this.gridColor,
-    required this.primaryColor,
-  });
+  _GridPainter({required this.gridColor});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -884,7 +880,28 @@ class _GridAndConnectPainter extends CustomPainter {
     for (double y = 0; y < size.height; y += gridSize) {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
     }
+  }
 
+  @override
+  bool shouldRepaint(covariant _GridPainter oldDelegate) =>
+      oldDelegate.gridColor != gridColor;
+}
+
+class _ConnectLinesPainter extends CustomPainter {
+  final List<PartItem> parts;
+  final bool isDark;
+  final double pulseProgress;
+  final int? focusedChannel;
+
+  _ConnectLinesPainter({
+    required this.parts,
+    required this.isDark,
+    required this.pulseProgress,
+    this.focusedChannel,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
     for (final sender in parts) {
       for (int sIdx = 0; sIdx < sender.connects.length; sIdx++) {
         final sendConn = sender.connects[sIdx];
@@ -981,7 +998,7 @@ class _GridAndConnectPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _GridAndConnectPainter oldDelegate) {
+  bool shouldRepaint(covariant _ConnectLinesPainter oldDelegate) {
     return true;
   }
 }
