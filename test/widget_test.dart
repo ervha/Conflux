@@ -455,5 +455,41 @@ void main() {
       expect(arranged.length, 2);
       expect(arranged.first.x, isNotNull);
     });
+
+    test('findNonOverlappingPosition should place multiple parts without collision', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final repo = ConnectRepository(prefs);
+      final testProvider = ConnectProvider(repo);
+
+      final pos1 = testProvider.findNonOverlappingPosition();
+      expect(pos1, const Offset(120.0, 120.0));
+
+      final p1 = PartItem(
+        id: 'p_auto_1',
+        space: testProvider.currentSpace,
+        partName: '自動配置1',
+        cubeType: CubeType.buttonOrSwitch,
+        x: pos1.dx,
+        y: pos1.dy,
+      );
+      await testProvider.addPart(p1);
+
+      final pos2 = testProvider.findNonOverlappingPosition();
+      expect(pos2 != pos1, true);
+
+      final p2 = PartItem(
+        id: 'p_auto_2',
+        space: testProvider.currentSpace,
+        partName: '自動配置2',
+        cubeType: CubeType.buttonOrSwitch,
+        x: pos2.dx,
+        y: pos2.dy,
+      );
+      await testProvider.addPart(p2);
+
+      final pos3 = testProvider.findNonOverlappingPosition();
+      expect(pos3 != pos1 && pos3 != pos2, true);
+    });
   });
 }

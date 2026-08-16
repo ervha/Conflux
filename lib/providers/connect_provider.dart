@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../core/utils/auto_layout_utils.dart';
 import '../core/utils/circuit_analyzer_utils.dart';
+import '../core/utils/circuit_group_utils.dart';
 import '../core/utils/file_io_utils.dart';
 import '../core/utils/validation_utils.dart';
 import '../models/blueprint_template.dart';
@@ -282,10 +283,53 @@ class ConnectProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Offset findNonOverlappingPosition({String? space}) {
+    final targetSpace = space ?? _currentSpace;
+    final existing = _parts.where((p) => p.space == targetSpace).toList();
+    if (existing.isEmpty) {
+      return const Offset(120.0, 120.0);
+    }
+
+    const double nodeWidth = SimNodeMetrics.nodeWidth;
+    const double colSpacing = nodeWidth + 60.0;
+    const double rowSpacing = 240.0;
+    const double startX = 120.0;
+    const double startY = 120.0;
+
+    final existingRects = existing.map((p) {
+      final h = SimNodeMetrics.getNodeHeight(p);
+      return Rect.fromLTWH(p.x - 20, p.y - 20, nodeWidth + 40, h + 40);
+    }).toList();
+
+    for (int row = 0; row < 100; row++) {
+      for (int col = 0; col < 4; col++) {
+        final candX = startX + (col * colSpacing);
+        final candY = startY + (row * rowSpacing);
+        final candRect = Rect.fromLTWH(candX, candY, nodeWidth, 140.0);
+
+        final overlaps = existingRects.any((r) => r.overlaps(candRect));
+        if (!overlaps) {
+          return Offset(candX, candY);
+        }
+      }
+    }
+
+    double maxY = 0.0;
+    for (final p in existing) {
+      if (p.y > maxY) maxY = p.y;
+    }
+    return Offset(startX, maxY + rowSpacing);
+  }
+
   Future<void> addPart(PartItem part) async {
     _pushHistory();
-    _parts.add(part);
-    _autoAddTags(part.tagList);
+    PartItem partToAdd = part;
+    if (part.x == 0 && part.y == 0) {
+      final nonOverlap = findNonOverlappingPosition(space: part.space);
+      partToAdd = part.copyWith(x: nonOverlap.dx, y: nonOverlap.dy);
+    }
+    _parts.add(partToAdd);
+    _autoAddTags(partToAdd.tagList);
     await _repository.saveParts(_parts);
     notifyListeners();
   }
@@ -317,11 +361,13 @@ class ConnectProvider extends ChangeNotifier {
       return c.copyWith(id: 'conn_${_uuid.v4()}');
     }).toList();
 
+    final nonOverlap = findNonOverlappingPosition(space: source.space);
+
     final duplicated = source.copyWith(
       id: newId,
       partName: '${source.partName} (複製)',
-      x: source.x + 30,
-      y: source.y + 30,
+      x: nonOverlap.dx,
+      y: nonOverlap.dy,
       connects: clonedConnects,
     );
 
@@ -431,18 +477,46 @@ class ConnectProvider extends ChangeNotifier {
       }
     }
 
-    for (final p in template.parts) {
-      final newPartId = 'part_${_uuid.v4()}';
-      final clonedConnects = p.connects.map((c) {
-        return c.copyWith(id: 'conn_${_uuid.v4()}');
-      }).toList();
+    if (!createNewSpace && template.parts.isNotEmpty) {
+      final basePos = findNonOverlappingPosition(space: targetSpace);
+      double minX = template.parts.first.x;
+      double minY = template.parts.first.y;
+      for (final p in template.parts) {
+        if (p.x < minX) minX = p.x;
+        if (p.y < minY) minY = p.y;
+      }
+      final offsetX = basePos.dx - minX;
+      final offsetY = basePos.dy - minY;
 
-      _parts.add(p.copyWith(
-        id: newPartId,
-        space: targetSpace,
-        connects: clonedConnects,
-      ));
-      _autoAddTags(p.tagList);
+      for (final p in template.parts) {
+        final newPartId = 'part_${_uuid.v4()}';
+        final clonedConnects = p.connects.map((c) {
+          return c.copyWith(id: 'conn_${_uuid.v4()}');
+        }).toList();
+
+        _parts.add(p.copyWith(
+          id: newPartId,
+          space: targetSpace,
+          x: p.x + offsetX,
+          y: p.y + offsetY,
+          connects: clonedConnects,
+        ));
+        _autoAddTags(p.tagList);
+      }
+    } else {
+      for (final p in template.parts) {
+        final newPartId = 'part_${_uuid.v4()}';
+        final clonedConnects = p.connects.map((c) {
+          return c.copyWith(id: 'conn_${_uuid.v4()}');
+        }).toList();
+
+        _parts.add(p.copyWith(
+          id: newPartId,
+          space: targetSpace,
+          connects: clonedConnects,
+        ));
+        _autoAddTags(p.tagList);
+      }
     }
 
     _currentSpace = targetSpace;

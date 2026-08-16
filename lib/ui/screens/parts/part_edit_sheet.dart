@@ -230,8 +230,11 @@ class _PartEditSheetState extends State<PartEditSheet> {
     final description = _descController.text.trim();
     final space = widget.initialPart?.space ?? provider.currentSpace;
     final id = widget.initialPart?.id ?? 'part_${_uuid.v4()}';
-    final x = widget.initialPart?.x ?? 100.0;
-    final y = widget.initialPart?.y ?? 100.0;
+    final nonOverlap = widget.initialPart == null
+        ? provider.findNonOverlappingPosition(space: space)
+        : Offset(widget.initialPart!.x, widget.initialPart!.y);
+    final x = nonOverlap.dx;
+    final y = nonOverlap.dy;
 
     final part = PartItem(
       id: id,
