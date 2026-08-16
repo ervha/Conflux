@@ -227,25 +227,58 @@ class _SimCanvasState extends State<SimCanvas>
       }
 
       for (final sender in parts) {
-        for (final sendConn in sender.sendConnects) {
+        for (int sIdx = 0; sIdx < sender.connects.length; sIdx++) {
+          final sendConn = sender.connects[sIdx];
+          if (!sendConn.isSend) continue;
           final ch = sendConn.channelInt;
+          if (ch <= 0) continue;
           final chColor = ChannelColors.getColor(ch);
-          final senderCenter = Offset(sender.x + nodeWidth, sender.y + nodeHeight / 2);
+          final sendAnchorY = CircuitGroup.getConnectAnchorY(sender, sIdx);
 
           for (final receiver in parts) {
             if (receiver.id == sender.id) continue;
-            final hasMatch = receiver.receiveConnects.any((r) => r.channelInt == ch);
-            if (hasMatch) {
-              final receiverCenter = Offset(receiver.x, receiver.y + nodeHeight / 2);
-              final dx = (receiverCenter.dx - senderCenter.dx).abs();
-              final controlDist = math.max(60.0, dx * 0.45);
 
-              final p1 = Offset(senderCenter.dx + controlDist, senderCenter.dy);
-              final p2 = Offset(receiverCenter.dx - controlDist, receiverCenter.dy);
+            for (int rIdx = 0; rIdx < receiver.connects.length; rIdx++) {
+              final recvConn = receiver.connects[rIdx];
+              if (recvConn.isSend) continue;
+              if (recvConn.channelInt != ch) continue;
+
+              final recvAnchorY = CircuitGroup.getConnectAnchorY(receiver, rIdx);
+
+              final bool isRightSide = receiver.x >= sender.x + nodeWidth * 0.5;
+              final bool isLeftSide = receiver.x + nodeWidth <= sender.x + nodeWidth * 0.5;
+
+              final Offset p1;
+              final Offset p2;
+
+              if (isRightSide) {
+                p1 = Offset(sender.x + nodeWidth, sendAnchorY);
+                p2 = Offset(receiver.x, recvAnchorY);
+              } else if (isLeftSide) {
+                p1 = Offset(sender.x, sendAnchorY);
+                p2 = Offset(receiver.x + nodeWidth, recvAnchorY);
+              } else {
+                p1 = Offset(sender.x + nodeWidth, sendAnchorY);
+                p2 = Offset(receiver.x + nodeWidth, recvAnchorY);
+              }
+
+              final dx = (p2.dx - p1.dx).abs();
+              final controlDist = math.max(50.0, dx * 0.45);
+
+              final c1 = isRightSide
+                  ? Offset(p1.dx + controlDist, p1.dy)
+                  : (isLeftSide
+                      ? Offset(p1.dx - controlDist, p1.dy)
+                      : Offset(p1.dx + controlDist, p1.dy));
+              final c2 = isRightSide
+                  ? Offset(p2.dx - controlDist, p2.dy)
+                  : (isLeftSide
+                      ? Offset(p2.dx + controlDist, p2.dy)
+                      : Offset(p2.dx + controlDist, p2.dy));
 
               final path = Path()
-                ..moveTo(senderCenter.dx, senderCenter.dy)
-                ..cubicTo(p1.dx, p1.dy, p2.dx, p2.dy, receiverCenter.dx, receiverCenter.dy);
+                ..moveTo(p1.dx, p1.dy)
+                ..cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, p2.dx, p2.dy);
 
               final glowPaint = Paint()
                 ..color = chColor.withValues(alpha: 0.2)
@@ -258,6 +291,12 @@ class _SimCanvasState extends State<SimCanvas>
                 ..strokeWidth = 2.2
                 ..style = PaintingStyle.stroke;
               canvas.drawPath(path, linePaint);
+
+              final dotPaint = Paint()
+                ..color = chColor
+                ..style = PaintingStyle.fill;
+              canvas.drawCircle(p1, 3.5, dotPaint);
+              canvas.drawCircle(p2, 3.5, dotPaint);
             }
           }
         }
@@ -1194,32 +1233,46 @@ class _GridAndConnectPainter extends CustomPainter {
     }
 
     const nodeWidth = 260.0;
-    const nodeHeight = 80.0;
 
     for (final sender in parts) {
-      for (final sendConn in sender.sendConnects) {
+      for (int sIdx = 0; sIdx < sender.connects.length; sIdx++) {
+        final sendConn = sender.connects[sIdx];
+        if (!sendConn.isSend) continue;
         final ch = sendConn.channelInt;
+        if (ch <= 0) continue;
+
         final isChFocused = focusedChannel == null || focusedChannel == ch;
         final chColor = ChannelColors.getColor(ch);
-
-        final senderCenter = Offset(
-          sender.x + nodeWidth,
-          sender.y + nodeHeight / 2,
-        );
+        final sendAnchorY = CircuitGroup.getConnectAnchorY(sender, sIdx);
 
         for (final receiver in parts) {
           if (receiver.id == sender.id) continue;
 
-          final hasMatch = receiver.receiveConnects
-              .any((rc) => rc.channelInt == ch);
+          for (int rIdx = 0; rIdx < receiver.connects.length; rIdx++) {
+            final recvConn = receiver.connects[rIdx];
+            if (recvConn.isSend) continue;
+            if (recvConn.channelInt != ch) continue;
 
-          if (hasMatch) {
-            final receiverCenter = Offset(
-              receiver.x,
-              receiver.y + nodeHeight / 2,
-            );
+            final recvAnchorY = CircuitGroup.getConnectAnchorY(receiver, rIdx);
 
-            final alpha = isChFocused ? 0.85 : 0.12;
+            final bool isRightSide = receiver.x >= sender.x + nodeWidth * 0.5;
+            final bool isLeftSide = receiver.x + nodeWidth <= sender.x + nodeWidth * 0.5;
+
+            final Offset p1;
+            final Offset p2;
+
+            if (isRightSide) {
+              p1 = Offset(sender.x + nodeWidth, sendAnchorY);
+              p2 = Offset(receiver.x, recvAnchorY);
+            } else if (isLeftSide) {
+              p1 = Offset(sender.x, sendAnchorY);
+              p2 = Offset(receiver.x + nodeWidth, recvAnchorY);
+            } else {
+              p1 = Offset(sender.x + nodeWidth, sendAnchorY);
+              p2 = Offset(receiver.x + nodeWidth, recvAnchorY);
+            }
+
+            final alpha = isChFocused ? (isDark ? 0.9 : 0.8) : 0.12;
             final strokeW = isChFocused ? (focusedChannel == ch ? 3.5 : 2.5) : 1.2;
 
             final linePaint = Paint()
@@ -1228,19 +1281,26 @@ class _GridAndConnectPainter extends CustomPainter {
               ..style = PaintingStyle.stroke;
 
             final path = Path();
-            path.moveTo(senderCenter.dx, senderCenter.dy);
+            path.moveTo(p1.dx, p1.dy);
 
-            final dx = (receiverCenter.dx - senderCenter.dx).abs() * 0.5;
-            final control1 = Offset(senderCenter.dx + dx, senderCenter.dy);
-            final control2 = Offset(receiverCenter.dx - dx, receiverCenter.dy);
+            final dx = (p2.dx - p1.dx).abs();
+            final controlDist = math.max(50.0, dx * 0.45);
+
+            final c1 = isRightSide
+                ? Offset(p1.dx + controlDist, p1.dy)
+                : (isLeftSide
+                    ? Offset(p1.dx - controlDist, p1.dy)
+                    : Offset(p1.dx + controlDist, p1.dy));
+            final c2 = isRightSide
+                ? Offset(p2.dx - controlDist, p2.dy)
+                : (isLeftSide
+                    ? Offset(p2.dx + controlDist, p2.dy)
+                    : Offset(p2.dx + controlDist, p2.dy));
 
             path.cubicTo(
-              control1.dx,
-              control1.dy,
-              control2.dx,
-              control2.dy,
-              receiverCenter.dx,
-              receiverCenter.dy,
+              c1.dx, c1.dy,
+              c2.dx, c2.dy,
+              p2.dx, p2.dy,
             );
 
             canvas.drawPath(path, linePaint);
@@ -1248,8 +1308,8 @@ class _GridAndConnectPainter extends CustomPainter {
             final dotPaint = Paint()
               ..color = chColor.withValues(alpha: alpha)
               ..style = PaintingStyle.fill;
-            canvas.drawCircle(senderCenter, isChFocused ? 4 : 2, dotPaint);
-            canvas.drawCircle(receiverCenter, isChFocused ? 4 : 2, dotPaint);
+            canvas.drawCircle(p1, isChFocused ? 4.0 : 2.5, dotPaint);
+            canvas.drawCircle(p2, isChFocused ? 4.0 : 2.5, dotPaint);
 
             if (isChFocused) {
               final pathMetrics = path.computeMetrics().toList();

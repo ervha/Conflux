@@ -16,18 +16,38 @@ class CircuitGroup {
     required this.channels,
   });
 
-  static double getNodeHeight(PartItem part) {
-    double h = 64.0;
-    if (part.cubeType == CubeType.counter) h += 20.0;
-    if (part.cubeType.startsWith('タイマー')) h += 20.0;
-    if (part.cubeType == CubeType.delay) h += 20.0;
+  static double getConnectAnchorY(PartItem part, int connectIndex) {
+    double topOffset = 10.0 + 15.0 + 4.0 + 17.0;
+    if (part.cubeType == CubeType.counter) topOffset += 18.0;
+    if (part.cubeType.startsWith('タイマー')) topOffset += 18.0;
+    if (part.cubeType == CubeType.delay) topOffset += 18.0;
     if (part.description.isNotEmpty ||
         part.textEffect.isNotEmpty ||
         part.soundEffect.isNotEmpty) {
-      h += 20.0;
+      topOffset += 18.0;
     }
-    h += part.connects.length * 30.0;
-    return math.max(80.0, h + 12.0);
+    topOffset += 6.0;
+
+    const rowHeight = 34.0;
+    const rowMargin = 5.0;
+    return part.y +
+        topOffset +
+        (connectIndex * (rowHeight + rowMargin)) +
+        (rowHeight / 2);
+  }
+
+  static double getNodeHeight(PartItem part) {
+    double h = 60.0;
+    if (part.cubeType == CubeType.counter) h += 18.0;
+    if (part.cubeType.startsWith('タイマー')) h += 18.0;
+    if (part.cubeType == CubeType.delay) h += 18.0;
+    if (part.description.isNotEmpty ||
+        part.textEffect.isNotEmpty ||
+        part.soundEffect.isNotEmpty) {
+      h += 18.0;
+    }
+    h += part.connects.length * 39.0;
+    return math.max(80.0, h + 16.0);
   }
 
   Rect getBoundingBox({double padding = 24.0}) {
