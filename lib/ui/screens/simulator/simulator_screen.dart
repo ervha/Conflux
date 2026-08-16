@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../../models/part_item.dart';
 import '../../../providers/connect_provider.dart';
 import '../../../providers/simulation_controller.dart';
+import '../channels/widgets/channel_mini_map_dialog.dart';
 import '../parts/part_edit_sheet.dart';
 import '../parts/widgets/space_selector_bar.dart';
+import 'widgets/circuit_diagnosis_dialog.dart';
 import 'widgets/sim_canvas.dart';
 import 'widgets/sim_control_bar.dart';
 
@@ -30,6 +31,7 @@ class _SimulatorScreenState extends State<SimulatorScreen> {
     final connectProvider = context.watch<ConnectProvider>();
     final simController = context.watch<SimulationController>();
     final parts = connectProvider.currentSpaceParts;
+    final diag = connectProvider.getCircuitDiagnosis();
 
     simController.updateParts(parts);
 
@@ -43,9 +45,32 @@ class _SimulatorScreenState extends State<SimulatorScreen> {
             onPressed: () => PartEditSheet.show(context),
           ),
           IconButton(
+            icon: const Icon(Icons.grid_view_rounded),
+            tooltip: 'チャンネルマップ',
+            onPressed: () => ChannelMiniMapDialog.show(context),
+          ),
+          Badge(
+            label: Text('${diag.healthScore}%'),
+            backgroundColor: diag.hasErrors
+                ? Theme.of(context).colorScheme.error
+                : diag.hasIssues
+                    ? Colors.orange
+                    : Colors.green,
+            child: IconButton(
+              icon: const Icon(Icons.health_and_safety_rounded),
+              tooltip: '回路診断レポート',
+              onPressed: () => CircuitDiagnosisDialog.show(context),
+            ),
+          ),
+          IconButton(
             icon: const Icon(Icons.auto_awesome_mosaic_rounded),
-            tooltip: 'パーツ自動整列',
-            onPressed: () => _autoArrangeNodes(context, parts),
+            tooltip: 'シグナルフロー自動整列',
+            onPressed: () {
+              connectProvider.autoArrangeCurrentSpaceParts();
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('シグナルフロー順に自動整列しました')),
+              );
+            },
           ),
         ],
       ),
@@ -61,31 +86,6 @@ class _SimulatorScreenState extends State<SimulatorScreen> {
           ),
         ],
       ),
-    );
-  }
-
-  void _autoArrangeNodes(BuildContext context, List<PartItem> parts) {
-    final provider = context.read<ConnectProvider>();
-    double currentX = 80.0;
-    double currentY = 100.0;
-    const double colWidth = 240.0;
-    const double rowHeight = 160.0;
-    const int maxRows = 4;
-
-    int row = 0;
-    for (final p in parts) {
-      provider.updatePartPosition(p.id, currentX, currentY);
-      row++;
-      currentY += rowHeight;
-      if (row >= maxRows) {
-        row = 0;
-        currentY = 100.0;
-        currentX += colWidth;
-      }
-    }
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('パーツを自動整列しました')),
     );
   }
 }

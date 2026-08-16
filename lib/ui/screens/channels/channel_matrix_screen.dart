@@ -5,6 +5,7 @@ import '../../../models/channel_info.dart';
 import '../../../providers/connect_provider.dart';
 import '../parts/part_edit_sheet.dart';
 import '../parts/widgets/space_selector_bar.dart';
+import 'widgets/channel_mini_map_dialog.dart';
 
 class ChannelMatrixScreen extends StatefulWidget {
   const ChannelMatrixScreen({super.key});
@@ -304,8 +305,13 @@ class _ChannelMatrixScreenState extends State<ChannelMatrixScreen>
         title: const Text('チャンネルマップ & 診断'),
         actions: [
           IconButton(
+            icon: const Icon(Icons.grid_view_rounded),
+            tooltip: 'チャンネルマップ (CH 1-999)',
+            onPressed: () => ChannelMiniMapDialog.show(context),
+          ),
+          IconButton(
             icon: const Icon(Icons.analytics_outlined),
-            tooltip: '統計サマリー',
+            tooltip: 'スペース統計情報',
             onPressed: () => _showStatsDialog(context),
           ),
           PopupMenuButton<String>(
