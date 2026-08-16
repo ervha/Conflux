@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:connect_app/core/constants/cube_constants.dart';
 import 'package:connect_app/core/utils/auto_layout_utils.dart';
 import 'package:connect_app/core/utils/circuit_analyzer_utils.dart';
+import 'package:connect_app/core/utils/circuit_group_utils.dart';
 import 'package:connect_app/core/utils/file_io_utils.dart';
 import 'package:connect_app/core/utils/validation_utils.dart';
 import 'package:connect_app/models/connect_item.dart';
@@ -334,6 +335,15 @@ void main() {
       final arranged = AutoLayoutUtils.arrangeNodes([pA, pB]);
       expect(arranged.length, 2);
       expect(arranged.first.x, isNotNull);
+
+      final groups = CircuitGroupUtils.findConnectedGroups([pA, pB]);
+      expect(groups.length, 1);
+      expect(groups.first.parts.length, 2);
+      expect(groups.first.channels.contains(1), true);
+      expect(groups.first.channels.contains(2), true);
+
+      final groupArranged = CircuitGroupUtils.arrangeByGroups([pA, pB]);
+      expect(groupArranged.length, 2);
     });
   });
 }

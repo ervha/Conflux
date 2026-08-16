@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../core/constants/builtin_presets.dart';
 import '../core/utils/auto_layout_utils.dart';
 import '../core/utils/circuit_analyzer_utils.dart';
+import '../core/utils/circuit_group_utils.dart';
 import '../core/utils/file_io_utils.dart';
 import '../core/utils/validation_utils.dart';
 import '../models/blueprint_preset.dart';
@@ -848,5 +849,22 @@ class ConnectProvider extends ChangeNotifier {
       if (list.length >= 8) break;
     }
     return list.toList();
+  }
+
+  List<CircuitGroup> getCircuitGroups() {
+    return CircuitGroupUtils.findConnectedGroups(currentSpaceParts);
+  }
+
+  void arrangeByCircuitGroups() {
+    final current = currentSpaceParts;
+    if (current.isEmpty) return;
+
+    _pushHistory();
+    final arranged = CircuitGroupUtils.arrangeByGroups(current);
+
+    final otherParts = _parts.where((p) => p.space != _currentSpace).toList();
+    _parts = [...otherParts, ...arranged];
+    _repository.saveParts(_parts);
+    notifyListeners();
   }
 }

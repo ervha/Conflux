@@ -1,7 +1,13 @@
+import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 import '../../../../core/constants/channel_colors.dart';
+import '../../../../core/utils/circuit_group_utils.dart';
 import '../../../../models/part_item.dart';
 import '../../../../providers/connect_provider.dart';
 import '../../../../providers/simulation_controller.dart';
@@ -25,8 +31,11 @@ class _SimCanvasState extends State<SimCanvas>
     with SingleTickerProviderStateMixin {
   final TransformationController _transformController =
       TransformationController();
+  final GlobalKey _canvasRepaintKey = GlobalKey();
+
   late AnimationController _pulseAnimController;
   bool _snapToGrid = false;
+  bool _showGroupBounds = true;
 
   @override
   void initState() {
@@ -35,6 +44,10 @@ class _SimCanvasState extends State<SimCanvas>
       vsync: this,
       duration: const Duration(seconds: 2),
     )..repeat();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _fitAllNodes();
+    });
   }
 
   @override
@@ -51,7 +64,10 @@ class _SimCanvasState extends State<SimCanvas>
   }
 
   void _fitAllNodes() {
-    if (widget.parts.isEmpty) return;
+    if (widget.parts.isEmpty) {
+      _transformController.value = Matrix4.identity();
+      return;
+    }
 
     double minX = double.infinity;
     double minY = double.infinity;
@@ -65,16 +81,18 @@ class _SimCanvasState extends State<SimCanvas>
       if (p.y > maxY) maxY = p.y;
     }
 
-    final centerX = (minX + maxX + 170) / 2;
-    final centerY = (minY + maxY + 70) / 2;
+    const nodeWidth = 170.0;
+    const nodeHeight = 70.0;
+    final centerX = (minX + maxX + nodeWidth) / 2;
+    final centerY = (minY + maxY + nodeHeight) / 2;
 
     final mediaSize = MediaQuery.of(context).size;
-    final contentWidth = (maxX - minX + 250).clamp(300.0, 10000.0);
-    final contentHeight = (maxY - minY + 200).clamp(300.0, 10000.0);
+    final contentWidth = (maxX - minX + nodeWidth + 160).clamp(300.0, 20000.0);
+    final contentHeight = (maxY - minY + nodeHeight + 160).clamp(300.0, 20000.0);
 
     final scaleX = mediaSize.width / contentWidth;
-    final scaleY = mediaSize.height / contentHeight;
-    final scale = math.min(scaleX, scaleY).clamp(0.15, 1.2);
+    final scaleY = (mediaSize.height * 0.7) / contentHeight;
+    final scale = math.min(scaleX, scaleY).clamp(0.08, 1.2);
 
     final tx = (mediaSize.width / 2) - (centerX * scale);
     final ty = (mediaSize.height / 3) - (centerY * scale);
@@ -84,6 +102,38 @@ class _SimCanvasState extends State<SimCanvas>
       ..scaleByDouble(scale, scale, 1.0, 1.0);
 
     _transformController.value = matrix;
+  }
+
+  Future<void> _exportCanvasAsPng() async {
+    try {
+      final spaceName = context.read<ConnectProvider>().currentSpace;
+      final boundary = _canvasRepaintKey.currentContext?.findRenderObject()
+          as RenderRepaintBoundary?;
+      if (boundary == null) return;
+
+      final image = await boundary.toImage(pixelRatio: 2.0);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) return;
+
+      final pngBytes = byteData.buffer.asUint8List();
+      final tempDir = await getTemporaryDirectory();
+      final filePath =
+          '${tempDir.path}/connect_blueprint_${spaceName}_${DateTime.now().millisecondsSinceEpoch}.png';
+      final file = File(filePath);
+      await file.writeAsBytes(pngBytes);
+
+      await Share.shareXFiles(
+        [XFile(filePath)],
+        subject: 'PSO2NGS コネクト設計図 ($spaceName)',
+        text: 'PSO2NGS クリエイティブスペース コネクト設計図: $spaceName',
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('画像エクスポートに失敗しました: $e')),
+        );
+      }
+    }
   }
 
   @override
@@ -96,6 +146,7 @@ class _SimCanvasState extends State<SimCanvas>
 
     final parts = widget.parts;
     final nodeStates = simController.nodeStates;
+    final groups = connectProvider.getCircuitGroups();
 
     double maxPartX = 0.0;
     double maxPartY = 0.0;
@@ -104,8 +155,8 @@ class _SimCanvasState extends State<SimCanvas>
       if (p.y > maxPartY) maxPartY = p.y;
     }
 
-    final canvasWidth = math.max(6000.0, maxPartX + 2000.0);
-    final canvasHeight = math.max(6000.0, maxPartY + 2000.0);
+    final canvasWidth = math.max(10000.0, maxPartX + 4000.0);
+    final canvasHeight = math.max(10000.0, maxPartY + 4000.0);
 
     return Container(
       color: isDark ? const Color(0xFF14171A) : const Color(0xFFF0F4F8),
@@ -113,46 +164,62 @@ class _SimCanvasState extends State<SimCanvas>
         children: [
           InteractiveViewer(
             transformationController: _transformController,
-            boundaryMargin: EdgeInsets.all(math.max(canvasWidth, canvasHeight) * 0.4),
-            minScale: 0.1,
-            maxScale: 4.0,
-            child: SizedBox(
-              width: canvasWidth,
-              height: canvasHeight,
-              child: Stack(
-                children: [
-                  AnimatedBuilder(
-                    animation: _pulseAnimController,
-                    builder: (context, _) {
-                      return CustomPaint(
-                        size: Size(canvasWidth, canvasHeight),
-                        painter: _GridAndConnectPainter(
-                          parts: parts,
-                          isDark: isDark,
-                          pulseProgress: _pulseAnimController.value,
-                          isSimMode: simController.isSimulationMode,
-                          focusedChannel: focusedChannel,
-                          gridColor: colorScheme.outlineVariant
-                              .withValues(alpha: isDark ? 0.15 : 0.25),
-                        ),
-                      );
-                    },
-                  ),
-                  ...parts.map((part) {
-                    final simState = nodeStates[part.id];
-                    final isNodeFocused = focusedChannel == null ||
-                        part.connects.any((c) => c.channelInt == focusedChannel);
+            boundaryMargin: const EdgeInsets.all(5000),
+            minScale: 0.05,
+            maxScale: 5.0,
+            child: RepaintBoundary(
+              key: _canvasRepaintKey,
+              child: SizedBox(
+                width: canvasWidth,
+                height: canvasHeight,
+                child: Stack(
+                  children: [
+                    AnimatedBuilder(
+                      animation: _pulseAnimController,
+                      builder: (context, _) {
+                        return CustomPaint(
+                          size: Size(canvasWidth, canvasHeight),
+                          painter: _GridAndConnectPainter(
+                            parts: parts,
+                            groups: groups,
+                            showGroupBounds: _showGroupBounds,
+                            isDark: isDark,
+                            pulseProgress: _pulseAnimController.value,
+                            isSimMode: simController.isSimulationMode,
+                            focusedChannel: focusedChannel,
+                            gridColor: colorScheme.outlineVariant
+                                .withValues(alpha: isDark ? 0.15 : 0.25),
+                            primaryColor: colorScheme.primary,
+                          ),
+                        );
+                      },
+                    ),
+                    ...parts.map((part) {
+                      final simState = nodeStates[part.id];
+                      final isNodeFocused = focusedChannel == null ||
+                          part.connects.any((c) => c.channelInt == focusedChannel);
 
-                    return Positioned(
-                      left: part.x,
-                      top: part.y,
-                      child: Opacity(
-                        opacity: isNodeFocused ? 1.0 : 0.4,
-                        child: Draggable(
-                          feedback: Material(
-                            color: Colors.transparent,
-                            child: Opacity(
-                              opacity: 0.8,
+                      return Positioned(
+                        left: part.x,
+                        top: part.y,
+                        child: Opacity(
+                          opacity: isNodeFocused ? 1.0 : 0.35,
+                          child: Draggable(
+                            feedback: Material(
+                              color: Colors.transparent,
+                              child: Opacity(
+                                opacity: 0.8,
+                                child: SimNodeWidget(
+                                  part: part,
+                                  simState: simState,
+                                  isSimMode: simController.isSimulationMode,
+                                  onTap: () {},
+                                  onDoubleTap: () {},
+                                ),
+                              ),
+                            ),
+                            childWhenDragging: Opacity(
+                              opacity: 0.3,
                               child: SimNodeWidget(
                                 part: part,
                                 simState: simState,
@@ -161,61 +228,53 @@ class _SimCanvasState extends State<SimCanvas>
                                 onDoubleTap: () {},
                               ),
                             ),
-                          ),
-                          childWhenDragging: Opacity(
-                            opacity: 0.3,
+                            onDragEnd: (details) {
+                              final renderBox =
+                                  context.findRenderObject() as RenderBox?;
+                              if (renderBox != null) {
+                                final localOffset = renderBox
+                                    .globalToLocal(details.offset);
+                                final matrix = _transformController.value;
+                                final scale = matrix.getMaxScaleOnAxis();
+                                final tx = matrix.storage[12];
+                                final ty = matrix.storage[13];
+
+                                final rawX = (localOffset.dx - tx) / scale;
+                                final rawY = (localOffset.dy - ty) / scale;
+
+                                final canvasX = _applyGridSnap(
+                                    rawX.clamp(50.0, canvasWidth - 250.0));
+                                final canvasY = _applyGridSnap(
+                                    rawY.clamp(50.0, canvasHeight - 250.0));
+
+                                context.read<ConnectProvider>().updatePartPosition(
+                                      part.id,
+                                      canvasX,
+                                      canvasY,
+                                    );
+                              }
+                            },
                             child: SimNodeWidget(
                               part: part,
                               simState: simState,
                               isSimMode: simController.isSimulationMode,
-                              onTap: () {},
-                              onDoubleTap: () {},
+                              onTap: () {
+                                if (simController.isSimulationMode) {
+                                  simController.userTriggerPart(part);
+                                } else {
+                                  widget.onEditPart(part);
+                                }
+                              },
+                              onDoubleTap: () {
+                                widget.onEditPart(part);
+                              },
                             ),
                           ),
-                          onDragEnd: (details) {
-                            final renderBox =
-                                context.findRenderObject() as RenderBox?;
-                            if (renderBox != null) {
-                              final localOffset = renderBox
-                                  .globalToLocal(details.offset);
-                              final matrix = _transformController.value;
-                              final scale = matrix.getMaxScaleOnAxis();
-                              final tx = matrix.storage[12];
-                              final ty = matrix.storage[13];
-
-                              final rawX = (localOffset.dx - tx) / scale;
-                              final rawY = (localOffset.dy - ty) / scale;
-
-                              final canvasX = _applyGridSnap(rawX.clamp(50.0, canvasWidth - 250.0));
-                              final canvasY = _applyGridSnap(rawY.clamp(50.0, canvasHeight - 250.0));
-
-                              context.read<ConnectProvider>().updatePartPosition(
-                                    part.id,
-                                    canvasX,
-                                    canvasY,
-                                  );
-                            }
-                          },
-                          child: SimNodeWidget(
-                            part: part,
-                            simState: simState,
-                            isSimMode: simController.isSimulationMode,
-                            onTap: () {
-                              if (simController.isSimulationMode) {
-                                simController.userTriggerPart(part);
-                              } else {
-                                widget.onEditPart(part);
-                              }
-                            },
-                            onDoubleTap: () {
-                              widget.onEditPart(part);
-                            },
-                          ),
                         ),
-                      ),
-                    );
-                  }),
-                ],
+                      );
+                    }),
+                  ],
+                ),
               ),
             ),
           ),
@@ -269,6 +328,24 @@ class _SimCanvasState extends State<SimCanvas>
               mainAxisSize: MainAxisSize.min,
               children: [
                 FloatingActionButton.small(
+                  heroTag: 'group_layout',
+                  backgroundColor: colorScheme.primaryContainer,
+                  foregroundColor: colorScheme.onPrimaryContainer,
+                  tooltip: '回路グループ横一列整列',
+                  onPressed: () {
+                    context.read<ConnectProvider>().arrangeByCircuitGroups();
+                    _fitAllNodes();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        duration: Duration(seconds: 1),
+                        content: Text('接続回路グループごとに横一列に整列しました'),
+                      ),
+                    );
+                  },
+                  child: const Icon(Icons.view_column_rounded),
+                ),
+                const SizedBox(height: 8),
+                FloatingActionButton.small(
                   heroTag: 'auto_layout',
                   backgroundColor: colorScheme.surfaceContainerHigh,
                   foregroundColor: colorScheme.onSurfaceVariant,
@@ -284,6 +361,23 @@ class _SimCanvasState extends State<SimCanvas>
                     );
                   },
                   child: const Icon(Icons.account_tree_rounded),
+                ),
+                const SizedBox(height: 8),
+                FloatingActionButton.small(
+                  heroTag: 'toggle_group_bounds',
+                  backgroundColor: _showGroupBounds
+                      ? colorScheme.secondaryContainer
+                      : colorScheme.surfaceContainerHigh,
+                  foregroundColor: _showGroupBounds
+                      ? colorScheme.onSecondaryContainer
+                      : colorScheme.onSurfaceVariant,
+                  tooltip: _showGroupBounds ? 'グループ枠: 表示中' : 'グループ枠: 非表示',
+                  onPressed: () {
+                    setState(() {
+                      _showGroupBounds = !_showGroupBounds;
+                    });
+                  },
+                  child: const Icon(Icons.crop_free_rounded),
                 ),
                 const SizedBox(height: 8),
                 FloatingActionButton.small(
@@ -320,6 +414,15 @@ class _SimCanvasState extends State<SimCanvas>
               mainAxisSize: MainAxisSize.min,
               children: [
                 FloatingActionButton.small(
+                  heroTag: 'export_png',
+                  backgroundColor: colorScheme.tertiaryContainer,
+                  foregroundColor: colorScheme.onTertiaryContainer,
+                  tooltip: 'PNG画像として保存・共有',
+                  onPressed: _exportCanvasAsPng,
+                  child: const Icon(Icons.photo_camera_rounded),
+                ),
+                const SizedBox(height: 8),
+                FloatingActionButton.small(
                   heroTag: 'fit_nodes',
                   tooltip: '全体を表示',
                   onPressed: _fitAllNodes,
@@ -331,7 +434,7 @@ class _SimCanvasState extends State<SimCanvas>
                   tooltip: '拡大',
                   onPressed: () {
                     final current = _transformController.value.clone();
-                    current.scaleByDouble(1.2, 1.2, 1.0, 1.0);
+                    current.scaleByDouble(1.25, 1.25, 1.0, 1.0);
                     _transformController.value = current;
                   },
                   child: const Icon(Icons.add),
@@ -342,7 +445,7 @@ class _SimCanvasState extends State<SimCanvas>
                   tooltip: '縮小',
                   onPressed: () {
                     final current = _transformController.value.clone();
-                    current.scaleByDouble(0.833, 0.833, 1.0, 1.0);
+                    current.scaleByDouble(0.8, 0.8, 1.0, 1.0);
                     _transformController.value = current;
                   },
                   child: const Icon(Icons.remove),
@@ -367,19 +470,25 @@ class _SimCanvasState extends State<SimCanvas>
 
 class _GridAndConnectPainter extends CustomPainter {
   final List<PartItem> parts;
+  final List<CircuitGroup> groups;
+  final bool showGroupBounds;
   final bool isDark;
   final double pulseProgress;
   final bool isSimMode;
   final int? focusedChannel;
   final Color gridColor;
+  final Color primaryColor;
 
   _GridAndConnectPainter({
     required this.parts,
+    required this.groups,
+    required this.showGroupBounds,
     required this.isDark,
     required this.pulseProgress,
     required this.isSimMode,
     this.focusedChannel,
     required this.gridColor,
+    required this.primaryColor,
   });
 
   @override
@@ -394,6 +503,54 @@ class _GridAndConnectPainter extends CustomPainter {
     }
     for (double y = 0; y < size.height; y += gridSize) {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+    }
+
+    if (showGroupBounds) {
+      for (final group in groups) {
+        if (group.parts.length < 2) continue;
+
+        final rect = group.getBoundingBox();
+        final groupColor = group.channels.isNotEmpty
+            ? ChannelColors.getColor(group.channels.first)
+            : primaryColor;
+
+        final fillPaint = Paint()
+          ..color = groupColor.withValues(alpha: isDark ? 0.06 : 0.08)
+          ..style = PaintingStyle.fill;
+        final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(16));
+        canvas.drawRRect(rrect, fillPaint);
+
+        final strokePaint = Paint()
+          ..color = groupColor.withValues(alpha: isDark ? 0.3 : 0.4)
+          ..strokeWidth = 1.5
+          ..style = PaintingStyle.stroke;
+        canvas.drawRRect(rrect, strokePaint);
+
+        final chListStr = group.channels.map((c) => 'CH ${c.toString().padLeft(3, "0")}').join(', ');
+        final labelText = '回路グループ ${group.groupId} ($chListStr)';
+        final textSpan = TextSpan(
+          text: labelText,
+          style: TextStyle(
+            color: isDark ? Colors.white70 : Colors.black87,
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+          ),
+        );
+        final textPainter = TextPainter(
+          text: textSpan,
+          textDirection: TextDirection.ltr,
+        )..layout();
+
+        final labelBgPaint = Paint()
+          ..color = groupColor.withValues(alpha: 0.25)
+          ..style = PaintingStyle.fill;
+        final labelRect = RRect.fromRectAndRadius(
+          Rect.fromLTWH(rect.left + 8, rect.top + 6, textPainter.width + 12, textPainter.height + 4),
+          const Radius.circular(6),
+        );
+        canvas.drawRRect(labelRect, labelBgPaint);
+        textPainter.paint(canvas, Offset(rect.left + 14, rect.top + 8));
+      }
     }
 
     const nodeWidth = 170.0;
