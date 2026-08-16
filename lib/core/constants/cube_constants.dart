@@ -1,0 +1,340 @@
+class CubeCategory {
+  static const String basic = '基本・一般パーツ';
+  static const String logic = '論理・制御キューブ';
+  static const String timerSound = 'タイマー・演出キューブ';
+  static const String gimmick = 'ギミック・特殊パーツ';
+  static const String area = '判定エリア';
+
+  static const List<String> all = [
+    basic,
+    logic,
+    timerSound,
+    gimmick,
+    area,
+  ];
+}
+
+class CubeType {
+  static const String buttonOrSwitch = 'ボタンやスイッチ';
+  static const String commonOther = '共通/その他';
+  static const String logicAnd = '混合キューブ';
+  static const String counter = 'カウントアップキューブ';
+  static const String delay = 'ディレイキューブ';
+  static const String random = 'ランダムキューブ';
+  static const String timerA = 'タイマーキューブA (増加)';
+  static const String timerB = 'タイマーキューブB (減少)';
+  static const String textEffect = 'テキスト演出キューブ';
+  static const String soundA = 'サウンドキューブA (正解・ハズレ・クリア)';
+  static const String soundB = 'サウンドキューブB (歓声・拍手・ブーイング)';
+  static const String decoyMessage = 'アークスデコイ・メッセージパック';
+  static const String teleporter = 'スペース内テレポーター・転移門';
+  static const String floatingMine = 'フローティングマイン';
+  static const String touchArea = '接触判定エリア';
+  static const String actionArea = 'アクション判定エリア';
+
+  static const Map<String, List<String>> categorizedCubes = {
+    CubeCategory.basic: [
+      buttonOrSwitch,
+      commonOther,
+    ],
+    CubeCategory.logic: [
+      logicAnd,
+      counter,
+      delay,
+      random,
+    ],
+    CubeCategory.timerSound: [
+      timerA,
+      timerB,
+      textEffect,
+      soundA,
+      soundB,
+    ],
+    CubeCategory.gimmick: [
+      decoyMessage,
+      teleporter,
+      floatingMine,
+    ],
+    CubeCategory.area: [
+      touchArea,
+      actionArea,
+    ],
+  };
+
+  static const List<String> all = [
+    buttonOrSwitch,
+    commonOther,
+    logicAnd,
+    counter,
+    delay,
+    random,
+    timerA,
+    timerB,
+    textEffect,
+    soundA,
+    soundB,
+    decoyMessage,
+    teleporter,
+    floatingMine,
+    touchArea,
+    actionArea,
+  ];
+
+  static int getMaxSendLimit(String cube) {
+    if (cube == random) return 5;
+    if (cube == buttonOrSwitch) return 2;
+    return 1;
+  }
+
+  static int getMaxReceiveLimit(String cube) {
+    if (cube == logicAnd) return 2;
+    return 1;
+  }
+
+  static bool isTouchableSupported(String cube) {
+    return cube != teleporter && cube != actionArea;
+  }
+
+  static bool isAccessibleSupported(String cube) {
+    return cube == buttonOrSwitch ||
+        cube == commonOther ||
+        cube == decoyMessage ||
+        cube == teleporter;
+  }
+
+  static bool isArea(String cube) {
+    return cube == touchArea || cube == actionArea;
+  }
+}
+
+class ConnectTypeOption {
+  final String value;
+  final String label;
+  final bool isSend;
+
+  const ConnectTypeOption({
+    required this.value,
+    required this.label,
+    required this.isSend,
+  });
+}
+
+class ConnectDefinitions {
+  static const String send = 'send';
+  static const String sendOn = 'send_on';
+  static const String sendOff = 'send_off';
+  static const String sendTimerExpire = 'send_timer_expire';
+  static const String sendEffectEnd = 'send_effect_end';
+  static const String sendLogicSatisfied = 'send_logic_satisfied';
+  static const String sendCountReached = 'send_count_reached';
+  static const String sendDelayElapsed = 'send_delay_elapsed';
+  static const String sendRandom = 'send_random';
+  static const String sendActionInteract = 'send_action_interact';
+
+  static const String receive = 'receive';
+  static const String enable = 'enable';
+  static const String disable = 'disable';
+  static const String toggleVisible = 'toggle_visible';
+  static const String toggleTouchable = 'toggle_touchable';
+  static const String toggleAccessible = 'toggle_accessible';
+  static const String toggleOnOff = 'toggle_on_off';
+  static const String timerStartStop = 'timer_start_stop';
+  static const String timerAddSub = 'timer_add_sub';
+  static const String timerReset = 'timer_reset';
+  static const String playTextEffect = 'play_text_effect';
+  static const String playSoundEffect = 'play_sound_effect';
+  static const String resetReceived = 'reset_received';
+  static const String incrementCount = 'increment_count';
+  static const String resetCount = 'reset_count';
+  static const String showMessage = 'show_message';
+
+  static bool isSendType(String type) {
+    return type == send || type.startsWith('send_');
+  }
+
+  static bool isBasicStateReceiveType(String type) {
+    return [
+      enable,
+      disable,
+      toggleVisible,
+      toggleTouchable,
+      toggleAccessible,
+    ].contains(type);
+  }
+
+  static List<ConnectTypeOption> getSendOptions(String cube) {
+    final list = <ConnectTypeOption>[
+      const ConnectTypeOption(value: send, label: '送信 (基本)', isSend: true),
+    ];
+
+    if (cube == CubeType.buttonOrSwitch) {
+      list.add(const ConnectTypeOption(
+          value: sendOn, label: '送信: オンになる', isSend: true));
+      list.add(const ConnectTypeOption(
+          value: sendOff, label: '送信: オフになる', isSend: true));
+    } else if (cube == CubeType.timerA || cube == CubeType.timerB) {
+      list.add(const ConnectTypeOption(
+          value: sendTimerExpire,
+          label: '送信: 0/指定秒達成時',
+          isSend: true));
+    } else if (cube == CubeType.textEffect ||
+        cube == CubeType.soundA ||
+        cube == CubeType.soundB) {
+      list.add(const ConnectTypeOption(
+          value: sendEffectEnd, label: '送信: 演出再生完了後', isSend: true));
+    } else if (cube == CubeType.logicAnd) {
+      list.add(const ConnectTypeOption(
+          value: sendLogicSatisfied,
+          label: '送信: 条件1・2達成時',
+          isSend: true));
+    } else if (cube == CubeType.counter) {
+      list.add(const ConnectTypeOption(
+          value: sendCountReached,
+          label: '送信: 指定回数以上受信時',
+          isSend: true));
+    } else if (cube == CubeType.delay) {
+      list.add(const ConnectTypeOption(
+          value: sendDelayElapsed,
+          label: '送信: 指定時間経過後',
+          isSend: true));
+    } else if (cube == CubeType.random) {
+      list.add(const ConnectTypeOption(
+          value: sendRandom, label: '送信: ランダム送信', isSend: true));
+    } else if (cube == CubeType.decoyMessage ||
+        cube == CubeType.teleporter ||
+        cube == CubeType.floatingMine ||
+        cube == CubeType.touchArea ||
+        cube == CubeType.actionArea) {
+      list.add(const ConnectTypeOption(
+          value: sendActionInteract,
+          label: '送信: 動作・操作時',
+          isSend: true));
+    }
+
+    return list;
+  }
+
+  static List<ConnectTypeOption> getReceiveOptions(String cube) {
+    final list = <ConnectTypeOption>[
+      const ConnectTypeOption(value: receive, label: '受信 (基本)', isSend: false),
+      const ConnectTypeOption(
+          value: enable, label: '動作: 有効化 (送受信有効)', isSend: false),
+      const ConnectTypeOption(
+          value: disable, label: '動作: 無効化 (送受信無効)', isSend: false),
+      const ConnectTypeOption(
+          value: toggleVisible, label: '動作: 表示/非表示切替', isSend: false),
+    ];
+
+    if (cube != CubeType.decoyMessage &&
+        cube != CubeType.teleporter &&
+        cube != CubeType.actionArea) {
+      list.add(const ConnectTypeOption(
+          value: toggleTouchable,
+          label: '動作: 接触の有効/無効切替',
+          isSend: false));
+    }
+
+    if (cube == CubeType.buttonOrSwitch ||
+        cube == CubeType.decoyMessage ||
+        cube == CubeType.teleporter) {
+      list.add(const ConnectTypeOption(
+          value: toggleAccessible,
+          label: '動作: アクセス機能有効/無効',
+          isSend: false));
+    }
+
+    if (cube == CubeType.buttonOrSwitch) {
+      list.add(const ConnectTypeOption(
+          value: toggleOnOff, label: '動作: オン/オフ切替', isSend: false));
+    }
+
+    if (cube == CubeType.timerA || cube == CubeType.timerB) {
+      list.add(const ConnectTypeOption(
+          value: timerStartStop,
+          label: '動作: カウント開始/停止',
+          isSend: false));
+      list.add(const ConnectTypeOption(
+          value: timerAddSub, label: '動作: タイマー秒数加減', isSend: false));
+      list.add(const ConnectTypeOption(
+          value: timerReset, label: '動作: タイマーリセット', isSend: false));
+    } else if (cube == CubeType.textEffect) {
+      list.add(const ConnectTypeOption(
+          value: playTextEffect, label: '動作: テキスト演出再生', isSend: false));
+    } else if (cube == CubeType.soundA || cube == CubeType.soundB) {
+      list.add(const ConnectTypeOption(
+          value: playSoundEffect, label: '動作: SE再生', isSend: false));
+    } else if (cube == CubeType.logicAnd) {
+      list.add(const ConnectTypeOption(
+          value: resetReceived, label: '動作: 受信内容リセット', isSend: false));
+    } else if (cube == CubeType.counter) {
+      list.add(const ConnectTypeOption(
+          value: incrementCount, label: '動作: カウント数 +1', isSend: false));
+      list.add(const ConnectTypeOption(
+          value: resetCount, label: '動作: カウントリセット', isSend: false));
+    } else if (cube == CubeType.decoyMessage) {
+      list.add(const ConnectTypeOption(
+          value: showMessage, label: '動作: メッセージ表示', isSend: false));
+    }
+
+    return list;
+  }
+
+  static String getLabel(String type) {
+    switch (type) {
+      case send:
+        return '送信 (基本)';
+      case sendOn:
+        return '送信: オンになる';
+      case sendOff:
+        return '送信: オフになる';
+      case sendTimerExpire:
+        return '送信: 0/指定秒達成時';
+      case sendEffectEnd:
+        return '送信: 演出再生完了後';
+      case sendLogicSatisfied:
+        return '送信: 条件1・2達成時';
+      case sendCountReached:
+        return '送信: 指定回数以上受信時';
+      case sendDelayElapsed:
+        return '送信: 指定時間経過後';
+      case sendRandom:
+        return '送信: ランダム送信';
+      case sendActionInteract:
+        return '送信: 動作・操作時';
+      case receive:
+        return '受信 (基本)';
+      case enable:
+        return '動作: 有効化';
+      case disable:
+        return '動作: 無効化';
+      case toggleVisible:
+        return '動作: 表示/非表示切替';
+      case toggleTouchable:
+        return '動作: 接触切替';
+      case toggleAccessible:
+        return '動作: アクセス切替';
+      case toggleOnOff:
+        return '動作: オン/オフ切替';
+      case timerStartStop:
+        return '動作: 開始/停止';
+      case timerAddSub:
+        return '動作: 秒数加減';
+      case timerReset:
+        return '動作: リセット';
+      case playTextEffect:
+        return '動作: テキスト演出';
+      case playSoundEffect:
+        return '動作: SE再生';
+      case resetReceived:
+        return '動作: 条件リセット';
+      case incrementCount:
+        return '動作: カウント+1';
+      case resetCount:
+        return '動作: カウントリセット';
+      case showMessage:
+        return '動作: メッセージ表示';
+      default:
+        return type;
+    }
+  }
+}

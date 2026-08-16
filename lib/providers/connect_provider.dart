@@ -1,0 +1,437 @@
+import 'package:flutter/material.dart';
+import 'package:uuid/uuid.dart';
+import '../core/utils/file_io_utils.dart';
+import '../core/utils/validation_utils.dart';
+import '../models/channel_info.dart';
+import '../models/part_item.dart';
+import '../models/part_template.dart';
+import '../repositories/connect_repository.dart';
+
+class ConnectProvider extends ChangeNotifier {
+  final ConnectRepository _repository;
+  final Uuid _uuid = const Uuid();
+
+  List<String> _spaces = ['スペース1'];
+  String _currentSpace = 'スペース1';
+  List<PartItem> _parts = [];
+  List<PartTemplate> _templates = [];
+  List<String> _tags = [];
+  ThemeMode _themeMode = ThemeMode.system;
+
+  String _searchQuery = '';
+  String? _selectedTagFilter;
+
+  final List<List<PartItem>> _undoStack = [];
+  final List<List<PartItem>> _redoStack = [];
+
+  ConnectProvider(this._repository) {
+    _loadAll();
+  }
+
+  List<String> get spaces => _spaces;
+  String get currentSpace => _currentSpace;
+  List<PartItem> get allParts => _parts;
+  List<PartTemplate> get templates => _templates;
+  List<String> get tags => _tags;
+  ThemeMode get themeMode => _themeMode;
+  String get searchQuery => _searchQuery;
+  String? get selectedTagFilter => _selectedTagFilter;
+  bool get canUndo => _undoStack.isNotEmpty;
+  bool get canRedo => _redoStack.isNotEmpty;
+
+  List<PartItem> get currentSpaceParts {
+    return _parts.where((p) => p.space == _currentSpace).toList();
+  }
+
+  List<PartItem> get filteredParts {
+    return currentSpaceParts.where((p) {
+      if (_selectedTagFilter != null && _selectedTagFilter!.isNotEmpty) {
+        if (!p.tagList.contains(_selectedTagFilter)) {
+          return false;
+        }
+      }
+
+      if (_searchQuery.trim().isEmpty) return true;
+      final q = _searchQuery.toLowerCase().trim();
+
+      final inName = p.partName.toLowerCase().contains(q);
+      final inCube = p.cubeType.toLowerCase().contains(q);
+      final inTag = p.tag.toLowerCase().contains(q);
+      final inDesc = p.description.toLowerCase().contains(q);
+      final inConnects = p.connects.any((c) =>
+          c.formattedChannel.contains(q) ||
+          c.label.toLowerCase().contains(q) ||
+          c.typeLabel.toLowerCase().contains(q));
+
+      return inName || inCube || inTag || inDesc || inConnects;
+    }).toList();
+  }
+
+  void _loadAll() {
+    _spaces = _repository.loadSpaces();
+    if (_spaces.isNotEmpty) {
+      _currentSpace = _spaces.first;
+    }
+    _parts = _repository.loadParts();
+    _templates = _repository.loadTemplates();
+    _tags = _repository.loadTags();
+
+    final themeStr = _repository.loadThemeMode();
+    if (themeStr == 'light') {
+      _themeMode = ThemeMode.light;
+    } else if (themeStr == 'dark') {
+      _themeMode = ThemeMode.dark;
+    } else {
+      _themeMode = ThemeMode.system;
+    }
+
+    notifyListeners();
+  }
+
+  void _pushHistory() {
+    if (_undoStack.length >= 20) {
+      _undoStack.removeAt(0);
+    }
+    _undoStack.add(_parts.map((p) => p.copyWith()).toList());
+    _redoStack.clear();
+  }
+
+  void undo() {
+    if (!canUndo) return;
+    _redoStack.add(_parts.map((p) => p.copyWith()).toList());
+    _parts = _undoStack.removeLast();
+    _repository.saveParts(_parts);
+    notifyListeners();
+  }
+
+  void redo() {
+    if (!canRedo) return;
+    _undoStack.add(_parts.map((p) => p.copyWith()).toList());
+    _parts = _redoStack.removeLast();
+    _repository.saveParts(_parts);
+    notifyListeners();
+  }
+
+  void setThemeMode(ThemeMode mode) {
+    _themeMode = mode;
+    final str = mode == ThemeMode.light
+        ? 'light'
+        : mode == ThemeMode.dark
+            ? 'dark'
+            : 'system';
+    _repository.saveThemeMode(str);
+    notifyListeners();
+  }
+
+  void setSearchQuery(String query) {
+    _searchQuery = query;
+    notifyListeners();
+  }
+
+  void setSelectedTagFilter(String? tag) {
+    if (_selectedTagFilter == tag) {
+      _selectedTagFilter = null;
+    } else {
+      _selectedTagFilter = tag;
+    }
+    notifyListeners();
+  }
+
+  void selectSpace(String spaceName) {
+    if (_spaces.contains(spaceName)) {
+      _currentSpace = spaceName;
+      _searchQuery = '';
+      _selectedTagFilter = null;
+      notifyListeners();
+    }
+  }
+
+  Future<void> addSpace(String newSpaceName) async {
+    final trimmed = newSpaceName.trim();
+    if (trimmed.isEmpty || _spaces.contains(trimmed)) return;
+    _spaces.add(trimmed);
+    _currentSpace = trimmed;
+    await _repository.saveSpaces(_spaces);
+    notifyListeners();
+  }
+
+  Future<void> renameSpace(String oldName, String newName) async {
+    final trimmed = newName.trim();
+    if (trimmed.isEmpty || _spaces.contains(trimmed) && trimmed != oldName) {
+      return;
+    }
+
+    final index = _spaces.indexOf(oldName);
+    if (index != -1) {
+      _spaces[index] = trimmed;
+    }
+
+    _pushHistory();
+    _parts = _parts.map((p) {
+      if (p.space == oldName) {
+        return p.copyWith(space: trimmed);
+      }
+      return p;
+    }).toList();
+
+    if (_currentSpace == oldName) {
+      _currentSpace = trimmed;
+    }
+
+    await _repository.saveSpaces(_spaces);
+    await _repository.saveParts(_parts);
+    notifyListeners();
+  }
+
+  Future<void> deleteSpace(String spaceName) async {
+    if (_spaces.length <= 1) return;
+    _spaces.remove(spaceName);
+
+    _pushHistory();
+    _parts.removeWhere((p) => p.space == spaceName);
+
+    if (_currentSpace == spaceName) {
+      _currentSpace = _spaces.first;
+    }
+
+    await _repository.saveSpaces(_spaces);
+    await _repository.saveParts(_parts);
+    notifyListeners();
+  }
+
+  Future<void> addPart(PartItem part) async {
+    _pushHistory();
+    _parts.add(part);
+    _autoAddTags(part.tagList);
+    await _repository.saveParts(_parts);
+    notifyListeners();
+  }
+
+  Future<void> updatePart(PartItem updated) async {
+    _pushHistory();
+    final index = _parts.indexWhere((p) => p.id == updated.id);
+    if (index != -1) {
+      _parts[index] = updated;
+      _autoAddTags(updated.tagList);
+      await _repository.saveParts(_parts);
+      notifyListeners();
+    }
+  }
+
+  Future<void> updatePartPosition(String partId, double x, double y) async {
+    final index = _parts.indexWhere((p) => p.id == partId);
+    if (index != -1) {
+      _parts[index] = _parts[index].copyWith(x: x, y: y);
+      await _repository.saveParts(_parts);
+      notifyListeners();
+    }
+  }
+
+  Future<void> duplicatePart(PartItem source) async {
+    _pushHistory();
+    final newId = 'part_${_uuid.v4()}';
+    final clonedConnects = source.connects.map((c) {
+      return c.copyWith(id: 'conn_${_uuid.v4()}');
+    }).toList();
+
+    final duplicated = source.copyWith(
+      id: newId,
+      partName: '${source.partName} (複製)',
+      x: source.x + 30,
+      y: source.y + 30,
+      connects: clonedConnects,
+    );
+
+    _parts.add(duplicated);
+    await _repository.saveParts(_parts);
+    notifyListeners();
+  }
+
+  Future<void> deletePart(String partId) async {
+    _pushHistory();
+    _parts.removeWhere((p) => p.id == partId);
+    await _repository.saveParts(_parts);
+    notifyListeners();
+  }
+
+  void _autoAddTags(List<String> newTags) {
+    bool changed = false;
+    for (final t in newTags) {
+      if (!_tags.contains(t)) {
+        _tags.add(t);
+        changed = true;
+      }
+    }
+    if (changed) {
+      _repository.saveTags(_tags);
+    }
+  }
+
+  Future<void> addTag(String tag) async {
+    final trimmed = tag.trim();
+    if (trimmed.isEmpty || _tags.contains(trimmed)) return;
+    _tags.add(trimmed);
+    await _repository.saveTags(_tags);
+    notifyListeners();
+  }
+
+  Future<void> deleteTag(String tag) async {
+    _tags.remove(tag);
+    await _repository.saveTags(_tags);
+    notifyListeners();
+  }
+
+  Future<void> saveTemplate(PartTemplate template) async {
+    final existingIndex = _templates.indexWhere((t) => t.name == template.name);
+    if (existingIndex != -1) {
+      _templates[existingIndex] = template;
+    } else {
+      _templates.add(template);
+    }
+    await _repository.saveTemplates(_templates);
+    notifyListeners();
+  }
+
+  Future<void> deleteTemplate(String templateName) async {
+    _templates.removeWhere((t) => t.name == templateName);
+    await _repository.saveTemplates(_templates);
+    notifyListeners();
+  }
+
+  Future<bool> importJsonData(String jsonString) async {
+    final result = FileIOUtils.parseJson(jsonString);
+    if (result == null) return false;
+
+    _pushHistory();
+    final newSpaces = result['spaces'] as List<String>;
+    final newParts = result['parts'] as List<PartItem>;
+
+    for (final s in newSpaces) {
+      if (!_spaces.contains(s)) {
+        _spaces.add(s);
+      }
+    }
+    _parts = newParts;
+    if (!_spaces.contains(_currentSpace)) {
+      _currentSpace = _spaces.first;
+    }
+
+    for (final p in _parts) {
+      _autoAddTags(p.tagList);
+    }
+
+    await _repository.saveSpaces(_spaces);
+    await _repository.saveParts(_parts);
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> importCsvData(String csvString) async {
+    final imported = FileIOUtils.parseCsv(csvString);
+    if (imported.isEmpty) return false;
+
+    _pushHistory();
+    for (final p in imported) {
+      if (!_spaces.contains(p.space)) {
+        _spaces.add(p.space);
+      }
+      _parts.add(p);
+      _autoAddTags(p.tagList);
+    }
+
+    await _repository.saveSpaces(_spaces);
+    await _repository.saveParts(_parts);
+    notifyListeners();
+    return true;
+  }
+
+  String exportJsonData() {
+    return FileIOUtils.exportToJson(
+      spaces: _spaces,
+      parts: _parts,
+    );
+  }
+
+  String exportCsvData() {
+    return FileIOUtils.exportToCsv(currentSpaceParts);
+  }
+
+  Map<int, ChannelInfo> getChannelMatrix() {
+    final matrix = <int, ChannelInfo>{};
+    final parts = currentSpaceParts;
+
+    for (final part in parts) {
+      for (final connect in part.connects) {
+        final ch = connect.channelInt;
+        matrix.putIfAbsent(ch, () => ChannelInfo(channelNumber: ch));
+
+        final connObj = ChannelConnection(part: part, connect: connect);
+        if (connect.isSend) {
+          matrix[ch]!.senders.add(connObj);
+        } else {
+          matrix[ch]!.receivers.add(connObj);
+        }
+      }
+    }
+
+    return matrix;
+  }
+
+  List<DiagnosticItem> getDiagnostics() {
+    final items = <DiagnosticItem>[];
+    final matrix = getChannelMatrix();
+    final parts = currentSpaceParts;
+
+    for (final part in parts) {
+      final errors = ValidationUtils.validatePart(
+        partName: part.partName,
+        cubeType: part.cubeType,
+        connects: part.connects,
+      );
+      for (final err in errors) {
+        items.add(DiagnosticItem(
+          severity: DiagnosticSeverity.error,
+          title: 'パーツ制限エラー: ${part.partName}',
+          message: err,
+          partId: part.id,
+        ));
+      }
+    }
+
+    final sortedChannels = matrix.keys.toList()..sort();
+    for (final ch in sortedChannels) {
+      final info = matrix[ch]!;
+      final chFormatted = ch.toString().padLeft(3, '0');
+
+      if (info.isSenderOnly) {
+        items.add(DiagnosticItem(
+          severity: DiagnosticSeverity.warning,
+          title: 'CH $chFormatted: 受信パーツが未接続',
+          message:
+              '送信パーツ (${info.senders.map((s) => s.part.partName).join(", ")}) が設定されていますが、受信パーツがありません。',
+          channelNumber: ch,
+        ));
+      } else if (info.isReceiverOnly) {
+        items.add(DiagnosticItem(
+          severity: DiagnosticSeverity.warning,
+          title: 'CH $chFormatted: 送信元パーツが未接続',
+          message:
+              '受信パーツ (${info.receivers.map((r) => r.part.partName).join(", ")}) が設定されていますが、シグナルを送信するパーツがありません。',
+          channelNumber: ch,
+        ));
+      }
+    }
+
+    return items;
+  }
+
+  int getNextAvailableChannel() {
+    final matrix = getChannelMatrix();
+    for (int ch = 1; ch <= 999; ch++) {
+      if (!matrix.containsKey(ch)) {
+        return ch;
+      }
+    }
+    return 1;
+  }
+}

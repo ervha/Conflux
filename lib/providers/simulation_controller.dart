@@ -1,0 +1,370 @@
+import 'dart:async';
+import 'dart:math';
+import 'package:flutter/material.dart';
+import '../core/constants/cube_constants.dart';
+import '../models/connect_item.dart';
+import '../models/part_item.dart';
+import '../models/simulation_state.dart';
+
+class SimulationController extends ChangeNotifier {
+  bool _isSimulationMode = false;
+  double _speedMultiplier = 1.0;
+  final Map<String, NodeSimulationState> _nodeStates = {};
+  final List<SimulationSignalEvent> _eventLogs = [];
+  Timer? _tickerTimer;
+  List<PartItem> _currentParts = [];
+
+  bool get isSimulationMode => _isSimulationMode;
+  double get speedMultiplier => _speedMultiplier;
+  Map<String, NodeSimulationState> get nodeStates => _nodeStates;
+  List<SimulationSignalEvent> get eventLogs => _eventLogs;
+
+  void updateParts(List<PartItem> parts) {
+    _currentParts = parts;
+    _initMissingNodeStates(parts);
+  }
+
+  void _initMissingNodeStates(List<PartItem> parts) {
+    for (final p in parts) {
+      if (!_nodeStates.containsKey(p.id)) {
+        _nodeStates[p.id] = NodeSimulationState(
+          partId: p.id,
+          isEnabled: !p.initialDisabled,
+          isVisible: p.isVisible,
+          isTouchable: p.isTouchable,
+          isAccessible: p.isAccessible,
+          currentTimerSeconds: p.timerSeconds,
+        );
+      }
+    }
+  }
+
+  void toggleSimulationMode() {
+    _isSimulationMode = !_isSimulationMode;
+    if (_isSimulationMode) {
+      _startTicker();
+    } else {
+      _stopTicker();
+    }
+    notifyListeners();
+  }
+
+  void setSpeedMultiplier(double speed) {
+    _speedMultiplier = speed;
+    if (_isSimulationMode) {
+      _startTicker();
+    }
+    notifyListeners();
+  }
+
+  void resetAllStates() {
+    for (final p in _currentParts) {
+      final st = _nodeStates[p.id];
+      if (st != null) {
+        st.reset(
+          initialDisabled: p.initialDisabled,
+          defaultVisible: p.isVisible,
+          defaultTouchable: p.isTouchable,
+          defaultAccessible: p.isAccessible,
+          defaultTimerSeconds: p.timerSeconds,
+        );
+      }
+    }
+    _eventLogs.clear();
+    notifyListeners();
+  }
+
+  void _startTicker() {
+    _tickerTimer?.cancel();
+    final intervalMs = (100 / _speedMultiplier).round().clamp(20, 1000);
+    _tickerTimer = Timer.periodic(Duration(milliseconds: intervalMs), (timer) {
+      _onTick(0.1);
+    });
+  }
+
+  void _stopTicker() {
+    _tickerTimer?.cancel();
+    _tickerTimer = null;
+  }
+
+  void _onTick(double dt) {
+    bool hasChanges = false;
+
+    for (final part in _currentParts) {
+      final state = _nodeStates[part.id];
+      if (state == null || !state.isEnabled) continue;
+
+      if (state.isDelayPending) {
+        state.delayProgress += dt;
+        if (state.delayProgress >= part.delaySeconds) {
+          state.isDelayPending = false;
+          state.delayProgress = 0.0;
+          _triggerPartSendConnects(part, specificType: ConnectDefinitions.sendDelayElapsed);
+          hasChanges = true;
+        } else {
+          hasChanges = true;
+        }
+      }
+
+      if (state.isTimerRunning) {
+        if (part.cubeType == CubeType.timerB) {
+          if (state.currentTimerSeconds > 0) {
+            state.currentTimerSeconds--;
+            if (state.currentTimerSeconds <= 0) {
+              state.isTimerRunning = false;
+              _triggerPartSendConnects(part, specificType: ConnectDefinitions.sendTimerExpire);
+            }
+            hasChanges = true;
+          }
+        } else if (part.cubeType == CubeType.timerA) {
+          if (state.currentTimerSeconds < part.timerSeconds) {
+            state.currentTimerSeconds++;
+            if (state.currentTimerSeconds >= part.timerSeconds) {
+              state.isTimerRunning = false;
+              _triggerPartSendConnects(part, specificType: ConnectDefinitions.sendTimerExpire);
+            }
+            hasChanges = true;
+          }
+        }
+      }
+    }
+
+    if (hasChanges) {
+      notifyListeners();
+    }
+  }
+
+  void userTriggerPart(PartItem part) {
+    if (!_isSimulationMode) return;
+    final state = _nodeStates[part.id];
+    if (state == null || !state.isEnabled) return;
+
+    if (part.cubeType == CubeType.buttonOrSwitch) {
+      state.isPoweredOn = !state.isPoweredOn;
+      final sendType = state.isPoweredOn
+          ? ConnectDefinitions.sendOn
+          : ConnectDefinitions.sendOff;
+      _triggerPartSendConnects(part, specificType: sendType);
+    } else if (part.cubeType == CubeType.touchArea ||
+        part.cubeType == CubeType.actionArea ||
+        part.cubeType == CubeType.decoyMessage ||
+        part.cubeType == CubeType.teleporter ||
+        part.cubeType == CubeType.floatingMine) {
+      _triggerPartSendConnects(part, specificType: ConnectDefinitions.sendActionInteract);
+    } else {
+      _triggerPartSendConnects(part);
+    }
+
+    state.isHighlighted = true;
+    state.lastTriggeredTime = DateTime.now();
+    notifyListeners();
+
+    Future.delayed(const Duration(milliseconds: 300), () {
+      state.isHighlighted = false;
+      notifyListeners();
+    });
+  }
+
+  void _triggerPartSendConnects(PartItem senderPart, {String? specificType}) {
+    final sends = senderPart.sendConnects;
+    if (sends.isEmpty) return;
+
+    if (senderPart.cubeType == CubeType.random && sends.isNotEmpty) {
+      final randIndex = Random().nextInt(sends.length);
+      final targetConn = sends[randIndex];
+      _dispatchSignal(senderPart, targetConn);
+      return;
+    }
+
+    for (final sendConn in sends) {
+      if (specificType != null &&
+          sendConn.type != specificType &&
+          sendConn.type != ConnectDefinitions.send) {
+        continue;
+      }
+      _dispatchSignal(senderPart, sendConn);
+    }
+  }
+
+  void _dispatchSignal(PartItem senderPart, ConnectItem sendConn) {
+    final ch = sendConn.channelInt;
+
+    _addLog(SimulationSignalEvent(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      channelNumber: ch,
+      fromPartId: senderPart.id,
+      signalType: sendConn.type,
+      actionLabel: '${senderPart.partName} から送信 (${sendConn.typeLabel})',
+    ));
+
+    for (final receiverPart in _currentParts) {
+      if (receiverPart.id == senderPart.id &&
+          senderPart.cubeType != CubeType.commonOther) {
+        continue;
+      }
+
+      final matchingReceives = receiverPart.receiveConnects
+          .where((rc) => rc.channelInt == ch)
+          .toList();
+
+      for (final recvConn in matchingReceives) {
+        _handleReceiveSignal(receiverPart, recvConn, senderPart);
+      }
+    }
+  }
+
+  void _handleReceiveSignal(
+    PartItem receiverPart,
+    ConnectItem recvConn,
+    PartItem senderPart,
+  ) {
+    final state = _nodeStates[receiverPart.id];
+    if (state == null) return;
+
+    if (recvConn.type == ConnectDefinitions.enable) {
+      state.isEnabled = true;
+      _addLog(SimulationSignalEvent(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        channelNumber: recvConn.channelInt,
+        fromPartId: senderPart.id,
+        toPartId: receiverPart.id,
+        signalType: recvConn.type,
+        actionLabel: '${receiverPart.partName}: 有効化',
+      ));
+    } else if (recvConn.type == ConnectDefinitions.disable) {
+      state.isEnabled = false;
+      _addLog(SimulationSignalEvent(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        channelNumber: recvConn.channelInt,
+        fromPartId: senderPart.id,
+        toPartId: receiverPart.id,
+        signalType: recvConn.type,
+        actionLabel: '${receiverPart.partName}: 無効化',
+      ));
+    } else if (recvConn.type == ConnectDefinitions.toggleVisible) {
+      state.isVisible = !state.isVisible;
+    } else if (recvConn.type == ConnectDefinitions.toggleTouchable) {
+      state.isTouchable = !state.isTouchable;
+    } else if (recvConn.type == ConnectDefinitions.toggleAccessible) {
+      state.isAccessible = !state.isAccessible;
+    } else if (!state.isEnabled) {
+      return;
+    }
+
+    state.isHighlighted = true;
+    Future.delayed(const Duration(milliseconds: 350), () {
+      state.isHighlighted = false;
+      notifyListeners();
+    });
+
+    if (receiverPart.cubeType == CubeType.delay) {
+      state.isDelayPending = true;
+      state.delayProgress = 0.0;
+      _addLog(SimulationSignalEvent(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        channelNumber: recvConn.channelInt,
+        fromPartId: senderPart.id,
+        toPartId: receiverPart.id,
+        signalType: recvConn.type,
+        actionLabel: '${receiverPart.partName}: 遅延開始 (${receiverPart.delaySeconds}秒)',
+      ));
+    } else if (receiverPart.cubeType == CubeType.counter) {
+      if (recvConn.type == ConnectDefinitions.resetCount) {
+        state.currentCount = 0;
+      } else {
+        state.currentCount++;
+        _addLog(SimulationSignalEvent(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          channelNumber: recvConn.channelInt,
+          fromPartId: senderPart.id,
+          toPartId: receiverPart.id,
+          signalType: recvConn.type,
+          actionLabel:
+              '${receiverPart.partName}: カウント+1 (${state.currentCount}/${receiverPart.targetCount})',
+        ));
+        if (state.currentCount >= receiverPart.targetCount) {
+          _triggerPartSendConnects(receiverPart,
+              specificType: ConnectDefinitions.sendCountReached);
+        }
+      }
+    } else if (receiverPart.cubeType == CubeType.logicAnd) {
+      if (recvConn.type == ConnectDefinitions.resetReceived) {
+        state.isLogicCondition1Met = false;
+        state.isLogicCondition2Met = false;
+      } else {
+        if (!state.isLogicCondition1Met) {
+          state.isLogicCondition1Met = true;
+        } else {
+          state.isLogicCondition2Met = true;
+        }
+
+        if (state.isLogicCondition1Met && state.isLogicCondition2Met) {
+          _addLog(SimulationSignalEvent(
+            id: DateTime.now().microsecondsSinceEpoch.toString(),
+            channelNumber: recvConn.channelInt,
+            fromPartId: senderPart.id,
+            toPartId: receiverPart.id,
+            signalType: recvConn.type,
+            actionLabel: '${receiverPart.partName}: AND条件達成 送信',
+          ));
+          _triggerPartSendConnects(receiverPart,
+              specificType: ConnectDefinitions.sendLogicSatisfied);
+        }
+      }
+    } else if (receiverPart.cubeType == CubeType.timerA ||
+        receiverPart.cubeType == CubeType.timerB) {
+      if (recvConn.type == ConnectDefinitions.timerReset) {
+        state.currentTimerSeconds = receiverPart.timerSeconds;
+        state.isTimerRunning = false;
+      } else if (recvConn.type == ConnectDefinitions.timerStartStop) {
+        state.isTimerRunning = !state.isTimerRunning;
+      } else {
+        state.isTimerRunning = true;
+      }
+    } else if (receiverPart.cubeType == CubeType.textEffect) {
+      state.currentDisplayMessage = receiverPart.textEffect;
+      _addLog(SimulationSignalEvent(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        channelNumber: recvConn.channelInt,
+        fromPartId: senderPart.id,
+        toPartId: receiverPart.id,
+        signalType: recvConn.type,
+        actionLabel: '${receiverPart.partName}: [${receiverPart.textEffect}] 演出再生',
+      ));
+      _triggerPartSendConnects(receiverPart,
+          specificType: ConnectDefinitions.sendEffectEnd);
+    } else if (receiverPart.cubeType.startsWith(CubeType.soundA) ||
+        receiverPart.cubeType.startsWith(CubeType.soundB)) {
+      state.currentDisplayMessage = 'SE: ${receiverPart.soundEffect}';
+      _addLog(SimulationSignalEvent(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        channelNumber: recvConn.channelInt,
+        fromPartId: senderPart.id,
+        toPartId: receiverPart.id,
+        signalType: recvConn.type,
+        actionLabel: '${receiverPart.partName}: SE [${receiverPart.soundEffect}] 再生',
+      ));
+      _triggerPartSendConnects(receiverPart,
+          specificType: ConnectDefinitions.sendEffectEnd);
+    } else if (receiverPart.cubeType == CubeType.buttonOrSwitch) {
+      if (recvConn.type == ConnectDefinitions.toggleOnOff) {
+        state.isPoweredOn = !state.isPoweredOn;
+      }
+    }
+
+    notifyListeners();
+  }
+
+  void _addLog(SimulationSignalEvent event) {
+    if (_eventLogs.length >= 50) {
+      _eventLogs.removeAt(0);
+    }
+    _eventLogs.add(event);
+  }
+
+  @override
+  void dispose() {
+    _stopTicker();
+    super.dispose();
+  }
+}
