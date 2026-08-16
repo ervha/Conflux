@@ -270,22 +270,18 @@ class SimNodeWidget extends StatelessWidget {
                     },
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 3),
+                          horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: (isDark ? Colors.black26 : Colors.white)
-                            .withValues(alpha: 0.8),
+                        color: ChannelColors.getLightBackground(chInt, isDark),
                         borderRadius: BorderRadius.circular(6),
                         border: Border(
                           left: BorderSide(color: chColor, width: 3.5),
                           top: BorderSide(
-                              color: colorScheme.outlineVariant
-                                  .withValues(alpha: 0.3)),
+                              color: ChannelColors.getBorderColor(chInt, isDark)),
                           right: BorderSide(
-                              color: colorScheme.outlineVariant
-                                  .withValues(alpha: 0.3)),
+                              color: ChannelColors.getBorderColor(chInt, isDark)),
                           bottom: BorderSide(
-                              color: colorScheme.outlineVariant
-                                  .withValues(alpha: 0.3)),
+                              color: ChannelColors.getBorderColor(chInt, isDark)),
                         ),
                       ),
                       child: Row(
@@ -294,17 +290,19 @@ class SimNodeWidget extends StatelessWidget {
                             conn.isSend
                                 ? Icons.arrow_upward_rounded
                                 : Icons.arrow_downward_rounded,
-                            size: 11,
+                            size: 12,
                             color: chColor,
                           ),
-                          const SizedBox(width: 3),
+                          const SizedBox(width: 4),
                           Expanded(
                             child: Text(
                               '[${conn.typeLabel}] ${conn.label}',
                               style: TextStyle(
                                 fontSize: 9.5,
-                                fontWeight: FontWeight.w600,
-                                color: isDark ? Colors.white70 : Colors.black87,
+                                fontWeight: FontWeight.bold,
+                                color: isDark
+                                    ? Colors.white
+                                    : colorScheme.onSurface,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -313,7 +311,7 @@ class SimNodeWidget extends StatelessWidget {
                           const SizedBox(width: 4),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 4, vertical: 1),
+                                horizontal: 5, vertical: 1.5),
                             decoration: BoxDecoration(
                               color: chColor,
                               borderRadius: BorderRadius.circular(4),
@@ -328,18 +326,18 @@ class SimNodeWidget extends StatelessWidget {
                             ),
                           ),
                           if (isRxSatisfied) ...[
-                            const SizedBox(width: 3),
+                            const SizedBox(width: 4),
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 3, vertical: 1),
+                                  horizontal: 4, vertical: 1.5),
                               decoration: BoxDecoration(
                                 color: Colors.green,
-                                borderRadius: BorderRadius.circular(3),
+                                borderRadius: BorderRadius.circular(4),
                               ),
                               child: const Text(
                                 '受信済',
                                 style: TextStyle(
-                                  fontSize: 7.5,
+                                  fontSize: 8,
                                   fontWeight: FontWeight.bold,
                                   color: Colors.white,
                                 ),
@@ -347,10 +345,10 @@ class SimNodeWidget extends StatelessWidget {
                             ),
                           ],
                           if (isSimMode && conn.isSend) ...[
-                            const SizedBox(width: 3),
+                            const SizedBox(width: 4),
                             Icon(
                               Icons.play_circle_fill_rounded,
-                              size: 13,
+                              size: 15,
                               color: chColor,
                             ),
                           ],
