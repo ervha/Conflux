@@ -268,6 +268,75 @@ void main() {
       controller.dispose();
     });
 
+    test('Simulation individual channel send and label reset test', () {
+      final controller = SimulationController();
+      final p1 = PartItem(
+        id: 'p_send_multi',
+        space: 'スペース1',
+        partName: '複数送信パーツ',
+        cubeType: CubeType.commonOther,
+        connects: [
+          ConnectItem(
+            id: 'c_s1',
+            type: ConnectDefinitions.send,
+            channelNumber: '001',
+          ),
+          ConnectItem(
+            id: 'c_s2',
+            type: ConnectDefinitions.send,
+            channelNumber: '002',
+          ),
+        ],
+      );
+
+      final logicAnd = PartItem(
+        id: 'p_and',
+        space: 'スペース1',
+        partName: '混合キューブ',
+        cubeType: CubeType.logicAnd,
+        connects: [
+          ConnectItem(
+            id: 'c_r1',
+            type: ConnectDefinitions.receive,
+            channelNumber: '001',
+          ),
+          ConnectItem(
+            id: 'c_r2',
+            type: ConnectDefinitions.receive,
+            channelNumber: '002',
+          ),
+          ConnectItem(
+            id: 'c_reset',
+            type: ConnectDefinitions.receive,
+            label: 'リセット信号',
+            channelNumber: '099',
+          ),
+        ],
+      );
+
+      controller.updateParts([p1, logicAnd]);
+      controller.toggleSimulationMode();
+
+      expect(controller.nodeStates['p_and']!.receivedChannels.isEmpty, true);
+
+      // CH001 だけを単独発火
+      controller.triggerPartChannelSend(p1, p1.connects[0]);
+      expect(controller.nodeStates['p_and']!.receivedChannels.contains(1), true);
+      expect(controller.nodeStates['p_and']!.receivedChannels.contains(2), false);
+
+      // CH002 を単独発火（これでAND条件が揃う）
+      controller.triggerPartChannelSend(p1, p1.connects[1]);
+      expect(controller.nodeStates['p_and']!.receivedChannels.contains(2), true);
+      expect(controller.nodeStates['p_and']!.hasSentOnce, true);
+
+      // ラベルに「リセット」が含まれるコネクトを直接受信テスト
+      controller.triggerPartChannelReceive(logicAnd, logicAnd.connects[2]);
+      expect(controller.nodeStates['p_and']!.receivedChannels.isEmpty, true);
+      expect(controller.nodeStates['p_and']!.hasSentOnce, false);
+
+      controller.dispose();
+    });
+
     test('ConnectProvider BlueprintTemplate creation, application, and deletion test', () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();

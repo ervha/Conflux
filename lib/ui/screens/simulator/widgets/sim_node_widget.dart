@@ -13,6 +13,7 @@ class SimNodeWidget extends StatelessWidget {
   final bool isSimMode;
   final VoidCallback onTap;
   final VoidCallback onDoubleTap;
+  final VoidCallback? onLongPress;
 
   const SimNodeWidget({
     super.key,
@@ -21,6 +22,7 @@ class SimNodeWidget extends StatelessWidget {
     required this.isSimMode,
     required this.onTap,
     required this.onDoubleTap,
+    this.onLongPress,
   });
 
   @override
@@ -50,6 +52,7 @@ class SimNodeWidget extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       onDoubleTap: onDoubleTap,
+      onLongPress: onLongPress,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         width: 200,

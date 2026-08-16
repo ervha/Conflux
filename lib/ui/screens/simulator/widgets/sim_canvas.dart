@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../../core/constants/channel_colors.dart';
 import '../../../../core/utils/circuit_group_utils.dart';
+import '../../../../models/connect_item.dart';
 import '../../../../models/part_item.dart';
 import '../../../../providers/connect_provider.dart';
 import '../../../../providers/simulation_controller.dart';
@@ -365,6 +366,158 @@ class _SimCanvasState extends State<SimCanvas>
     }
   }
 
+  void _showPartQuickMenu(PartItem part) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final provider = context.read<ConnectProvider>();
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        part.cubeType,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onPrimaryContainer,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        part.partName,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                ListTile(
+                  leading: const Icon(Icons.edit_rounded),
+                  title: const Text('パーツを編集'),
+                  contentPadding: EdgeInsets.zero,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    widget.onEditPart(part);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.copy_rounded),
+                  title: const Text('パーツを複製 (Duplicate)'),
+                  contentPadding: EdgeInsets.zero,
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    final newId = 'part_${DateTime.now().microsecondsSinceEpoch}';
+                    final clonedConnects = part.connects.map((c) {
+                      return ConnectItem(
+                        id: 'c_${DateTime.now().microsecondsSinceEpoch}_${c.id}',
+                        type: c.type,
+                        channelNumber: c.channelNumber,
+                        label: c.label,
+                      );
+                    }).toList();
+
+                    final clonedPart = part.copyWith(
+                      id: newId,
+                      partName: '${part.partName} (コピー)',
+                      x: part.x + 40,
+                      y: part.y + 40,
+                      connects: clonedConnects,
+                    );
+                    await provider.addPart(clonedPart);
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          duration: const Duration(seconds: 2),
+                          content: Text('「${part.partName}」を複製しました'),
+                        ),
+                      );
+                    }
+                  },
+                ),
+                if (part.connects.isNotEmpty)
+                  ListTile(
+                    leading: const Icon(Icons.filter_center_focus_rounded),
+                    title: const Text('関連チャンネルをフォーカス'),
+                    contentPadding: EdgeInsets.zero,
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      final firstCh = part.connects.first.channelInt;
+                      provider.setFocusedChannel(firstCh);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          duration: const Duration(seconds: 1),
+                          content: Text('CH ${firstCh.toString().padLeft(3, "0")} をフォーカスしました'),
+                        ),
+                      );
+                    },
+                  ),
+                ListTile(
+                  leading: Icon(Icons.delete_outline_rounded,
+                      color: colorScheme.error),
+                  title: Text('パーツを削除',
+                      style: TextStyle(color: colorScheme.error)),
+                  contentPadding: EdgeInsets.zero,
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    final confirm = await showDialog<bool>(
+                      context: context,
+                      builder: (dCtx) => AlertDialog(
+                        title: const Text('パーツの削除'),
+                        content: Text('「${part.partName}」を削除してもよろしいですか？'),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(dCtx, false),
+                            child: const Text('キャンセル'),
+                          ),
+                          FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: colorScheme.error,
+                            ),
+                            onPressed: () => Navigator.pop(dCtx, true),
+                            child: const Text('削除'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirm == true) {
+                      await provider.deletePart(part.id);
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -498,6 +651,9 @@ class _SimCanvasState extends State<SimCanvas>
                               },
                               onDoubleTap: () {
                                 widget.onEditPart(part);
+                              },
+                              onLongPress: () {
+                                _showPartQuickMenu(part);
                               },
                             ),
                           ),

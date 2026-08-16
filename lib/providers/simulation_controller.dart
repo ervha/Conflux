@@ -220,12 +220,25 @@ class SimulationController extends ChangeNotifier {
       return;
     }
 
-    for (final sendConn in sends) {
-      if (specificType != null &&
-          sendConn.type != specificType &&
-          sendConn.type != ConnectDefinitions.send) {
-        continue;
+    if (specificType != null) {
+      final matching = sends.where((s) => s.type == specificType).toList();
+      if (matching.isNotEmpty) {
+        for (final conn in matching) {
+          _dispatchSignal(senderPart, conn);
+        }
+        return;
       }
+      final basicSends = sends.where((s) => s.type == ConnectDefinitions.send).toList();
+      if (basicSends.isNotEmpty) {
+        for (final conn in basicSends) {
+          _dispatchSignal(senderPart, conn);
+        }
+        return;
+      }
+      return;
+    }
+
+    for (final sendConn in sends) {
       _dispatchSignal(senderPart, sendConn);
     }
   }
@@ -301,6 +314,9 @@ class SimulationController extends ChangeNotifier {
       notifyListeners();
     });
 
+    final isLabelReset = recvConn.label.contains('リセット') ||
+        recvConn.label.toLowerCase().contains('reset');
+
     if (receiverPart.cubeType == CubeType.delay) {
       state.isDelayPending = true;
       state.delayProgress = 0.0;
@@ -313,9 +329,17 @@ class SimulationController extends ChangeNotifier {
         actionLabel: '${receiverPart.partName}: 遅延開始 (${receiverPart.delaySeconds}秒)',
       ));
     } else if (receiverPart.cubeType == CubeType.counter) {
-      if (recvConn.type == ConnectDefinitions.resetCount) {
+      if (recvConn.type == ConnectDefinitions.resetCount || isLabelReset) {
         state.currentCount = 0;
         state.hasSentOnce = false;
+        _addLog(SimulationSignalEvent(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          channelNumber: recvConn.channelInt,
+          fromPartId: senderPart.id,
+          toPartId: receiverPart.id,
+          signalType: recvConn.type,
+          actionLabel: '${receiverPart.partName}: カウントリセット (0/${receiverPart.targetCount})',
+        ));
       } else {
         state.currentCount++;
         _addLog(SimulationSignalEvent(
@@ -336,15 +360,27 @@ class SimulationController extends ChangeNotifier {
         }
       }
     } else if (receiverPart.cubeType == CubeType.logicAnd) {
-      if (recvConn.type == ConnectDefinitions.resetReceived) {
+      if (recvConn.type == ConnectDefinitions.resetReceived || isLabelReset) {
         state.receivedChannels.clear();
         state.hasSentOnce = false;
+        _addLog(SimulationSignalEvent(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          channelNumber: recvConn.channelInt,
+          fromPartId: senderPart.id,
+          toPartId: receiverPart.id,
+          signalType: recvConn.type,
+          actionLabel: '${receiverPart.partName}: 受信状態リセット',
+        ));
       } else {
         state.receivedChannels.add(recvConn.channelInt);
 
         final requiredChannels = receiverPart.receiveConnects
+            .where((c) =>
+                c.channelInt > 0 &&
+                c.type != ConnectDefinitions.resetReceived &&
+                !c.label.contains('リセット') &&
+                !c.label.toLowerCase().contains('reset'))
             .map((c) => c.channelInt)
-            .where((ch) => ch > 0)
             .toSet();
 
         final allSatisfied = requiredChannels.isNotEmpty &&
@@ -366,7 +402,7 @@ class SimulationController extends ChangeNotifier {
       }
     } else if (receiverPart.cubeType == CubeType.timerA ||
         receiverPart.cubeType == CubeType.timerB) {
-      if (recvConn.type == ConnectDefinitions.timerReset) {
+      if (recvConn.type == ConnectDefinitions.timerReset || isLabelReset) {
         state.currentTimerSeconds = receiverPart.timerSeconds;
         state.isTimerRunning = false;
       } else if (recvConn.type == ConnectDefinitions.timerStartStop) {
@@ -386,9 +422,16 @@ class SimulationController extends ChangeNotifier {
       ));
       _triggerPartSendConnects(receiverPart,
           specificType: ConnectDefinitions.sendEffectEnd);
+      Future.delayed(const Duration(milliseconds: 2500), () {
+        if (state.currentDisplayMessage == receiverPart.textEffect) {
+          state.currentDisplayMessage = '';
+          notifyListeners();
+        }
+      });
     } else if (receiverPart.cubeType.startsWith(CubeType.soundA) ||
         receiverPart.cubeType.startsWith(CubeType.soundB)) {
-      state.currentDisplayMessage = 'SE: ${receiverPart.soundEffect}';
+      final msg = 'SE: ${receiverPart.soundEffect}';
+      state.currentDisplayMessage = msg;
       _addLog(SimulationSignalEvent(
         id: DateTime.now().microsecondsSinceEpoch.toString(),
         channelNumber: recvConn.channelInt,
@@ -399,6 +442,31 @@ class SimulationController extends ChangeNotifier {
       ));
       _triggerPartSendConnects(receiverPart,
           specificType: ConnectDefinitions.sendEffectEnd);
+      Future.delayed(const Duration(milliseconds: 2500), () {
+        if (state.currentDisplayMessage == msg) {
+          state.currentDisplayMessage = '';
+          notifyListeners();
+        }
+      });
+    } else if (receiverPart.cubeType == CubeType.decoyMessage) {
+      final msg = receiverPart.description.isNotEmpty
+          ? receiverPart.description
+          : receiverPart.partName;
+      state.currentDisplayMessage = msg;
+      _addLog(SimulationSignalEvent(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        channelNumber: recvConn.channelInt,
+        fromPartId: senderPart.id,
+        toPartId: receiverPart.id,
+        signalType: recvConn.type,
+        actionLabel: '${receiverPart.partName}: メッセージ表示',
+      ));
+      Future.delayed(const Duration(milliseconds: 2500), () {
+        if (state.currentDisplayMessage == msg) {
+          state.currentDisplayMessage = '';
+          notifyListeners();
+        }
+      });
     } else if (receiverPart.cubeType == CubeType.buttonOrSwitch) {
       if (recvConn.type == ConnectDefinitions.toggleOnOff) {
         state.isPoweredOn = !state.isPoweredOn;
