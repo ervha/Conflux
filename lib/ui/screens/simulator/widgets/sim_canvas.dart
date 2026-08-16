@@ -138,10 +138,10 @@ class _SimCanvasState extends State<SimCanvas>
       double maxX = -double.infinity;
       double maxY = -double.infinity;
 
-      const nodeWidth = 260.0;
-      const nodeHeight = 80.0;
+      const nodeWidth = SimNodeMetrics.nodeWidth;
 
       for (final p in parts) {
+        final nodeHeight = SimNodeMetrics.getNodeHeight(p);
         if (p.x < minX) minX = p.x;
         if (p.y < minY) minY = p.y;
         if (p.x + nodeWidth > maxX) maxX = p.x + nodeWidth;
@@ -233,7 +233,6 @@ class _SimCanvasState extends State<SimCanvas>
           final ch = sendConn.channelInt;
           if (ch <= 0) continue;
           final chColor = ChannelColors.getColor(ch);
-          final sendAnchorY = CircuitGroup.getConnectAnchorY(sender, sIdx);
 
           for (final receiver in parts) {
             if (receiver.id == sender.id) continue;
@@ -243,45 +242,31 @@ class _SimCanvasState extends State<SimCanvas>
               if (recvConn.isSend) continue;
               if (recvConn.channelInt != ch) continue;
 
-              final recvAnchorY = CircuitGroup.getConnectAnchorY(receiver, rIdx);
+              final bool isRightSide = receiver.x >= sender.x + SimNodeMetrics.nodeWidth * 0.5;
 
-              final bool isRightSide = receiver.x >= sender.x + nodeWidth * 0.5;
-              final bool isLeftSide = receiver.x + nodeWidth <= sender.x + nodeWidth * 0.5;
-
-              final Offset p1;
-              final Offset p2;
-
-              if (isRightSide) {
-                p1 = Offset(sender.x + nodeWidth, sendAnchorY);
-                p2 = Offset(receiver.x, recvAnchorY);
-              } else if (isLeftSide) {
-                p1 = Offset(sender.x, sendAnchorY);
-                p2 = Offset(receiver.x + nodeWidth, recvAnchorY);
-              } else {
-                p1 = Offset(sender.x + nodeWidth, sendAnchorY);
-                p2 = Offset(receiver.x + nodeWidth, recvAnchorY);
-              }
+              final Offset p1 = isRightSide
+                  ? SimNodeMetrics.getSendAnchorPos(sender, sIdx)
+                  : SimNodeMetrics.getRecvAnchorPos(sender, sIdx);
+              final Offset p2 = isRightSide
+                  ? SimNodeMetrics.getRecvAnchorPos(receiver, rIdx)
+                  : SimNodeMetrics.getSendAnchorPos(receiver, rIdx);
 
               final dx = (p2.dx - p1.dx).abs();
-              final controlDist = math.max(50.0, dx * 0.45);
+              final controlDist = math.max(60.0, dx * 0.5);
 
               final c1 = isRightSide
                   ? Offset(p1.dx + controlDist, p1.dy)
-                  : (isLeftSide
-                      ? Offset(p1.dx - controlDist, p1.dy)
-                      : Offset(p1.dx + controlDist, p1.dy));
+                  : Offset(p1.dx - controlDist, p1.dy);
               final c2 = isRightSide
                   ? Offset(p2.dx - controlDist, p2.dy)
-                  : (isLeftSide
-                      ? Offset(p2.dx + controlDist, p2.dy)
-                      : Offset(p2.dx + controlDist, p2.dy));
+                  : Offset(p2.dx + controlDist, p2.dy);
 
               final path = Path()
                 ..moveTo(p1.dx, p1.dy)
                 ..cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, p2.dx, p2.dy);
 
               final glowPaint = Paint()
-                ..color = chColor.withValues(alpha: 0.2)
+                ..color = chColor.withValues(alpha: 0.25)
                 ..strokeWidth = 5.0
                 ..style = PaintingStyle.stroke;
               canvas.drawPath(path, glowPaint);
@@ -295,14 +280,15 @@ class _SimCanvasState extends State<SimCanvas>
               final dotPaint = Paint()
                 ..color = chColor
                 ..style = PaintingStyle.fill;
-              canvas.drawCircle(p1, 3.5, dotPaint);
-              canvas.drawCircle(p2, 3.5, dotPaint);
+              canvas.drawCircle(p1, 4.0, dotPaint);
+              canvas.drawCircle(p2, 4.0, dotPaint);
             }
           }
         }
       }
 
       for (final p in parts) {
+        final nodeHeight = SimNodeMetrics.getNodeHeight(p);
         final nodeRect = RRect.fromRectAndRadius(
           Rect.fromLTWH(p.x, p.y, nodeWidth, nodeHeight),
           const Radius.circular(14),
@@ -1232,8 +1218,6 @@ class _GridAndConnectPainter extends CustomPainter {
       }
     }
 
-    const nodeWidth = 260.0;
-
     for (final sender in parts) {
       for (int sIdx = 0; sIdx < sender.connects.length; sIdx++) {
         final sendConn = sender.connects[sIdx];
@@ -1243,7 +1227,6 @@ class _GridAndConnectPainter extends CustomPainter {
 
         final isChFocused = focusedChannel == null || focusedChannel == ch;
         final chColor = ChannelColors.getColor(ch);
-        final sendAnchorY = CircuitGroup.getConnectAnchorY(sender, sIdx);
 
         for (final receiver in parts) {
           if (receiver.id == sender.id) continue;
@@ -1253,26 +1236,16 @@ class _GridAndConnectPainter extends CustomPainter {
             if (recvConn.isSend) continue;
             if (recvConn.channelInt != ch) continue;
 
-            final recvAnchorY = CircuitGroup.getConnectAnchorY(receiver, rIdx);
+            final bool isRightSide = receiver.x >= sender.x + SimNodeMetrics.nodeWidth * 0.5;
 
-            final bool isRightSide = receiver.x >= sender.x + nodeWidth * 0.5;
-            final bool isLeftSide = receiver.x + nodeWidth <= sender.x + nodeWidth * 0.5;
+            final Offset p1 = isRightSide
+                ? SimNodeMetrics.getSendAnchorPos(sender, sIdx)
+                : SimNodeMetrics.getRecvAnchorPos(sender, sIdx);
+            final Offset p2 = isRightSide
+                ? SimNodeMetrics.getRecvAnchorPos(receiver, rIdx)
+                : SimNodeMetrics.getSendAnchorPos(receiver, rIdx);
 
-            final Offset p1;
-            final Offset p2;
-
-            if (isRightSide) {
-              p1 = Offset(sender.x + nodeWidth, sendAnchorY);
-              p2 = Offset(receiver.x, recvAnchorY);
-            } else if (isLeftSide) {
-              p1 = Offset(sender.x, sendAnchorY);
-              p2 = Offset(receiver.x + nodeWidth, recvAnchorY);
-            } else {
-              p1 = Offset(sender.x + nodeWidth, sendAnchorY);
-              p2 = Offset(receiver.x + nodeWidth, recvAnchorY);
-            }
-
-            final alpha = isChFocused ? (isDark ? 0.9 : 0.8) : 0.12;
+            final alpha = isChFocused ? (isDark ? 0.95 : 0.85) : 0.12;
             final strokeW = isChFocused ? (focusedChannel == ch ? 3.5 : 2.5) : 1.2;
 
             final linePaint = Paint()
@@ -1284,18 +1257,14 @@ class _GridAndConnectPainter extends CustomPainter {
             path.moveTo(p1.dx, p1.dy);
 
             final dx = (p2.dx - p1.dx).abs();
-            final controlDist = math.max(50.0, dx * 0.45);
+            final controlDist = math.max(60.0, dx * 0.5);
 
             final c1 = isRightSide
                 ? Offset(p1.dx + controlDist, p1.dy)
-                : (isLeftSide
-                    ? Offset(p1.dx - controlDist, p1.dy)
-                    : Offset(p1.dx + controlDist, p1.dy));
+                : Offset(p1.dx - controlDist, p1.dy);
             final c2 = isRightSide
                 ? Offset(p2.dx - controlDist, p2.dy)
-                : (isLeftSide
-                    ? Offset(p2.dx + controlDist, p2.dy)
-                    : Offset(p2.dx + controlDist, p2.dy));
+                : Offset(p2.dx + controlDist, p2.dy);
 
             path.cubicTo(
               c1.dx, c1.dy,
@@ -1308,8 +1277,8 @@ class _GridAndConnectPainter extends CustomPainter {
             final dotPaint = Paint()
               ..color = chColor.withValues(alpha: alpha)
               ..style = PaintingStyle.fill;
-            canvas.drawCircle(p1, isChFocused ? 4.0 : 2.5, dotPaint);
-            canvas.drawCircle(p2, isChFocused ? 4.0 : 2.5, dotPaint);
+            canvas.drawCircle(p1, isChFocused ? 4.5 : 3.0, dotPaint);
+            canvas.drawCircle(p2, isChFocused ? 4.5 : 3.0, dotPaint);
 
             if (isChFocused) {
               final pathMetrics = path.computeMetrics().toList();
