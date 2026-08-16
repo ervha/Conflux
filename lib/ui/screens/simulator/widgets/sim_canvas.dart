@@ -198,7 +198,9 @@ class _SimCanvasState extends State<SimCanvas>
           canvas.drawRRect(rrect, strokePaint);
 
           final chListStr = group.channels.map((c) => 'CH ${c.toString().padLeft(3, "0")}').join(', ');
-          final labelText = '回路グループ ${group.groupId} ($chListStr)';
+          final labelText = group.name.isNotEmpty
+              ? (chListStr.isNotEmpty ? '${group.name} ($chListStr)' : group.name)
+              : 'グループ ${group.groupId} ($chListStr)';
           final textSpan = TextSpan(
             text: labelText,
             style: TextStyle(
@@ -478,6 +480,16 @@ class _SimCanvasState extends State<SimCanvas>
                     },
                   ),
                 ListTile(
+                  leading: const Icon(Icons.folder_open_rounded),
+                  title: Text(part.tag.isNotEmpty ? 'グループ: ${part.tag}' : 'グループを設定 (タグ)'),
+                  subtitle: const Text('同じグループ(タグ)のパーツを枠で囲みます'),
+                  contentPadding: EdgeInsets.zero,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _showTagEditDialog(part);
+                  },
+                ),
+                ListTile(
                   leading: Icon(Icons.delete_outline_rounded,
                       color: colorScheme.error),
                   title: Text('パーツを削除',
@@ -513,6 +525,99 @@ class _SimCanvasState extends State<SimCanvas>
               ],
             ),
           ),
+        );
+      },
+    );
+  }
+
+  void _showTagEditDialog(PartItem part) {
+    final provider = context.read<ConnectProvider>();
+    final controller = TextEditingController(text: part.tag);
+    final existingTags = provider.tags;
+
+    showDialog(
+      context: context,
+      builder: (dCtx) {
+        final theme = Theme.of(dCtx);
+        return AlertDialog(
+          title: const Text('グループ (タグ) の設定'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '同じグループ(タグ)を設定したパーツ同士がシミュレーター上で1つの回路枠として囲まれます。',
+                  style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: controller,
+                  decoration: const InputDecoration(
+                    labelText: 'グループ名 / タグ',
+                    hintText: '例: ボス部屋, 第1回路, トラップ',
+                    border: OutlineInputBorder(),
+                    prefixIcon: Icon(Icons.label_outline_rounded),
+                  ),
+                  autofocus: true,
+                ),
+                if (existingTags.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Text('既存のグループから選択:', style: theme.textTheme.labelMedium),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: existingTags.map((t) {
+                      return ActionChip(
+                        label: Text(t),
+                        onPressed: () {
+                          controller.text = t;
+                        },
+                      );
+                    }).toList(),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            if (part.tag.isNotEmpty)
+              TextButton(
+                onPressed: () async {
+                  Navigator.pop(dCtx);
+                  final updated = part.copyWith(tag: '');
+                  await provider.updatePart(updated);
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('グループ設定を解除しました')),
+                    );
+                  }
+                },
+                child: const Text('グループ解除'),
+              ),
+            TextButton(
+              onPressed: () => Navigator.pop(dCtx),
+              child: const Text('キャンセル'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                Navigator.pop(dCtx);
+                final updated = part.copyWith(tag: controller.text.trim());
+                await provider.updatePart(updated);
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(controller.text.trim().isNotEmpty
+                          ? '「${controller.text.trim()}」グループに設定しました'
+                          : 'グループ設定を解除しました'),
+                    ),
+                  );
+                }
+              },
+              child: const Text('保存'),
+            ),
+          ],
         );
       },
     );
@@ -1062,7 +1167,9 @@ class _GridAndConnectPainter extends CustomPainter {
         canvas.drawRRect(rrect, strokePaint);
 
         final chListStr = group.channels.map((c) => 'CH ${c.toString().padLeft(3, "0")}').join(', ');
-        final labelText = '回路グループ ${group.groupId} ($chListStr)';
+        final labelText = group.name.isNotEmpty
+            ? (chListStr.isNotEmpty ? '${group.name} ($chListStr)' : group.name)
+            : 'グループ ${group.groupId} ($chListStr)';
         final textSpan = TextSpan(
           text: labelText,
           style: TextStyle(

@@ -409,6 +409,7 @@ void main() {
         space: 'スペース1',
         partName: 'スイッチA',
         cubeType: CubeType.buttonOrSwitch,
+        tag: 'ループ回路',
         x: 500,
         y: 500,
         connects: [
@@ -430,6 +431,7 @@ void main() {
         space: 'スペース1',
         partName: 'スイッチB',
         cubeType: CubeType.buttonOrSwitch,
+        tag: 'ループ回路',
         x: 100,
         y: 100,
         connects: [
