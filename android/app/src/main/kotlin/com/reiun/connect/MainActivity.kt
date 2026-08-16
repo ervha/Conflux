@@ -1,4 +1,4 @@
-package com.reiun.connect_app.connect_app
+package com.reiun.connect
 
 import io.flutter.embedding.android.FlutterActivity
 
