@@ -107,19 +107,25 @@ class SimControlBar extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            PopupMenuButton<int?>(
+            PopupMenuButton<int>(
               tooltip: 'チャンネルフォーカス',
-              onSelected: (val) => connectProvider.setFocusedChannel(val),
+              onSelected: (val) {
+                if (val == -1) {
+                  connectProvider.setFocusedChannel(null);
+                } else {
+                  connectProvider.setFocusedChannel(val);
+                }
+              },
               itemBuilder: (ctx) => [
-                CheckedPopupMenuItem(
+                CheckedPopupMenuItem<int>(
                   checked: focusedChannel == null,
-                  value: null,
+                  value: -1,
                   child: const Text('全チャンネル表示'),
                 ),
                 ...channels.map((ch) {
                   final formatted = ch.toString().padLeft(3, '0');
                   final memo = connectProvider.getChannelMemo(ch);
-                  return CheckedPopupMenuItem(
+                  return CheckedPopupMenuItem<int>(
                     checked: focusedChannel == ch,
                     value: ch,
                     child: Text(memo.isNotEmpty
@@ -160,6 +166,19 @@ class SimControlBar extends StatelessWidget {
                             : null,
                       ),
                     ),
+                    if (focusedChannel != null) ...[
+                      const SizedBox(width: 4),
+                      GestureDetector(
+                        onTap: () {
+                          connectProvider.setFocusedChannel(null);
+                        },
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 16,
+                          color: colorScheme.onPrimaryContainer,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

@@ -102,9 +102,15 @@ void main() {
       provider = ConnectProvider(repo);
     });
 
-    test('Channel Memo should be saved and retrieved', () async {
+    test('Channel Memo and FocusedChannel should be saved and retrieved', () async {
       await provider.setChannelMemo(5, 'ボス部屋ゲート');
       expect(provider.getChannelMemo(5), 'ボス部屋ゲート');
+
+      expect(provider.focusedChannel, null);
+      provider.setFocusedChannel(5);
+      expect(provider.focusedChannel, 5);
+      provider.setFocusedChannel(null);
+      expect(provider.focusedChannel, null);
 
       final matrix = provider.getChannelMatrix();
       if (matrix.containsKey(5)) {
