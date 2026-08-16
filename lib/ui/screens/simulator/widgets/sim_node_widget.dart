@@ -29,9 +29,7 @@ class SimNodeWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final isEnabled = simState?.isEnabled ?? !part.initialDisabled;
     final isVisible = simState?.isVisible ?? part.isVisible;
@@ -42,13 +40,12 @@ class SimNodeWidget extends StatelessWidget {
     final isTimerRunning = simState?.isTimerRunning ?? false;
     final isDelayPending = simState?.isDelayPending ?? false;
     final receivedChannels = simState?.receivedChannels ?? {};
-    final msg = simState?.currentDisplayMessage ?? '';
 
     Color borderColor = isDark
         ? const Color(0xFF3F4248)
         : const Color(0xFFCBD5E1);
     if (isHighlighted) {
-      borderColor = Colors.amber;
+      borderColor = const Color(0xFFF59E0B);
     } else if (isPoweredOn) {
       borderColor = const Color(0xFF3B82F6);
     }
@@ -59,13 +56,19 @@ class SimNodeWidget extends StatelessWidget {
 
     final tagText = part.tag.trim().isNotEmpty ? part.tag.trim() : 'なし';
 
+    final textMainColor = isDark ? Colors.white : const Color(0xFF0F172A);
+    final textSubColor =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final anchorColor =
+        isDark ? const Color(0xFF9CA3AF) : const Color(0xFF6B7280);
+
     return GestureDetector(
       onTap: onTap,
       onDoubleTap: onDoubleTap,
       onLongPress: onLongPress,
       child: Container(
         width: SimNodeMetrics.nodeWidth,
-        padding: const EdgeInsets.all(SimNodeMetrics.padding),
+        padding: const EdgeInsets.all(SimNodeMetrics.cardPadding),
         decoration: BoxDecoration(
           color: cardBg,
           borderRadius: BorderRadius.circular(14),
@@ -85,141 +88,215 @@ class SimNodeWidget extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (part.cubeType == CubeType.buttonOrSwitch) ...[
-              Row(
-                children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: isPoweredOn
-                          ? const Color(0xFF10B981)
-                          : (isDark
-                              ? const Color(0xFF3B4048)
-                              : const Color(0xFFE2E8F0)),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      isPoweredOn ? '[状態: ON]' : '[状態: OFF]',
-                      style: TextStyle(
-                        inherit: false,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: isPoweredOn
-                            ? Colors.white
-                            : (isDark
-                                ? const Color(0xFFE2E8F0)
-                                : const Color(0xFF475569)),
-                      ),
-                    ),
-                  ),
-                  const Spacer(),
-                  if (!isEnabled)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEF4444),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: const Text(
-                        '無効',
-                        style: TextStyle(
-                          inherit: false,
-                          fontSize: 10,
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
+            // 1. 上部パラメータバッジ行（定義されている場合）
+            if (SimNodeMetrics.hasTopBadges(part)) ...[
+              SizedBox(
+                height: SimNodeMetrics.topBadgesHeight,
+                child: Row(
+                  children: [
+                    if (part.cubeType == CubeType.buttonOrSwitch)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: isPoweredOn
+                              ? const Color(0xFF10B981)
+                              : (isDark
+                                  ? const Color(0xFF3B4048)
+                                  : const Color(0xFFE2E8F0)),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          isPoweredOn ? '[状態: ON]' : '[状態: OFF]',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: isPoweredOn
+                                ? Colors.white
+                                : (isDark
+                                    ? const Color(0xFFE2E8F0)
+                                    : const Color(0xFF475569)),
+                          ),
                         ),
                       ),
-                    ),
-                  if (!isVisible)
-                    const Padding(
-                      padding: EdgeInsets.only(left: 4),
-                      child: Icon(Icons.visibility_off,
-                          size: 14, color: Colors.grey),
-                    ),
-                ],
+                    if (part.cubeType == CubeType.counter) ...[
+                      const SizedBox(width: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: count >= part.targetCount
+                              ? const Color(0xFF10B981)
+                              : (isDark
+                                  ? const Color(0xFF3B4048)
+                                  : const Color(0xFFE2E8F0)),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          '[$count/${part.targetCount}]',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: count >= part.targetCount
+                                ? Colors.white
+                                : textMainColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (part.cubeType.startsWith('タイマー')) ...[
+                      const SizedBox(width: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: isTimerRunning
+                              ? const Color(0xFF3B82F6)
+                              : (isDark
+                                  ? const Color(0xFF3B4048)
+                                  : const Color(0xFFE2E8F0)),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          '[タイマー: ${timerSec}s]',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: isTimerRunning ? Colors.white : textMainColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (part.cubeType == CubeType.delay) ...[
+                      const SizedBox(width: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: isDelayPending
+                              ? const Color(0xFFF59E0B)
+                              : (isDark
+                                  ? const Color(0xFF3B4048)
+                                  : const Color(0xFFE2E8F0)),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          isDelayPending
+                              ? '[遅延中: ${part.delaySeconds}s]'
+                              : '[遅延: ${part.delaySeconds}s]',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: isDelayPending ? Colors.white : textMainColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const Spacer(),
+                    if (!isEnabled)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEF4444),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Text(
+                          '無効',
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    if (!isVisible)
+                      const Padding(
+                        padding: EdgeInsets.only(left: 4),
+                        child: Icon(Icons.visibility_off,
+                            size: 14, color: Colors.grey),
+                      ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: SimNodeMetrics.topBadgesBottomMargin),
             ],
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Container(
-                    height: SimNodeMetrics.titleHeight,
-                    alignment: Alignment.centerLeft,
+
+            // 2. タイトル行（パーツ名 + 編集/複製ボタン）
+            SizedBox(
+              height: SimNodeMetrics.titleHeight,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
                     child: Text(
                       part.partName,
                       style: TextStyle(
-                        inherit: false,
                         fontWeight: FontWeight.w800,
                         fontSize: 15,
                         color: isEnabled
-                            ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                            : (isDark
-                                ? const Color(0xFF64748B)
-                                : const Color(0xFF94A3B8)),
+                            ? textMainColor
+                            : textSubColor.withValues(alpha: 0.6),
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                ),
-                GestureDetector(
-                  onTap: () => PartEditSheet.show(context, part: part),
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? const Color(0xFF3B4048)
-                          : const Color(0xFFE2E8F0),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      '編集',
-                      style: TextStyle(
-                        inherit: false,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
+                  GestureDetector(
+                    onTap: () => PartEditSheet.show(context, part: part),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
                         color: isDark
-                            ? const Color(0xFF93C5FD)
-                            : const Color(0xFF2563EB),
+                            ? const Color(0xFF3B4048)
+                            : const Color(0xFFE2E8F0),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        '編集',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: isDark
+                              ? const Color(0xFF93C5FD)
+                              : const Color(0xFF2563EB),
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 4),
-                GestureDetector(
-                  onTap: () {
-                    context.read<ConnectProvider>().duplicatePart(part);
-                  },
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? const Color(0xFF3B4048)
-                          : const Color(0xFFE2E8F0),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      '複製',
-                      style: TextStyle(
-                        inherit: false,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
+                  const SizedBox(width: 4),
+                  GestureDetector(
+                    onTap: () {
+                      context.read<ConnectProvider>().duplicatePart(part);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
                         color: isDark
-                            ? const Color(0xFF93C5FD)
-                            : const Color(0xFF2563EB),
+                            ? const Color(0xFF3B4048)
+                            : const Color(0xFFE2E8F0),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        '複製',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: isDark
+                              ? const Color(0xFF93C5FD)
+                              : const Color(0xFF2563EB),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-            const SizedBox(height: SimNodeMetrics.barSpacing),
+
+            // 3. 青色アクセントバー
+            const SizedBox(height: SimNodeMetrics.barTopMargin),
             Container(
               width: 44,
               height: SimNodeMetrics.barHeight,
@@ -228,128 +305,27 @@ class SimNodeWidget extends StatelessWidget {
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
-            const SizedBox(height: SimNodeMetrics.subInfoSpacing),
-            Container(
+            const SizedBox(height: SimNodeMetrics.barBottomMargin),
+
+            // 4. サブ情報行
+            SizedBox(
               height: SimNodeMetrics.subInfoHeight,
-              alignment: Alignment.centerLeft,
               child: Text(
                 'キューブ: ${part.cubeType} / タグ: $tagText',
                 style: TextStyle(
-                  inherit: false,
                   fontSize: 10.5,
                   fontWeight: FontWeight.w500,
-                  color: isDark
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF64748B),
+                  color: textSubColor,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            if (part.cubeType == CubeType.counter) ...[
-              Container(
-                height: SimNodeMetrics.paramRowHeight,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'カウント: $count / ${part.targetCount}',
-                  style: TextStyle(
-                    inherit: false,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: count >= part.targetCount
-                        ? const Color(0xFF10B981)
-                        : (isDark
-                            ? const Color(0xFFCBD5E1)
-                            : const Color(0xFF475569)),
-                  ),
-                ),
-              ),
-            ],
-            if (part.cubeType.startsWith('タイマー')) ...[
-              Container(
-                height: SimNodeMetrics.paramRowHeight,
-                alignment: Alignment.centerLeft,
-                child: Row(
-                  children: [
-                    Icon(
-                      isTimerRunning
-                          ? Icons.timer_outlined
-                          : Icons.timer_off_outlined,
-                      size: 13,
-                      color: isTimerRunning
-                          ? colorScheme.primary
-                          : colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'タイマー: $timerSec秒',
-                      style: TextStyle(
-                        inherit: false,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: isTimerRunning
-                            ? const Color(0xFF3B82F6)
-                            : (isDark
-                                ? const Color(0xFFCBD5E1)
-                                : const Color(0xFF475569)),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            if (part.cubeType == CubeType.delay && isDelayPending) ...[
-              Container(
-                height: SimNodeMetrics.paramRowHeight,
-                alignment: Alignment.centerLeft,
-                child: Row(
-                  children: [
-                    const SizedBox(
-                      width: 10,
-                      height: 10,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      '遅延中 (${part.delaySeconds}秒)',
-                      style: const TextStyle(
-                        inherit: false,
-                        fontSize: 10,
-                        color: Color(0xFFF59E0B),
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            if (msg.isNotEmpty) ...[
-              Container(
-                height: SimNodeMetrics.paramRowHeight,
-                alignment: Alignment.centerLeft,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                  decoration: BoxDecoration(
-                    color: Colors.amber.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    msg,
-                    style: const TextStyle(
-                      inherit: false,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.amber,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
-            ],
-            const SizedBox(height: SimNodeMetrics.connectsTopMargin),
-            ...part.connects.map((conn) {
+            const SizedBox(height: SimNodeMetrics.subInfoBottomMargin),
+
+            // 5. コネクト行リスト
+            ...part.connects.asMap().entries.map((entry) {
+              final conn = entry.value;
               final chInt = conn.channelInt;
               final chColor = ChannelColors.getColor(chInt);
               final isRxSatisfied =
@@ -414,29 +390,27 @@ class SimNodeWidget extends StatelessWidget {
                   onTap: onConnectTap,
                   behavior: HitTestBehavior.opaque,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: SimNodeMetrics.connectRowPaddingH),
                     child: Row(
                       children: [
+                        // 左端アンカー点（● 直径 8.0px）
                         Container(
-                          margin: const EdgeInsets.only(left: 2, right: 6),
-                          width: 7,
-                          height: 7,
+                          width: SimNodeMetrics.anchorDiameter,
+                          height: SimNodeMetrics.anchorDiameter,
                           decoration: BoxDecoration(
-                            color: isDark
-                                ? const Color(0xFF9CA3AF)
-                                : const Color(0xFF6B7280),
+                            color: anchorColor,
                             shape: BoxShape.circle,
                           ),
                         ),
+                        const SizedBox(width: 6),
+                        // コネクトラベル名
                         Expanded(
                           child: Text(
                             labelText,
                             style: TextStyle(
-                              inherit: false,
-                              color: isDark
-                                  ? Colors.white
-                                  : const Color(0xFF0F172A),
-                              fontSize: 12.0,
+                              color: textMainColor,
+                              fontSize: 11.5,
                               fontWeight: FontWeight.bold,
                             ),
                             maxLines: 1,
@@ -444,23 +418,19 @@ class SimNodeWidget extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 4),
+                        // ID: 〇〇〇 バッジ
                         Container(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF1E293B),
+                            color: chColor,
                             borderRadius: BorderRadius.circular(4),
-                            border: Border.all(
-                              color: chColor.withValues(alpha: 0.6),
-                              width: 1.0,
-                            ),
                           ),
                           child: Text(
                             'ID: ${conn.formattedChannel}',
                             style: const TextStyle(
-                              inherit: false,
                               color: Colors.white,
-                              fontSize: 10.5,
+                              fontSize: 10.0,
                               fontWeight: FontWeight.w900,
                               letterSpacing: 0.3,
                             ),
@@ -478,30 +448,20 @@ class SimNodeWidget extends StatelessWidget {
                             child: const Text(
                               '受信済',
                               style: TextStyle(
-                                inherit: false,
                                 color: Colors.white,
-                                fontSize: 8.5,
+                                fontSize: 9.5,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
                           ),
                         ],
-                        if (isSimMode && conn.isSend) ...[
-                          const SizedBox(width: 4),
-                          Icon(
-                            Icons.play_circle_fill_rounded,
-                            size: 16,
-                            color: chColor,
-                          ),
-                        ],
+                        const SizedBox(width: 6),
+                        // 右端アンカー点（● 直径 8.0px）
                         Container(
-                          margin: const EdgeInsets.only(left: 6, right: 2),
-                          width: 7,
-                          height: 7,
+                          width: SimNodeMetrics.anchorDiameter,
+                          height: SimNodeMetrics.anchorDiameter,
                           decoration: BoxDecoration(
-                            color: isDark
-                                ? const Color(0xFF9CA3AF)
-                                : const Color(0xFF6B7280),
+                            color: anchorColor,
                             shape: BoxShape.circle,
                           ),
                         ),
@@ -511,6 +471,31 @@ class SimNodeWidget extends StatelessWidget {
                 ),
               );
             }),
+
+            // 6. 説明文（存在する場合）
+            if (part.description.trim().isNotEmpty) ...[
+              const SizedBox(height: SimNodeMetrics.descTopMargin),
+              Container(
+                height: SimNodeMetrics.descHeight,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF1E2024)
+                      : const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  part.description.trim(),
+                  style: TextStyle(
+                    fontSize: 10.0,
+                    color: textSubColor,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
           ],
         ),
       ),

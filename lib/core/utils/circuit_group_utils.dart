@@ -5,41 +5,56 @@ import '../../models/part_item.dart';
 
 class SimNodeMetrics {
   static const double nodeWidth = 280.0;
-  static const double padding = 12.0;
+  static const double cardPadding = 12.0;
 
-  static const double titleHeight = 22.0;
-  static const double barSpacing = 4.0;
+  static const double topBadgesHeight = 22.0;
+  static const double topBadgesBottomMargin = 6.0;
+
+  static const double titleHeight = 26.0;
+  static const double barTopMargin = 4.0;
   static const double barHeight = 2.5;
-  static const double subInfoSpacing = 6.0;
+  static const double barBottomMargin = 6.0;
+
   static const double subInfoHeight = 16.0;
+  static const double subInfoBottomMargin = 8.0;
 
-  static const double paramRowHeight = 18.0;
-  static const double connectsTopMargin = 8.0;
-  static const double connectRowHeight = 34.0;
+  static const double connectRowHeight = 36.0;
   static const double connectRowMargin = 6.0;
+  static const double connectRowPaddingH = 8.0;
+  static const double anchorDiameter = 8.0;
 
-  static const double leftAnchorX = 14.0;
-  static const double rightAnchorX = nodeWidth - 14.0;
+  static const double descHeight = 30.0;
+  static const double descTopMargin = 6.0;
+
+  static const double leftAnchorX =
+      cardPadding + connectRowPaddingH + (anchorDiameter / 2);
+  static const double rightAnchorX =
+      nodeWidth - cardPadding - connectRowPaddingH - (anchorDiameter / 2);
+
+  static bool hasTopBadges(PartItem part) {
+    if (part.cubeType == CubeType.buttonOrSwitch) return true;
+    if (part.cubeType == CubeType.counter) return true;
+    if (part.cubeType.startsWith('タイマー')) return true;
+    if (part.cubeType == CubeType.delay) return true;
+    if (!part.isVisible || !part.isTouchable || part.initialDisabled) return true;
+    if (part.textEffect.isNotEmpty || part.soundEffect.isNotEmpty) return true;
+    return false;
+  }
 
   static double getRelativeAnchorY(PartItem part, int connectIndex) {
-    double y = padding;
-    if (part.cubeType == CubeType.buttonOrSwitch) {
-      y += 18.0 + 4.0;
-    }
-    y += titleHeight + barSpacing + barHeight + subInfoSpacing + subInfoHeight;
+    double y = cardPadding;
 
-    if (part.cubeType == CubeType.counter) y += paramRowHeight;
-    if (part.cubeType.startsWith('タイマー')) y += paramRowHeight;
-    if (part.cubeType == CubeType.delay) y += paramRowHeight;
-    if (part.description.isNotEmpty ||
-        part.textEffect.isNotEmpty ||
-        part.soundEffect.isNotEmpty) {
-      y += paramRowHeight;
+    if (hasTopBadges(part)) {
+      y += topBadgesHeight + topBadgesBottomMargin;
     }
 
-    y += connectsTopMargin;
-    y += connectIndex * (connectRowHeight + connectRowMargin) +
-        (connectRowHeight / 2);
+    y += titleHeight;
+    y += barTopMargin + barHeight + barBottomMargin;
+    y += subInfoHeight + subInfoBottomMargin;
+
+    y += connectIndex * (connectRowHeight + connectRowMargin);
+    y += (connectRowHeight / 2);
+
     return y;
   }
 
@@ -54,24 +69,23 @@ class SimNodeMetrics {
   }
 
   static double getNodeHeight(PartItem part) {
-    double h = padding;
-    if (part.cubeType == CubeType.buttonOrSwitch) {
-      h += 18.0 + 4.0;
-    }
-    h += titleHeight + barSpacing + barHeight + subInfoSpacing + subInfoHeight;
+    double h = cardPadding;
 
-    if (part.cubeType == CubeType.counter) h += paramRowHeight;
-    if (part.cubeType.startsWith('タイマー')) h += paramRowHeight;
-    if (part.cubeType == CubeType.delay) h += paramRowHeight;
-    if (part.description.isNotEmpty ||
-        part.textEffect.isNotEmpty ||
-        part.soundEffect.isNotEmpty) {
-      h += paramRowHeight;
+    if (hasTopBadges(part)) {
+      h += topBadgesHeight + topBadgesBottomMargin;
     }
 
-    h += connectsTopMargin;
+    h += titleHeight;
+    h += barTopMargin + barHeight + barBottomMargin;
+    h += subInfoHeight + subInfoBottomMargin;
+
     h += part.connects.length * (connectRowHeight + connectRowMargin);
-    h += padding;
-    return math.max(90.0, h);
+
+    if (part.description.trim().isNotEmpty) {
+      h += descTopMargin + descHeight;
+    }
+
+    h += cardPadding;
+    return math.max(100.0, h);
   }
 }
