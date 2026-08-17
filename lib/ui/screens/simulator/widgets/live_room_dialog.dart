@@ -73,7 +73,7 @@ class _LiveRoomDialogState extends State<LiveRoomDialog> {
     });
 
     try {
-      final user = authService.currentUser;
+      final user = await authService.ensureAuthenticated();
       final userId = user?.uid;
 
       await connectProvider.joinLiveRoom(

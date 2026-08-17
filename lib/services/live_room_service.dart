@@ -130,7 +130,21 @@ class LiveRoomService {
 
     final cleanRoomId = roomId.trim().toUpperCase();
     final docRef = firestore.collection('rooms').doc(cleanRoomId);
-    final snapshot = await docRef.get();
+    DocumentSnapshot<Map<String, dynamic>> snapshot;
+    try {
+      snapshot = await docRef.get();
+    } catch (e) {
+      final errStr = e.toString().toLowerCase();
+      if (errStr.contains('permission') ||
+          errStr.contains('denied') ||
+          errStr.contains('権限')) {
+        throw Exception(
+            'Firestoreの読み取り権限がありません。\nFirebase Console の Firestore「ルール」をご確認ください。');
+      } else if (errStr.contains('network') || errStr.contains('unavailable')) {
+        throw Exception('ネットワーク接続エラーが発生しました。インターネット接続をご確認ください。');
+      }
+      throw Exception('ルームへのアクセスに失敗しました: $e');
+    }
 
     if (!snapshot.exists || snapshot.data() == null) {
       throw Exception('ルームID「$cleanRoomId」が見つかりませんでした。');

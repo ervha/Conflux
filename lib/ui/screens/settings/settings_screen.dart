@@ -282,7 +282,8 @@ class SettingsScreen extends StatelessWidget {
     final connectProvider = context.read<ConnectProvider>();
     final colorScheme = Theme.of(context).colorScheme;
 
-    if (!auth.isAuthenticated) {
+    final user = auth.user;
+    if (!auth.isAuthenticated || user == null || user.isAnonymous) {
       return Card(
         color: colorScheme.surfaceContainerHighest,
         child: Padding(
@@ -347,7 +348,6 @@ class SettingsScreen extends StatelessWidget {
       );
     }
 
-    final user = auth.user!;
     final timeStr = auth.lastSyncTime != null
         ? DateFormat('yyyy/MM/dd HH:mm').format(auth.lastSyncTime!)
         : '未同期';
