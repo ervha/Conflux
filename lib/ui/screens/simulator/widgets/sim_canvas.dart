@@ -205,13 +205,46 @@ class _SimCanvasState extends State<SimCanvas>
       canvas.save();
       canvas.translate(padding - minX, padding - minY);
 
-      // 1. 配線をノードの背面（下層）に先に描画
+      // ワイヤレスチャンネル（4箇所以上への一括同報、または一括リセット系）を特定
+      final channelReceiversCount = <int, int>{};
+      for (final p in parts) {
+        for (final c in p.receiveConnects) {
+          if (c.channelInt > 0) {
+            channelReceiversCount[c.channelInt] =
+                (channelReceiversCount[c.channelInt] ?? 0) + 1;
+          }
+        }
+      }
+      final exportWirelessChannels = <int>{};
+      for (final entry in channelReceiversCount.entries) {
+        if (entry.value >= 4) {
+          exportWirelessChannels.add(entry.key);
+        }
+      }
+      for (final p in parts) {
+        for (final c in p.receiveConnects) {
+          if (c.channelInt > 0 &&
+              (c.type == ConnectDefinitions.resetReceived ||
+                  c.type == ConnectDefinitions.timerReset ||
+                  c.type == ConnectDefinitions.resetCount ||
+                  c.type.contains('reset') ||
+                  c.label.contains('リセット'))) {
+            exportWirelessChannels.add(c.channelInt);
+          }
+        }
+      }
+
+      // 1. 配線をノードの背面（下層）に先に描画（ワイヤレス配線は非表示）
       for (final sender in parts) {
         for (int sIdx = 0; sIdx < sender.connects.length; sIdx++) {
           final sendConn = sender.connects[sIdx];
           if (!sendConn.isSend) continue;
           final ch = sendConn.channelInt;
           if (ch <= 0) continue;
+
+          // ワイヤレス配線は画像エクスポート時も実線を描画しない
+          if (exportWirelessChannels.contains(ch)) continue;
+
           final chColor = ChannelColors.getColor(ch);
 
           for (final receiver in parts) {
@@ -386,8 +419,11 @@ class _SimCanvasState extends State<SimCanvas>
             ..style = PaintingStyle.stroke;
           canvas.drawRRect(rowRect, rowStroke);
 
+          final isWirelessConn = exportWirelessChannels.contains(chInt);
+          final double badgeW = isWirelessConn ? 80.0 : 68.0;
+
           final chBadgeRect = RRect.fromRectAndRadius(
-            Rect.fromLTWH(p.x + 18, curY + 6, 68, 28),
+            Rect.fromLTWH(p.x + 18, curY + 6, badgeW, 28),
             const Radius.circular(6),
           );
           final chBadgePaint = Paint()
@@ -396,10 +432,12 @@ class _SimCanvasState extends State<SimCanvas>
           canvas.drawRRect(chBadgeRect, chBadgePaint);
 
           final chSpan = TextSpan(
-            text: '${conn.isSend ? "↑" : "↓"} ${conn.formattedChannel}',
+            text: isWirelessConn
+                ? '${conn.isSend ? "↑" : "↓"} ${conn.formattedChannel} 📶'
+                : '${conn.isSend ? "↑" : "↓"} ${conn.formattedChannel}',
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 11,
+              fontSize: 10.5,
               fontWeight: FontWeight.w900,
             ),
           );
@@ -407,7 +445,7 @@ class _SimCanvasState extends State<SimCanvas>
             text: chSpan,
             textDirection: TextDirection.ltr,
           )..layout();
-          chPainter.paint(canvas, Offset(p.x + 24, curY + 12));
+          chPainter.paint(canvas, Offset(p.x + 22, curY + 12));
 
           final actionLabel = ConnectDefinitions.getLabel(conn.type);
           final actSpan = TextSpan(
@@ -423,8 +461,8 @@ class _SimCanvasState extends State<SimCanvas>
             textDirection: TextDirection.ltr,
             maxLines: 1,
             ellipsis: '...',
-          )..layout(maxWidth: nodeWidth - 110);
-          actPainter.paint(canvas, Offset(p.x + 92, curY + 12));
+          )..layout(maxWidth: nodeWidth - (badgeW + 42));
+          actPainter.paint(canvas, Offset(p.x + badgeW + 24, curY + 12));
 
           curY += SimNodeMetrics.connectRowHeight + SimNodeMetrics.connectRowMargin;
         }
