@@ -270,16 +270,12 @@ class ConnectDefinitions {
           value: enable, label: '動作: 有効化 (送受信を有効にする)', isSend: false),
       const ConnectTypeOption(
           value: disable, label: '動作: 無効化 (送受信を無効にする)', isSend: false),
-      const ConnectTypeOption(
-          value: toggleEnable, label: '動作: 有効/無効切替', isSend: false),
 
       // 2. 表示/非表示
       const ConnectTypeOption(
           value: show, label: '動作: 表示する (表示ON)', isSend: false),
       const ConnectTypeOption(
           value: hide, label: '動作: 非表示にする (表示OFF)', isSend: false),
-      const ConnectTypeOption(
-          value: toggleVisible, label: '動作: 表示/非表示切替', isSend: false),
     ];
 
     // 3. 接触制御
@@ -290,8 +286,6 @@ class ConnectDefinitions {
           value: enableTouchable, label: '動作: 接触を有効にする (接触ON)', isSend: false));
       list.add(const ConnectTypeOption(
           value: disableTouchable, label: '動作: 接触を無効にする (接触OFF)', isSend: false));
-      list.add(const ConnectTypeOption(
-          value: toggleTouchable, label: '動作: 接触の有効/無効切替', isSend: false));
     }
 
     // 4. アクセス制御
@@ -307,10 +301,6 @@ class ConnectDefinitions {
           value: disableAccessible,
           label: '動作: アクセスを無効にする (アクセスOFF)',
           isSend: false));
-      list.add(const ConnectTypeOption(
-          value: toggleAccessible,
-          label: '動作: アクセス機能有効/無効切替',
-          isSend: false));
     }
 
     // 5. ボタン/スイッチのON/OFF
@@ -319,8 +309,6 @@ class ConnectDefinitions {
           value: turnOn, label: '動作: オン(ON)にする', isSend: false));
       list.add(const ConnectTypeOption(
           value: turnOff, label: '動作: オフ(OFF)にする', isSend: false));
-      list.add(const ConnectTypeOption(
-          value: toggleOnOff, label: '動作: オン/オフ切替', isSend: false));
     }
 
     // 6. 各キューブ専用動作
@@ -329,8 +317,6 @@ class ConnectDefinitions {
           value: timerStart, label: '動作: カウント開始', isSend: false));
       list.add(const ConnectTypeOption(
           value: timerStop, label: '動作: カウント停止', isSend: false));
-      list.add(const ConnectTypeOption(
-          value: timerStartStop, label: '動作: 開始/停止切替', isSend: false));
       list.add(const ConnectTypeOption(
           value: timerAdd, label: '動作: タイマー秒数加算', isSend: false));
       list.add(const ConnectTypeOption(
