@@ -123,6 +123,7 @@ class LiveRoomService {
     required String roomId,
     String? enteredPasscode,
     String? currentUserId,
+    bool isKnownOwner = false,
   }) async {
     final firestore = _firestore;
     if (firestore == null) {
@@ -176,7 +177,10 @@ class LiveRoomService {
     RoomRole role = RoomRole.viewer;
     final code = enteredPasscode?.trim() ?? '';
 
-    if (currentUserId != null && currentUserId.isNotEmpty && currentUserId == ownerId) {
+    if (isKnownOwner ||
+        (currentUserId != null &&
+            currentUserId.isNotEmpty &&
+            currentUserId == ownerId)) {
       role = RoomRole.owner;
     } else if (code.isNotEmpty && code == editCode) {
       role = RoomRole.editor;

@@ -873,11 +873,20 @@ class ConnectProvider extends ChangeNotifier {
     final roomId = session['roomId']?.toString();
     final passcode = session['passcode']?.toString();
     final savedTempSpace = session['joinedTempSpace']?.toString();
+    final ownerId = session['ownerId']?.toString();
 
     if (roomId != null && roomId.isNotEmpty) {
       try {
-        _joinedTemporarySpace = savedTempSpace;
-        await joinLiveRoom(roomId: roomId, passcode: passcode);
+        final cleanId = roomId.trim().toUpperCase();
+        final isOwner =
+            session['isOwner'] == true || _myCreatedRoomIds.contains(cleanId);
+        _joinedTemporarySpace = isOwner ? null : savedTempSpace;
+        await joinLiveRoom(
+          roomId: cleanId,
+          passcode: passcode,
+          currentUserId: ownerId,
+          isOwnerOverride: isOwner,
+        );
       } catch (e) {
         debugPrint('Failed to restore active room session: $e');
         await _repository.saveActiveLiveRoomSession(null);
@@ -908,6 +917,7 @@ class ConnectProvider extends ChangeNotifier {
       'roomId': room.roomId,
       'passcode': room.editCode,
       'isOwner': true,
+      'ownerId': ownerId,
       'spaceName': _currentSpace,
     });
 
@@ -920,11 +930,17 @@ class ConnectProvider extends ChangeNotifier {
     required String roomId,
     String? passcode,
     String? currentUserId,
+    bool? isOwnerOverride,
   }) async {
+    final cleanRoomId = roomId.trim().toUpperCase();
+    final isKnownOwner =
+        isOwnerOverride ?? _myCreatedRoomIds.contains(cleanRoomId);
+
     final payload = await _liveRoomService.joinRoom(
-      roomId: roomId,
+      roomId: cleanRoomId,
       enteredPasscode: passcode,
       currentUserId: currentUserId,
+      isKnownOwner: isKnownOwner,
     );
 
     _activeLiveRoom = payload.room;
@@ -957,6 +973,7 @@ class ConnectProvider extends ChangeNotifier {
       'roomId': payload.room.roomId,
       'passcode': passcode,
       'isOwner': payload.room.currentRole == RoomRole.owner,
+      'ownerId': payload.room.ownerId,
       'spaceName': _currentSpace,
       'joinedTempSpace': _joinedTemporarySpace,
     });
