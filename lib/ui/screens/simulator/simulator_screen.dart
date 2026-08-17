@@ -29,11 +29,8 @@ class _SimulatorScreenState extends State<SimulatorScreen> {
   @override
   Widget build(BuildContext context) {
     final connectProvider = context.watch<ConnectProvider>();
-    final simController = context.watch<SimulationController>();
     final parts = connectProvider.currentSpaceParts;
     final diag = connectProvider.getCircuitDiagnosis();
-
-    simController.updateParts(parts);
 
     return Scaffold(
       appBar: AppBar(

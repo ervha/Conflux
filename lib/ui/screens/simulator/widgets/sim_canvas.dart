@@ -54,6 +54,18 @@ class _SimCanvasState extends State<SimCanvas>
   }
 
   @override
+  void didUpdateWidget(covariant SimCanvas oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.parts != widget.parts) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          context.read<SimulationController>().syncWithParts(widget.parts);
+        }
+      });
+    }
+  }
+
+  @override
   void dispose() {
     _transformController.dispose();
     _pulseAnimController.dispose();

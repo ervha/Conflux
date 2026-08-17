@@ -51,7 +51,8 @@ class SimulationController extends ChangeNotifier {
     _nodeStates.removeWhere((id, _) => !validIds.contains(id));
 
     for (final part in parts) {
-      if (!_nodeStates.containsKey(part.id)) {
+      final state = _nodeStates[part.id];
+      if (state == null) {
         _nodeStates[part.id] = NodeSimulationState(
           partId: part.id,
           isEnabled: !part.initialDisabled,
@@ -60,8 +61,15 @@ class SimulationController extends ChangeNotifier {
           isAccessible: part.isAccessible,
           currentTimerSeconds: part.timerSeconds,
         );
+      } else if (!_isSimulationMode) {
+        state.isEnabled = !part.initialDisabled;
+        state.isVisible = part.isVisible;
+        state.isTouchable = part.isTouchable;
+        state.isAccessible = part.isAccessible;
+        state.currentTimerSeconds = part.timerSeconds;
       }
     }
+    notifyListeners();
   }
 
   void toggleSimulationMode() {
@@ -395,6 +403,8 @@ class SimulationController extends ChangeNotifier {
     }
 
     state.isHighlighted = true;
+    notifyListeners();
+
     final highlightDuration = (350 / _speedMultiplier).round().clamp(100, 600);
     Future.delayed(Duration(milliseconds: highlightDuration), () {
       state.isHighlighted = false;

@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import '../../core/constants/cube_constants.dart';
 import '../../models/part_item.dart';
 
 class SimNodeMetrics {
@@ -32,23 +31,13 @@ class SimNodeMetrics {
       nodeWidth - cardPadding - connectRowPaddingH - (anchorDiameter / 2);
 
   static bool hasTopBadges(PartItem part) {
-    if (part.cubeType == CubeType.buttonOrSwitch) return true;
-    if (part.cubeType == CubeType.counter) return true;
-    if (part.cubeType.startsWith('タイマー')) return true;
-    if (part.cubeType == CubeType.delay) return true;
-    if (!part.isVisible || !part.isTouchable || !part.isAccessible || part.initialDisabled) {
-      return true;
-    }
-    if (part.textEffect.isNotEmpty || part.soundEffect.isNotEmpty) return true;
-    return false;
+    return true;
   }
 
   static double getRelativeAnchorY(PartItem part, int connectIndex) {
     double y = cardPadding;
 
-    if (hasTopBadges(part)) {
-      y += topBadgesHeight + topBadgesBottomMargin;
-    }
+    y += topBadgesHeight + topBadgesBottomMargin;
 
     y += titleHeight;
     y += barTopMargin + barHeight + barBottomMargin;
@@ -60,34 +49,35 @@ class SimNodeMetrics {
     return y;
   }
 
-  static Offset getSendAnchorPos(PartItem part, int connectIndex) {
-    final relY = getRelativeAnchorY(part, connectIndex);
-    return Offset(part.x + rightAnchorX, part.y + relY);
-  }
-
-  static Offset getRecvAnchorPos(PartItem part, int connectIndex) {
-    final relY = getRelativeAnchorY(part, connectIndex);
-    return Offset(part.x + leftAnchorX, part.y + relY);
-  }
-
   static double getNodeHeight(PartItem part) {
-    double h = cardPadding;
+    double h = cardPadding * 2;
 
-    if (hasTopBadges(part)) {
-      h += topBadgesHeight + topBadgesBottomMargin;
-    }
+    h += topBadgesHeight + topBadgesBottomMargin;
 
     h += titleHeight;
     h += barTopMargin + barHeight + barBottomMargin;
     h += subInfoHeight + subInfoBottomMargin;
 
-    h += part.connects.length * (connectRowHeight + connectRowMargin);
+    final connCount = math.max(1, part.connects.length);
+    h += connCount * connectRowHeight;
+    h += (connCount - 1) * connectRowMargin;
 
     if (part.description.trim().isNotEmpty) {
       h += descTopMargin + descHeight;
     }
 
-    h += cardPadding;
-    return math.max(100.0, h);
+    return h;
+  }
+
+  static Offset getSendAnchorPos(PartItem part, int connectIndex) {
+    final x = part.x + rightAnchorX;
+    final y = part.y + getRelativeAnchorY(part, connectIndex);
+    return Offset(x, y);
+  }
+
+  static Offset getRecvAnchorPos(PartItem part, int connectIndex) {
+    final x = part.x + leftAnchorX;
+    final y = part.y + getRelativeAnchorY(part, connectIndex);
+    return Offset(x, y);
   }
 }
