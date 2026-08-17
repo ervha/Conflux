@@ -35,10 +35,15 @@ class ConnectProvider extends ChangeNotifier {
 
   final LiveRoomService _liveRoomService = LiveRoomService();
   LiveRoom? _activeLiveRoom;
+  String? _joinedTemporarySpace;
+  List<String> _myCreatedRoomIds = [];
+  List<LiveRoom> _myCreatedRooms = [];
+
   LiveRoom? get activeLiveRoom => _activeLiveRoom;
   bool get isLiveRoomConnected => _activeLiveRoom != null;
   bool get canEditCurrentSpace =>
       _activeLiveRoom == null || _activeLiveRoom!.canEdit;
+  List<LiveRoom> get myCreatedRooms => _myCreatedRooms;
 
   VoidCallback? onDataChanged;
 
@@ -121,6 +126,8 @@ class ConnectProvider extends ChangeNotifier {
     _tags = _repository.loadTags();
     _allChannelMemos = _repository.loadAllChannelMemos();
 
+    _myCreatedRoomIds = _repository.loadMyCreatedRoomIds();
+
     final themeStr = _repository.loadThemeMode();
     if (themeStr == 'light') {
       _themeMode = ThemeMode.light;
@@ -131,6 +138,7 @@ class ConnectProvider extends ChangeNotifier {
     }
 
     notifyListeners();
+    restoreActiveLiveRoomSession();
   }
 
   void setFocusedChannel(int? channel) {
@@ -858,6 +866,25 @@ class ConnectProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> restoreActiveLiveRoomSession() async {
+    final session = _repository.loadActiveLiveRoomSession();
+    if (session == null) return;
+
+    final roomId = session['roomId']?.toString();
+    final passcode = session['passcode']?.toString();
+    final savedTempSpace = session['joinedTempSpace']?.toString();
+
+    if (roomId != null && roomId.isNotEmpty) {
+      try {
+        _joinedTemporarySpace = savedTempSpace;
+        await joinLiveRoom(roomId: roomId, passcode: passcode);
+      } catch (e) {
+        debugPrint('Failed to restore active room session: $e');
+        await _repository.saveActiveLiveRoomSession(null);
+      }
+    }
+  }
+
   Future<LiveRoom> createLiveRoom({required String ownerId}) async {
     final room = await _liveRoomService.createRoom(
       spaceName: _currentSpace,
@@ -867,6 +894,23 @@ class ConnectProvider extends ChangeNotifier {
     );
 
     _activeLiveRoom = room;
+    _joinedTemporarySpace = null;
+
+    if (!_myCreatedRoomIds.contains(room.roomId)) {
+      _myCreatedRoomIds.insert(0, room.roomId);
+      await _repository.saveMyCreatedRoomIds(_myCreatedRoomIds);
+    }
+    if (!_myCreatedRooms.any((r) => r.roomId == room.roomId)) {
+      _myCreatedRooms.insert(0, room);
+    }
+
+    await _repository.saveActiveLiveRoomSession({
+      'roomId': room.roomId,
+      'passcode': room.editCode,
+      'isOwner': true,
+      'spaceName': _currentSpace,
+    });
+
     _startLiveRoomSubscription();
     notifyListeners();
     return room;
@@ -885,6 +929,17 @@ class ConnectProvider extends ChangeNotifier {
 
     _activeLiveRoom = payload.room;
     _currentSpace = payload.room.roomName;
+
+    if (payload.room.currentRole != RoomRole.owner) {
+      _joinedTemporarySpace = payload.room.roomName;
+    } else {
+      _joinedTemporarySpace = null;
+      if (!_myCreatedRoomIds.contains(payload.room.roomId)) {
+        _myCreatedRoomIds.insert(0, payload.room.roomId);
+        await _repository.saveMyCreatedRoomIds(_myCreatedRoomIds);
+      }
+    }
+
     if (!_spaces.contains(_currentSpace)) {
       _spaces.add(_currentSpace);
       _repository.saveSpaces(_spaces);
@@ -897,6 +952,14 @@ class ConnectProvider extends ChangeNotifier {
 
     _allChannelMemos[_currentSpace] = payload.channelMemos;
     _repository.saveAllChannelMemos(_allChannelMemos);
+
+    await _repository.saveActiveLiveRoomSession({
+      'roomId': payload.room.roomId,
+      'passcode': passcode,
+      'isOwner': payload.room.currentRole == RoomRole.owner,
+      'spaceName': _currentSpace,
+      'joinedTempSpace': _joinedTemporarySpace,
+    });
 
     _startLiveRoomSubscription();
     notifyListeners();
@@ -946,9 +1009,61 @@ class ConnectProvider extends ChangeNotifier {
   Future<void> leaveLiveRoom() async {
     await _liveRoomService.leaveRoom();
     _activeLiveRoom = null;
+    await _repository.saveActiveLiveRoomSession(null);
     WebUrlUtils.resetUrlParams();
-    await _repository.saveParts(_parts);
-    await _repository.saveAllChannelMemos(_allChannelMemos);
+
+    if (_joinedTemporarySpace != null) {
+      _spaces.remove(_joinedTemporarySpace);
+      _parts.removeWhere((p) => p.space == _joinedTemporarySpace);
+      _allChannelMemos.remove(_joinedTemporarySpace);
+      _joinedTemporarySpace = null;
+
+      if (_spaces.isEmpty) {
+        _spaces = ['スペース1'];
+      }
+      _currentSpace = _spaces.first;
+
+      await _repository.saveSpaces(_spaces);
+      await _repository.saveParts(_parts);
+      await _repository.saveAllChannelMemos(_allChannelMemos);
+    } else {
+      await _repository.saveParts(_parts);
+      await _repository.saveAllChannelMemos(_allChannelMemos);
+    }
+
     notifyListeners();
+  }
+
+  Future<void> loadMyCreatedRooms({required String ownerId}) async {
+    try {
+      final rooms = await _liveRoomService.fetchMyRooms(
+        ownerId: ownerId,
+        knownRoomIds: _myCreatedRoomIds,
+      );
+      _myCreatedRooms = rooms;
+      _myCreatedRoomIds = rooms.map((r) => r.roomId).toList();
+      await _repository.saveMyCreatedRoomIds(_myCreatedRoomIds);
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Error loading my created rooms: $e');
+    }
+  }
+
+  Future<void> deleteCreatedRoom(String roomId) async {
+    try {
+      await _liveRoomService.deleteRoom(roomId);
+      _myCreatedRooms.removeWhere((r) => r.roomId == roomId);
+      _myCreatedRoomIds.remove(roomId);
+      await _repository.saveMyCreatedRoomIds(_myCreatedRoomIds);
+
+      if (_activeLiveRoom?.roomId == roomId) {
+        await leaveLiveRoom();
+      } else {
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint('Error deleting created room: $e');
+      rethrow;
+    }
   }
 }

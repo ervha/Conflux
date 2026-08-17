@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import '../models/live_room.dart';
 import '../models/part_item.dart';
 
@@ -276,6 +277,72 @@ class LiveRoomService {
       'expiresAt': Timestamp.fromDate(DateTime.now().add(const Duration(days: 7))),
       'lastUpdatedBy': updatedBy,
     }, SetOptions(merge: true));
+  }
+
+  Future<List<LiveRoom>> fetchMyRooms({
+    required String ownerId,
+    List<String> knownRoomIds = const [],
+  }) async {
+    final firestore = _firestore;
+    if (firestore == null) return [];
+
+    final resultRooms = <LiveRoom>[];
+    final roomIdsToFetch = <String>{...knownRoomIds};
+
+    try {
+      if (ownerId.isNotEmpty) {
+        final querySnapshot = await firestore
+            .collection('rooms')
+            .where('ownerId', isEqualTo: ownerId)
+            .get();
+        for (final doc in querySnapshot.docs) {
+          roomIdsToFetch.add(doc.id);
+        }
+      }
+    } catch (_) {}
+
+    for (final rId in roomIdsToFetch) {
+      try {
+        final docRef = firestore.collection('rooms').doc(rId);
+        final snap = await docRef.get();
+        if (!snap.exists || snap.data() == null) continue;
+
+        final data = snap.data()!;
+        final dynamic rawExpiresAt = data['expiresAt'];
+        final dynamic rawUpdatedAt = data['updatedAt'];
+        DateTime? expireTime;
+        if (rawExpiresAt is Timestamp) {
+          expireTime = rawExpiresAt.toDate();
+        } else if (rawUpdatedAt is Timestamp) {
+          expireTime = rawUpdatedAt.toDate().add(const Duration(days: 7));
+        }
+
+        if (expireTime != null && DateTime.now().isAfter(expireTime)) {
+          try {
+            await docRef.delete();
+          } catch (_) {}
+          continue;
+        }
+
+        final room = LiveRoom.fromMap(data, role: RoomRole.owner);
+        resultRooms.add(room);
+      } catch (_) {}
+    }
+
+    resultRooms.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    return resultRooms;
+  }
+
+  Future<void> deleteRoom(String roomId) async {
+    final firestore = _firestore;
+    if (firestore == null) return;
+    try {
+      final docRef = firestore.collection('rooms').doc(roomId.trim().toUpperCase());
+      await docRef.delete();
+    } catch (e) {
+      debugPrint('Error deleting room: $e');
+      rethrow;
+    }
   }
 
   Future<void> leaveRoom() async {

@@ -20,10 +20,103 @@ class _LiveRoomDialogState extends State<LiveRoomDialog> {
   String? _errorMessage;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final authService = context.read<AuthService>();
+      final user = await authService.ensureAuthenticated();
+      if (user != null && mounted) {
+        context.read<ConnectProvider>().loadMyCreatedRooms(ownerId: user.uid);
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _roomIdController.dispose();
     _passcodeController.dispose();
     super.dispose();
+  }
+
+  Future<void> _handleRejoinCreatedRoom(
+      BuildContext context, LiveRoom room) async {
+    final connectProvider = context.read<ConnectProvider>();
+    final authService = context.read<AuthService>();
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final user = await authService.ensureAuthenticated();
+      await connectProvider.joinLiveRoom(
+        roomId: room.roomId,
+        passcode: room.editCode,
+        currentUserId: user?.uid,
+      );
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = e.toString().replaceAll('Exception: ', '');
+        });
+      }
+    }
+  }
+
+  Future<void> _handleDeleteRoom(String roomId) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('ルームの削除'),
+        content: Text('ルーム $roomId を削除しますか？\n参加中のメンバーの接続も解除されます。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('キャンセル'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('削除する'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    final connectProvider = context.read<ConnectProvider>();
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      await connectProvider.deleteCreatedRoom(roomId);
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('ルーム $roomId を削除しました')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = e.toString().replaceAll('Exception: ', '');
+        });
+      }
+    }
   }
 
   Future<void> _handleCreateRoom(BuildContext context) async {
@@ -135,7 +228,7 @@ class _LiveRoomDialogState extends State<LiveRoomDialog> {
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
-        width: 480,
+        width: 520,
         padding: const EdgeInsets.all(24),
         child: SingleChildScrollView(
           child: Column(
@@ -210,7 +303,8 @@ class _LiveRoomDialogState extends State<LiveRoomDialog> {
               else if (activeRoom != null)
                 _buildConnectedView(context, activeRoom, colorScheme, theme)
               else
-                _buildJoinOrCreateView(context, colorScheme, theme),
+                _buildJoinOrCreateView(
+                    context, connectProvider, colorScheme, theme),
             ],
           ),
         ),
@@ -401,25 +495,31 @@ class _LiveRoomDialogState extends State<LiveRoomDialog> {
 
   Widget _buildJoinOrCreateView(
     BuildContext context,
+    ConnectProvider connectProvider,
     ColorScheme colorScheme,
     ThemeData theme,
   ) {
+    final myRooms = connectProvider.myCreatedRooms;
+
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           TabBar(
-            tabs: const [
-              Tab(text: '招待コードで参加'),
-              Tab(text: '新しくルームを作成'),
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            tabs: [
+              const Tab(text: '招待コードで参加'),
+              const Tab(text: '新しく作成'),
+              Tab(text: '作成したルーム (${myRooms.length})'),
             ],
             labelColor: colorScheme.primary,
             indicatorColor: colorScheme.primary,
           ),
           const SizedBox(height: 16),
           SizedBox(
-            height: 250,
+            height: 290,
             child: TabBarView(
               children: [
                 Column(
@@ -462,6 +562,21 @@ class _LiveRoomDialogState extends State<LiveRoomDialog> {
                         color: colorScheme.onSurfaceVariant,
                       ),
                     ),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '作成されたルームはFirestore上に7日間保持され、有効期限内であればいつでも再接続・共有リンクの再確認が可能です。',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
                     const Spacer(),
                     FilledButton.icon(
                       icon: const Icon(Icons.add_to_photos_rounded),
@@ -470,6 +585,85 @@ class _LiveRoomDialogState extends State<LiveRoomDialog> {
                     ),
                   ],
                 ),
+                myRooms.isEmpty
+                    ? Center(
+                        child: Text(
+                          '作成済みのルームはありません。\n（ルーム作成から7日経過すると自動削除されます）',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: colorScheme.onSurfaceVariant,
+                            fontSize: 13,
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                        itemCount: myRooms.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
+                        itemBuilder: (ctx, index) {
+                          final room = myRooms[index];
+                          return Card(
+                            margin: EdgeInsets.zero,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              side:
+                                  BorderSide(color: colorScheme.outlineVariant),
+                            ),
+                            child: ListTile(
+                              dense: true,
+                              title: Row(
+                                children: [
+                                  Text(
+                                    room.roomName,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: colorScheme.primaryContainer,
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Text(
+                                      room.roomId,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: colorScheme.onPrimaryContainer,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              subtitle: Text(
+                                '残り有効期間: 約${room.remainingDays}日',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  FilledButton.tonal(
+                                    child: const Text('開く'),
+                                    onPressed: () =>
+                                        _handleRejoinCreatedRoom(context, room),
+                                  ),
+                                  IconButton(
+                                    icon: Icon(Icons.delete_outline_rounded,
+                                        size: 20, color: colorScheme.error),
+                                    tooltip: 'ルームを削除',
+                                    onPressed: () =>
+                                        _handleDeleteRoom(room.roomId),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
               ],
             ),
           ),

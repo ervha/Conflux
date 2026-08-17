@@ -114,4 +114,42 @@ class ConnectRepository {
     }
     await _prefs.setString(_keyChannelMemos, json.encode(exportMap));
   }
+
+  static const String _keyActiveRoomSession = 'ngs_active_room_session';
+  static const String _keyMyCreatedRooms = 'ngs_my_created_rooms';
+
+  Map<String, dynamic>? loadActiveLiveRoomSession() {
+    final raw = _prefs.getString(_keyActiveRoomSession);
+    if (raw != null) {
+      try {
+        return json.decode(raw) as Map<String, dynamic>;
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  Future<void> saveActiveLiveRoomSession(Map<String, dynamic>? session) async {
+    if (session == null) {
+      await _prefs.remove(_keyActiveRoomSession);
+    } else {
+      await _prefs.setString(_keyActiveRoomSession, json.encode(session));
+    }
+  }
+
+  List<String> loadMyCreatedRoomIds() {
+    final raw = _prefs.getString(_keyMyCreatedRooms);
+    if (raw != null) {
+      try {
+        final list = (json.decode(raw) as List<dynamic>)
+            .map((e) => e.toString())
+            .toList();
+        return list;
+      } catch (_) {}
+    }
+    return [];
+  }
+
+  Future<void> saveMyCreatedRoomIds(List<String> roomIds) async {
+    await _prefs.setString(_keyMyCreatedRooms, json.encode(roomIds));
+  }
 }
