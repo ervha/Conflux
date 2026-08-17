@@ -7,8 +7,10 @@ import '../core/utils/sim_node_metrics.dart';
 import '../core/utils/file_io_utils.dart';
 import '../core/utils/validation_utils.dart';
 import '../models/channel_info.dart';
+import '../models/live_room.dart';
 import '../models/part_item.dart';
 import '../repositories/connect_repository.dart';
+import '../services/live_room_service.dart';
 
 class ConnectProvider extends ChangeNotifier {
   final ConnectRepository _repository;
@@ -29,6 +31,13 @@ class ConnectProvider extends ChangeNotifier {
 
   final List<List<PartItem>> _undoStack = [];
   final List<List<PartItem>> _redoStack = [];
+
+  final LiveRoomService _liveRoomService = LiveRoomService();
+  LiveRoom? _activeLiveRoom;
+  LiveRoom? get activeLiveRoom => _activeLiveRoom;
+  bool get isLiveRoomConnected => _activeLiveRoom != null;
+  bool get canEditCurrentSpace =>
+      _activeLiveRoom == null || _activeLiveRoom!.canEdit;
 
   ConnectProvider(this._repository) {
     _loadAll();
@@ -326,6 +335,7 @@ class ConnectProvider extends ChangeNotifier {
     _parts.add(partToAdd);
     _autoAddTags(partToAdd.tagList);
     await _repository.saveParts(_parts);
+    _syncChangesToLiveRoom();
     notifyListeners();
   }
 
@@ -336,6 +346,7 @@ class ConnectProvider extends ChangeNotifier {
       _parts[index] = updated;
       _autoAddTags(updated.tagList);
       await _repository.saveParts(_parts);
+      _syncChangesToLiveRoom();
       notifyListeners();
     }
   }
@@ -345,6 +356,7 @@ class ConnectProvider extends ChangeNotifier {
     if (index != -1) {
       _parts[index] = _parts[index].copyWith(x: x, y: y);
       await _repository.saveParts(_parts);
+      _syncChangesToLiveRoom();
       notifyListeners();
     }
   }
@@ -375,6 +387,7 @@ class ConnectProvider extends ChangeNotifier {
     _pushHistory();
     _parts.removeWhere((p) => p.id == partId);
     await _repository.saveParts(_parts);
+    _syncChangesToLiveRoom();
     notifyListeners();
   }
 
@@ -541,6 +554,7 @@ class ConnectProvider extends ChangeNotifier {
       _allChannelMemos[_currentSpace]![channelNumber] = trimmed;
     }
     await _repository.saveAllChannelMemos(_allChannelMemos);
+    _syncChangesToLiveRoom();
     notifyListeners();
   }
 
@@ -824,6 +838,97 @@ class ConnectProvider extends ChangeNotifier {
     _repository.saveParts(_parts);
     _repository.saveAllChannelMemos(_allChannelMemos);
 
+    notifyListeners();
+  }
+
+  Future<LiveRoom> createLiveRoom({required String ownerId}) async {
+    final room = await _liveRoomService.createRoom(
+      spaceName: _currentSpace,
+      ownerId: ownerId,
+      initialParts: currentSpaceParts,
+      initialMemos: _allChannelMemos[_currentSpace] ?? {},
+    );
+
+    _activeLiveRoom = room;
+    _startLiveRoomSubscription();
+    notifyListeners();
+    return room;
+  }
+
+  Future<LiveRoom> joinLiveRoom({
+    required String roomId,
+    String? passcode,
+    String? currentUserId,
+  }) async {
+    final payload = await _liveRoomService.joinRoom(
+      roomId: roomId,
+      enteredPasscode: passcode,
+      currentUserId: currentUserId,
+    );
+
+    _activeLiveRoom = payload.room;
+    _currentSpace = payload.room.roomName;
+    if (!_spaces.contains(_currentSpace)) {
+      _spaces.add(_currentSpace);
+      _repository.saveSpaces(_spaces);
+    }
+
+    final otherParts = _parts.where((p) => p.space != _currentSpace).toList();
+    final newParts = payload.parts.map((p) => p.copyWith(space: _currentSpace)).toList();
+    _parts = [...otherParts, ...newParts];
+    _repository.saveParts(_parts);
+
+    _allChannelMemos[_currentSpace] = payload.channelMemos;
+    _repository.saveAllChannelMemos(_allChannelMemos);
+
+    _startLiveRoomSubscription();
+    notifyListeners();
+    return payload.room;
+  }
+
+  void _startLiveRoomSubscription() {
+    final room = _activeLiveRoom;
+    if (room == null) return;
+
+    _liveRoomService.subscribeToRoom(
+      roomId: room.roomId,
+      currentRole: room.currentRole,
+      onUpdate: (payload) {
+        final otherParts =
+            _parts.where((p) => p.space != _currentSpace).toList();
+        final newParts = payload.parts
+            .map((p) => p.copyWith(space: _currentSpace))
+            .toList();
+        _parts = [...otherParts, ...newParts];
+        _repository.saveParts(_parts);
+
+        _allChannelMemos[_currentSpace] = payload.channelMemos;
+        _repository.saveAllChannelMemos(_allChannelMemos);
+
+        _activeLiveRoom = payload.room;
+        notifyListeners();
+      },
+      onError: (err) {
+        debugPrint('LiveRoom sync error: $err');
+      },
+    );
+  }
+
+  void _syncChangesToLiveRoom() {
+    final room = _activeLiveRoom;
+    if (room == null || !room.canEdit) return;
+
+    _liveRoomService.syncChangesToRoom(
+      roomId: room.roomId,
+      parts: currentSpaceParts,
+      channelMemos: _allChannelMemos[_currentSpace] ?? {},
+      updatedBy: room.ownerId,
+    );
+  }
+
+  Future<void> leaveLiveRoom() async {
+    await _liveRoomService.leaveRoom();
+    _activeLiveRoom = null;
     notifyListeners();
   }
 }

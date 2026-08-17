@@ -8,6 +8,7 @@ import '../../../core/utils/file_io_utils.dart';
 import '../../../models/part_item.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/connect_provider.dart';
+import '../simulator/widgets/live_room_dialog.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -18,6 +19,7 @@ class SettingsScreen extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final provider = context.watch<ConnectProvider>();
     final tags = provider.tags;
+    final activeRoom = provider.activeLiveRoom;
 
     return Scaffold(
       appBar: AppBar(
@@ -26,6 +28,41 @@ class SettingsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          _buildSectionHeader(context, 'リアルタイム共同編集 (Live Room)'),
+          Card(
+            color: activeRoom != null
+                ? colorScheme.primaryContainer.withValues(alpha: 0.4)
+                : null,
+            child: ListTile(
+              leading: Icon(
+                activeRoom != null ? Icons.hub_rounded : Icons.hub_outlined,
+                color: activeRoom != null ? colorScheme.primary : null,
+              ),
+              title: Text(
+                activeRoom != null
+                    ? '接続中: ルーム [${activeRoom.roomId}]'
+                    : 'リアルタイム共同編集ルーム',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              subtitle: Text(
+                activeRoom != null
+                    ? '権限: ${activeRoom.canEdit ? "編集者 (共同編集可能)" : "閲覧専用"}'
+                    : 'URLや招待コードで編集/閲覧権限を共有しリアルタイムで共同編集',
+              ),
+              trailing: FilledButton.tonal(
+                child: Text(activeRoom != null ? '共有・管理' : 'ルーム開く'),
+                onPressed: () => showDialog(
+                  context: context,
+                  builder: (ctx) => const LiveRoomDialog(),
+                ),
+              ),
+              onTap: () => showDialog(
+                context: context,
+                builder: (ctx) => const LiveRoomDialog(),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
           _buildSectionHeader(context, 'Google アカウント & クラウド同期 (Firebase)'),
           _buildAccountSection(context),
           const SizedBox(height: 20),

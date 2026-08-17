@@ -1,0 +1,236 @@
+import 'dart:async';
+import 'dart:math';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
+import '../models/live_room.dart';
+import '../models/part_item.dart';
+
+class LiveRoomSyncPayload {
+  final LiveRoom room;
+  final List<PartItem> parts;
+  final Map<int, String> channelMemos;
+
+  LiveRoomSyncPayload({
+    required this.room,
+    required this.parts,
+    required this.channelMemos,
+  });
+}
+
+class LiveRoomService {
+  FirebaseFirestore? get _firestore {
+    if (Firebase.apps.isEmpty) return null;
+    try {
+      return FirebaseFirestore.instance;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  bool get isAvailable => Firebase.apps.isNotEmpty && _firestore != null;
+
+  StreamSubscription<DocumentSnapshot>? _roomSubscription;
+
+  static String generateRoomCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    final rand = Random();
+    return List.generate(6, (index) => chars[rand.nextInt(chars.length)]).join();
+  }
+
+  static String generatePasscode() {
+    const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+    final rand = Random();
+    return List.generate(6, (index) => chars[rand.nextInt(chars.length)]).join();
+  }
+
+  static String buildShareUrl({
+    required String roomId,
+    required String code,
+    required bool isEdit,
+    String baseUrl = 'https://ngs.reiun.com/',
+  }) {
+    final param = isEdit ? 'edit' : 'view';
+    return '$baseUrl?room=$roomId&$param=$code';
+  }
+
+  Future<LiveRoom> createRoom({
+    required String spaceName,
+    required String ownerId,
+    required List<PartItem> initialParts,
+    required Map<int, String> initialMemos,
+  }) async {
+    final firestore = _firestore;
+    if (firestore == null) {
+      throw Exception('Firebaseが初期化されていないため、ルームを作成できません。');
+    }
+
+    final roomId = generateRoomCode();
+    final editCode = generatePasscode();
+    final viewCode = generatePasscode();
+
+    final room = LiveRoom(
+      roomId: roomId,
+      roomName: spaceName,
+      ownerId: ownerId,
+      editCode: editCode,
+      viewCode: viewCode,
+      currentRole: RoomRole.owner,
+      updatedAt: DateTime.now(),
+      lastUpdatedBy: ownerId,
+    );
+
+    final partsJson = initialParts.map((p) => p.toJson()).toList();
+    final memosJson = <String, String>{};
+    initialMemos.forEach((ch, memo) {
+      memosJson[ch.toString()] = memo;
+    });
+
+    final docRef = firestore.collection('rooms').doc(roomId);
+    await docRef.set({
+      'roomId': roomId,
+      'roomName': spaceName,
+      'ownerId': ownerId,
+      'editCode': editCode,
+      'viewCode': viewCode,
+      'parts': partsJson,
+      'memos': memosJson,
+      'updatedAt': FieldValue.serverTimestamp(),
+      'lastUpdatedBy': ownerId,
+    });
+
+    return room;
+  }
+
+  Future<LiveRoomSyncPayload> joinRoom({
+    required String roomId,
+    String? enteredPasscode,
+    String? currentUserId,
+  }) async {
+    final firestore = _firestore;
+    if (firestore == null) {
+      throw Exception('Firebaseが初期化されていないため、ルームに参加できません。');
+    }
+
+    final cleanRoomId = roomId.trim().toUpperCase();
+    final docRef = firestore.collection('rooms').doc(cleanRoomId);
+    final snapshot = await docRef.get();
+
+    if (!snapshot.exists || snapshot.data() == null) {
+      throw Exception('ルームID「$cleanRoomId」が見つかりませんでした。');
+    }
+
+    final data = snapshot.data()!;
+    final ownerId = data['ownerId']?.toString() ?? '';
+    final editCode = data['editCode']?.toString() ?? '';
+    final viewCode = data['viewCode']?.toString() ?? '';
+
+    RoomRole role = RoomRole.viewer;
+    final code = enteredPasscode?.trim() ?? '';
+
+    if (currentUserId != null && currentUserId.isNotEmpty && currentUserId == ownerId) {
+      role = RoomRole.owner;
+    } else if (code.isNotEmpty && code == editCode) {
+      role = RoomRole.editor;
+    } else if (code.isNotEmpty && code == viewCode) {
+      role = RoomRole.viewer;
+    } else if (code.isEmpty) {
+      role = RoomRole.viewer;
+    } else {
+      throw Exception('パスコードが正しくありません。');
+    }
+
+    final room = LiveRoom.fromMap(data, role: role);
+
+    final parts = (data['parts'] as List<dynamic>?)
+            ?.map((e) => PartItem.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList() ??
+        [];
+
+    final rawMemos = data['memos'] as Map<String, dynamic>? ?? {};
+    final memos = <int, String>{};
+    rawMemos.forEach((k, v) {
+      final ch = int.tryParse(k.toString());
+      if (ch != null) {
+        memos[ch] = v.toString();
+      }
+    });
+
+    return LiveRoomSyncPayload(
+      room: room,
+      parts: parts,
+      channelMemos: memos,
+    );
+  }
+
+  void subscribeToRoom({
+    required String roomId,
+    required RoomRole currentRole,
+    required Function(LiveRoomSyncPayload) onUpdate,
+    required Function(dynamic error) onError,
+  }) {
+    final firestore = _firestore;
+    if (firestore == null) return;
+
+    _roomSubscription?.cancel();
+    final docRef = firestore.collection('rooms').doc(roomId);
+
+    _roomSubscription = docRef.snapshots().listen(
+      (snapshot) {
+        if (!snapshot.exists || snapshot.data() == null) return;
+        final data = snapshot.data()!;
+
+        final room = LiveRoom.fromMap(data, role: currentRole);
+        final parts = (data['parts'] as List<dynamic>?)
+                ?.map((e) =>
+                    PartItem.fromJson(Map<String, dynamic>.from(e as Map)))
+                .toList() ??
+            [];
+
+        final rawMemos = data['memos'] as Map<String, dynamic>? ?? {};
+        final memos = <int, String>{};
+        rawMemos.forEach((k, v) {
+          final ch = int.tryParse(k.toString());
+          if (ch != null) {
+            memos[ch] = v.toString();
+          }
+        });
+
+        onUpdate(LiveRoomSyncPayload(
+          room: room,
+          parts: parts,
+          channelMemos: memos,
+        ));
+      },
+      onError: onError,
+    );
+  }
+
+  Future<void> syncChangesToRoom({
+    required String roomId,
+    required List<PartItem> parts,
+    required Map<int, String> channelMemos,
+    required String updatedBy,
+  }) async {
+    final firestore = _firestore;
+    if (firestore == null) return;
+
+    final partsJson = parts.map((p) => p.toJson()).toList();
+    final memosJson = <String, String>{};
+    channelMemos.forEach((ch, memo) {
+      memosJson[ch.toString()] = memo;
+    });
+
+    final docRef = firestore.collection('rooms').doc(roomId);
+    await docRef.set({
+      'parts': partsJson,
+      'memos': memosJson,
+      'updatedAt': FieldValue.serverTimestamp(),
+      'lastUpdatedBy': updatedBy,
+    }, SetOptions(merge: true));
+  }
+
+  Future<void> leaveRoom() async {
+    await _roomSubscription?.cancel();
+    _roomSubscription = null;
+  }
+}

@@ -7,10 +7,12 @@ import 'package:connect_app/core/utils/file_io_utils.dart';
 import 'package:connect_app/core/utils/recipe_sheet_exporter.dart';
 import 'package:connect_app/core/utils/validation_utils.dart';
 import 'package:connect_app/models/connect_item.dart';
+import 'package:connect_app/models/live_room.dart';
 import 'package:connect_app/models/part_item.dart';
 import 'package:connect_app/providers/connect_provider.dart';
 import 'package:connect_app/providers/simulation_controller.dart';
 import 'package:connect_app/repositories/connect_repository.dart';
+import 'package:connect_app/services/live_room_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -540,6 +542,38 @@ void main() {
       expect(html.contains('<!DOCTYPE html>'), true);
       expect(html.contains('開始スイッチ'), true);
       expect(html.contains('CH 001'), true);
+    });
+
+    test('LiveRoom model and share url generation test', () {
+      final room = LiveRoom(
+        roomId: 'AB12CD',
+        roomName: '共有ラボ',
+        ownerId: 'user_123',
+        editCode: 'edt789',
+        viewCode: 'viw456',
+        currentRole: RoomRole.editor,
+        updatedAt: DateTime.now(),
+      );
+
+      expect(room.canEdit, true);
+      expect(room.roomId, 'AB12CD');
+
+      final editUrl = LiveRoomService.buildShareUrl(
+        roomId: room.roomId,
+        code: room.editCode,
+        isEdit: true,
+      );
+      expect(editUrl, 'https://ngs.reiun.com/?room=AB12CD&edit=edt789');
+
+      final viewUrl = LiveRoomService.buildShareUrl(
+        roomId: room.roomId,
+        code: room.viewCode,
+        isEdit: false,
+      );
+      expect(viewUrl, 'https://ngs.reiun.com/?room=AB12CD&view=viw456');
+
+      final viewerRoom = LiveRoom.fromMap(room.toJson(), role: RoomRole.viewer);
+      expect(viewerRoom.canEdit, false);
     });
   });
 }

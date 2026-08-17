@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../../providers/connect_provider.dart';
+import '../../simulator/widgets/live_room_dialog.dart';
 
 class SpaceSelectorBar extends StatelessWidget {
   const SpaceSelectorBar({super.key});
@@ -10,6 +11,7 @@ class SpaceSelectorBar extends StatelessWidget {
     final provider = context.watch<ConnectProvider>();
     final spaces = provider.spaces;
     final currentSpace = provider.currentSpace;
+    final activeRoom = provider.activeLiveRoom;
     final colorScheme = Theme.of(context).colorScheme;
 
     return Container(
@@ -18,7 +20,7 @@ class SpaceSelectorBar extends StatelessWidget {
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        itemCount: spaces.length + 1,
+        itemCount: spaces.length + 2,
         separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
           if (index == spaces.length) {
@@ -26,6 +28,30 @@ class SpaceSelectorBar extends StatelessWidget {
               avatar: Icon(Icons.add, size: 18, color: colorScheme.primary),
               label: const Text('スペース追加'),
               onPressed: () => _showAddOrCloneSpaceDialog(context),
+            );
+          }
+
+          if (index == spaces.length + 1) {
+            return ActionChip(
+              avatar: Icon(
+                activeRoom != null ? Icons.hub_rounded : Icons.hub_outlined,
+                size: 18,
+                color: activeRoom != null ? colorScheme.primary : colorScheme.onSurfaceVariant,
+              ),
+              label: Text(
+                activeRoom != null ? 'Live: ${activeRoom.roomId}' : 'Live共有',
+                style: TextStyle(
+                  color: activeRoom != null ? colorScheme.primary : null,
+                  fontWeight: activeRoom != null ? FontWeight.bold : FontWeight.normal,
+                ),
+              ),
+              backgroundColor: activeRoom != null
+                  ? colorScheme.primaryContainer.withValues(alpha: 0.5)
+                  : null,
+              onPressed: () => showDialog(
+                context: context,
+                builder: (ctx) => const LiveRoomDialog(),
+              ),
             );
           }
 

@@ -35,6 +35,7 @@ void main() async {
   runApp(
     MultiProvider(
       providers: [
+        Provider.value(value: authService),
         ChangeNotifierProvider.value(value: connectProvider),
         ChangeNotifierProvider(create: (_) => SimulationController()),
         ChangeNotifierProvider(
@@ -52,6 +53,19 @@ void main() async {
 void _handleWebUrlShareCode(ConnectProvider provider) {
   try {
     final uri = Uri.base;
+    final roomId = uri.queryParameters['room'] ?? uri.queryParameters['r'];
+    final editCode = uri.queryParameters['edit'];
+    final viewCode = uri.queryParameters['view'];
+
+    if (roomId != null && roomId.trim().isNotEmpty) {
+      final passcode = editCode ?? viewCode;
+      provider.joinLiveRoom(
+        roomId: roomId.trim(),
+        passcode: passcode,
+      );
+      return;
+    }
+
     final queryCode = uri.queryParameters['code'] ??
         uri.queryParameters['share'] ??
         uri.queryParameters['c'];
@@ -60,7 +74,8 @@ void _handleWebUrlShareCode(ConnectProvider provider) {
     if (code == null && uri.fragment.isNotEmpty) {
       final fragment = uri.fragment;
       if (fragment.contains('code=')) {
-        final params = Uri.splitQueryString(fragment.replaceFirst(RegExp(r'^[/?]+'), ''));
+        final params = Uri.splitQueryString(
+            fragment.replaceFirst(RegExp(r'^[/?]+'), ''));
         code = params['code'] ?? params['share'] ?? params['c'];
       }
     }
