@@ -220,9 +220,7 @@ class ConnectDefinitions {
   }
 
   static List<ConnectTypeOption> getSendOptions(String cube) {
-    final list = <ConnectTypeOption>[
-      const ConnectTypeOption(value: send, label: '送信 (基本)', isSend: true),
-    ];
+    final list = <ConnectTypeOption>[];
 
     if (cube == CubeType.buttonOrSwitch) {
       list.add(const ConnectTypeOption(
@@ -266,6 +264,9 @@ class ConnectDefinitions {
           value: sendActionInteract,
           label: '送信: 動作・操作・接触時',
           isSend: true));
+    } else {
+      list.add(const ConnectTypeOption(
+          value: send, label: '送信 (基本)', isSend: true));
     }
 
     return list;

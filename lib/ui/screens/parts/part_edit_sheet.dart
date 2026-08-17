@@ -95,10 +95,11 @@ class _PartEditSheetState extends State<PartEditSheet> {
       _isTouchable = true;
       _isAccessible = true;
       _initialDisabled = isArea;
+      final defaultType = ConnectDefinitions.getSendOptions(_selectedCube).first.value;
       _connects = [
         ConnectItem(
           id: 'conn_${_uuid.v4()}',
-          type: ConnectDefinitions.send,
+          type: defaultType,
           label: '',
           channelNumber: '001',
         )
