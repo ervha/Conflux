@@ -90,12 +90,43 @@ class SimulationController extends ChangeNotifier {
     notifyListeners();
   }
 
+  SimulationSignalEvent? get lastSignalEvent =>
+      _eventLogs.isNotEmpty ? _eventLogs.last : null;
+
   void updateParts(List<PartItem> parts) => syncWithParts(parts);
 
-  void stepTick() {
-    if (!_isSimulationMode) return;
-    _onTick(0.1);
+  void stepSignal() {
+    if (!_isSimulationMode) {
+      toggleSimulationMode();
+    }
+    if (!_isPaused) {
+      _isPaused = true;
+      _stopTicker();
+    }
+
+    bool progressed = false;
+    for (final part in _currentParts) {
+      final state = _nodeStates[part.id];
+      if (state == null || !state.isEnabled) continue;
+
+      if (state.isDelayPending) {
+        state.isDelayPending = false;
+        state.delayProgress = 0.0;
+        _triggerPartSendConnects(part,
+            specificType: ConnectDefinitions.sendDelayElapsed);
+        progressed = true;
+        break;
+      }
+    }
+
+    if (!progressed) {
+      _onTick(0.1);
+    }
+
+    notifyListeners();
   }
+
+  void stepTick() => stepSignal();
 
   void syncWithParts(List<PartItem> parts) {
     _currentParts = parts;

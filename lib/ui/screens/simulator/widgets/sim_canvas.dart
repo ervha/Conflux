@@ -672,6 +672,22 @@ class _SimCanvasState extends State<SimCanvas>
                           IgnorePointer(
                             child: CustomPaint(
                               size: Size(canvasWidth, canvasHeight),
+                              painter: _GroupZonesPainter(
+                                parts: parts.map((p) {
+                                  final curPos = _draggingOffsets[p.id];
+                                  if (curPos != null) {
+                                    return p.copyWith(x: curPos.dx, y: curPos.dy);
+                                  }
+                                  return p;
+                                }).toList(),
+                                isDark: isDark,
+                                colorScheme: colorScheme,
+                              ),
+                            ),
+                          ),
+                          IgnorePointer(
+                            child: CustomPaint(
+                              size: Size(canvasWidth, canvasHeight),
                               painter: _ConnectLinesPainter(
                                 parts: parts.map((p) {
                                   final curPos = _draggingOffsets[p.id];
@@ -1311,4 +1327,116 @@ class SimMinimapPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant SimMinimapPainter oldDelegate) => true;
+}
+
+class _GroupZonesPainter extends CustomPainter {
+  final List<PartItem> parts;
+  final bool isDark;
+  final ColorScheme colorScheme;
+
+  _GroupZonesPainter({
+    required this.parts,
+    required this.isDark,
+    required this.colorScheme,
+  });
+
+  String _extractBaseName(String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return '';
+    final separatorMatch = RegExp(r'[_・\-\s]').firstMatch(trimmed);
+    if (separatorMatch != null && separatorMatch.start > 0) {
+      return trimmed.substring(0, separatorMatch.start);
+    }
+    final numSuffixMatch = RegExp(r'^(.+?)(\d+)$').firstMatch(trimmed);
+    if (numSuffixMatch != null) {
+      return numSuffixMatch.group(1) ?? trimmed;
+    }
+    return '';
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final groups = <String, List<PartItem>>{};
+    for (final p in parts) {
+      final base = _extractBaseName(p.partName);
+      if (base.isNotEmpty) {
+        groups.putIfAbsent(base, () => []).add(p);
+      }
+    }
+
+    const nodeWidth = SimNodeMetrics.nodeWidth;
+    const paddingX = 18.0;
+    const paddingTop = 26.0;
+    const paddingBottom = 16.0;
+
+    for (final entry in groups.entries) {
+      final groupParts = entry.value;
+      if (groupParts.length < 2) continue;
+
+      double minX = double.infinity;
+      double minY = double.infinity;
+      double maxX = -double.infinity;
+      double maxY = -double.infinity;
+
+      for (final p in groupParts) {
+        if (p.x < minX) minX = p.x;
+        if (p.y < minY) minY = p.y;
+        final h = SimNodeMetrics.getNodeHeight(p);
+        if (p.x + nodeWidth > maxX) maxX = p.x + nodeWidth;
+        if (p.y + h > maxY) maxY = p.y + h;
+      }
+
+      final rect = Rect.fromLTRB(
+        minX - paddingX,
+        minY - paddingTop,
+        maxX + paddingX,
+        maxY + paddingBottom,
+      );
+
+      final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(16));
+
+      // 背景の薄い塗り
+      final bgPaint = Paint()
+        ..color = isDark
+            ? colorScheme.primaryContainer.withValues(alpha: 0.12)
+            : colorScheme.primaryContainer.withValues(alpha: 0.18)
+        ..style = PaintingStyle.fill;
+      canvas.drawRRect(rrect, bgPaint);
+
+      // 外枠線（破線風または半透明ボーダー）
+      final borderPaint = Paint()
+        ..color = isDark
+            ? colorScheme.primary.withValues(alpha: 0.28)
+            : colorScheme.primary.withValues(alpha: 0.35)
+        ..strokeWidth = 1.5
+        ..style = PaintingStyle.stroke;
+      canvas.drawRRect(rrect, borderPaint);
+
+      // セクション名ラベルの描画
+      final textSpan = TextSpan(
+        text: '[${entry.key}] グループ (${groupParts.length}パーツ)',
+        style: TextStyle(
+          color: isDark
+              ? colorScheme.primary.withValues(alpha: 0.85)
+              : colorScheme.primary,
+          fontSize: 11,
+          fontWeight: FontWeight.bold,
+          letterSpacing: 0.3,
+        ),
+      );
+
+      final textPainter = TextPainter(
+        text: textSpan,
+        textDirection: TextDirection.ltr,
+      )..layout();
+
+      textPainter.paint(
+        canvas,
+        Offset(rect.left + 12, rect.top + 7),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _GroupZonesPainter oldDelegate) => true;
 }

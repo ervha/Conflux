@@ -486,9 +486,8 @@ class _PartEditSheetState extends State<PartEditSheet> {
                     child: child,
                   );
                 },
-                onReorder: (oldIndex, newIndex) {
+                onReorderItem: (oldIndex, newIndex) {
                   setState(() {
-                    if (newIndex > oldIndex) newIndex--;
                     final item = _connects.removeAt(oldIndex);
                     _connects.insert(newIndex, item);
                   });
