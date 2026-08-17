@@ -655,8 +655,8 @@ class AutoLayoutUtils {
       placedY[i] = targetYMap[nodes[i].id] ?? 0.0;
     }
 
-    // 重なり解消（Overlap Removal with Equal Expansion）
-    for (int pass = 0; pass < 8; pass++) {
+    // 1. 重なり解消（Overlap Removal with Equal Expansion）
+    for (int pass = 0; pass < 20; pass++) {
       bool shifted = false;
       for (int i = 0; i < nodes.length - 1; i++) {
         final nodeA = nodes[i];
@@ -672,6 +672,16 @@ class AutoLayoutUtils {
         }
       }
       if (!shifted) break;
+    }
+
+    // 2. 厳密な非重複保証（上から下へ最小間隔を確実に強制）
+    for (int i = 0; i < nodes.length - 1; i++) {
+      final nodeA = nodes[i];
+      final nodeB = nodes[i + 1];
+      final minDistance = SimNodeMetrics.getNodeHeight(nodeA) + getSpacing(nodeA, nodeB);
+      if (placedY[i + 1] < placedY[i] + minDistance) {
+        placedY[i + 1] = placedY[i] + minDistance;
+      }
     }
 
     for (int i = 0; i < nodes.length; i++) {
