@@ -25,6 +25,8 @@ class LiveRoom {
     this.lastUpdatedBy = '',
   });
 
+  bool get isOwner => currentRole == RoomRole.owner;
+
   bool get canEdit =>
       currentRole == RoomRole.owner || currentRole == RoomRole.editor;
 

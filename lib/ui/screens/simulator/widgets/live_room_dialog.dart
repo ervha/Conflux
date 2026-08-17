@@ -311,51 +311,81 @@ class _LiveRoomDialogState extends State<LiveRoomDialog> {
           ),
         ),
         const SizedBox(height: 16),
-        Text(
-          '共有リンクの作成',
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.bold,
+        if (room.isOwner) ...[
+          Text(
+            '共有リンクの作成 (オーナー専用)',
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        ListTile(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-            side: BorderSide(color: colorScheme.outlineVariant),
+          const SizedBox(height: 8),
+          ListTile(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+              side: BorderSide(color: colorScheme.outlineVariant),
+            ),
+            leading: const Icon(Icons.edit_rounded, color: Color(0xFF2563EB)),
+            title: const Text('編集用リンク (共同編集)'),
+            subtitle: Text(
+              'パスコード: ${room.editCode}',
+              style: const TextStyle(fontSize: 11),
+            ),
+            trailing: OutlinedButton.icon(
+              icon: const Icon(Icons.link_rounded, size: 16),
+              label: const Text('コピー'),
+              onPressed: () =>
+                  _copyToClipboard(context, editUrl, '編集用リンク'),
+            ),
           ),
-          leading: const Icon(Icons.edit_rounded, color: Color(0xFF2563EB)),
-          title: const Text('編集用リンク (共同編集)'),
-          subtitle: Text(
-            'パスコード: ${room.editCode}',
-            style: const TextStyle(fontSize: 11),
+          const SizedBox(height: 8),
+          ListTile(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+              side: BorderSide(color: colorScheme.outlineVariant),
+            ),
+            leading:
+                const Icon(Icons.visibility_rounded, color: Color(0xFF059669)),
+            title: const Text('閲覧専用リンク (参照・テストのみ)'),
+            subtitle: Text(
+              'パスコード: ${room.viewCode}',
+              style: const TextStyle(fontSize: 11),
+            ),
+            trailing: OutlinedButton.icon(
+              icon: const Icon(Icons.link_rounded, size: 16),
+              label: const Text('コピー'),
+              onPressed: () =>
+                  _copyToClipboard(context, viewUrl, '閲覧専用リンク'),
+            ),
           ),
-          trailing: OutlinedButton.icon(
-            icon: const Icon(Icons.link_rounded, size: 16),
-            label: const Text('コピー'),
-            onPressed: () =>
-                _copyToClipboard(context, editUrl, '編集用リンク'),
+        ] else ...[
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.info_outline_rounded,
+                  size: 20,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    '共有リンクおよび招待パスコードの発行・管理はルーム作成者（オーナー）のみが行えます。',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        ListTile(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-            side: BorderSide(color: colorScheme.outlineVariant),
-          ),
-          leading:
-              const Icon(Icons.visibility_rounded, color: Color(0xFF059669)),
-          title: const Text('閲覧専用リンク (参照・テストのみ)'),
-          subtitle: Text(
-            'パスコード: ${room.viewCode}',
-            style: const TextStyle(fontSize: 11),
-          ),
-          trailing: OutlinedButton.icon(
-            icon: const Icon(Icons.link_rounded, size: 16),
-            label: const Text('コピー'),
-            onPressed: () =>
-                _copyToClipboard(context, viewUrl, '閲覧専用リンク'),
-          ),
-        ),
+        ],
         const SizedBox(height: 20),
         FilledButton.tonalIcon(
           icon: const Icon(Icons.exit_to_app_rounded),
