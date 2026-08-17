@@ -22,8 +22,61 @@ class SimulationController extends ChangeNotifier {
   final List<SimulationSignalEvent> _eventLogs = [];
   List<SimulationSignalEvent> get eventLogs => List.unmodifiable(_eventLogs);
 
+  final List<SimulationSnapshot> _historySnapshots = [];
+  List<SimulationSnapshot> get historySnapshots => List.unmodifiable(_historySnapshots);
+
+  int _currentHistoryIndex = -1;
+  int get currentHistoryIndex => _currentHistoryIndex;
+
+  bool _isTimelineOpen = false;
+  bool get isTimelineOpen => _isTimelineOpen;
+
   Timer? _tickerTimer;
   List<PartItem> _currentParts = [];
+
+  void toggleTimeline() {
+    _isTimelineOpen = !_isTimelineOpen;
+    notifyListeners();
+  }
+
+  void _recordSnapshot({SimulationSignalEvent? event}) {
+    final Map<String, NodeSimulationState> snapshotMap = {};
+    for (final entry in _nodeStates.entries) {
+      snapshotMap[entry.key] = entry.value.clone();
+    }
+    if (_historySnapshots.length >= 100) {
+      _historySnapshots.removeAt(0);
+    }
+    final snapshot = SimulationSnapshot(
+      stepIndex: _historySnapshots.length,
+      triggerEvent: event,
+      nodeStates: snapshotMap,
+    );
+    _historySnapshots.add(snapshot);
+    _currentHistoryIndex = _historySnapshots.length - 1;
+  }
+
+  void seekHistory(int index) {
+    if (index < 0 || index >= _historySnapshots.length) return;
+    _currentHistoryIndex = index;
+    final targetSnapshot = _historySnapshots[index];
+    for (final entry in targetSnapshot.nodeStates.entries) {
+      _nodeStates[entry.key] = entry.value.clone();
+    }
+    notifyListeners();
+  }
+
+  void stepBack() {
+    if (_currentHistoryIndex > 0) {
+      seekHistory(_currentHistoryIndex - 1);
+    }
+  }
+
+  void stepForward() {
+    if (_currentHistoryIndex < _historySnapshots.length - 1) {
+      seekHistory(_currentHistoryIndex + 1);
+    }
+  }
 
   void togglePause() {
     _isPaused = !_isPaused;
@@ -106,6 +159,8 @@ class SimulationController extends ChangeNotifier {
       }
     }
     _eventLogs.clear();
+    _historySnapshots.clear();
+    _recordSnapshot();
     notifyListeners();
   }
 
@@ -577,6 +632,14 @@ class SimulationController extends ChangeNotifier {
         }
       });
     } else {
+      _addLog(SimulationSignalEvent(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        channelNumber: recvConn.channelInt,
+        fromPartId: senderPart.id,
+        toPartId: receiverPart.id,
+        signalType: recvConn.type,
+        actionLabel: '${receiverPart.partName}: ${ConnectDefinitions.getLabel(recvConn.type)}',
+      ));
       if (receiverPart.sendConnects.isNotEmpty) {
         _triggerPartSendConnects(receiverPart);
       }
@@ -590,6 +653,7 @@ class SimulationController extends ChangeNotifier {
       _eventLogs.removeAt(0);
     }
     _eventLogs.add(event);
+    _recordSnapshot(event: event);
   }
 
   @override

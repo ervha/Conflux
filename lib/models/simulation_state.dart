@@ -39,6 +39,29 @@ class NodeSimulationState {
     this.isHighlighted = false,
   }) : receivedChannels = receivedChannels ?? {};
 
+  NodeSimulationState clone() {
+    return NodeSimulationState(
+      partId: partId,
+      isEnabled: isEnabled,
+      isVisible: isVisible,
+      isTouchable: isTouchable,
+      isAccessible: isAccessible,
+      isPoweredOn: isPoweredOn,
+      currentCount: currentCount,
+      currentTimerSeconds: currentTimerSeconds,
+      isTimerRunning: isTimerRunning,
+      isDelayPending: isDelayPending,
+      delayProgress: delayProgress,
+      isLogicCondition1Met: isLogicCondition1Met,
+      isLogicCondition2Met: isLogicCondition2Met,
+      receivedChannels: Set<int>.from(receivedChannels),
+      hasSentOnce: hasSentOnce,
+      currentDisplayMessage: currentDisplayMessage,
+      lastTriggeredTime: lastTriggeredTime,
+      isHighlighted: isHighlighted,
+    );
+  }
+
   void reset({
     required bool initialDisabled,
     required bool defaultVisible,
@@ -86,4 +109,18 @@ class SimulationSignalEvent {
   }) : timestamp = timestamp ?? DateTime.now();
 
   String get formattedChannel => channelNumber.toString().padLeft(3, '0');
+}
+
+class SimulationSnapshot {
+  final int stepIndex;
+  final SimulationSignalEvent? triggerEvent;
+  final Map<String, NodeSimulationState> nodeStates;
+  final DateTime timestamp;
+
+  SimulationSnapshot({
+    required this.stepIndex,
+    this.triggerEvent,
+    required this.nodeStates,
+    DateTime? timestamp,
+  }) : timestamp = timestamp ?? DateTime.now();
 }

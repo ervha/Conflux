@@ -6,6 +6,7 @@ import '../../../providers/connect_provider.dart';
 import '../parts/part_edit_sheet.dart';
 import '../parts/widgets/space_selector_bar.dart';
 import 'widgets/channel_mini_map_dialog.dart';
+import 'widgets/channel_renumber_dialog.dart';
 
 class ChannelMatrixScreen extends StatefulWidget {
   const ChannelMatrixScreen({super.key});
@@ -317,13 +318,25 @@ class _ChannelMatrixScreenState extends State<ChannelMatrixScreen>
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert),
             onSelected: (val) {
-              if (val == 'shift') {
+              if (val == 'renumber') {
+                ChannelRenumberDialog.show(context);
+              } else if (val == 'shift') {
                 _showShiftChannelsDialog(context);
               } else if (val == 'replace') {
                 _showReplaceChannelDialog(context);
               }
             },
             itemBuilder: (ctx) => [
+              const PopupMenuItem(
+                value: 'renumber',
+                child: Row(
+                  children: [
+                    Icon(Icons.auto_mode_rounded, size: 18),
+                    SizedBox(width: 8),
+                    Text('一括リナンバーウィザード'),
+                  ],
+                ),
+              ),
               const PopupMenuItem(
                 value: 'shift',
                 child: Row(

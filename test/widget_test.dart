@@ -4,6 +4,7 @@ import 'package:connect_app/core/constants/cube_constants.dart';
 import 'package:connect_app/core/utils/auto_layout_utils.dart';
 import 'package:connect_app/core/utils/circuit_analyzer_utils.dart';
 import 'package:connect_app/core/utils/file_io_utils.dart';
+import 'package:connect_app/core/utils/recipe_sheet_exporter.dart';
 import 'package:connect_app/core/utils/validation_utils.dart';
 import 'package:connect_app/models/connect_item.dart';
 import 'package:connect_app/models/part_item.dart';
@@ -458,6 +459,87 @@ void main() {
 
       final pos3 = testProvider.findNonOverlappingPosition();
       expect(pos3 != pos1 && pos3 != pos2, true);
+    });
+
+    test('Simulation timeline replay and snapshot seeking test', () {
+      final controller = SimulationController();
+      final btn = PartItem(
+        id: 'btn_tl',
+        space: 'スペース1',
+        partName: 'スイッチ',
+        cubeType: CubeType.buttonOrSwitch,
+        connects: [
+          ConnectItem(
+            id: 'c1',
+            type: ConnectDefinitions.sendOn,
+            channelNumber: '001',
+          ),
+        ],
+      );
+      final light = PartItem(
+        id: 'light_tl',
+        space: 'スペース1',
+        partName: 'ライト',
+        cubeType: CubeType.commonOther,
+        isVisible: true,
+        connects: [
+          ConnectItem(
+            id: 'c2',
+            type: ConnectDefinitions.hide,
+            channelNumber: '001',
+          ),
+        ],
+      );
+
+      controller.updateParts([btn, light]);
+      controller.toggleSimulationMode();
+
+      expect(controller.historySnapshots.length, 1);
+      expect(controller.nodeStates['light_tl']?.isVisible, true);
+
+      controller.userTriggerPart(btn);
+
+      expect(controller.historySnapshots.length, 3);
+      expect(controller.nodeStates['light_tl']?.isVisible, false);
+
+      controller.seekHistory(0);
+      expect(controller.nodeStates['light_tl']?.isVisible, true);
+
+      controller.seekHistory(2);
+      expect(controller.nodeStates['light_tl']?.isVisible, false);
+    });
+
+    test('RecipeSheetExporter markdown and html generation test', () {
+      final p1 = PartItem(
+        id: 'p_recipe_1',
+        space: 'スペース1',
+        partName: '開始スイッチ',
+        cubeType: CubeType.buttonOrSwitch,
+        tag: 'メイン回路',
+        connects: [
+          ConnectItem(
+            id: 'c_rec_1',
+            type: ConnectDefinitions.sendOn,
+            channelNumber: '001',
+          ),
+        ],
+      );
+
+      final md = RecipeSheetExporter.generateMarkdown(
+        spaceName: 'スペース1',
+        parts: [p1],
+      );
+      expect(md.contains('Connect 配線設計図 & レシピシート'), true);
+      expect(md.contains('開始スイッチ'), true);
+      expect(md.contains('CH 001'), true);
+
+      final html = RecipeSheetExporter.generateHtml(
+        spaceName: 'スペース1',
+        parts: [p1],
+      );
+      expect(html.contains('<!DOCTYPE html>'), true);
+      expect(html.contains('開始スイッチ'), true);
+      expect(html.contains('CH 001'), true);
     });
   });
 }

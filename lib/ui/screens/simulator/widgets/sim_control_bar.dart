@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../../../providers/connect_provider.dart';
 import '../../../../providers/simulation_controller.dart';
 import 'sim_log_sheet.dart';
+import 'sim_timeline_sheet.dart';
 
 class SimControlBar extends StatelessWidget {
   const SimControlBar({super.key});
@@ -183,6 +184,16 @@ class SimControlBar extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Badge(
+              label: Text(simController.historySnapshots.length.toString()),
+              isLabelVisible: simController.historySnapshots.length > 1,
+              child: IconButton.filledTonal(
+                icon: const Icon(Icons.history_rounded, size: 18),
+                tooltip: 'タイムライン / リプレイ',
+                onPressed: () => SimTimelineSheet.show(context),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Badge(
               label: Text(simController.eventLogs.length.toString()),
               isLabelVisible: simController.eventLogs.isNotEmpty,
               child: IconButton.filledTonal(
@@ -193,7 +204,7 @@ class SimControlBar extends StatelessWidget {
                     context,
                     logs: simController.eventLogs,
                     onClear: () {
-                      simController.eventLogs.clear();
+                      simController.resetAllStates();
                       Navigator.pop(context);
                     },
                   );
