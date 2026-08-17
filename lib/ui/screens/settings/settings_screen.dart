@@ -164,20 +164,21 @@ class SettingsScreen extends StatelessWidget {
                   subtitle: const Text('端末内の.csv または .json ファイルを選択して読み込み'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () async {
-                    final importedParts = await FileIOUtils.pickAndImportCsvFile();
-                    if (importedParts != null && importedParts.isNotEmpty) {
-                      for (final p in importedParts) {
+                    final payload = await FileIOUtils.pickAndImportFile();
+                    if (payload == null) return;
+
+                    if (payload.type == FileImportType.csv && payload.csvParts != null) {
+                      final parts = payload.csvParts!;
+                      for (final p in parts) {
                         await provider.addPart(p);
                       }
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('CSVファイルから ${importedParts.length} 件のパーツを取り込みました')),
+                          SnackBar(content: Text('CSVファイルから ${parts.length} 件のパーツを取り込みました')),
                         );
                       }
-                      return;
-                    }
-                    final jsonData = await FileIOUtils.pickAndImportJsonFile();
-                    if (jsonData != null) {
+                    } else if (payload.type == FileImportType.json && payload.jsonData != null) {
+                      final jsonData = payload.jsonData!;
                       final jsonStr = FileIOUtils.exportToJson(
                         spaces: (jsonData['spaces'] as List<dynamic>).map((e) => e.toString()).toList(),
                         parts: jsonData['parts'] as List<PartItem>,

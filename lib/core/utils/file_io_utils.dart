@@ -5,6 +5,22 @@ import 'package:share_plus/share_plus.dart';
 import '../../models/connect_item.dart';
 import '../../models/part_item.dart';
 
+enum FileImportType { csv, json }
+
+class FileImportPayload {
+  final FileImportType type;
+  final List<PartItem>? csvParts;
+  final Map<String, dynamic>? jsonData;
+
+  FileImportPayload.csv(this.csvParts)
+      : type = FileImportType.csv,
+        jsonData = null;
+
+  FileImportPayload.json(this.jsonData)
+      : type = FileImportType.json,
+        csvParts = null;
+}
+
 class FileIOUtils {
   static String exportToJson({
     required List<String> spaces,
@@ -150,10 +166,10 @@ class FileIOUtils {
     }
   }
 
-  static Future<List<PartItem>?> pickAndImportCsvFile() async {
+  static Future<FileImportPayload?> pickAndImportFile() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['csv'],
+      allowedExtensions: ['csv', 'json'],
       withData: true,
     );
 
@@ -161,23 +177,22 @@ class FileIOUtils {
     final file = result.files.first;
     if (file.bytes == null) return null;
 
-    final csvContent = utf8.decode(file.bytes!);
-    return parseCsv(csvContent);
-  }
+    final content = utf8.decode(file.bytes!);
+    final ext = file.extension?.toLowerCase() ?? '';
 
-  static Future<Map<String, dynamic>?> pickAndImportJsonFile() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['json'],
-      withData: true,
-    );
+    if (ext == 'json' || content.trim().startsWith('{') || content.trim().startsWith('[')) {
+      final parsedJson = parseJson(content);
+      if (parsedJson != null) {
+        return FileImportPayload.json(parsedJson);
+      }
+    }
 
-    if (result == null || result.files.isEmpty) return null;
-    final file = result.files.first;
-    if (file.bytes == null) return null;
+    final parsedCsv = parseCsv(content);
+    if (parsedCsv.isNotEmpty) {
+      return FileImportPayload.csv(parsedCsv);
+    }
 
-    final jsonContent = utf8.decode(file.bytes!);
-    return parseJson(jsonContent);
+    return null;
   }
 
   static Future<void> exportAndShareCsvFile({
