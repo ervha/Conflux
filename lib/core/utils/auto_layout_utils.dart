@@ -84,9 +84,9 @@ class AutoLayoutUtils {
     final updatedParts = <PartItem>[];
     const double startX = 120.0;
     const double startY = 120.0;
-    const double columnSpacing = SimNodeMetrics.nodeWidth + 120.0; // 410px
-    const double minNodeSpacingY = 24.0;
-    const double componentSpacingY = 72.0;
+    const double columnSpacing = SimNodeMetrics.nodeWidth + 140.0; // 430px
+    const double minNodeSpacingY = 36.0;
+    const double componentSpacingY = 96.0;
 
     double currentComponentTopY = startY;
 
@@ -346,18 +346,18 @@ class AutoLayoutUtils {
         final groupUpper = partGroupPrefixMap[upper.id] ?? '';
         final groupLower = partGroupPrefixMap[lower.id] ?? '';
 
-        // 同一ベース名（'赤4_T' と '赤4_F'）: 20px（超密着）
+        // 1. 同一ベース名（'赤4_T' と '赤4_F'）: 32px（近接ペア）
         if (baseUpper.isNotEmpty && baseUpper == baseLower) {
-          return 20.0;
+          return 32.0;
         }
 
-        // 同じグループ内（'赤3' と '赤4'）: 36px
+        // 2. 同じグループ内（'赤3' と '赤4' 等の関わりのあるパーツ）: 48px
         if (groupUpper.isNotEmpty && groupUpper == groupLower) {
-          return 36.0;
+          return 48.0;
         }
 
-        // 異なるグループ境界: 48px
-        return 48.0;
+        // 3. 関わりのない別グループ・一般パーツ間: 72px（少し離して明確に分離）
+        return 72.0;
       }
 
       // 5. 【普遍的幾何学配置】無理な上詰めをせず、接続相手の中心高さに沿わせる双方向配置
