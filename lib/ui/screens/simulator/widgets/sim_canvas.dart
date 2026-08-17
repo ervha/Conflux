@@ -205,6 +205,95 @@ class _SimCanvasState extends State<SimCanvas>
       canvas.save();
       canvas.translate(padding - minX, padding - minY);
 
+      // 1. 配線をノードの背面（下層）に先に描画
+      for (final sender in parts) {
+        for (int sIdx = 0; sIdx < sender.connects.length; sIdx++) {
+          final sendConn = sender.connects[sIdx];
+          if (!sendConn.isSend) continue;
+          final ch = sendConn.channelInt;
+          if (ch <= 0) continue;
+          final chColor = ChannelColors.getColor(ch);
+
+          for (final receiver in parts) {
+            for (int rIdx = 0; rIdx < receiver.connects.length; rIdx++) {
+              final recvConn = receiver.connects[rIdx];
+              if (recvConn.isSend) continue;
+              if (recvConn.channelInt != ch) continue;
+
+              final bool isSelfLoop = (sender.id == receiver.id);
+
+              Offset p1;
+              Offset p2;
+              bool isSameSide = false;
+
+              if (isSelfLoop) {
+                p1 = SimNodeMetrics.getSendAnchorPos(sender, sIdx);
+                p2 = SimNodeMetrics.getSendAnchorPos(receiver, rIdx);
+              } else {
+                final double sendCenterX =
+                    sender.x + SimNodeMetrics.nodeWidth / 2;
+                final double recvCenterX =
+                    receiver.x + SimNodeMetrics.nodeWidth / 2;
+                final double sendCenterY =
+                    sender.y + SimNodeMetrics.getNodeHeight(sender) / 2;
+                final double recvCenterY =
+                    receiver.y + SimNodeMetrics.getNodeHeight(receiver) / 2;
+
+                if (recvCenterX >=
+                    sendCenterX + SimNodeMetrics.nodeWidth * 0.8) {
+                  p1 = SimNodeMetrics.getSendAnchorPos(sender, sIdx);
+                  p2 = SimNodeMetrics.getRecvAnchorPos(receiver, rIdx);
+                } else if (recvCenterX <=
+                    sendCenterX - SimNodeMetrics.nodeWidth * 0.8) {
+                  p1 = SimNodeMetrics.getRecvAnchorPos(sender, sIdx);
+                  p2 = SimNodeMetrics.getSendAnchorPos(receiver, rIdx);
+                } else {
+                  if (recvCenterY >= sendCenterY) {
+                    p1 = SimNodeMetrics.getSendAnchorPos(sender, sIdx);
+                    p2 = SimNodeMetrics.getSendAnchorPos(receiver, rIdx);
+                    isSameSide = true;
+                  } else {
+                    p1 = SimNodeMetrics.getRecvAnchorPos(sender, sIdx);
+                    p2 = SimNodeMetrics.getRecvAnchorPos(receiver, rIdx);
+                    isSameSide = true;
+                  }
+                }
+              }
+
+              final linePaint = Paint()
+                ..color = chColor.withValues(alpha: 0.85)
+                ..strokeWidth = 2.5
+                ..style = PaintingStyle.stroke
+                ..strokeCap = StrokeCap.round;
+
+              final path = Path();
+              path.moveTo(p1.dx, p1.dy);
+
+              if (isSelfLoop) {
+                const double loopWidth = 45.0;
+                final double cp1x = p1.dx + loopWidth;
+                final double cp1y = p1.dy - 25.0;
+                final double cp2x = p2.dx + loopWidth;
+                final double cp2y = p2.dy + 25.0;
+                path.cubicTo(cp1x, cp1y, cp2x, cp2y, p2.dx, p2.dy);
+              } else if (isSameSide) {
+                final double offsetDir = (p1.dx >= sender.x + SimNodeMetrics.nodeWidth * 0.5) ? 60.0 : -60.0;
+                path.cubicTo(p1.dx + offsetDir, p1.dy, p2.dx + offsetDir, p2.dy, p2.dx, p2.dy);
+              } else {
+                double dx = (p2.dx - p1.dx).abs() * 0.5;
+                dx = math.max(dx, 40.0);
+                final double cp1x = (p1.dx <= p2.dx) ? p1.dx + dx : p1.dx - dx;
+                final double cp2x = (p1.dx <= p2.dx) ? p2.dx - dx : p2.dx + dx;
+                path.cubicTo(cp1x, p1.dy, cp2x, p2.dy, p2.dx, p2.dy);
+              }
+
+              canvas.drawPath(path, linePaint);
+            }
+          }
+        }
+      }
+
+      // 2. ノードカードを配線の上（前面）に描画
       for (final p in parts) {
         final nodeH = SimNodeMetrics.getNodeHeight(p);
         final rect = RRect.fromRectAndRadius(
@@ -356,93 +445,6 @@ class _SimCanvasState extends State<SimCanvas>
             ellipsis: '...',
           )..layout(maxWidth: nodeWidth - 24);
           descPainter.paint(canvas, Offset(p.x + 12, curY));
-        }
-      }
-
-      for (final sender in parts) {
-        for (int sIdx = 0; sIdx < sender.connects.length; sIdx++) {
-          final sendConn = sender.connects[sIdx];
-          if (!sendConn.isSend) continue;
-          final ch = sendConn.channelInt;
-          if (ch <= 0) continue;
-          final chColor = ChannelColors.getColor(ch);
-
-          for (final receiver in parts) {
-            for (int rIdx = 0; rIdx < receiver.connects.length; rIdx++) {
-              final recvConn = receiver.connects[rIdx];
-              if (recvConn.isSend) continue;
-              if (recvConn.channelInt != ch) continue;
-
-              final bool isSelfLoop = (sender.id == receiver.id);
-
-              Offset p1;
-              Offset p2;
-              bool isSameSide = false;
-
-              if (isSelfLoop) {
-                p1 = SimNodeMetrics.getSendAnchorPos(sender, sIdx);
-                p2 = SimNodeMetrics.getSendAnchorPos(receiver, rIdx);
-              } else {
-                final double sendCenterX =
-                    sender.x + SimNodeMetrics.nodeWidth / 2;
-                final double recvCenterX =
-                    receiver.x + SimNodeMetrics.nodeWidth / 2;
-                final double sendCenterY =
-                    sender.y + SimNodeMetrics.getNodeHeight(sender) / 2;
-                final double recvCenterY =
-                    receiver.y + SimNodeMetrics.getNodeHeight(receiver) / 2;
-
-                if (recvCenterX >=
-                    sendCenterX + SimNodeMetrics.nodeWidth * 0.8) {
-                  p1 = SimNodeMetrics.getSendAnchorPos(sender, sIdx);
-                  p2 = SimNodeMetrics.getRecvAnchorPos(receiver, rIdx);
-                } else if (recvCenterX <=
-                    sendCenterX - SimNodeMetrics.nodeWidth * 0.8) {
-                  p1 = SimNodeMetrics.getRecvAnchorPos(sender, sIdx);
-                  p2 = SimNodeMetrics.getSendAnchorPos(receiver, rIdx);
-                } else {
-                  if (recvCenterY >= sendCenterY) {
-                    p1 = SimNodeMetrics.getSendAnchorPos(sender, sIdx);
-                    p2 = SimNodeMetrics.getSendAnchorPos(receiver, rIdx);
-                    isSameSide = true;
-                  } else {
-                    p1 = SimNodeMetrics.getRecvAnchorPos(sender, sIdx);
-                    p2 = SimNodeMetrics.getRecvAnchorPos(receiver, rIdx);
-                    isSameSide = true;
-                  }
-                }
-              }
-
-              final linePaint = Paint()
-                ..color = chColor.withValues(alpha: 0.85)
-                ..strokeWidth = 2.5
-                ..style = PaintingStyle.stroke
-                ..strokeCap = StrokeCap.round;
-
-              final path = Path();
-              path.moveTo(p1.dx, p1.dy);
-
-              if (isSelfLoop) {
-                const double loopWidth = 45.0;
-                final double cp1x = p1.dx + loopWidth;
-                final double cp1y = p1.dy - 25.0;
-                final double cp2x = p2.dx + loopWidth;
-                final double cp2y = p2.dy + 25.0;
-                path.cubicTo(cp1x, cp1y, cp2x, cp2y, p2.dx, p2.dy);
-              } else if (isSameSide) {
-                final double offsetDir = (p1.dx >= sender.x + SimNodeMetrics.nodeWidth * 0.5) ? 60.0 : -60.0;
-                path.cubicTo(p1.dx + offsetDir, p1.dy, p2.dx + offsetDir, p2.dy, p2.dx, p2.dy);
-              } else {
-                double dx = (p2.dx - p1.dx).abs() * 0.5;
-                dx = math.max(dx, 40.0);
-                final double cp1x = (p1.dx <= p2.dx) ? p1.dx + dx : p1.dx - dx;
-                final double cp2x = (p1.dx <= p2.dx) ? p2.dx - dx : p2.dx + dx;
-                path.cubicTo(cp1x, p1.dy, cp2x, p2.dy, p2.dx, p2.dy);
-              }
-
-              canvas.drawPath(path, linePaint);
-            }
-          }
         }
       }
 

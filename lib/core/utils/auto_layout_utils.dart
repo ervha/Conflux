@@ -85,8 +85,8 @@ class AutoLayoutUtils {
     const double startX = 120.0;
     const double startY = 120.0;
     const double columnSpacing = SimNodeMetrics.nodeWidth + 140.0; // 430px
-    const double minNodeSpacingY = 36.0;
-    const double componentSpacingY = 96.0;
+    const double minNodeSpacingY = 32.0;
+    const double componentSpacingY = 120.0;
 
     double currentComponentTopY = startY;
 
@@ -154,11 +154,19 @@ class AutoLayoutUtils {
         dfsState[u] = 2;
       }
 
+      // 主起点（ルートノード）の特定
       final compRoots = comp.where((p) => (compIn[p.id] ?? {}).isEmpty).map((p) => p.id).toList();
       if (compRoots.isEmpty) {
         final bestRoot = comp.reduce((a, b) => (compOut[a.id]?.length ?? 0) >= (compOut[b.id]?.length ?? 0) ? a : b);
         compRoots.add(bestRoot.id);
       }
+
+      // 出力エッジ数が多い主ルートを先頭にソート
+      compRoots.sort((a, b) {
+        final outA = compOut[a]?.length ?? 0;
+        final outB = compOut[b]?.length ?? 0;
+        return outB.compareTo(outA);
+      });
 
       for (final r in compRoots) {
         if (dfsState[r] == null || dfsState[r] == 0) dfs(r);
@@ -246,7 +254,7 @@ class AutoLayoutUtils {
         maxLayerMap.putIfAbsent(id, () => minLayerMap[id] ?? 0);
       }
 
-      // 3-3. 普遍的エッジ長最小化: 接続されている相手（親と子）との総距離が最小となる列に配置
+      // 3-3. 普遍的エッジ長最小化: 接続相手の直前列に自然配置
       final layerMap = <String, int>{};
       for (final id in compIds) {
         final minL = minLayerMap[id] ?? 0;
@@ -260,7 +268,7 @@ class AutoLayoutUtils {
         final parents = dagIn[id] ?? {};
         final children = dagOut[id] ?? {};
 
-        // 親がなく子ノードがあるノードは、接続相手（子ノード群）の直前の列に自然に引き寄せる
+        // 親がなく子ノードがある入力系ノードは、送信先ノード群の直前列に自然に引き寄せる
         if (parents.isEmpty && children.isNotEmpty) {
           int minChildL = 999;
           for (final cid in children) {
@@ -300,7 +308,7 @@ class AutoLayoutUtils {
         layerMap[id] = bestL;
       }
 
-      // 同一ベース名（例: '赤4_T' と '赤4_F'）の同列揃え（普遍的DAG判定）
+      // 同一ベース名の同列揃え（普遍的DAG判定）
       final compBaseGroups = <String, List<String>>{};
       for (final id in compIds) {
         final base = partBaseNameMap[id] ?? '';
@@ -339,46 +347,94 @@ class AutoLayoutUtils {
 
       final sortedLayerKeys = layers.keys.toList()..sort();
 
-      // 4. アダプティブスペーシング計算
+      // 4. アダプティブスペーシング計算（2枚目のゆったりとした美しいメリハリを再現）
       double getAdaptiveVerticalSpacing(PartItem upper, PartItem lower) {
         final baseUpper = partBaseNameMap[upper.id] ?? '';
         final baseLower = partBaseNameMap[lower.id] ?? '';
         final groupUpper = partGroupPrefixMap[upper.id] ?? '';
         final groupLower = partGroupPrefixMap[lower.id] ?? '';
 
-        // 1. 同一ベース名（'赤4_T' と '赤4_F'）: 32px（近接ペア）
+        // 1. 同一ベース名（'青3_T' と '青3_F'）: 26px（密着ペア）
         if (baseUpper.isNotEmpty && baseUpper == baseLower) {
-          return 32.0;
+          return 26.0;
         }
 
-        // 2. 同じグループ内（'赤3' と '赤4' 等の関わりのあるパーツ）: 48px
+        // 2. 同じグループ・同じブランチ内の別パーツ（'青3' と '青4'）: 48px
         if (groupUpper.isNotEmpty && groupUpper == groupLower) {
           return 48.0;
         }
 
-        // 3. 関わりのない別グループ・一般パーツ間: 72px（少し離して明確に分離）
-        return 72.0;
+        // 3. 異なる大ブランチ・別グループ間: 100px（ゆったりと大きく開いて視覚的に完全分離）
+        return 100.0;
       }
 
-      // 5. 【普遍的幾何学配置】無理な上詰めをせず、接続相手の中心高さに沿わせる双方向配置
+      // 5. 【普遍的ブランチレーン分離】主ルートからのツリー分岐順序を計算
+      // ルートから出ている各大ブランチ（上・中・下）に属するノードのインデックスを特定
+      final mainRoot = compRoots.first;
+      final rootChildren = (dagOut[mainRoot] ?? {}).toList();
+
+      // 各ノードがどの主ブランチに属しているかを判定
+      final nodeBranchIndex = <String, int>{};
+      for (int bIdx = 0; bIdx < rootChildren.length; bIdx++) {
+        final bChild = rootChildren[bIdx];
+        final bQueue = <String>[bChild];
+        final bVisited = <String>{bChild};
+
+        while (bQueue.isNotEmpty) {
+          final curr = bQueue.removeAt(0);
+          nodeBranchIndex.putIfAbsent(curr, () => bIdx);
+
+          for (final next in dagOut[curr] ?? <String>{}) {
+            if (!bVisited.contains(next)) {
+              bVisited.add(next);
+              bQueue.add(next);
+            }
+          }
+        }
+      }
+
+      // 親を持たない入力ノード（切替スイッチ等）は、自分の子ノード（送信先）と同じブランチに割り当て
+      for (final id in compIds) {
+        if (!nodeBranchIndex.containsKey(id)) {
+          final children = dagOut[id] ?? {};
+          for (final cid in children) {
+            if (nodeBranchIndex.containsKey(cid)) {
+              nodeBranchIndex[id] = nodeBranchIndex[cid]!;
+              break;
+            }
+          }
+        }
+      }
+
+      // 6. 各レイヤーの初期配置（ブランチ順序を保持）
       final nodeYPositions = <String, double>{};
 
-      // Layer 0 の初期配置
+      for (final lKey in sortedLayerKeys) {
+        final nodes = layers[lKey] ?? [];
+        nodes.sort((a, b) {
+          // 1. ブランチインデックス順（上ブランチ -> 中ブランチ -> 下ブランチ）
+          final branchA = nodeBranchIndex[a.id] ?? 99;
+          final branchB = nodeBranchIndex[b.id] ?? 99;
+          if (branchA != branchB) return branchA.compareTo(branchB);
+
+          // 2. 大グループ名順
+          final groupA = partGroupPrefixMap[a.id] ?? '';
+          final groupB = partGroupPrefixMap[b.id] ?? '';
+          final groupCmp = groupA.compareTo(groupB);
+          if (groupCmp != 0) return groupCmp;
+
+          // 3. ベース名順
+          final baseA = partBaseNameMap[a.id] ?? '';
+          final baseB = partBaseNameMap[b.id] ?? '';
+          final baseCmp = baseA.compareTo(baseB);
+          if (baseCmp != 0) return baseCmp;
+
+          return a.partName.compareTo(b.partName);
+        });
+      }
+
+      // Layer 0 の初期Y配置
       final layer0Nodes = layers[sortedLayerKeys.first] ?? [];
-      layer0Nodes.sort((a, b) {
-        final groupA = partGroupPrefixMap[a.id] ?? '';
-        final groupB = partGroupPrefixMap[b.id] ?? '';
-        final groupCmp = groupA.compareTo(groupB);
-        if (groupCmp != 0) return groupCmp;
-
-        final baseA = partBaseNameMap[a.id] ?? '';
-        final baseB = partBaseNameMap[b.id] ?? '';
-        final baseCmp = baseA.compareTo(baseB);
-        if (baseCmp != 0) return baseCmp;
-
-        return a.partName.compareTo(b.partName);
-      });
-
       double initY = 0.0;
       for (int idx = 0; idx < layer0Nodes.length; idx++) {
         final node = layer0Nodes[idx];
@@ -390,8 +446,8 @@ class AutoLayoutUtils {
         initY += nodeH + spacing;
       }
 
-      // 6回のフォワード＆バックワードスウィープで重心収束
-      for (int sweep = 0; sweep < 6; sweep++) {
+      // 7. 双方向重心スウィープ（ブランチの境界順序を尊重）
+      for (int sweep = 0; sweep < 8; sweep++) {
         // Forward Sweep (左 -> 右)
         for (int i = 1; i < sortedLayerKeys.length; i++) {
           final lKey = sortedLayerKeys[i];
@@ -410,7 +466,7 @@ class AutoLayoutUtils {
                 final parentPart = partMap[pid];
                 if (parentY != null && parentPart != null) {
                   final parentBase = partBaseNameMap[pid] ?? '';
-                  final weight = (nodeBase.isNotEmpty && nodeBase == parentBase) ? 3.0 : 1.0;
+                  final weight = (nodeBase.isNotEmpty && nodeBase == parentBase) ? 3.5 : 1.0;
 
                   final parentCenterY = parentY + SimNodeMetrics.getNodeHeight(parentPart) / 2.0;
                   final idealY = parentCenterY - (SimNodeMetrics.getNodeHeight(node) / 2.0);
@@ -443,12 +499,17 @@ class AutoLayoutUtils {
 
               for (final n in group) {
                 final currentTarget = targetYMap[n.id] ?? 0.0;
-                targetYMap[n.id] = (currentTarget * 0.35) + (groupMeanY * 0.65);
+                targetYMap[n.id] = (currentTarget * 0.3) + (groupMeanY * 0.7);
               }
             }
           }
 
           currentNodes.sort((a, b) {
+            // ブランチ順序を最優先保持
+            final branchA = nodeBranchIndex[a.id] ?? 99;
+            final branchB = nodeBranchIndex[b.id] ?? 99;
+            if (branchA != branchB) return branchA.compareTo(branchB);
+
             final ya = targetYMap[a.id] ?? 0.0;
             final yb = targetYMap[b.id] ?? 0.0;
             final baseA = partBaseNameMap[a.id] ?? '';
@@ -457,20 +518,13 @@ class AutoLayoutUtils {
             if (baseA.isNotEmpty && baseA == baseB) {
               return a.partName.compareTo(b.partName);
             }
-            if ((ya - yb).abs() < 40.0) {
-              final groupA = partGroupPrefixMap[a.id] ?? '';
-              final groupB = partGroupPrefixMap[b.id] ?? '';
-              if (groupA.isNotEmpty && groupA == groupB) {
-                return a.partName.compareTo(b.partName);
-              }
-            }
             return ya.compareTo(yb);
           });
 
           _resolveLayerYPositions(currentNodes, targetYMap, nodeYPositions, getAdaptiveVerticalSpacing);
         }
 
-        // Backward Sweep (右 -> 左: 接続先の子ノードの中心高さに親ノードを引き寄せる)
+        // Backward Sweep (右 -> 左: 親や切替ノードを子ノードの中心高さに引き寄せる)
         for (int i = sortedLayerKeys.length - 2; i >= 0; i--) {
           final lKey = sortedLayerKeys[i];
           final currentNodes = layers[lKey] ?? [];
@@ -488,7 +542,7 @@ class AutoLayoutUtils {
                 final childPart = partMap[cid];
                 if (childY != null && childPart != null) {
                   final childBase = partBaseNameMap[cid] ?? '';
-                  final weight = (nodeBase.isNotEmpty && nodeBase == childBase) ? 3.0 : 1.0;
+                  final weight = (nodeBase.isNotEmpty && nodeBase == childBase) ? 3.5 : 1.0;
 
                   final childCenterY = childY + SimNodeMetrics.getNodeHeight(childPart) / 2.0;
                   final idealY = childCenterY - (SimNodeMetrics.getNodeHeight(node) / 2.0);
@@ -520,12 +574,16 @@ class AutoLayoutUtils {
 
               for (final n in group) {
                 final currentTarget = targetYMap[n.id] ?? 0.0;
-                targetYMap[n.id] = (currentTarget * 0.35) + (groupMeanY * 0.65);
+                targetYMap[n.id] = (currentTarget * 0.3) + (groupMeanY * 0.7);
               }
             }
           }
 
           currentNodes.sort((a, b) {
+            final branchA = nodeBranchIndex[a.id] ?? 99;
+            final branchB = nodeBranchIndex[b.id] ?? 99;
+            if (branchA != branchB) return branchA.compareTo(branchB);
+
             final ya = targetYMap[a.id] ?? 0.0;
             final yb = targetYMap[b.id] ?? 0.0;
             final baseA = partBaseNameMap[a.id] ?? '';
@@ -534,13 +592,6 @@ class AutoLayoutUtils {
             if (baseA.isNotEmpty && baseA == baseB) {
               return a.partName.compareTo(b.partName);
             }
-            if ((ya - yb).abs() < 40.0) {
-              final groupA = partGroupPrefixMap[a.id] ?? '';
-              final groupB = partGroupPrefixMap[b.id] ?? '';
-              if (groupA.isNotEmpty && groupA == groupB) {
-                return a.partName.compareTo(b.partName);
-              }
-            }
             return ya.compareTo(yb);
           });
 
@@ -548,89 +599,7 @@ class AutoLayoutUtils {
         }
       }
 
-      // 6. 交差数最小化ステップ（同名グループの結束を壊さない安全なスワップ）
-      int countCrossingsBetweenLayers(List<PartItem> leftNodes, List<PartItem> rightNodes) {
-        final edges = <_LayoutEdge>[];
-        for (final src in leftNodes) {
-          final srcY = nodeYPositions[src.id] ?? 0.0;
-          for (int sIdx = 0; sIdx < src.connects.length; sIdx++) {
-            final sConn = src.connects[sIdx];
-            if (!sConn.isSend || sConn.channelInt <= 0) continue;
-            final ch = sConn.channelInt;
-
-            for (final dst in rightNodes) {
-              final dstY = nodeYPositions[dst.id] ?? 0.0;
-              for (int rIdx = 0; rIdx < dst.connects.length; rIdx++) {
-                final rConn = dst.connects[rIdx];
-                if (rConn.isSend || rConn.channelInt != ch) continue;
-
-                final y1 = srcY + SimNodeMetrics.getRelativeAnchorY(src, sIdx);
-                final y2 = dstY + SimNodeMetrics.getRelativeAnchorY(dst, rIdx);
-                edges.add(_LayoutEdge(y1, y2));
-              }
-            }
-          }
-        }
-
-        int crossings = 0;
-        for (int i = 0; i < edges.length; i++) {
-          for (int j = i + 1; j < edges.length; j++) {
-            final e1 = edges[i];
-            final e2 = edges[j];
-            if ((e1.y1 - e2.y1) * (e1.y2 - e2.y2) < 0) {
-              crossings++;
-            }
-          }
-        }
-        return crossings;
-      }
-
-      for (int optPass = 0; optPass < 3; optPass++) {
-        bool improved = false;
-        for (int i = 0; i < sortedLayerKeys.length; i++) {
-          final lKey = sortedLayerKeys[i];
-          final currentNodes = layers[lKey] ?? [];
-          if (currentNodes.length < 2) continue;
-
-          final prevNodes = (i > 0) ? (layers[sortedLayerKeys[i - 1]] ?? []) : <PartItem>[];
-          final nextNodes = (i < sortedLayerKeys.length - 1) ? (layers[sortedLayerKeys[i + 1]] ?? []) : <PartItem>[];
-
-          for (int j = 0; j < currentNodes.length - 1; j++) {
-            final nodeA = currentNodes[j];
-            final nodeB = currentNodes[j + 1];
-
-            // 同一ベース名のペア（'赤4_T' と '赤4_F'）はスワップで離さない
-            final baseA = partBaseNameMap[nodeA.id] ?? '';
-            final baseB = partBaseNameMap[nodeB.id] ?? '';
-            if (baseA.isNotEmpty && baseA == baseB) continue;
-
-            final currentCrossings = (prevNodes.isNotEmpty ? countCrossingsBetweenLayers(prevNodes, currentNodes) : 0) +
-                (nextNodes.isNotEmpty ? countCrossingsBetweenLayers(currentNodes, nextNodes) : 0);
-
-            currentNodes[j] = nodeB;
-            currentNodes[j + 1] = nodeA;
-
-            final tempYPositions = Map<String, double>.from(nodeYPositions);
-            final targetMap = {for (final n in currentNodes) n.id: nodeYPositions[n.id] ?? 0.0};
-            _resolveLayerYPositions(currentNodes, targetMap, nodeYPositions, getAdaptiveVerticalSpacing);
-
-            final swappedCrossings = (prevNodes.isNotEmpty ? countCrossingsBetweenLayers(prevNodes, currentNodes) : 0) +
-                (nextNodes.isNotEmpty ? countCrossingsBetweenLayers(currentNodes, nextNodes) : 0);
-
-            if (swappedCrossings < currentCrossings) {
-              improved = true;
-            } else {
-              currentNodes[j] = nodeA;
-              currentNodes[j + 1] = nodeB;
-              nodeYPositions.clear();
-              nodeYPositions.addAll(tempYPositions);
-            }
-          }
-        }
-        if (!improved) break;
-      }
-
-      // 7. サブグラフを currentComponentTopY に配置
+      // 8. サブグラフを currentComponentTopY に配置
       double compMinY = double.infinity;
       double compMaxY = -double.infinity;
       for (final p in comp) {
@@ -654,7 +623,7 @@ class AutoLayoutUtils {
       currentComponentTopY += compTotalHeight + componentSpacingY;
     }
 
-    // 8. 全体の最小X、最小Yを (120, 120) に合わせて正規化
+    // 9. 全体の最小X、最小Yを (120, 120) に合わせて正規化
     double globalMinX = double.infinity;
     double globalMinY = double.infinity;
     for (final p in updatedParts) {
@@ -668,7 +637,7 @@ class AutoLayoutUtils {
     return updatedParts.map((p) => p.copyWith(x: p.x + offsetX, y: p.y + offsetY)).toList();
   }
 
-  // 無理な上詰めをせず、目標Y座標（親や子との水平ライン）を尊重しつつ重なりを均等に解消するヘルパー
+  // 無理な上詰めをせず、目標Y座標（水平ライン）を尊重しつつ重なりを均等に解消するヘルパー
   static void _resolveLayerYPositions(
     List<PartItem> nodes,
     Map<String, double> targetYMap,
@@ -697,7 +666,6 @@ class AutoLayoutUtils {
 
         if (currentDistance < minDistance) {
           final overlap = minDistance - currentDistance;
-          // 上下に均等に分散（無理に上詰めしない）
           placedY[i] -= overlap * 0.5;
           placedY[i + 1] += overlap * 0.5;
           shifted = true;
@@ -710,10 +678,4 @@ class AutoLayoutUtils {
       nodeYPositions[nodes[i].id] = placedY[i];
     }
   }
-}
-
-class _LayoutEdge {
-  final double y1;
-  final double y2;
-  const _LayoutEdge(this.y1, this.y2);
 }
