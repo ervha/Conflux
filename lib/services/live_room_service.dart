@@ -85,20 +85,33 @@ class LiveRoomService {
       memosJson[ch.toString()] = memo;
     });
 
-    final docRef = firestore.collection('rooms').doc(roomId);
-    await docRef.set({
-      'roomId': roomId,
-      'roomName': spaceName,
-      'ownerId': ownerId,
-      'editCode': editCode,
-      'viewCode': viewCode,
-      'parts': partsJson,
-      'memos': memosJson,
-      'updatedAt': FieldValue.serverTimestamp(),
-      'lastUpdatedBy': ownerId,
-    });
+    try {
+      final docRef = firestore.collection('rooms').doc(roomId);
+      await docRef.set({
+        'roomId': roomId,
+        'roomName': spaceName,
+        'ownerId': ownerId,
+        'editCode': editCode,
+        'viewCode': viewCode,
+        'parts': partsJson,
+        'memos': memosJson,
+        'updatedAt': FieldValue.serverTimestamp(),
+        'lastUpdatedBy': ownerId,
+      });
 
-    return room;
+      return room;
+    } catch (e) {
+      final errStr = e.toString().toLowerCase();
+      if (errStr.contains('permission') ||
+          errStr.contains('denied') ||
+          errStr.contains('権限')) {
+        throw Exception(
+            'Firestoreの書き込み権限がありません。\nFirebase Console の Firestore「ルール」で\nmatch /rooms/{roomId} { allow read, write: if true; }\nを設定してください。');
+      } else if (errStr.contains('network') || errStr.contains('unavailable')) {
+        throw Exception('ネットワーク接続エラーが発生しました。インターネット接続をご確認ください。');
+      }
+      throw Exception('ルーム作成に失敗しました: $e');
+    }
   }
 
   Future<LiveRoomSyncPayload> joinRoom({

@@ -36,7 +36,7 @@ class _LiveRoomDialogState extends State<LiveRoomDialog> {
     });
 
     try {
-      final user = authService.currentUser;
+      final user = await authService.ensureAuthenticated();
       final ownerId = user?.uid ?? 'guest_${DateTime.now().millisecondsSinceEpoch}';
 
       await connectProvider.createLiveRoom(ownerId: ownerId);

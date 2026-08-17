@@ -84,6 +84,23 @@ class AuthService {
     }
   }
 
+  Future<User?> ensureAuthenticated() async {
+    final auth = _auth;
+    if (auth == null) return null;
+
+    if (auth.currentUser != null) {
+      return auth.currentUser;
+    }
+
+    try {
+      final credential = await auth.signInAnonymously();
+      return credential.user;
+    } catch (e) {
+      debugPrint('Anonymous Sign-In Error: $e');
+      return null;
+    }
+  }
+
   Future<void> signOut() async {
     try {
       final googleSignIn = await _getGoogleSignInInstance();
