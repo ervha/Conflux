@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import '../models/part_item.dart';
 
@@ -17,7 +18,16 @@ class CloudBackupData {
 }
 
 class FirestoreSyncService {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  FirebaseFirestore? get _firestore {
+    if (Firebase.apps.isEmpty) return null;
+    try {
+      return FirebaseFirestore.instance;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  bool get isFirestoreAvailable => Firebase.apps.isNotEmpty && _firestore != null;
 
   Future<void> saveToCloud({
     required String userId,
@@ -25,8 +35,13 @@ class FirestoreSyncService {
     required List<PartItem> parts,
     required Map<String, Map<int, String>> allMemos,
   }) async {
+    final firestore = _firestore;
+    if (firestore == null) {
+      throw Exception('Firebaseが初期化されていないため、クラウド保存は現在利用できません。');
+    }
+
     try {
-      final docRef = _firestore.collection('users').doc(userId);
+      final docRef = firestore.collection('users').doc(userId);
 
       final partsJson = parts.map((p) => p.toJson()).toList();
 
@@ -59,8 +74,13 @@ class FirestoreSyncService {
   }
 
   Future<CloudBackupData?> loadFromCloud(String userId) async {
+    final firestore = _firestore;
+    if (firestore == null) {
+      return null;
+    }
+
     try {
-      final docRef = _firestore.collection('users').doc(userId);
+      final docRef = firestore.collection('users').doc(userId);
       final snapshot = await docRef.get();
 
       if (!snapshot.exists || snapshot.data() == null) {

@@ -1,16 +1,28 @@
 import 'dart:convert';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 class AuthService {
-  final FirebaseAuth _auth = FirebaseAuth.instance;
+  FirebaseAuth? get _auth {
+    if (Firebase.apps.isEmpty) return null;
+    try {
+      return FirebaseAuth.instance;
+    } catch (_) {
+      return null;
+    }
+  }
+
   GoogleSignIn? _googleSignIn;
 
-  User? get currentUser => _auth.currentUser;
+  bool get isFirebaseAvailable => Firebase.apps.isNotEmpty && _auth != null;
 
-  Stream<User?> get authStateChanges => _auth.authStateChanges();
+  User? get currentUser => _auth?.currentUser;
+
+  Stream<User?> get authStateChanges =>
+      _auth?.authStateChanges() ?? const Stream.empty();
 
   Future<GoogleSignIn> _getGoogleSignInInstance() async {
     if (_googleSignIn != null) return _googleSignIn!;
@@ -39,6 +51,11 @@ class AuthService {
   }
 
   Future<UserCredential?> signInWithGoogle() async {
+    final auth = _auth;
+    if (auth == null) {
+      throw Exception('Firebaseが初期化されていないため、Googleサインインは現在利用できません。');
+    }
+
     try {
       final googleSignIn = await _getGoogleSignInInstance();
       final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
@@ -52,7 +69,7 @@ class AuthService {
         idToken: googleAuth.idToken,
       );
 
-      return await _auth.signInWithCredential(credential);
+      return await auth.signInWithCredential(credential);
     } catch (e) {
       debugPrint('Google Sign-In Error: $e');
       final errStr = e.toString();
@@ -71,7 +88,7 @@ class AuthService {
     try {
       final googleSignIn = await _getGoogleSignInInstance();
       await googleSignIn.signOut();
-      await _auth.signOut();
+      await _auth?.signOut();
     } catch (e) {
       debugPrint('Sign-Out Error: $e');
       rethrow;
