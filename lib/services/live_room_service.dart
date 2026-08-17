@@ -86,7 +86,10 @@ class LiveRoomService {
     });
 
     try {
+      final now = DateTime.now();
+      final expiresAt = now.add(const Duration(days: 7));
       final docRef = firestore.collection('rooms').doc(roomId);
+
       await docRef.set({
         'roomId': roomId,
         'roomName': spaceName,
@@ -96,6 +99,7 @@ class LiveRoomService {
         'parts': partsJson,
         'memos': memosJson,
         'updatedAt': FieldValue.serverTimestamp(),
+        'expiresAt': Timestamp.fromDate(expiresAt),
         'lastUpdatedBy': ownerId,
       });
 
@@ -133,6 +137,23 @@ class LiveRoomService {
     }
 
     final data = snapshot.data()!;
+
+    final dynamic rawExpiresAt = data['expiresAt'];
+    final dynamic rawUpdatedAt = data['updatedAt'];
+    DateTime? expireTime;
+    if (rawExpiresAt is Timestamp) {
+      expireTime = rawExpiresAt.toDate();
+    } else if (rawUpdatedAt is Timestamp) {
+      expireTime = rawUpdatedAt.toDate().add(const Duration(days: 7));
+    }
+
+    if (expireTime != null && DateTime.now().isAfter(expireTime)) {
+      try {
+        await docRef.delete();
+      } catch (_) {}
+      throw Exception('このルームは有効期限（7日間）が経過したため自動削除されました。');
+    }
+
     final ownerId = data['ownerId']?.toString() ?? '';
     final editCode = data['editCode']?.toString() ?? '';
     final viewCode = data['viewCode']?.toString() ?? '';
@@ -238,6 +259,7 @@ class LiveRoomService {
       'parts': partsJson,
       'memos': memosJson,
       'updatedAt': FieldValue.serverTimestamp(),
+      'expiresAt': Timestamp.fromDate(DateTime.now().add(const Duration(days: 7))),
       'lastUpdatedBy': updatedBy,
     }, SetOptions(merge: true));
   }

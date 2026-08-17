@@ -945,6 +945,8 @@ class ConnectProvider extends ChangeNotifier {
   Future<void> leaveLiveRoom() async {
     await _liveRoomService.leaveRoom();
     _activeLiveRoom = null;
+    await _repository.saveParts(_parts);
+    await _repository.saveAllChannelMemos(_allChannelMemos);
     notifyListeners();
   }
 }
