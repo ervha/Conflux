@@ -394,17 +394,17 @@ void main() {
         connects: [
           ConnectItem(
             id: 'c_r1',
-            type: ConnectDefinitions.receive,
+            type: ConnectDefinitions.receiveCond1,
             channelNumber: '001',
           ),
           ConnectItem(
             id: 'c_r2',
-            type: ConnectDefinitions.receive,
+            type: ConnectDefinitions.receiveCond2,
             channelNumber: '002',
           ),
           ConnectItem(
             id: 'c_reset',
-            type: ConnectDefinitions.receive,
+            type: ConnectDefinitions.resetReceived,
             label: 'リセット信号',
             channelNumber: '099',
           ),
@@ -414,21 +414,23 @@ void main() {
       controller.updateParts([p1, logicAnd]);
       controller.toggleSimulationMode();
 
-      expect(controller.nodeStates['p_and']!.receivedChannels.isEmpty, true);
+      expect(controller.nodeStates['p_and']!.isLogicCondition1Met, false);
+      expect(controller.nodeStates['p_and']!.isLogicCondition2Met, false);
 
-      // CH001 だけを単独発火
       controller.triggerPartChannelSend(p1, p1.connects[0]);
-      expect(controller.nodeStates['p_and']!.receivedChannels.contains(1), true);
-      expect(controller.nodeStates['p_and']!.receivedChannels.contains(2), false);
+      expect(controller.nodeStates['p_and']!.isLogicCondition1Met, true);
+      expect(controller.nodeStates['p_and']!.isLogicCondition2Met, false);
+      expect(controller.nodeStates['p_and']!.hasSentOnce, false);
 
-      // CH002 を単独発火（これでAND条件が揃う）
       controller.triggerPartChannelSend(p1, p1.connects[1]);
-      expect(controller.nodeStates['p_and']!.receivedChannels.contains(2), true);
+      expect(controller.nodeStates['p_and']!.isLogicCondition1Met, true);
+      expect(controller.nodeStates['p_and']!.isLogicCondition2Met, true);
       expect(controller.nodeStates['p_and']!.hasSentOnce, true);
 
-      // ラベルに「リセット」が含まれるコネクトを直接受信テスト
       controller.triggerPartChannelReceive(logicAnd, logicAnd.connects[2]);
-      expect(controller.nodeStates['p_and']!.receivedChannels.isEmpty, true);
+      expect(controller.nodeStates['p_and']!.isLogicCondition1Met, false);
+      expect(controller.nodeStates['p_and']!.isLogicCondition2Met, false);
+      expect(controller.nodeStates['p_and']!.hasSentOnce, false);
       controller.dispose();
     });
 

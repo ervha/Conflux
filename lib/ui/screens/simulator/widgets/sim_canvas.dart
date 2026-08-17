@@ -669,6 +669,29 @@ class _SimCanvasState extends State<SimCanvas>
                                   .withValues(alpha: isDark ? 0.15 : 0.25),
                             ),
                           ),
+                          IgnorePointer(
+                            child: AnimatedBuilder(
+                              animation: _pulseAnimController,
+                              builder: (context, _) {
+                                return CustomPaint(
+                                  size: Size(canvasWidth, canvasHeight),
+                                  painter: _ConnectLinesPainter(
+                                    parts: parts.map((p) {
+                                      final curPos = _draggingOffsets[p.id];
+                                      if (curPos != null) {
+                                        return p.copyWith(x: curPos.dx, y: curPos.dy);
+                                      }
+                                      return p;
+                                    }).toList(),
+                                    isDark: isDark,
+                                    pulseProgress: _pulseAnimController.value,
+                                    focusedChannel: focusedChannel,
+                                    useOrthogonal: _useOrthogonalLines,
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
                           ...parts.map((part) {
                             final simState = nodeStates[part.id];
                             final isNodeFocused = focusedChannel == null ||
@@ -744,29 +767,6 @@ class _SimCanvasState extends State<SimCanvas>
                               ),
                             );
                           }),
-                          IgnorePointer(
-                            child: AnimatedBuilder(
-                              animation: _pulseAnimController,
-                              builder: (context, _) {
-                                return CustomPaint(
-                                  size: Size(canvasWidth, canvasHeight),
-                                  painter: _ConnectLinesPainter(
-                                    parts: parts.map((p) {
-                                      final curPos = _draggingOffsets[p.id];
-                                      if (curPos != null) {
-                                        return p.copyWith(x: curPos.dx, y: curPos.dy);
-                                      }
-                                      return p;
-                                    }).toList(),
-                                    isDark: isDark,
-                                    pulseProgress: _pulseAnimController.value,
-                                    focusedChannel: focusedChannel,
-                                    useOrthogonal: _useOrthogonalLines,
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
                         ],
                       ),
                     ),

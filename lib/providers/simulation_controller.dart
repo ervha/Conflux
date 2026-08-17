@@ -636,6 +636,8 @@ class SimulationController extends ChangeNotifier {
       }
     } else if (receiverPart.cubeType == CubeType.logicAnd) {
       if (recvConn.type == ConnectDefinitions.resetReceived || isLabelReset) {
+        state.isLogicCondition1Met = false;
+        state.isLogicCondition2Met = false;
         state.receivedChannels.clear();
         state.hasSentOnce = false;
         _addLog(SimulationSignalEvent(
@@ -644,33 +646,52 @@ class SimulationController extends ChangeNotifier {
           fromPartId: senderPart.id,
           toPartId: receiverPart.id,
           signalType: recvConn.type,
-          actionLabel: '${receiverPart.partName}: 受信状態リセット',
+          actionLabel: '${receiverPart.partName}: 受信条件リセット (条件1・2)',
         ));
-      } else {
-        state.receivedChannels.add(recvConn.channelInt);
+      } else if (recvConn.type == ConnectDefinitions.receiveCond1) {
+        state.isLogicCondition1Met = true;
+        _addLog(SimulationSignalEvent(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          channelNumber: recvConn.channelInt,
+          fromPartId: senderPart.id,
+          toPartId: receiverPart.id,
+          signalType: recvConn.type,
+          actionLabel: '${receiverPart.partName}: 条件1 受信済み',
+        ));
 
-        final requiredChannels = receiverPart.receiveConnects
-            .where((c) =>
-                c.channelInt > 0 &&
-                c.type != ConnectDefinitions.resetReceived &&
-                !ConnectDefinitions.isBasicStateReceiveType(c.type) &&
-                !c.label.contains('リセット') &&
-                !c.label.toLowerCase().contains('reset'))
-            .map((c) => c.channelInt)
-            .toSet();
-
-        final allSatisfied = requiredChannels.isNotEmpty &&
-            requiredChannels.every((ch) => state.receivedChannels.contains(ch));
-
-        if (allSatisfied && !state.hasSentOnce) {
+        if (state.isLogicCondition1Met && state.isLogicCondition2Met && !state.hasSentOnce) {
           state.hasSentOnce = true;
           _addLog(SimulationSignalEvent(
             id: DateTime.now().microsecondsSinceEpoch.toString(),
             channelNumber: recvConn.channelInt,
             fromPartId: senderPart.id,
             toPartId: receiverPart.id,
-            signalType: recvConn.type,
-            actionLabel: '${receiverPart.partName}: AND全受信条件達成 送信',
+            signalType: ConnectDefinitions.sendLogicSatisfied,
+            actionLabel: '${receiverPart.partName}: 条件1・2達成 送信',
+          ));
+          _triggerPartSendConnects(receiverPart,
+              specificType: ConnectDefinitions.sendLogicSatisfied);
+        }
+      } else if (recvConn.type == ConnectDefinitions.receiveCond2) {
+        state.isLogicCondition2Met = true;
+        _addLog(SimulationSignalEvent(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          channelNumber: recvConn.channelInt,
+          fromPartId: senderPart.id,
+          toPartId: receiverPart.id,
+          signalType: recvConn.type,
+          actionLabel: '${receiverPart.partName}: 条件2 受信済み',
+        ));
+
+        if (state.isLogicCondition1Met && state.isLogicCondition2Met && !state.hasSentOnce) {
+          state.hasSentOnce = true;
+          _addLog(SimulationSignalEvent(
+            id: DateTime.now().microsecondsSinceEpoch.toString(),
+            channelNumber: recvConn.channelInt,
+            fromPartId: senderPart.id,
+            toPartId: receiverPart.id,
+            signalType: ConnectDefinitions.sendLogicSatisfied,
+            actionLabel: '${receiverPart.partName}: 条件1・2達成 送信',
           ));
           _triggerPartSendConnects(receiverPart,
               specificType: ConnectDefinitions.sendLogicSatisfied);

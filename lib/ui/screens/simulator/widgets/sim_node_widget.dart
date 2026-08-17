@@ -200,6 +200,78 @@ class SimNodeWidget extends StatelessWidget {
                           ),
                         ),
                       ],
+                      if (part.cubeType == CubeType.logicAnd) ...[
+                        const SizedBox(width: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: (simState?.isLogicCondition1Met ?? false)
+                                ? const Color(0xFF10B981)
+                                : (isDark
+                                    ? const Color(0xFF3B4048)
+                                    : const Color(0xFFE2E8F0)),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            (simState?.isLogicCondition1Met ?? false)
+                                ? '[条件1: 受信済]'
+                                : '[条件1: 未受信]',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: (simState?.isLogicCondition1Met ?? false)
+                                  ? Colors.white
+                                  : textMainColor,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: (simState?.isLogicCondition2Met ?? false)
+                                ? const Color(0xFF10B981)
+                                : (isDark
+                                    ? const Color(0xFF3B4048)
+                                    : const Color(0xFFE2E8F0)),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            (simState?.isLogicCondition2Met ?? false)
+                                ? '[条件2: 受信済]'
+                                : '[条件2: 未受信]',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: (simState?.isLogicCondition2Met ?? false)
+                                  ? Colors.white
+                                  : textMainColor,
+                            ),
+                          ),
+                        ),
+                        if ((simState?.isLogicCondition1Met ?? false) &&
+                            (simState?.isLogicCondition2Met ?? false)) ...[
+                          const SizedBox(width: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF3B82F6),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: const Text(
+                              '[達成]',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                       if (!isEnabled) ...[
                         const SizedBox(width: 4),
                         Container(
