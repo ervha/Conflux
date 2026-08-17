@@ -90,17 +90,15 @@ class AutoLayoutUtils {
 
     double currentComponentTopY = startY;
 
-    // 名前類似度判定用ベース名抽出（'赤4_T' -> '赤4', '青1_切替' -> '青1', '赤3_F' -> '赤3'）
+    // 名前類似度判定用ベース名抽出（'赤4_T' -> '赤4', '青1_切替' -> '青1'）
     String extractBaseName(String name) {
       final trimmed = name.trim();
       if (trimmed.isEmpty) return '';
-      // 1. アンダースコア等の区切り記号がある場合: '赤4_T' -> '赤4'
-      final splitMatch = RegExp(r'^(.+?)[_\-\s:：#＃/／]([TFA-Za-z0-9]+|切替|判定|スイッチ|タイマー|リセット.*)$').firstMatch(trimmed);
+      final splitMatch = RegExp(r'^(.+?)[_\-\s:：#＃/／](.+)$').firstMatch(trimmed);
       if (splitMatch != null && splitMatch.group(1)!.trim().isNotEmpty) {
         return splitMatch.group(1)!.trim();
       }
-      // 2. 末尾に直接 T/F や特定サフィックスが付いている場合: '赤4T' -> '赤4'
-      final suffixMatch = RegExp(r'^(.+?)([TF]|切替|判定|スイッチ|タイマー|リセット)$').firstMatch(trimmed);
+      final suffixMatch = RegExp(r'^(.+?)(_?[TFA-Za-z0-9]+|切替|判定|スイッチ|タイマー|リセット)$').firstMatch(trimmed);
       if (suffixMatch != null && suffixMatch.group(1)!.trim().isNotEmpty) {
         return suffixMatch.group(1)!.trim();
       }
@@ -221,9 +219,8 @@ class AutoLayoutUtils {
       final maxLayerMap = <String, int>{};
       for (final id in compIds) {
         final children = dagOut[id] ?? {};
-        // あとに続く配線がない終端ノードは、親の直後列（minLayerMap[id]）に固定して遠くへ追いやらない
         if (children.isEmpty) {
-          maxLayerMap[id] = minLayerMap[id] ?? 0;
+          maxLayerMap[id] = minLayerMap[id] ?? maxGraphLayer;
         }
       }
 
@@ -257,7 +254,7 @@ class AutoLayoutUtils {
         maxLayerMap.putIfAbsent(id, () => minLayerMap[id] ?? 0);
       }
 
-      // 3-3. 普遍的エッジ長最小化: 親の直後列・子の直前列へ最短距離（1列）で配置
+      // 3-3. 普遍的エッジ長最小化: 接続相手の直前列に自然配置
       final layerMap = <String, int>{};
       for (final id in compIds) {
         final minL = minLayerMap[id] ?? 0;
@@ -270,12 +267,6 @@ class AutoLayoutUtils {
 
         final parents = dagIn[id] ?? {};
         final children = dagOut[id] ?? {};
-
-        // 親があるノードは親の直後列（minL）を最優先にし、あとに続く配線がなくても遠くへ離さない
-        if (parents.isNotEmpty) {
-          layerMap[id] = minL;
-          continue;
-        }
 
         // 親がなく子ノードがある入力系ノードは、送信先ノード群の直前列に自然に引き寄せる
         if (parents.isEmpty && children.isNotEmpty) {
@@ -290,10 +281,34 @@ class AutoLayoutUtils {
           }
         }
 
-        layerMap[id] = minL;
+        int bestL = minL;
+        double minCost = double.infinity;
+        final currentBase = partBaseNameMap[id] ?? '';
+
+        for (int candidate = minL; candidate <= maxL; candidate++) {
+          double cost = 0.0;
+          for (final pid in parents) {
+            final pL = minLayerMap[pid] ?? 0;
+            final pBase = partBaseNameMap[pid] ?? '';
+            final weight = (currentBase.isNotEmpty && currentBase == pBase) ? 3.0 : 1.0;
+            cost += (candidate - (pL + 1)).abs() * weight;
+          }
+          for (final cid in children) {
+            final cL = maxLayerMap[cid] ?? candidate;
+            final cBase = partBaseNameMap[cid] ?? '';
+            final weight = (currentBase.isNotEmpty && currentBase == cBase) ? 3.0 : 1.0;
+            cost += (cL - 1 - candidate).abs() * weight;
+          }
+
+          if (cost < minCost) {
+            minCost = cost;
+            bestL = candidate;
+          }
+        }
+        layerMap[id] = bestL;
       }
 
-      // 同一ベース名（'赤3_T' と '赤3_F'、'黄4_T' と '黄4_F'、'紫2_T' と '紫2_F'、'赤4_切替' など）は無条件で同一レイヤーに完全バインド
+      // 同一ベース名の同列揃え（普遍的DAG判定）
       final compBaseGroups = <String, List<String>>{};
       for (final id in compIds) {
         final base = partBaseNameMap[id] ?? '';
@@ -302,20 +317,23 @@ class AutoLayoutUtils {
         }
       }
 
-      // 同一ベース名の兄弟ペア（'赤3_T' と '赤3_F'、'黄4_T' と '黄4_F'、'紫2_T' と '紫2_F' など）を同一レイヤーにバインド
       for (final group in compBaseGroups.values) {
         if (group.length > 1) {
-          // グループ内での親子関係（直接エッジ）がある場合、親ノードは除外して兄弟ノードのみ同一列に揃える
-          final internalParents = group.where((id) => (compOut[id] ?? {}).any(group.contains)).toSet();
-          final siblingNodes = group.where((id) => !internalParents.contains(id)).toList();
+          final receiverNodes = group.where((id) => (dagIn[id] ?? {}).isNotEmpty).toList();
+          final groupReceivers = receiverNodes.isNotEmpty ? receiverNodes : group;
 
-          if (siblingNodes.length > 1) {
-            int targetLayer = siblingNodes.map((id) => layerMap[id] ?? 0).reduce(math.max);
-            for (final id in siblingNodes) {
-              final minL = minLayerMap[id] ?? 0;
-              if (targetLayer >= minL) {
-                layerMap[id] = targetLayer;
-              }
+          final layerCounts = <int, int>{};
+          for (final id in groupReceivers) {
+            final l = layerMap[id] ?? 0;
+            layerCounts[l] = (layerCounts[l] ?? 0) + 1;
+          }
+          final targetLayer = layerCounts.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
+
+          for (final id in groupReceivers) {
+            final minL = minLayerMap[id] ?? 0;
+            final maxL = maxLayerMap[id] ?? minL;
+            if (targetLayer >= minL && targetLayer <= maxL) {
+              layerMap[id] = targetLayer;
             }
           }
         }
@@ -351,70 +369,38 @@ class AutoLayoutUtils {
       }
 
       // 5. 【普遍的ブランチレーン分離】主ルートからのツリー分岐順序を計算
+      // ルートから出ている各大ブランチ（上・中・下）に属するノードのインデックスを特定
+      final mainRoot = compRoots.first;
+      final rootChildren = (dagOut[mainRoot] ?? {}).toList();
+
+      // 各ノードがどの主ブランチに属しているかを判定
       final nodeBranchIndex = <String, int>{};
-      int nextBranchId = 0;
+      for (int bIdx = 0; bIdx < rootChildren.length; bIdx++) {
+        final bChild = rootChildren[bIdx];
+        final bQueue = <String>[bChild];
+        final bVisited = <String>{bChild};
 
-      for (final root in compRoots) {
-        final children = (dagOut[root] ?? {}).toList();
-        if (children.isEmpty) {
-          nodeBranchIndex.putIfAbsent(root, () => nextBranchId++);
-        } else {
-          for (final bChild in children) {
-            final bId = nextBranchId++;
-            final bQueue = <String>[bChild];
-            final bVisited = <String>{bChild};
-            nodeBranchIndex.putIfAbsent(root, () => bId);
+        while (bQueue.isNotEmpty) {
+          final curr = bQueue.removeAt(0);
+          nodeBranchIndex.putIfAbsent(curr, () => bIdx);
 
-            while (bQueue.isNotEmpty) {
-              final curr = bQueue.removeAt(0);
-              nodeBranchIndex.putIfAbsent(curr, () => bId);
-
-              for (final next in dagOut[curr] ?? <String>{}) {
-                if (!bVisited.contains(next)) {
-                  bVisited.add(next);
-                  bQueue.add(next);
-                }
-              }
+          for (final next in dagOut[curr] ?? <String>{}) {
+            if (!bVisited.contains(next)) {
+              bVisited.add(next);
+              bQueue.add(next);
             }
           }
         }
       }
 
-      // 未割り当てノードを接続先・接続元から補完
+      // 親を持たない入力ノード（切替スイッチ等）は、自分の子ノード（送信先）と同じブランチに割り当て
       for (final id in compIds) {
         if (!nodeBranchIndex.containsKey(id)) {
-          final parents = dagIn[id] ?? {};
-          for (final pid in parents) {
-            if (nodeBranchIndex.containsKey(pid)) {
-              nodeBranchIndex[id] = nodeBranchIndex[pid]!;
+          final children = dagOut[id] ?? {};
+          for (final cid in children) {
+            if (nodeBranchIndex.containsKey(cid)) {
+              nodeBranchIndex[id] = nodeBranchIndex[cid]!;
               break;
-            }
-          }
-          if (!nodeBranchIndex.containsKey(id)) {
-            final children = dagOut[id] ?? {};
-            for (final cid in children) {
-              if (nodeBranchIndex.containsKey(cid)) {
-                nodeBranchIndex[id] = nodeBranchIndex[cid]!;
-                break;
-              }
-            }
-          }
-        }
-      }
-
-      // 同一グループプレフィックス（黄、青、緑、赤、紫など）のノードは、グループ内で一貫したブランチに統一して交差防止
-      for (final group in compBaseGroups.values) {
-        if (group.length > 1) {
-          int? bIdx;
-          for (final id in group) {
-            if (nodeBranchIndex.containsKey(id)) {
-              bIdx = nodeBranchIndex[id];
-              break;
-            }
-          }
-          if (bIdx != null) {
-            for (final id in group) {
-              nodeBranchIndex[id] = bIdx;
             }
           }
         }
@@ -480,7 +466,7 @@ class AutoLayoutUtils {
                 final parentPart = partMap[pid];
                 if (parentY != null && parentPart != null) {
                   final parentBase = partBaseNameMap[pid] ?? '';
-                  final weight = (nodeBase.isNotEmpty && nodeBase == parentBase) ? 5.0 : 2.5;
+                  final weight = (nodeBase.isNotEmpty && nodeBase == parentBase) ? 3.5 : 1.0;
 
                   final parentCenterY = parentY + SimNodeMetrics.getNodeHeight(parentPart) / 2.0;
                   final idealY = parentCenterY - (SimNodeMetrics.getNodeHeight(node) / 2.0);
@@ -513,7 +499,7 @@ class AutoLayoutUtils {
 
               for (final n in group) {
                 final currentTarget = targetYMap[n.id] ?? 0.0;
-                targetYMap[n.id] = (currentTarget * 0.1) + (groupMeanY * 0.9);
+                targetYMap[n.id] = (currentTarget * 0.3) + (groupMeanY * 0.7);
               }
             }
           }
@@ -524,19 +510,14 @@ class AutoLayoutUtils {
             final branchB = nodeBranchIndex[b.id] ?? 99;
             if (branchA != branchB) return branchA.compareTo(branchB);
 
-            final groupA = partGroupPrefixMap[a.id] ?? '';
-            final groupB = partGroupPrefixMap[b.id] ?? '';
-            final groupCmp = groupA.compareTo(groupB);
-            if (groupCmp != 0) return groupCmp;
-
+            final ya = targetYMap[a.id] ?? 0.0;
+            final yb = targetYMap[b.id] ?? 0.0;
             final baseA = partBaseNameMap[a.id] ?? '';
             final baseB = partBaseNameMap[b.id] ?? '';
+
             if (baseA.isNotEmpty && baseA == baseB) {
               return a.partName.compareTo(b.partName);
             }
-
-            final ya = targetYMap[a.id] ?? 0.0;
-            final yb = targetYMap[b.id] ?? 0.0;
             return ya.compareTo(yb);
           });
 
@@ -561,7 +542,7 @@ class AutoLayoutUtils {
                 final childPart = partMap[cid];
                 if (childY != null && childPart != null) {
                   final childBase = partBaseNameMap[cid] ?? '';
-                  final weight = (nodeBase.isNotEmpty && nodeBase == childBase) ? 5.0 : 1.0;
+                  final weight = (nodeBase.isNotEmpty && nodeBase == childBase) ? 3.5 : 1.0;
 
                   final childCenterY = childY + SimNodeMetrics.getNodeHeight(childPart) / 2.0;
                   final idealY = childCenterY - (SimNodeMetrics.getNodeHeight(node) / 2.0);
