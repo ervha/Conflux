@@ -6,7 +6,6 @@ import '../channels/widgets/channel_mini_map_dialog.dart';
 import '../parts/part_edit_sheet.dart';
 import '../parts/widgets/space_selector_bar.dart';
 import 'widgets/live_room_dialog.dart';
-import 'widgets/recipe_sheet_dialog.dart';
 import 'widgets/sim_canvas.dart';
 import 'widgets/sim_control_bar.dart';
 import 'widgets/wiring_checklist_dialog.dart';
@@ -75,11 +74,6 @@ class _SimulatorScreenState extends State<SimulatorScreen> {
             icon: const Icon(Icons.checklist_rtl_rounded),
             tooltip: 'ゲーム内配線チェックリスト (施工モード)',
             onPressed: () => WiringChecklistDialog.show(context),
-          ),
-          IconButton(
-            icon: const Icon(Icons.assignment_outlined),
-            tooltip: '配線設計図 / レシピシート',
-            onPressed: () => RecipeSheetDialog.show(context),
           ),
           IconButton(
             icon: const Icon(Icons.auto_awesome_mosaic_rounded),

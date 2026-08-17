@@ -5,7 +5,6 @@ import '../../../../core/constants/channel_colors.dart';
 import '../../../../models/connect_item.dart';
 import '../../../../models/part_item.dart';
 import '../../../../providers/connect_provider.dart';
-import 'recipe_sheet_dialog.dart';
 
 class WiringChecklistDialog extends StatefulWidget {
   const WiringChecklistDialog({super.key});
@@ -131,14 +130,6 @@ class _WiringChecklistDialogState extends State<WiringChecklistDialog>
                       ),
                     ],
                   ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.description_outlined),
-                  tooltip: 'レシピシート / 設計図出力',
-                  onPressed: () {
-                    Navigator.pop(context);
-                    RecipeSheetDialog.show(context);
-                  },
                 ),
                 IconButton(
                   icon: const Icon(Icons.close_rounded),

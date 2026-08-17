@@ -4,7 +4,6 @@ import 'package:connect_app/core/constants/cube_constants.dart';
 import 'package:connect_app/core/utils/auto_layout_utils.dart';
 import 'package:connect_app/core/utils/circuit_analyzer_utils.dart';
 import 'package:connect_app/core/utils/file_io_utils.dart';
-import 'package:connect_app/core/utils/recipe_sheet_exporter.dart';
 import 'package:connect_app/core/utils/validation_utils.dart';
 import 'package:connect_app/models/connect_item.dart';
 import 'package:connect_app/models/live_room.dart';
@@ -603,39 +602,6 @@ void main() {
 
       controller.seekHistory(2);
       expect(controller.nodeStates['light_tl']?.isVisible, false);
-    });
-
-    test('RecipeSheetExporter markdown and html generation test', () {
-      final p1 = PartItem(
-        id: 'p_recipe_1',
-        space: 'スペース1',
-        partName: '開始スイッチ',
-        cubeType: CubeType.buttonOrSwitch,
-        tag: 'メイン回路',
-        connects: [
-          ConnectItem(
-            id: 'c_rec_1',
-            type: ConnectDefinitions.sendOn,
-            channelNumber: '001',
-          ),
-        ],
-      );
-
-      final md = RecipeSheetExporter.generateMarkdown(
-        spaceName: 'スペース1',
-        parts: [p1],
-      );
-      expect(md.contains('Connect 配線設計図 & レシピシート'), true);
-      expect(md.contains('開始スイッチ'), true);
-      expect(md.contains('CH 001'), true);
-
-      final html = RecipeSheetExporter.generateHtml(
-        spaceName: 'スペース1',
-        parts: [p1],
-      );
-      expect(html.contains('<!DOCTYPE html>'), true);
-      expect(html.contains('開始スイッチ'), true);
-      expect(html.contains('CH 001'), true);
     });
 
     test('LiveRoom model and share url generation test', () {
