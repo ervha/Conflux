@@ -50,6 +50,17 @@ class AuthService {
     return _googleSignIn!;
   }
 
+  Future<UserCredential?> checkRedirectResult() async {
+    final auth = _auth;
+    if (auth == null || !kIsWeb) return null;
+    try {
+      return await auth.getRedirectResult();
+    } catch (e) {
+      debugPrint('Redirect Result Error: $e');
+      return null;
+    }
+  }
+
   Future<UserCredential?> signInWithGoogle() async {
     final auth = _auth;
     if (auth == null) {
@@ -61,13 +72,13 @@ class AuthService {
         final googleProvider = GoogleAuthProvider();
         googleProvider.addScope('email');
         googleProvider.addScope('profile');
-        return await auth.signInWithPopup(googleProvider);
+        googleProvider.setCustomParameters({'prompt': 'select_account'});
+        await auth.signInWithRedirect(googleProvider);
+        return null;
       } catch (e) {
-        debugPrint('Web Google Sign-In Error: $e');
+        debugPrint('Web Google Sign-In Redirect Error: $e');
         final errStr = e.toString().toLowerCase();
-        if (errStr.contains('popup_closed') || errStr.contains('cancelled')) {
-          return null;
-        } else if (errStr.contains('unauthorized-domain') ||
+        if (errStr.contains('unauthorized-domain') ||
             errStr.contains('auth-domain')) {
           throw Exception(
               'このドメインは Firebase Authentication で許可されていません。\nFirebase Console の「Authentication > Settings > 承認済みドメイン」にドメイン（例: ngs.reiun.com または localhost）を追加してください。');

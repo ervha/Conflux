@@ -36,6 +36,16 @@ class AuthProvider extends ChangeNotifier {
   bool get autoSyncEnabled => _autoSyncEnabled;
 
   void _init() {
+    authService.checkRedirectResult().then((credential) {
+      if (credential?.user != null) {
+        _user = credential!.user;
+        if (_autoSyncEnabled) {
+          _startPeriodicSyncTimer();
+        }
+        notifyListeners();
+      }
+    });
+
     authService.authStateChanges.listen((User? user) {
       _user = user;
       if (_user != null) {
