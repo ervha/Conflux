@@ -287,16 +287,18 @@ class AutoLayoutUtils {
 
         for (int candidate = minL; candidate <= maxL; candidate++) {
           double cost = 0.0;
+          // 親ノード（前の配線・上流）の近さを最優先（重み 4.0〜6.0倍）
           for (final pid in parents) {
             final pL = minLayerMap[pid] ?? 0;
             final pBase = partBaseNameMap[pid] ?? '';
-            final weight = (currentBase.isNotEmpty && currentBase == pBase) ? 3.0 : 1.0;
+            final weight = (currentBase.isNotEmpty && currentBase == pBase) ? 6.0 : 4.0;
             cost += (candidate - (pL + 1)).abs() * weight;
           }
+          // 子ノード（後の配線・下流）の近さは補助的（重み 1.0〜2.0倍）
           for (final cid in children) {
             final cL = maxLayerMap[cid] ?? candidate;
             final cBase = partBaseNameMap[cid] ?? '';
-            final weight = (currentBase.isNotEmpty && currentBase == cBase) ? 3.0 : 1.0;
+            final weight = (currentBase.isNotEmpty && currentBase == cBase) ? 2.0 : 1.0;
             cost += (cL - 1 - candidate).abs() * weight;
           }
 
@@ -466,7 +468,7 @@ class AutoLayoutUtils {
                 final parentPart = partMap[pid];
                 if (parentY != null && parentPart != null) {
                   final parentBase = partBaseNameMap[pid] ?? '';
-                  final weight = (nodeBase.isNotEmpty && nodeBase == parentBase) ? 3.5 : 1.0;
+                  final weight = (nodeBase.isNotEmpty && nodeBase == parentBase) ? 5.0 : 2.5;
 
                   final parentCenterY = parentY + SimNodeMetrics.getNodeHeight(parentPart) / 2.0;
                   final idealY = parentCenterY - (SimNodeMetrics.getNodeHeight(node) / 2.0);
