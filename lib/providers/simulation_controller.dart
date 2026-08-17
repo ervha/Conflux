@@ -283,7 +283,8 @@ class SimulationController extends ChangeNotifier {
     final state = _nodeStates[part.id];
     if (state == null) return;
 
-    if (!state.isEnabled && !ConnectDefinitions.isEnableType(recvConn.type)) {
+    if (!state.isEnabled &&
+        !ConnectDefinitions.isEnableAction(recvConn.type, recvConn.label)) {
       return;
     }
 
@@ -291,6 +292,9 @@ class SimulationController extends ChangeNotifier {
   }
 
   void _triggerPartSendConnects(PartItem senderPart, {String? specificType}) {
+    final state = _nodeStates[senderPart.id];
+    if (state != null && !state.isEnabled) return;
+
     final sends = senderPart.sendConnects;
     if (sends.isEmpty) return;
 
@@ -326,6 +330,9 @@ class SimulationController extends ChangeNotifier {
   }
 
   void _dispatchSignal(PartItem senderPart, ConnectItem sendConn) {
+    final senderState = _nodeStates[senderPart.id];
+    if (senderState != null && !senderState.isEnabled) return;
+
     final ch = sendConn.channelInt;
 
     _addLog(SimulationSignalEvent(
@@ -335,7 +342,6 @@ class SimulationController extends ChangeNotifier {
       signalType: sendConn.type,
       actionLabel: '${senderPart.partName} から送信 (${sendConn.typeLabel})',
     ));
-
 
     for (final receiverPart in _currentParts) {
       if (receiverPart.id == senderPart.id &&
@@ -361,40 +367,43 @@ class SimulationController extends ChangeNotifier {
     final state = _nodeStates[receiverPart.id];
     if (state == null) return;
 
-    if (!state.isEnabled) {
-      if (recvConn.type != ConnectDefinitions.enable &&
-          recvConn.type != ConnectDefinitions.toggleEnable) {
-        return;
-      }
+    if (!state.isEnabled &&
+        !ConnectDefinitions.isEnableAction(recvConn.type, recvConn.label)) {
+      return;
     }
+
+    bool isStateChangeOnly = false;
 
     switch (recvConn.type) {
       case ConnectDefinitions.enable:
         state.isEnabled = true;
+        isStateChangeOnly = true;
         _addLog(SimulationSignalEvent(
           id: DateTime.now().microsecondsSinceEpoch.toString(),
           channelNumber: recvConn.channelInt,
           fromPartId: senderPart.id,
           toPartId: receiverPart.id,
           signalType: recvConn.type,
-          actionLabel: '${receiverPart.partName}: 有効化',
+          actionLabel: '${receiverPart.partName}: 有効化 (送受信有効)',
         ));
         break;
 
       case ConnectDefinitions.disable:
         state.isEnabled = false;
+        isStateChangeOnly = true;
         _addLog(SimulationSignalEvent(
           id: DateTime.now().microsecondsSinceEpoch.toString(),
           channelNumber: recvConn.channelInt,
           fromPartId: senderPart.id,
           toPartId: receiverPart.id,
           signalType: recvConn.type,
-          actionLabel: '${receiverPart.partName}: 無効化',
+          actionLabel: '${receiverPart.partName}: 無効化 (送受信無効)',
         ));
         break;
 
       case ConnectDefinitions.toggleEnable:
         state.isEnabled = !state.isEnabled;
+        isStateChangeOnly = true;
         _addLog(SimulationSignalEvent(
           id: DateTime.now().microsecondsSinceEpoch.toString(),
           channelNumber: recvConn.channelInt,
@@ -407,50 +416,158 @@ class SimulationController extends ChangeNotifier {
 
       case ConnectDefinitions.show:
         state.isVisible = true;
+        isStateChangeOnly = true;
+        _addLog(SimulationSignalEvent(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          channelNumber: recvConn.channelInt,
+          fromPartId: senderPart.id,
+          toPartId: receiverPart.id,
+          signalType: recvConn.type,
+          actionLabel: '${receiverPart.partName}: 表示 (ON)',
+        ));
         break;
 
       case ConnectDefinitions.hide:
         state.isVisible = false;
+        isStateChangeOnly = true;
+        _addLog(SimulationSignalEvent(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          channelNumber: recvConn.channelInt,
+          fromPartId: senderPart.id,
+          toPartId: receiverPart.id,
+          signalType: recvConn.type,
+          actionLabel: '${receiverPart.partName}: 非表示 (OFF)',
+        ));
         break;
 
       case ConnectDefinitions.toggleVisible:
         state.isVisible = !state.isVisible;
+        isStateChangeOnly = true;
+        _addLog(SimulationSignalEvent(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          channelNumber: recvConn.channelInt,
+          fromPartId: senderPart.id,
+          toPartId: receiverPart.id,
+          signalType: recvConn.type,
+          actionLabel: '${receiverPart.partName}: 表示切替 (現在: ${state.isVisible ? '表示' : '非表示'})',
+        ));
         break;
 
       case ConnectDefinitions.enableTouchable:
         state.isTouchable = true;
+        isStateChangeOnly = true;
+        _addLog(SimulationSignalEvent(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          channelNumber: recvConn.channelInt,
+          fromPartId: senderPart.id,
+          toPartId: receiverPart.id,
+          signalType: recvConn.type,
+          actionLabel: '${receiverPart.partName}: 接触有効 (ON)',
+        ));
         break;
 
       case ConnectDefinitions.disableTouchable:
         state.isTouchable = false;
+        isStateChangeOnly = true;
+        _addLog(SimulationSignalEvent(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          channelNumber: recvConn.channelInt,
+          fromPartId: senderPart.id,
+          toPartId: receiverPart.id,
+          signalType: recvConn.type,
+          actionLabel: '${receiverPart.partName}: 接触無効 (OFF)',
+        ));
         break;
 
       case ConnectDefinitions.toggleTouchable:
         state.isTouchable = !state.isTouchable;
+        isStateChangeOnly = true;
+        _addLog(SimulationSignalEvent(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          channelNumber: recvConn.channelInt,
+          fromPartId: senderPart.id,
+          toPartId: receiverPart.id,
+          signalType: recvConn.type,
+          actionLabel: '${receiverPart.partName}: 接触切替 (現在: ${state.isTouchable ? '有効' : '無効'})',
+        ));
         break;
 
       case ConnectDefinitions.enableAccessible:
         state.isAccessible = true;
+        isStateChangeOnly = true;
+        _addLog(SimulationSignalEvent(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          channelNumber: recvConn.channelInt,
+          fromPartId: senderPart.id,
+          toPartId: receiverPart.id,
+          signalType: recvConn.type,
+          actionLabel: '${receiverPart.partName}: アクセス有効 (ON)',
+        ));
         break;
 
       case ConnectDefinitions.disableAccessible:
         state.isAccessible = false;
+        isStateChangeOnly = true;
+        _addLog(SimulationSignalEvent(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          channelNumber: recvConn.channelInt,
+          fromPartId: senderPart.id,
+          toPartId: receiverPart.id,
+          signalType: recvConn.type,
+          actionLabel: '${receiverPart.partName}: アクセス無効 (OFF)',
+        ));
         break;
 
       case ConnectDefinitions.toggleAccessible:
         state.isAccessible = !state.isAccessible;
+        isStateChangeOnly = true;
+        _addLog(SimulationSignalEvent(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          channelNumber: recvConn.channelInt,
+          fromPartId: senderPart.id,
+          toPartId: receiverPart.id,
+          signalType: recvConn.type,
+          actionLabel: '${receiverPart.partName}: アクセス切替 (現在: ${state.isAccessible ? '有効' : '無効'})',
+        ));
         break;
 
       case ConnectDefinitions.turnOn:
         state.isPoweredOn = true;
+        isStateChangeOnly = true;
+        _addLog(SimulationSignalEvent(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          channelNumber: recvConn.channelInt,
+          fromPartId: senderPart.id,
+          toPartId: receiverPart.id,
+          signalType: recvConn.type,
+          actionLabel: '${receiverPart.partName}: スイッチON',
+        ));
         break;
 
       case ConnectDefinitions.turnOff:
         state.isPoweredOn = false;
+        isStateChangeOnly = true;
+        _addLog(SimulationSignalEvent(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          channelNumber: recvConn.channelInt,
+          fromPartId: senderPart.id,
+          toPartId: receiverPart.id,
+          signalType: recvConn.type,
+          actionLabel: '${receiverPart.partName}: スイッチOFF',
+        ));
         break;
 
       case ConnectDefinitions.toggleOnOff:
         state.isPoweredOn = !state.isPoweredOn;
+        isStateChangeOnly = true;
+        _addLog(SimulationSignalEvent(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          channelNumber: recvConn.channelInt,
+          fromPartId: senderPart.id,
+          toPartId: receiverPart.id,
+          signalType: recvConn.type,
+          actionLabel: '${receiverPart.partName}: スイッチ切替 (現在: ${state.isPoweredOn ? 'ON' : 'OFF'})',
+        ));
         break;
 
       default:
@@ -465,6 +582,10 @@ class SimulationController extends ChangeNotifier {
       state.isHighlighted = false;
       notifyListeners();
     });
+
+    if (isStateChangeOnly) {
+      return;
+    }
 
     final isLabelReset = recvConn.label.contains('リセット') ||
         recvConn.label.toLowerCase().contains('reset');

@@ -189,6 +189,14 @@ class ConnectDefinitions {
     return type == enable || type == toggleEnable;
   }
 
+  static bool isEnableAction(String type, [String label = '']) {
+    if (isEnableType(type)) return true;
+    return label.contains('有効化') ||
+        label.contains('送受信を有効') ||
+        label.contains('有効/無効切替') ||
+        label.contains('送受信の切り替え');
+  }
+
   static bool isBasicStateReceiveType(String type) {
     return [
       enable,

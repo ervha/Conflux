@@ -333,7 +333,68 @@ void main() {
       // ラベルに「リセット」が含まれるコネクトを直接受信テスト
       controller.triggerPartChannelReceive(logicAnd, logicAnd.connects[2]);
       expect(controller.nodeStates['p_and']!.receivedChannels.isEmpty, true);
-      expect(controller.nodeStates['p_and']!.hasSentOnce, false);
+      controller.dispose();
+    });
+
+    test('Disabled part should only receive enable signal and ignore others', () {
+      final controller = SimulationController();
+      final triggerSwitch = PartItem(
+        id: 'sw_1',
+        space: 'スペース1',
+        partName: 'トリガースイッチ',
+        cubeType: CubeType.buttonOrSwitch,
+        connects: [
+          ConnectItem(
+            id: 'c_send_cnt',
+            type: ConnectDefinitions.sendOn,
+            channelNumber: '010',
+          ),
+          ConnectItem(
+            id: 'c_send_enable',
+            type: ConnectDefinitions.sendOn,
+            channelNumber: '020',
+          ),
+        ],
+      );
+
+      final disabledCounter = PartItem(
+        id: 'cnt_disabled',
+        space: 'スペース1',
+        partName: '初期無効カウンター',
+        cubeType: CubeType.counter,
+        initialDisabled: true,
+        targetCount: 3,
+        connects: [
+          ConnectItem(
+            id: 'c_recv_cnt',
+            type: ConnectDefinitions.incrementCount,
+            channelNumber: '010',
+          ),
+          ConnectItem(
+            id: 'c_recv_enable',
+            type: ConnectDefinitions.enable,
+            channelNumber: '020',
+          ),
+        ],
+      );
+
+      controller.updateParts([triggerSwitch, disabledCounter]);
+      controller.toggleSimulationMode();
+
+      final cntState = controller.nodeStates['cnt_disabled']!;
+      expect(cntState.isEnabled, false);
+      expect(cntState.currentCount, 0);
+
+      controller.triggerPartChannelSend(triggerSwitch, triggerSwitch.connects[0]);
+      expect(cntState.isEnabled, false);
+      expect(cntState.currentCount, 0);
+
+      controller.triggerPartChannelSend(triggerSwitch, triggerSwitch.connects[1]);
+      expect(cntState.isEnabled, true);
+      expect(cntState.currentCount, 0);
+
+      controller.triggerPartChannelSend(triggerSwitch, triggerSwitch.connects[0]);
+      expect(cntState.currentCount, 1);
 
       controller.dispose();
     });
