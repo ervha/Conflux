@@ -1059,6 +1059,34 @@ class _ConnectLinesPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // 1. 各チャンネルの受信先ノード数を集計し、高ファンアウト（一括リセット等）チャンネルを特定
+    final channelReceiverCount = <int, int>{};
+    final resetChannels = <int>{};
+
+    for (final p in parts) {
+      for (final c in p.receiveConnects) {
+        if (c.channelInt > 0) {
+          channelReceiverCount[c.channelInt] =
+              (channelReceiverCount[c.channelInt] ?? 0) + 1;
+          if (c.type == ConnectDefinitions.resetReceived ||
+              c.type == ConnectDefinitions.timerReset ||
+              c.type == ConnectDefinitions.resetCount ||
+              c.type.contains('reset') ||
+              c.label.contains('リセット')) {
+            resetChannels.add(c.channelInt);
+          }
+        }
+      }
+    }
+
+    // 受信先が4箇所以上、またはリセットアクションを持つチャンネルをワイヤレスチャンネル（Net Label）とする
+    final wirelessChannels = <int>{};
+    for (final entry in channelReceiverCount.entries) {
+      if (entry.value >= 4 || resetChannels.contains(entry.key)) {
+        wirelessChannels.add(entry.key);
+      }
+    }
+
     for (final sender in parts) {
       for (int sIdx = 0; sIdx < sender.connects.length; sIdx++) {
         final sendConn = sender.connects[sIdx];
@@ -1066,7 +1094,14 @@ class _ConnectLinesPainter extends CustomPainter {
         final ch = sendConn.channelInt;
         if (ch <= 0) continue;
 
-        final isChFocused = focusedChannel == null || focusedChannel == ch;
+        final isWireless = wirelessChannels.contains(ch);
+        final isChFocused = focusedChannel == ch;
+
+        // ワイヤレスチャンネルはフォーカスされていない時は邪魔にならないよう配線を非表示（Net Labelで表現）
+        if (isWireless && !isChFocused) {
+          continue;
+        }
+
         final chColor = ChannelColors.getColor(ch);
 
         for (final receiver in parts) {

@@ -598,14 +598,31 @@ class SimNodeWidget extends StatelessWidget {
                                 : chColor,
                             borderRadius: BorderRadius.circular(4),
                           ),
-                          child: Text(
-                            'CH ${conn.formattedChannel}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 0.2,
-                            ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (conn.type == ConnectDefinitions.resetReceived ||
+                                  conn.type == ConnectDefinitions.timerReset ||
+                                  conn.type == ConnectDefinitions.resetCount ||
+                                  conn.type.contains('reset') ||
+                                  conn.label.contains('リセット')) ...[
+                                const Icon(
+                                  Icons.sensors_rounded,
+                                  size: 10,
+                                  color: Colors.white,
+                                ),
+                                const SizedBox(width: 2),
+                              ],
+                              Text(
+                                'CH ${conn.formattedChannel}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.2,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(width: 6),

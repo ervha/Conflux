@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import '../../models/part_item.dart';
+import '../constants/cube_constants.dart';
 import 'sim_node_metrics.dart';
 
 class AutoLayoutUtils {
@@ -31,16 +32,41 @@ class AutoLayoutUtils {
       }
     }
 
+    // 高ファンアウト（4箇所以上への一斉送信）またはリセット用の一括チャンネルを特定
+    final broadcastChannels = <int>{};
+    for (final entry in channelReceivers.entries) {
+      if (entry.value.length >= 4) {
+        broadcastChannels.add(entry.key);
+      }
+    }
+    for (final p in parts) {
+      for (final c in p.receiveConnects) {
+        if (c.channelInt > 0 &&
+            (c.type == ConnectDefinitions.resetReceived ||
+                c.type == ConnectDefinitions.timerReset ||
+                c.type == ConnectDefinitions.resetCount ||
+                c.type.contains('reset') ||
+                c.label.contains('リセット'))) {
+          broadcastChannels.add(c.channelInt);
+        }
+      }
+    }
+
     for (final entry in channelSenders.entries) {
       final ch = entry.key;
       final senders = entry.value;
       final receivers = channelReceivers[ch] ?? [];
 
+      final isBroadcast = broadcastChannels.contains(ch);
+
       for (final sId in senders) {
         for (final rId in receivers) {
           if (sId != rId) {
-            outEdges[sId]?.add(rId);
-            inEdges[rId]?.add(sId);
+            // 一括リセット配線は主回路のDAG左右順序を狂わせないためトポロジカルエッジからは除外し、無向隣接のみ登録
+            if (!isBroadcast) {
+              outEdges[sId]?.add(rId);
+              inEdges[rId]?.add(sId);
+            }
             undirectedAdj[sId]?.add(rId);
             undirectedAdj[rId]?.add(sId);
           }
