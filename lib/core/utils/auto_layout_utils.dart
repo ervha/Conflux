@@ -169,10 +169,11 @@ class AutoLayoutUtils {
         }
       }
 
-      // 3. 階層（Layer / X 列）の計算 (Longest Path Layering)
-      final layerMap = <String, int>{};
+      // 3. 階層（Layer / X 列）の計算 (Longest Path + Slack Distribution for Long-Edge Minimization)
+      // 3-1. 最小レイヤー（最速位置 / ASAP）
+      final minLayerMap = <String, int>{};
       for (final r in compRoots) {
-        layerMap[r] = 0;
+        minLayerMap[r] = 0;
       }
 
       bool layerChanged = true;
@@ -185,14 +186,14 @@ class AutoLayoutUtils {
           if (parents.isNotEmpty) {
             int maxPLayer = -1;
             for (final pid in parents) {
-              final pl = layerMap[pid];
+              final pl = minLayerMap[pid];
               if (pl != null && pl > maxPLayer) {
                 maxPLayer = pl;
               }
             }
             final newL = math.max(0, maxPLayer + 1);
-            if (layerMap[id] != newL) {
-              layerMap[id] = newL;
+            if (minLayerMap[id] != newL) {
+              minLayerMap[id] = newL;
               layerChanged = true;
             }
           }
@@ -200,7 +201,126 @@ class AutoLayoutUtils {
       }
 
       for (final id in compIds) {
-        layerMap.putIfAbsent(id, () => 0);
+        minLayerMap.putIfAbsent(id, () => 0);
+      }
+
+      int maxGraphLayer = 0;
+      for (final l in minLayerMap.values) {
+        if (l > maxGraphLayer) maxGraphLayer = l;
+      }
+
+      // 3-2. 最大許容レイヤー（最遅位置 / ALAP）
+      final maxLayerMap = <String, int>{};
+      for (final id in compIds) {
+        final children = dagOut[id] ?? {};
+        if (children.isEmpty) {
+          maxLayerMap[id] = minLayerMap[id] ?? maxGraphLayer;
+        }
+      }
+
+      bool maxLayerChanged = true;
+      int maxIter = 0;
+      while (maxLayerChanged && maxIter < 30) {
+        maxLayerChanged = false;
+        maxIter++;
+        for (final id in compIds) {
+          final children = dagOut[id] ?? {};
+          if (children.isNotEmpty) {
+            int minCLayer = 999;
+            for (final cid in children) {
+              final cl = maxLayerMap[cid];
+              if (cl != null && cl < minCLayer) {
+                minCLayer = cl;
+              }
+            }
+            if (minCLayer < 999) {
+              final newL = math.max(minLayerMap[id] ?? 0, minCLayer - 1);
+              if (maxLayerMap[id] != newL) {
+                maxLayerMap[id] = newL;
+                maxLayerChanged = true;
+              }
+            }
+          }
+        }
+      }
+
+      for (final id in compIds) {
+        maxLayerMap.putIfAbsent(id, () => minLayerMap[id] ?? 0);
+      }
+
+      // 3-3. エッジ長最小化 ＆ 右シフト（無理に左詰めせず、接続先や同名グループに合わせて最適な列へずらす）
+      final layerMap = <String, int>{};
+      for (final id in compIds) {
+        final minL = minLayerMap[id] ?? 0;
+        final maxL = maxLayerMap[id] ?? minL;
+
+        if (minL == maxL) {
+          layerMap[id] = minL;
+          continue;
+        }
+
+        // 親・子との総エッジ長が最小となるレイヤーを探索
+        int bestL = minL;
+        double minCost = double.infinity;
+
+        final parents = dagIn[id] ?? {};
+        final children = dagOut[id] ?? {};
+
+        for (int candidate = minL; candidate <= maxL; candidate++) {
+          double cost = 0.0;
+          for (final pid in parents) {
+            final pL = minLayerMap[pid] ?? 0;
+            cost += (candidate - pL).abs();
+          }
+          for (final cid in children) {
+            final cL = maxLayerMap[cid] ?? candidate;
+            cost += (cL - candidate).abs();
+          }
+
+          // 子ノードが少なく親もない孤立に近いノードは、接続先（子ノードの直前）に右寄せして配置するボーナス
+          if (parents.isEmpty && children.isNotEmpty) {
+            cost -= candidate * 0.5; // 右シフトを優遇
+          }
+
+          if (cost < minCost) {
+            minCost = cost;
+            bestL = candidate;
+          } else if (cost == minCost) {
+            // 同コストなら右側（子ノードに近い位置）に寄せて長い配線を短縮
+            bestL = candidate;
+          }
+        }
+
+        layerMap[id] = bestL;
+      }
+
+      // 同一ベース名（例: '赤3_T', '赤3_F', '赤3_切替'）のノード同士が揃うようレイヤーを微調整
+      final compBaseGroups = <String, List<String>>{};
+      for (final id in compIds) {
+        final base = partBaseNameMap[id] ?? '';
+        if (base.isNotEmpty) {
+          compBaseGroups.putIfAbsent(base, () => []).add(id);
+        }
+      }
+
+      for (final group in compBaseGroups.values) {
+        if (group.length > 1) {
+          // グループ内で最も多いレイヤーまたは最大レイヤーに揃えられるか確認
+          final layerCounts = <int, int>{};
+          for (final id in group) {
+            final l = layerMap[id] ?? 0;
+            layerCounts[l] = (layerCounts[l] ?? 0) + 1;
+          }
+          final commonLayer = layerCounts.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
+
+          for (final id in group) {
+            final minL = minLayerMap[id] ?? 0;
+            final maxL = maxLayerMap[id] ?? minL;
+            if (commonLayer >= minL && commonLayer <= maxL) {
+              layerMap[id] = commonLayer;
+            }
+          }
+        }
       }
 
       // レイヤーごとにグループ化
