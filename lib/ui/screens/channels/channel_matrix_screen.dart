@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/channel_colors.dart';
+import '../../../core/utils/circuit_analyzer_utils.dart';
 import '../../../models/channel_info.dart';
 import '../../../providers/connect_provider.dart';
 import '../parts/part_edit_sheet.dart';
@@ -292,7 +293,9 @@ class _ChannelMatrixScreenState extends State<ChannelMatrixScreen>
 
     final matrix = provider.getChannelMatrix();
     final diagnostics = provider.getDiagnostics();
+    final circuitReport = provider.getCircuitDiagnosis();
     final nextAvailableCh = provider.getNextAvailableChannel();
+    final totalIssuesCount = diagnostics.length + circuitReport.items.length;
 
     final channels = matrix.keys.toList()..sort();
     final filteredChannels = channels.where((ch) {
@@ -304,7 +307,7 @@ class _ChannelMatrixScreenState extends State<ChannelMatrixScreen>
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('チャンネルマップ & 診断'),
+        title: const Text('チャンネルマップ & 回路診断'),
         actions: [
           IconButton(
             icon: const Icon(Icons.grid_view_rounded),
@@ -384,12 +387,12 @@ class _ChannelMatrixScreenState extends State<ChannelMatrixScreen>
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Badge(
-                    label: Text(diagnostics.length.toString()),
-                    isLabelVisible: diagnostics.isNotEmpty,
+                    label: Text(totalIssuesCount.toString()),
+                    isLabelVisible: totalIssuesCount > 0,
                     child: const Icon(Icons.health_and_safety_rounded, size: 18),
                   ),
                   const SizedBox(width: 6),
-                  const Text('設計診断'),
+                  const Text('回路・チャンネル診断'),
                 ],
               ),
             ),
@@ -749,34 +752,165 @@ class _ChannelMatrixScreenState extends State<ChannelMatrixScreen>
                     ),
                   ],
                 ),
-                diagnostics.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildHealthScoreCard(context, circuitReport, diagnostics.length),
+                      const SizedBox(height: 16),
+                      if (circuitReport.items.isNotEmpty) ...[
+                        Row(
                           children: [
-                            const Icon(Icons.check_circle_outline_rounded,
-                                size: 64, color: Colors.green),
-                            const SizedBox(height: 12),
+                            const Icon(Icons.alt_route_rounded, size: 18),
+                            const SizedBox(width: 6),
                             Text(
-                              '設計エラーは見つかりませんでした',
-                              style: theme.textTheme.titleMedium?.copyWith(
+                              '回路構造・動作フロー診断 (${circuitReport.items.length}件)',
+                              style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'すべてのパーツとチャンネルが正しく接続されています',
-                              style: TextStyle(
-                                  color: colorScheme.onSurfaceVariant),
-                            ),
                           ],
                         ),
-                      )
-                    : ListView.builder(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: diagnostics.length,
-                        itemBuilder: (ctx, index) {
-                          final item = diagnostics[index];
+                        const SizedBox(height: 8),
+                        ...circuitReport.items.map((item) {
+                          final isErr = item.isError;
+                          return Card(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            color: isErr
+                                ? colorScheme.errorContainer.withValues(alpha: 0.8)
+                                : colorScheme.surfaceContainerHigh,
+                            child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        isErr
+                                            ? Icons.error_outline_rounded
+                                            : Icons.warning_amber_rounded,
+                                        color: isErr
+                                            ? colorScheme.error
+                                            : Colors.orange,
+                                        size: 20,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          item.title,
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            color: isErr
+                                                ? colorScheme.onErrorContainer
+                                                : colorScheme.onSurface,
+                                          ),
+                                        ),
+                                      ),
+                                      if (item.relatedChannel != null)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 8, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: ChannelColors.getColor(item.relatedChannel!)
+                                                .withValues(alpha: 0.15),
+                                            borderRadius: BorderRadius.circular(6),
+                                            border: Border.all(
+                                              color: ChannelColors.getColor(item.relatedChannel!)
+                                                  .withValues(alpha: 0.4),
+                                            ),
+                                          ),
+                                          child: Text(
+                                            'CH ${item.relatedChannel.toString().padLeft(3, "0")}',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.bold,
+                                              color: ChannelColors.getColor(item.relatedChannel!),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    item.description,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: isErr
+                                          ? colorScheme.onErrorContainer
+                                          : colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                  if (item.relatedPartIds.isNotEmpty) ...[
+                                    const SizedBox(height: 8),
+                                    Wrap(
+                                      spacing: 6,
+                                      runSpacing: 4,
+                                      children: item.relatedPartIds.map((pId) {
+                                        final p = provider.allParts
+                                            .where((part) => part.id == pId)
+                                            .firstOrNull;
+                                        final name = p?.partName ?? pId;
+                                        return ActionChip(
+                                          avatar: const Icon(Icons.edit_outlined, size: 14),
+                                          label: Text(
+                                            name,
+                                            style: const TextStyle(fontSize: 11),
+                                          ),
+                                          onPressed: p != null
+                                              ? () => PartEditSheet.show(context, part: p)
+                                              : null,
+                                        );
+                                      }).toList(),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          );
+                        }),
+                        const SizedBox(height: 16),
+                      ],
+                      Row(
+                        children: [
+                          const Icon(Icons.cable_rounded, size: 18),
+                          const SizedBox(width: 6),
+                          Text(
+                            'チャンネル接続状態診断 (${diagnostics.length}件)',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      if (diagnostics.isEmpty)
+                        Card(
+                          color: colorScheme.surfaceContainerLow,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 12),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.check_circle_rounded,
+                                    color: Colors.green, size: 20),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    '未接続の送信専用・受信専用チャンネルはありません',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      else
+                        ...diagnostics.map((item) {
                           final isError =
                               item.severity == DiagnosticSeverity.error;
 
@@ -827,8 +961,95 @@ class _ChannelMatrixScreenState extends State<ChannelMatrixScreen>
                                   : null,
                             ),
                           );
-                        },
-                      ),
+                        }),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHealthScoreCard(
+    BuildContext context,
+    CircuitDiagnosisReport circuitReport,
+    int channelDiagnosticsCount,
+  ) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final score = circuitReport.healthScore;
+    final totalIssues = circuitReport.items.length + channelDiagnosticsCount;
+
+    final scoreColor = score >= 80
+        ? Colors.green
+        : score >= 50
+            ? Colors.orange
+            : colorScheme.error;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: scoreColor.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scoreColor.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              SizedBox(
+                width: 54,
+                height: 54,
+                child: CircularProgressIndicator(
+                  value: score / 100,
+                  backgroundColor: scoreColor.withValues(alpha: 0.2),
+                  color: scoreColor,
+                  strokeWidth: 6,
+                ),
+              ),
+              Text(
+                '$score%',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                  color: scoreColor,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  score == 100
+                      ? '回路健全性: 極めて良好'
+                      : score >= 80
+                          ? '回路健全性: 良好'
+                          : score >= 50
+                              ? '回路健全性: 要確認'
+                              : '回路健全性: 重大警告あり',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                    color: scoreColor,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  totalIssues == 0
+                      ? '無限ループや競合、未接続チャンネル等の問題は検出されていません。'
+                      : '合計 $totalIssues 件の診断項目（回路: ${circuitReport.items.length}件、チャンネル: $channelDiagnosticsCount件）が検出されました。',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
               ],
             ),
           ),

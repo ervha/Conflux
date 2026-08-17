@@ -5,7 +5,6 @@ import '../../../providers/simulation_controller.dart';
 import '../channels/widgets/channel_mini_map_dialog.dart';
 import '../parts/part_edit_sheet.dart';
 import '../parts/widgets/space_selector_bar.dart';
-import 'widgets/circuit_diagnosis_dialog.dart';
 import 'widgets/live_room_dialog.dart';
 import 'widgets/recipe_sheet_dialog.dart';
 import 'widgets/sim_canvas.dart';
@@ -35,7 +34,6 @@ class _SimulatorScreenState extends State<SimulatorScreen> {
     final colorScheme = theme.colorScheme;
     final connectProvider = context.watch<ConnectProvider>();
     final parts = connectProvider.currentSpaceParts;
-    final diag = connectProvider.getCircuitDiagnosis();
     final activeRoom = connectProvider.activeLiveRoom;
 
     return Scaffold(
@@ -77,19 +75,6 @@ class _SimulatorScreenState extends State<SimulatorScreen> {
             icon: const Icon(Icons.checklist_rtl_rounded),
             tooltip: 'ゲーム内配線チェックリスト (施工モード)',
             onPressed: () => WiringChecklistDialog.show(context),
-          ),
-          Badge(
-            label: Text('${diag.healthScore}%'),
-            backgroundColor: diag.hasErrors
-                ? colorScheme.error
-                : diag.hasIssues
-                    ? Colors.orange
-                    : Colors.green,
-            child: IconButton(
-              icon: const Icon(Icons.health_and_safety_rounded),
-              tooltip: '回路診断レポート',
-              onPressed: () => CircuitDiagnosisDialog.show(context),
-            ),
           ),
           IconButton(
             icon: const Icon(Icons.assignment_outlined),
