@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import '../../models/part_item.dart';
+import '../constants/cube_constants.dart';
 import 'sim_node_metrics.dart';
 
 class AutoLayoutUtils {
@@ -154,19 +155,58 @@ class AutoLayoutUtils {
         dfsState[u] = 2;
       }
 
-      // 主起点（ルートノード）の特定
-      final compRoots = comp.where((p) => (compIn[p.id] ?? {}).isEmpty).map((p) => p.id).toList();
-      if (compRoots.isEmpty) {
-        final bestRoot = comp.reduce((a, b) => (compOut[a.id]?.length ?? 0) >= (compOut[b.id]?.length ?? 0) ? a : b);
-        compRoots.add(bestRoot.id);
+    // ワイヤレスチャンネル（4箇所以上への一括同報、または一括リセット系）を特定
+    final wirelessChannels = <int>{};
+    for (final entry in channelReceivers.entries) {
+      if (entry.value.length >= 4) {
+        wirelessChannels.add(entry.key);
       }
+    }
+    for (final p in parts) {
+      for (final c in p.receiveConnects) {
+        if (c.channelInt > 0 &&
+            (c.type == ConnectDefinitions.resetReceived ||
+                c.type == ConnectDefinitions.timerReset ||
+                c.type == ConnectDefinitions.resetCount ||
+                c.type.contains('reset') ||
+                c.label.contains('リセット'))) {
+          wirelessChannels.add(c.channelInt);
+        }
+      }
+    }
 
-      // 出力エッジ数が多い主ルートを先頭にソート
-      compRoots.sort((a, b) {
-        final outA = compOut[a]?.length ?? 0;
-        final outB = compOut[b]?.length ?? 0;
-        return outB.compareTo(outA);
-      });
+    // 通常の実線制御エッジ（ワイヤレス・リセットを除外した主回路エッジ）を計算
+    final regularCompOut = <String, Set<String>>{for (final id in compIds) id: {}};
+    for (final p in comp) {
+      for (final c in p.sendConnects) {
+        if (c.channelInt > 0 && !wirelessChannels.contains(c.channelInt)) {
+          final receivers = (channelReceivers[c.channelInt] ?? []).where(compIds.contains);
+          for (final rId in receivers) {
+            if (rId != p.id) {
+              regularCompOut[p.id]?.add(rId);
+            }
+          }
+        }
+      }
+    }
+
+    // 主起点（ルートノード）の特定: 通常制御エッジを持つ起点を最優先
+    final compRoots = comp.where((p) => (compIn[p.id] ?? {}).isEmpty).map((p) => p.id).toList();
+    if (compRoots.isEmpty) {
+      final bestRoot = comp.reduce((a, b) => (regularCompOut[a.id]?.length ?? 0) >= (regularCompOut[b.id]?.length ?? 0) ? a : b);
+      compRoots.add(bestRoot.id);
+    }
+
+    // 通常制御エッジ数が多い主ルート（開始スイッチ等）を先頭にソート（リセットボタン等のワイヤレス専用ノードは後順位）
+    compRoots.sort((a, b) {
+      final regA = regularCompOut[a]?.length ?? 0;
+      final regB = regularCompOut[b]?.length ?? 0;
+      if (regA != regB) return regB.compareTo(regA);
+
+      final outA = compOut[a]?.length ?? 0;
+      final outB = compOut[b]?.length ?? 0;
+      return outB.compareTo(outA);
+    });
 
       for (final r in compRoots) {
         if (dfsState[r] == null || dfsState[r] == 0) dfs(r);
@@ -371,7 +411,8 @@ class AutoLayoutUtils {
       // 5. 【普遍的ブランチレーン分離】主ルートからのツリー分岐順序を計算
       // ルートから出ている各大ブランチ（上・中・下）に属するノードのインデックスを特定
       final mainRoot = compRoots.first;
-      final rootChildren = (dagOut[mainRoot] ?? {}).toList();
+      final regularChildren = (regularCompOut[mainRoot] ?? {}).toList();
+      final rootChildren = regularChildren.isNotEmpty ? regularChildren : (dagOut[mainRoot] ?? {}).toList();
 
       // 各ノードがどの主ブランチに属しているかを判定
       final nodeBranchIndex = <String, int>{};
@@ -384,7 +425,12 @@ class AutoLayoutUtils {
           final curr = bQueue.removeAt(0);
           nodeBranchIndex.putIfAbsent(curr, () => bIdx);
 
-          for (final next in dagOut[curr] ?? <String>{}) {
+          // ワイヤレスリセットによるジャンプを防ぐため、通常制御エッジを優先探索
+          final nextNodes = regularCompOut[curr]?.isNotEmpty == true
+              ? regularCompOut[curr]!
+              : (dagOut[curr] ?? <String>{});
+
+          for (final next in nextNodes) {
             if (!bVisited.contains(next)) {
               bVisited.add(next);
               bQueue.add(next);
