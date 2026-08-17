@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -142,7 +141,7 @@ class SettingsScreen extends StatelessWidget {
                 ListTile(
                   leading: const Icon(Icons.file_download_outlined),
                   title: const Text('Base64 スペースファイル保存 (.connect)'),
-                  subtitle: Text('「${provider.currentSpace}」を暗号化ファイル形式で保存・共有'),
+                  subtitle: Text('「${provider.currentSpace}」をファイル形式で保存・共有'),
                   trailing: const Icon(Icons.share_rounded),
                   onTap: () async {
                     final code = provider.exportCurrentSpaceAsBase64();
@@ -151,36 +150,6 @@ class SettingsScreen extends StatelessWidget {
                       base64Code: code,
                     );
                   },
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.qr_code_2_rounded),
-                  title: const Text('Base64 クイック共有コード生成'),
-                  subtitle: const Text('現在のスペースを1行のテキストコードとして出力'),
-                  onTap: () {
-                    final code = provider.exportCurrentSpaceAsBase64();
-                    Clipboard.setData(ClipboardData(text: code));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('共有コードをクリップボードにコピーしました')),
-                    );
-                  },
-                  trailing: FilledButton.tonal(
-                    child: const Text('コピー'),
-                    onPressed: () {
-                      final code = provider.exportCurrentSpaceAsBase64();
-                      Clipboard.setData(ClipboardData(text: code));
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('共有コードをクリップボードにコピーしました')),
-                      );
-                    },
-                  ),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.input_rounded),
-                  title: const Text('Base64 共有コードから復元'),
-                  subtitle: const Text('テキストコードを貼り付けてスペースを復元'),
-                  onTap: () => _showBase64ImportDialog(context),
                 ),
                 const Divider(height: 1),
                 ListTile(
@@ -256,13 +225,6 @@ class SettingsScreen extends StatelessWidget {
                       }
                     }
                   },
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.paste_rounded),
-                  title: const Text('テキスト貼り付けからインポート'),
-                  subtitle: const Text('クリップボードの CSV / JSON テキストから読み込み'),
-                  onTap: () => _showImportDialog(context),
                 ),
               ],
             ),
@@ -591,64 +553,7 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  void _showBase64ImportDialog(BuildContext context) {
-    final codeCtrl = TextEditingController();
-    final nameCtrl = TextEditingController(text: '共有スペース');
 
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Base64 共有コードから復元'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameCtrl,
-              decoration: const InputDecoration(
-                labelText: '復元先スペース名',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: codeCtrl,
-              maxLines: 4,
-              decoration: const InputDecoration(
-                labelText: '共有コード（Base64）',
-                hintText: 'コードをここに貼り付け',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            child: const Text('キャンセル'),
-            onPressed: () => Navigator.pop(ctx),
-          ),
-          FilledButton(
-            child: const Text('復元'),
-            onPressed: () async {
-              final ok = await context.read<ConnectProvider>().importSpaceFromBase64(
-                    codeCtrl.text.trim(),
-                    spaceName: nameCtrl.text.trim(),
-                  );
-              if (context.mounted) {
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      ok ? 'スペースを正常に復元しました' : 'コードの解析に失敗しました',
-                    ),
-                  ),
-                );
-              }
-            },
-          ),
-        ],
-      ),
-    );
-  }
 
   void _showAddTagDialog(BuildContext context) {
     final ctrl = TextEditingController();
@@ -681,57 +586,5 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  void _showImportDialog(BuildContext context) {
-    final textCtrl = TextEditingController();
 
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('データインポート'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: textCtrl,
-              maxLines: 5,
-              decoration: const InputDecoration(
-                hintText: 'JSON または CSV テキストを貼り付け',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            child: const Text('キャンセル'),
-            onPressed: () => Navigator.pop(ctx),
-          ),
-          FilledButton(
-            child: const Text('テキストから読込'),
-            onPressed: () async {
-              final text = textCtrl.text.trim();
-              if (text.isNotEmpty) {
-                final isJson = text.startsWith('{') || text.startsWith('[');
-                final success = isJson
-                    ? await context.read<ConnectProvider>().importJsonData(text)
-                    : await context.read<ConnectProvider>().importCsvData(text);
-                if (context.mounted) {
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        success
-                            ? 'データを正常にインポートしました'
-                            : 'データの形式を認識できませんでした',
-                      ),
-                    ),
-                  );
-                }
-              }
-            },
-          ),
-        ],
-      ),
-    );
-  }
 }
