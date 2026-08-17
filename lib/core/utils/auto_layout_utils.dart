@@ -74,7 +74,6 @@ class AutoLayoutUtils {
       }
     }
 
-    // 入力元を持ちパーツ数が多い主要回路を上に配置
     components.sort((a, b) {
       final aHasInput = a.any((p) => (inEdges[p.id] ?? {}).isEmpty && (outEdges[p.id] ?? {}).isNotEmpty);
       final bHasInput = b.any((p) => (inEdges[p.id] ?? {}).isEmpty && (outEdges[p.id] ?? {}).isNotEmpty);
@@ -102,7 +101,7 @@ class AutoLayoutUtils {
       return trimmed.length > 1 ? trimmed.substring(0, 1) : trimmed;
     }
 
-    // 詳細ベース名抽出（'赤4_T' -> '赤4', '赤4_F' -> '赤4', '赤4_切替' -> '赤4'）
+    // 詳細ベース名抽出（'赤4_T' -> '赤4', '赤4_切替' -> '赤4'）
     String extractBaseName(String name) {
       final trimmed = name.trim();
       if (trimmed.isEmpty) return '';
@@ -147,14 +146,10 @@ class AutoLayoutUtils {
       void dfs(String u) {
         dfsState[u] = 1;
         for (final v in compOut[u] ?? <String>{}) {
-          if (dfsState[v] == 1) {
-            continue;
-          }
+          if (dfsState[v] == 1) continue;
           dagOut[u]?.add(v);
           dagIn[v]?.add(u);
-          if (dfsState[v] == null || dfsState[v] == 0) {
-            dfs(v);
-          }
+          if (dfsState[v] == null || dfsState[v] == 0) dfs(v);
         }
         dfsState[u] = 2;
       }
@@ -166,17 +161,14 @@ class AutoLayoutUtils {
       }
 
       for (final r in compRoots) {
-        if (dfsState[r] == null || dfsState[r] == 0) {
-          dfs(r);
-        }
+        if (dfsState[r] == null || dfsState[r] == 0) dfs(r);
       }
       for (final p in comp) {
-        if (dfsState[p.id] == null || dfsState[p.id] == 0) {
-          dfs(p.id);
-        }
+        if (dfsState[p.id] == null || dfsState[p.id] == 0) dfs(p.id);
       }
 
-      // 3. レイヤー（X列）割り当て (Longest Path + 同名/同系統の横並び最適化)
+      // 3. レイヤー（X列）割り当て (Longest Path + 切替ノードの直前配置)
+      // 3-1. 最小レイヤー（最速位置 / ASAP）
       final minLayerMap = <String, int>{};
       for (final r in compRoots) {
         minLayerMap[r] = 0;
@@ -215,6 +207,7 @@ class AutoLayoutUtils {
         if (l > maxGraphLayer) maxGraphLayer = l;
       }
 
+      // 3-2. 最大許容レイヤー（最遅位置 / ALAP）
       final maxLayerMap = <String, int>{};
       for (final id in compIds) {
         final children = dagOut[id] ?? {};
@@ -253,9 +246,11 @@ class AutoLayoutUtils {
         maxLayerMap.putIfAbsent(id, () => minLayerMap[id] ?? 0);
       }
 
-      // レイヤー決定: 同じプレフィックスで繋がっているパーツは横（Layer+1）に自然に配置
+      // 3-3. 【重要改善】親がない独立切替スイッチ群を、その送信先（子ノード）の直前列に配置する
       final layerMap = <String, int>{};
       for (final id in compIds) {
+        final parents = dagIn[id] ?? {};
+        final children = dagOut[id] ?? {};
         final minL = minLayerMap[id] ?? 0;
         final maxL = maxLayerMap[id] ?? minL;
 
@@ -264,11 +259,21 @@ class AutoLayoutUtils {
           continue;
         }
 
+        // 親がなく子ノードがあるパーツ（例: 赤1_切替）は、子ノードの直前列に置く
+        if (parents.isEmpty && children.isNotEmpty) {
+          int minChildL = 999;
+          for (final cid in children) {
+            final cl = maxLayerMap[cid] ?? minLayerMap[cid] ?? 0;
+            if (cl < minChildL) minChildL = cl;
+          }
+          if (minChildL > 0 && minChildL < 999) {
+            layerMap[id] = minChildL - 1;
+            continue;
+          }
+        }
+
         int bestL = minL;
         double minCost = double.infinity;
-
-        final parents = dagIn[id] ?? {};
-        final children = dagOut[id] ?? {};
         final currentBase = partBaseNameMap[id] ?? '';
         final currentGroup = partGroupPrefixMap[id] ?? '';
 
@@ -278,11 +283,9 @@ class AutoLayoutUtils {
             final pL = minLayerMap[pid] ?? 0;
             final pBase = partBaseNameMap[pid] ?? '';
             final pGroup = partGroupPrefixMap[pid] ?? '';
-            // 同じベース名（例: 赤4_切替 -> 赤4_T）は直後の列（pL + 1）に配置されるのを最優先
             if (currentBase.isNotEmpty && currentBase == pBase) {
               cost += (candidate - (pL + 1)).abs() * 3.0;
             } else if (currentGroup.isNotEmpty && currentGroup == pGroup) {
-              // 同じ赤グループで繋がっているパーツも横並びを優遇
               cost += (candidate - (pL + 1)).abs() * 2.0;
             } else {
               cost += (candidate - pL).abs() * 1.0;
@@ -290,11 +293,7 @@ class AutoLayoutUtils {
           }
           for (final cid in children) {
             final cL = maxLayerMap[cid] ?? candidate;
-            cost += (cL - candidate).abs() * 1.0;
-          }
-
-          if (parents.isEmpty && children.isNotEmpty) {
-            cost -= candidate * 0.8;
+            cost += (cL - candidate).abs() * 1.2;
           }
 
           if (cost < minCost) {
@@ -302,7 +301,6 @@ class AutoLayoutUtils {
             bestL = candidate;
           }
         }
-
         layerMap[id] = bestL;
       }
 
@@ -317,18 +315,17 @@ class AutoLayoutUtils {
 
       for (final group in compBaseGroups.values) {
         if (group.length > 1) {
-          final layerCounts = <int, int>{};
-          for (final id in group) {
-            final l = layerMap[id] ?? 0;
-            layerCounts[l] = (layerCounts[l] ?? 0) + 1;
-          }
-          final commonLayer = layerCounts.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
+          // '切替' 以外のパーツのレイヤーに揃える
+          final nonSwitchParts = group.where((id) => !(partMap[id]?.partName.contains('切替') ?? false));
+          final targetLayer = nonSwitchParts.isNotEmpty
+              ? (layerMap[nonSwitchParts.first] ?? 0)
+              : (layerMap[group.first] ?? 0);
 
-          for (final id in group) {
+          for (final id in nonSwitchParts) {
             final minL = minLayerMap[id] ?? 0;
             final maxL = maxLayerMap[id] ?? minL;
-            if (commonLayer >= minL && commonLayer <= maxL) {
-              layerMap[id] = commonLayer;
+            if (targetLayer >= minL && targetLayer <= maxL) {
+              layerMap[id] = targetLayer;
             }
           }
         }
@@ -349,23 +346,23 @@ class AutoLayoutUtils {
         final groupUpper = partGroupPrefixMap[upper.id] ?? '';
         final groupLower = partGroupPrefixMap[lower.id] ?? '';
 
-        // 1. 同一ベース名（'赤4_T' と '赤4_F'）: 20px（超密着）
+        // 同一ベース名（'赤4_T' と '赤4_F'）: 20px（超密着）
         if (baseUpper.isNotEmpty && baseUpper == baseLower) {
           return 20.0;
         }
 
-        // 2. 同じ赤グループ内での別ベース名（'赤3' と '赤4' の間）: 36px
+        // 同じグループ内での別ベース名（'赤3' と '赤4' の間）: 36px
         if (groupUpper.isNotEmpty && groupUpper == groupLower) {
           return 36.0;
         }
 
-        // 3. 異なる大グループ境界（'赤' と '青' の間）: 52px
+        // 異なる大グループ境界（'赤' と '青' の間）: 52px
         return 52.0;
       }
 
       final nodeYPositions = <String, double>{};
 
-      // Layer 0 の初期配置（同じプレフィックス・ベース名を最優先で隣接）
+      // Layer 0 の初期配置
       final layer0Nodes = layers[sortedLayerKeys.first] ?? [];
       layer0Nodes.sort((a, b) {
         final groupA = partGroupPrefixMap[a.id] ?? '';
@@ -416,11 +413,11 @@ class AutoLayoutUtils {
                   final parentGroup = partGroupPrefixMap[pid] ?? '';
 
                   double weight = 1.0;
-                  // 同名ベース親和性（赤4_切替 -> 赤4_T）: 3.5倍の超強力水平引き寄せ
+                  // 同名ベース親和性（赤4_切替 -> 赤4_T）: 4.0倍の超強力水平引き寄せ
                   if (nodeBase.isNotEmpty && nodeBase == parentBase) {
-                    weight = 3.5;
+                    weight = 4.0;
                   } else if (nodeGroup.isNotEmpty && nodeGroup == parentGroup) {
-                    weight = 2.0; // 同一赤グループ親和性
+                    weight = 2.0;
                   }
 
                   final parentCenterY = parentY + SimNodeMetrics.getNodeHeight(parentPart) / 2.0;
@@ -435,7 +432,7 @@ class AutoLayoutUtils {
             }
           }
 
-          // 同一レイヤー内の同名グループ（'赤4_T' と '赤4_F'）の目標Yを相互にピタッと引き寄せる
+          // 同一レイヤー内の同名グループ（'赤4_T' と '赤4_F'）の目標Yを相互に引き寄せる
           final layerBaseGroups = <String, List<PartItem>>{};
           for (final node in currentNodes) {
             final base = partBaseNameMap[node.id] ?? '';
@@ -454,7 +451,7 @@ class AutoLayoutUtils {
 
               for (final n in group) {
                 final currentTarget = targetYMap[n.id] ?? 0.0;
-                targetYMap[n.id] = (currentTarget * 0.4) + (groupMeanY * 0.6);
+                targetYMap[n.id] = (currentTarget * 0.35) + (groupMeanY * 0.65);
               }
             }
           }
@@ -465,7 +462,6 @@ class AutoLayoutUtils {
             final baseA = partBaseNameMap[a.id] ?? '';
             final baseB = partBaseNameMap[b.id] ?? '';
 
-            // 同じベース名のパーツは絶対に離さず隣接させる
             if (baseA.isNotEmpty && baseA == baseB) {
               return a.partName.compareTo(b.partName);
             }
@@ -493,7 +489,7 @@ class AutoLayoutUtils {
           }
         }
 
-        // Backward Sweep (右から左へ)
+        // Backward Sweep (右から左へ: 切替ノードを子ノードの高さに引き寄せる！)
         for (int i = sortedLayerKeys.length - 2; i >= 0; i--) {
           final lKey = sortedLayerKeys[i];
           final currentNodes = layers[lKey] ?? [];
@@ -516,7 +512,7 @@ class AutoLayoutUtils {
 
                   double weight = 1.0;
                   if (nodeBase.isNotEmpty && nodeBase == childBase) {
-                    weight = 3.5;
+                    weight = 4.0; // 切替ノードを子ノードの高さに最優先で合わせる
                   } else if (nodeGroup.isNotEmpty && nodeGroup == childGroup) {
                     weight = 2.0;
                   }
@@ -551,7 +547,7 @@ class AutoLayoutUtils {
 
               for (final n in group) {
                 final currentTarget = targetYMap[n.id] ?? 0.0;
-                targetYMap[n.id] = (currentTarget * 0.4) + (groupMeanY * 0.6);
+                targetYMap[n.id] = (currentTarget * 0.35) + (groupMeanY * 0.65);
               }
             }
           }
@@ -590,98 +586,7 @@ class AutoLayoutUtils {
         }
       }
 
-      // 5. 2-Opt 交差数最小化ステップ
-      int countCrossingsBetweenLayers(List<PartItem> leftNodes, List<PartItem> rightNodes) {
-        final edges = <_LayoutEdge>[];
-        for (final src in leftNodes) {
-          final srcY = nodeYPositions[src.id] ?? 0.0;
-          for (int sIdx = 0; sIdx < src.connects.length; sIdx++) {
-            final sConn = src.connects[sIdx];
-            if (!sConn.isSend || sConn.channelInt <= 0) continue;
-            final ch = sConn.channelInt;
-
-            for (final dst in rightNodes) {
-              final dstY = nodeYPositions[dst.id] ?? 0.0;
-              for (int rIdx = 0; rIdx < dst.connects.length; rIdx++) {
-                final rConn = dst.connects[rIdx];
-                if (rConn.isSend || rConn.channelInt != ch) continue;
-
-                final y1 = srcY + SimNodeMetrics.getRelativeAnchorY(src, sIdx);
-                final y2 = dstY + SimNodeMetrics.getRelativeAnchorY(dst, rIdx);
-                edges.add(_LayoutEdge(y1, y2));
-              }
-            }
-          }
-        }
-
-        int crossings = 0;
-        for (int i = 0; i < edges.length; i++) {
-          for (int j = i + 1; j < edges.length; j++) {
-            final e1 = edges[i];
-            final e2 = edges[j];
-            if ((e1.y1 - e2.y1) * (e1.y2 - e2.y2) < 0) {
-              crossings++;
-            }
-          }
-        }
-        return crossings;
-      }
-
-      for (int optPass = 0; optPass < 3; optPass++) {
-        bool improved = false;
-        for (int i = 0; i < sortedLayerKeys.length; i++) {
-          final lKey = sortedLayerKeys[i];
-          final currentNodes = layers[lKey] ?? [];
-          if (currentNodes.length < 2) continue;
-
-          final prevNodes = (i > 0) ? (layers[sortedLayerKeys[i - 1]] ?? []) : <PartItem>[];
-          final nextNodes = (i < sortedLayerKeys.length - 1) ? (layers[sortedLayerKeys[i + 1]] ?? []) : <PartItem>[];
-
-          for (int j = 0; j < currentNodes.length - 1; j++) {
-            final nodeA = currentNodes[j];
-            final nodeB = currentNodes[j + 1];
-
-            // 同一ベース名のペア（'赤4_T' と '赤4_F'）はスワップで離さない
-            final baseA = partBaseNameMap[nodeA.id] ?? '';
-            final baseB = partBaseNameMap[nodeB.id] ?? '';
-            if (baseA.isNotEmpty && baseA == baseB) continue;
-
-            final currentCrossings = (prevNodes.isNotEmpty ? countCrossingsBetweenLayers(prevNodes, currentNodes) : 0) +
-                (nextNodes.isNotEmpty ? countCrossingsBetweenLayers(currentNodes, nextNodes) : 0);
-
-            currentNodes[j] = nodeB;
-            currentNodes[j + 1] = nodeA;
-
-            final tempYPositions = Map<String, double>.from(nodeYPositions);
-            double curY = -double.infinity;
-            for (int k = 0; k < currentNodes.length; k++) {
-              final n = currentNodes[k];
-              final target = nodeYPositions[n.id] ?? 0.0;
-              final placeY = math.max(target, curY);
-              nodeYPositions[n.id] = placeY;
-              final sp = (k < currentNodes.length - 1)
-                  ? getAdaptiveVerticalSpacing(n, currentNodes[k + 1])
-                  : minNodeSpacingY;
-              curY = placeY + SimNodeMetrics.getNodeHeight(n) + sp;
-            }
-
-            final swappedCrossings = (prevNodes.isNotEmpty ? countCrossingsBetweenLayers(prevNodes, currentNodes) : 0) +
-                (nextNodes.isNotEmpty ? countCrossingsBetweenLayers(currentNodes, nextNodes) : 0);
-
-            if (swappedCrossings < currentCrossings) {
-              improved = true;
-            } else {
-              currentNodes[j] = nodeA;
-              currentNodes[j + 1] = nodeB;
-              nodeYPositions.clear();
-              nodeYPositions.addAll(tempYPositions);
-            }
-          }
-        }
-        if (!improved) break;
-      }
-
-      // 6. サブグラフを currentComponentTopY に配置
+      // 5. サブグラフを currentComponentTopY に配置
       double compMinY = double.infinity;
       double compMaxY = -double.infinity;
       for (final p in comp) {
@@ -705,7 +610,7 @@ class AutoLayoutUtils {
       currentComponentTopY += compTotalHeight + componentSpacingY;
     }
 
-    // 7. 全体の最小X、最小Yを (120, 120) に合わせて正規化
+    // 6. 全体の最小X、最小Yを (120, 120) に合わせて正規化
     double globalMinX = double.infinity;
     double globalMinY = double.infinity;
     for (final p in updatedParts) {
@@ -718,10 +623,4 @@ class AutoLayoutUtils {
 
     return updatedParts.map((p) => p.copyWith(x: p.x + offsetX, y: p.y + offsetY)).toList();
   }
-}
-
-class _LayoutEdge {
-  final double y1;
-  final double y2;
-  const _LayoutEdge(this.y1, this.y2);
 }
