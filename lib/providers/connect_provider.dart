@@ -3,10 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../core/utils/auto_layout_utils.dart';
 import '../core/utils/circuit_analyzer_utils.dart';
-import '../core/utils/circuit_group_utils.dart';
+import '../core/utils/sim_node_metrics.dart';
 import '../core/utils/file_io_utils.dart';
 import '../core/utils/validation_utils.dart';
-import '../models/blueprint_template.dart';
 import '../models/channel_info.dart';
 import '../models/part_item.dart';
 import '../repositories/connect_repository.dart';
@@ -18,7 +17,6 @@ class ConnectProvider extends ChangeNotifier {
   List<String> _spaces = ['スペース1'];
   String _currentSpace = 'スペース1';
   List<PartItem> _parts = [];
-  List<BlueprintTemplate> _templates = [];
   List<String> _tags = [];
   Map<String, Map<int, String>> _allChannelMemos = {};
   ThemeMode _themeMode = ThemeMode.system;
@@ -39,8 +37,6 @@ class ConnectProvider extends ChangeNotifier {
   List<String> get spaces => _spaces;
   String get currentSpace => _currentSpace;
   List<PartItem> get allParts => _parts;
-  List<BlueprintTemplate> get templates => _templates;
-  List<BlueprintTemplate> get allTemplates => _templates;
   List<String> get tags => _tags;
   Map<String, Map<int, String>> get allChannelMemos => _allChannelMemos;
   ThemeMode get themeMode => _themeMode;
@@ -104,7 +100,6 @@ class ConnectProvider extends ChangeNotifier {
       _currentSpace = _spaces.first;
     }
     _parts = _repository.loadParts();
-    _templates = _repository.loadTemplates();
     _tags = _repository.loadTags();
     _allChannelMemos = _repository.loadAllChannelMemos();
 
@@ -413,115 +408,6 @@ class ConnectProvider extends ChangeNotifier {
   Future<void> clearAllTags() async {
     _tags.clear();
     await _repository.saveTags(_tags);
-    notifyListeners();
-  }
-
-  Future<void> saveTemplate(BlueprintTemplate template) async {
-    final existingIndex = _templates.indexWhere((t) => t.id == template.id || t.name == template.name);
-    if (existingIndex != -1) {
-      _templates[existingIndex] = template;
-    } else {
-      _templates.add(template);
-    }
-    await _repository.saveTemplates(_templates);
-    notifyListeners();
-  }
-
-  Future<void> deleteTemplate(String id) async {
-    _templates.removeWhere((t) => t.id == id || t.name == id);
-    await _repository.saveTemplates(_templates);
-    notifyListeners();
-  }
-
-  Future<void> savePartAsTemplate(PartItem part, {String? category, String? description}) async {
-    final newId = 'tpl_${_uuid.v4()}';
-    final template = BlueprintTemplate(
-      id: newId,
-      name: part.partName,
-      description: description ?? part.description,
-      category: category ?? (part.tagList.isNotEmpty ? part.tagList.first : 'パーツ'),
-      parts: [part.copyWith(id: 'tpl_part_1', space: '')],
-    );
-    await saveTemplate(template);
-  }
-
-  Future<void> saveSpaceAsTemplate(String name, String category, String description) async {
-    final newId = 'tpl_${_uuid.v4()}';
-    final partsCopy = currentSpaceParts.map((p) => p.copyWith()).toList();
-
-    final template = BlueprintTemplate(
-      id: newId,
-      name: name.trim().isEmpty ? 'マイテンプレート' : name.trim(),
-      category: category.trim().isEmpty ? '回路設計図' : category.trim(),
-      description: description.trim(),
-      parts: partsCopy,
-    );
-
-    _templates.add(template);
-    await _repository.saveTemplates(_templates);
-    notifyListeners();
-  }
-
-  Future<void> applyTemplate(
-    BlueprintTemplate template, {
-    bool createNewSpace = false,
-    String? newSpaceName,
-  }) async {
-    _pushHistory();
-    String targetSpace = _currentSpace;
-
-    if (createNewSpace && newSpaceName != null && newSpaceName.trim().isNotEmpty) {
-      targetSpace = newSpaceName.trim();
-      if (!_spaces.contains(targetSpace)) {
-        _spaces.add(targetSpace);
-      }
-    }
-
-    if (!createNewSpace && template.parts.isNotEmpty) {
-      final basePos = findNonOverlappingPosition(space: targetSpace);
-      double minX = template.parts.first.x;
-      double minY = template.parts.first.y;
-      for (final p in template.parts) {
-        if (p.x < minX) minX = p.x;
-        if (p.y < minY) minY = p.y;
-      }
-      final offsetX = basePos.dx - minX;
-      final offsetY = basePos.dy - minY;
-
-      for (final p in template.parts) {
-        final newPartId = 'part_${_uuid.v4()}';
-        final clonedConnects = p.connects.map((c) {
-          return c.copyWith(id: 'conn_${_uuid.v4()}');
-        }).toList();
-
-        _parts.add(p.copyWith(
-          id: newPartId,
-          space: targetSpace,
-          x: p.x + offsetX,
-          y: p.y + offsetY,
-          connects: clonedConnects,
-        ));
-        _autoAddTags(p.tagList);
-      }
-    } else {
-      for (final p in template.parts) {
-        final newPartId = 'part_${_uuid.v4()}';
-        final clonedConnects = p.connects.map((c) {
-          return c.copyWith(id: 'conn_${_uuid.v4()}');
-        }).toList();
-
-        _parts.add(p.copyWith(
-          id: newPartId,
-          space: targetSpace,
-          connects: clonedConnects,
-        ));
-        _autoAddTags(p.tagList);
-      }
-    }
-
-    _currentSpace = targetSpace;
-    await _repository.saveSpaces(_spaces);
-    await _repository.saveParts(_parts);
     notifyListeners();
   }
 
@@ -925,7 +811,6 @@ class ConnectProvider extends ChangeNotifier {
     required List<String> spaces,
     required List<PartItem> parts,
     required Map<String, Map<int, String>> allMemos,
-    required List<BlueprintTemplate> templates,
   }) {
     _pushHistory();
     _spaces = spaces.isNotEmpty ? spaces : ['スペース1'];
@@ -934,11 +819,9 @@ class ConnectProvider extends ChangeNotifier {
     }
     _parts = parts;
     _allChannelMemos = allMemos;
-    _templates = templates;
 
     _repository.saveSpaces(_spaces);
     _repository.saveParts(_parts);
-    _repository.saveTemplates(_templates);
     _repository.saveAllChannelMemos(_allChannelMemos);
 
     notifyListeners();

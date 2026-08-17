@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/constants/channel_colors.dart';
 import '../../../../core/constants/cube_constants.dart';
-import '../../../../core/utils/circuit_group_utils.dart';
+import '../../../../core/utils/sim_node_metrics.dart';
 import '../../../../models/part_item.dart';
 import '../../../../models/simulation_state.dart';
 import '../../../../providers/connect_provider.dart';
@@ -34,6 +34,8 @@ class SimNodeWidget extends StatelessWidget {
 
     final isEnabled = simState?.isEnabled ?? !part.initialDisabled;
     final isVisible = simState?.isVisible ?? part.isVisible;
+    final isTouchable = simState?.isTouchable ?? part.isTouchable;
+    final isAccessible = simState?.isAccessible ?? part.isAccessible;
     final isPoweredOn = simState?.isPoweredOn ?? false;
     final isHighlighted = simState?.isHighlighted ?? false;
     final count = simState?.currentCount ?? 0;
@@ -89,135 +91,193 @@ class SimNodeWidget extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 1. 上部パラメータバッジ行（定義されている場合）
+            // 1. 上部パラメータバッジ & 無効化状態行
             if (SimNodeMetrics.hasTopBadges(part)) ...[
               SizedBox(
                 height: SimNodeMetrics.topBadgesHeight,
-                child: Row(
-                  children: [
-                    if (part.cubeType == CubeType.buttonOrSwitch)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: isPoweredOn
-                              ? const Color(0xFF10B981)
-                              : (isDark
-                                  ? const Color(0xFF3B4048)
-                                  : const Color(0xFFE2E8F0)),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          isPoweredOn ? '[状態: ON]' : '[状態: OFF]',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (part.cubeType == CubeType.buttonOrSwitch)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
                             color: isPoweredOn
-                                ? Colors.white
+                                ? const Color(0xFF10B981)
                                 : (isDark
-                                    ? const Color(0xFFE2E8F0)
-                                    : const Color(0xFF475569)),
+                                    ? const Color(0xFF3B4048)
+                                    : const Color(0xFFE2E8F0)),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            isPoweredOn ? '[状態: ON]' : '[状態: OFF]',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: isPoweredOn
+                                  ? Colors.white
+                                  : (isDark
+                                      ? const Color(0xFFE2E8F0)
+                                      : const Color(0xFF475569)),
+                            ),
                           ),
                         ),
-                      ),
-                    if (part.cubeType == CubeType.counter) ...[
-                      const SizedBox(width: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: count >= part.targetCount
-                              ? const Color(0xFF10B981)
-                              : (isDark
-                                  ? const Color(0xFF3B4048)
-                                  : const Color(0xFFE2E8F0)),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          '[$count/${part.targetCount}]',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
+                      if (part.cubeType == CubeType.counter) ...[
+                        const SizedBox(width: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
                             color: count >= part.targetCount
-                                ? Colors.white
-                                : textMainColor,
+                                ? const Color(0xFF10B981)
+                                : (isDark
+                                    ? const Color(0xFF3B4048)
+                                    : const Color(0xFFE2E8F0)),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            '[$count/${part.targetCount}]',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: count >= part.targetCount
+                                  ? Colors.white
+                                  : textMainColor,
+                            ),
                           ),
                         ),
-                      ),
+                      ],
+                      if (part.cubeType.startsWith('タイマー')) ...[
+                        const SizedBox(width: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: isTimerRunning
+                                ? const Color(0xFF3B82F6)
+                                : (isDark
+                                    ? const Color(0xFF3B4048)
+                                    : const Color(0xFFE2E8F0)),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            '[タイマー: ${timerSec}s]',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color:
+                                  isTimerRunning ? Colors.white : textMainColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (part.cubeType == CubeType.delay) ...[
+                        const SizedBox(width: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: isDelayPending
+                                ? const Color(0xFFF59E0B)
+                                : (isDark
+                                    ? const Color(0xFF3B4048)
+                                    : const Color(0xFFE2E8F0)),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            isDelayPending
+                                ? '[遅延中: ${part.delaySeconds}s]'
+                                : '[遅延: ${part.delaySeconds}s]',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color:
+                                  isDelayPending ? Colors.white : textMainColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (!isEnabled) ...[
+                        const SizedBox(width: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEF4444),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: const Text(
+                            '[送受信: 無効]',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (!isVisible) ...[
+                        const SizedBox(width: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF59E0B),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: const Text(
+                            '[表示: OFF]',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (!isTouchable) ...[
+                        const SizedBox(width: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF8B5CF6),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: const Text(
+                            '[接触: OFF]',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (!isAccessible) ...[
+                        const SizedBox(width: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF06B6D4),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: const Text(
+                            '[アクセス: OFF]',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
-                    if (part.cubeType.startsWith('タイマー')) ...[
-                      const SizedBox(width: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: isTimerRunning
-                              ? const Color(0xFF3B82F6)
-                              : (isDark
-                                  ? const Color(0xFF3B4048)
-                                  : const Color(0xFFE2E8F0)),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          '[タイマー: ${timerSec}s]',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            color: isTimerRunning ? Colors.white : textMainColor,
-                          ),
-                        ),
-                      ),
-                    ],
-                    if (part.cubeType == CubeType.delay) ...[
-                      const SizedBox(width: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: isDelayPending
-                              ? const Color(0xFFF59E0B)
-                              : (isDark
-                                  ? const Color(0xFF3B4048)
-                                  : const Color(0xFFE2E8F0)),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          isDelayPending
-                              ? '[遅延中: ${part.delaySeconds}s]'
-                              : '[遅延: ${part.delaySeconds}s]',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            color: isDelayPending ? Colors.white : textMainColor,
-                          ),
-                        ),
-                      ),
-                    ],
-                    const Spacer(),
-                    if (!isEnabled)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEF4444),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: const Text(
-                          '無効',
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    if (!isVisible)
-                      const Padding(
-                        padding: EdgeInsets.only(left: 4),
-                        child: Icon(Icons.visibility_off,
-                            size: 14, color: Colors.grey),
-                      ),
-                  ],
+                  ),
                 ),
               ),
               const SizedBox(height: SimNodeMetrics.topBadgesBottomMargin),
@@ -299,7 +359,6 @@ class SimNodeWidget extends StatelessWidget {
             // 3. 青色アクセントバー
             const SizedBox(height: SimNodeMetrics.barTopMargin),
             Container(
-              width: 44,
               height: SimNodeMetrics.barHeight,
               decoration: BoxDecoration(
                 color: const Color(0xFF3B82F6),
@@ -308,43 +367,72 @@ class SimNodeWidget extends StatelessWidget {
             ),
             const SizedBox(height: SimNodeMetrics.barBottomMargin),
 
-            // 4. サブ情報行
+            // 4. サブ情報行（タグ | タイプ）
             SizedBox(
               height: SimNodeMetrics.subInfoHeight,
-              child: Text(
-                'キューブ: ${part.cubeType} / タグ: $tagText',
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w500,
-                  color: textSubColor,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'タグ: $tagText',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: textSubColor,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Text(
+                    part.cubeType,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w500,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: SimNodeMetrics.subInfoBottomMargin),
 
-            // 5. コネクト行リスト（視認性抜群のバッジ＆ピル複合スタイル）
-            ...part.connects.asMap().entries.map((entry) {
-              final conn = entry.value;
+            // 5. コネクト行リスト（高さ 42px ピル型行）
+            ...part.connects.map((conn) {
               final chInt = conn.channelInt;
               final chColor = ChannelColors.getColor(chInt);
-              final bg = ChannelColors.getLightBackground(chInt, isDark);
-              final borderCol = ChannelColors.getBorderColor(chInt, isDark);
+              final isFocused =
+                  context.watch<ConnectProvider>().focusedChannel == chInt;
               final isRxSatisfied =
                   !conn.isSend && receivedChannels.contains(chInt);
 
-              final VoidCallback? onConnectTap;
+              Color bg = isDark
+                  ? const Color(0xFF1E2024)
+                  : const Color(0xFFF1F5F9);
+              Color borderCol = isDark
+                  ? const Color(0xFF33363D)
+                  : const Color(0xFFE2E8F0);
+
+              if (isFocused) {
+                borderCol = chColor;
+                bg = chColor.withValues(alpha: isDark ? 0.25 : 0.12);
+              }
+
+              VoidCallback? onConnectTap;
               if (isSimMode) {
-                if (conn.isSend) {
-                  onConnectTap = () {
+                onConnectTap = () {
+                  if (conn.isSend) {
                     context
                         .read<SimulationController>()
                         .triggerPartChannelSend(part, conn);
-                  };
-                } else {
-                  onConnectTap = null;
-                }
+                  } else {
+                    context
+                        .read<SimulationController>()
+                        .triggerPartChannelReceive(part, conn);
+                  }
+                };
               } else {
                 onConnectTap = () {
                   context.read<ConnectProvider>().setFocusedChannel(chInt);
@@ -417,7 +505,7 @@ class SimNodeWidget extends StatelessWidget {
                         ),
                         const SizedBox(width: 6),
 
-                        // 動作詳細・ラベルテキスト（太字ではっきりと表示）
+                        // 動作詳細・ラベルテキスト
                         Expanded(
                           child: Text(
                             labelText,
@@ -468,23 +556,16 @@ class SimNodeWidget extends StatelessWidget {
               );
             }),
 
-            // 6. 説明文（存在する場合）
+            // 6. 説明文
             if (part.description.trim().isNotEmpty) ...[
               const SizedBox(height: SimNodeMetrics.descTopMargin),
-              Container(
+              SizedBox(
                 height: SimNodeMetrics.descHeight,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF1E2024)
-                      : const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(4),
-                ),
                 child: Text(
                   part.description.trim(),
                   style: TextStyle(
-                    fontSize: 10.0,
+                    fontSize: 10.5,
+                    fontStyle: FontStyle.italic,
                     color: textSubColor,
                   ),
                   maxLines: 2,

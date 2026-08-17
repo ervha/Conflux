@@ -88,7 +88,9 @@ class CubeType {
 
   static int getMaxReceiveLimit(String cube) {
     if (cube == logicAnd) return 2;
-    return 1;
+    if (cube == counter) return 2;
+    if (cube == timerA || cube == timerB) return 3;
+    return 8;
   }
 
   static bool isTouchableSupported(String cube) {
@@ -120,6 +122,7 @@ class ConnectTypeOption {
 }
 
 class ConnectDefinitions {
+  // 送信タイプ
   static const String send = 'send';
   static const String sendOn = 'send_on';
   static const String sendOff = 'send_off';
@@ -131,34 +134,78 @@ class ConnectDefinitions {
   static const String sendRandom = 'send_random';
   static const String sendActionInteract = 'send_action_interact';
 
+  // 受信タイプ - 基本
   static const String receive = 'receive';
+
+  // 受信タイプ - 送受信（動作）制御
   static const String enable = 'enable';
   static const String disable = 'disable';
+  static const String toggleEnable = 'toggle_enable';
+
+  // 受信タイプ - 表示制御
+  static const String show = 'show';
+  static const String hide = 'hide';
   static const String toggleVisible = 'toggle_visible';
+
+  // 受信タイプ - 接触制御
+  static const String enableTouchable = 'enable_touchable';
+  static const String disableTouchable = 'disable_touchable';
   static const String toggleTouchable = 'toggle_touchable';
+
+  // 受信タイプ - アクセス制御
+  static const String enableAccessible = 'enable_accessible';
+  static const String disableAccessible = 'disable_accessible';
   static const String toggleAccessible = 'toggle_accessible';
+
+  // 受信タイプ - ボタン/スイッチ状態制御
+  static const String turnOn = 'turn_on';
+  static const String turnOff = 'turn_off';
   static const String toggleOnOff = 'toggle_on_off';
+
+  // 受信タイプ - タイマー制御
+  static const String timerStart = 'timer_start';
+  static const String timerStop = 'timer_stop';
   static const String timerStartStop = 'timer_start_stop';
+  static const String timerAdd = 'timer_add';
+  static const String timerSub = 'timer_sub';
   static const String timerAddSub = 'timer_add_sub';
   static const String timerReset = 'timer_reset';
-  static const String playTextEffect = 'play_text_effect';
-  static const String playSoundEffect = 'play_sound_effect';
-  static const String resetReceived = 'reset_received';
+
+  // 受信タイプ - カウンター制御
   static const String incrementCount = 'increment_count';
   static const String resetCount = 'reset_count';
+
+  // 受信タイプ - 演出/メッセージ/論理制御
+  static const String playTextEffect = 'play_text_effect';
+  static const String playSoundEffect = 'play_sound_effect';
   static const String showMessage = 'show_message';
+  static const String resetReceived = 'reset_received';
 
   static bool isSendType(String type) {
     return type == send || type.startsWith('send_');
+  }
+
+  static bool isEnableType(String type) {
+    return type == enable || type == toggleEnable;
   }
 
   static bool isBasicStateReceiveType(String type) {
     return [
       enable,
       disable,
+      toggleEnable,
+      show,
+      hide,
       toggleVisible,
+      enableTouchable,
+      disableTouchable,
       toggleTouchable,
+      enableAccessible,
+      disableAccessible,
       toggleAccessible,
+      turnOn,
+      turnOff,
+      toggleOnOff,
     ].contains(type);
   }
 
@@ -169,13 +216,13 @@ class ConnectDefinitions {
 
     if (cube == CubeType.buttonOrSwitch) {
       list.add(const ConnectTypeOption(
-          value: sendOn, label: '送信: オンになる', isSend: true));
+          value: sendOn, label: '送信: オンになる時', isSend: true));
       list.add(const ConnectTypeOption(
-          value: sendOff, label: '送信: オフになる', isSend: true));
+          value: sendOff, label: '送信: オフになる時', isSend: true));
     } else if (cube == CubeType.timerA || cube == CubeType.timerB) {
       list.add(const ConnectTypeOption(
           value: sendTimerExpire,
-          label: '送信: 0/指定秒達成時',
+          label: '送信: タイマー秒数達成時',
           isSend: true));
     } else if (cube == CubeType.textEffect ||
         cube == CubeType.soundA ||
@@ -207,7 +254,7 @@ class ConnectDefinitions {
         cube == CubeType.actionArea) {
       list.add(const ConnectTypeOption(
           value: sendActionInteract,
-          label: '送信: 動作・操作時',
+          label: '送信: 動作・操作・接触時',
           isSend: true));
     }
 
@@ -217,44 +264,77 @@ class ConnectDefinitions {
   static List<ConnectTypeOption> getReceiveOptions(String cube) {
     final list = <ConnectTypeOption>[
       const ConnectTypeOption(value: receive, label: '受信 (基本)', isSend: false),
+
+      // 1. 送受信（動作）有効/無効
       const ConnectTypeOption(
-          value: enable, label: '動作: 有効化 (送受信有効)', isSend: false),
+          value: enable, label: '動作: 有効化 (送受信を有効にする)', isSend: false),
       const ConnectTypeOption(
-          value: disable, label: '動作: 無効化 (送受信無効)', isSend: false),
+          value: disable, label: '動作: 無効化 (送受信を無効にする)', isSend: false),
+      const ConnectTypeOption(
+          value: toggleEnable, label: '動作: 有効/無効切替', isSend: false),
+
+      // 2. 表示/非表示
+      const ConnectTypeOption(
+          value: show, label: '動作: 表示する (表示ON)', isSend: false),
+      const ConnectTypeOption(
+          value: hide, label: '動作: 非表示にする (表示OFF)', isSend: false),
       const ConnectTypeOption(
           value: toggleVisible, label: '動作: 表示/非表示切替', isSend: false),
     ];
 
+    // 3. 接触制御
     if (cube != CubeType.decoyMessage &&
         cube != CubeType.teleporter &&
         cube != CubeType.actionArea) {
       list.add(const ConnectTypeOption(
-          value: toggleTouchable,
-          label: '動作: 接触の有効/無効切替',
-          isSend: false));
+          value: enableTouchable, label: '動作: 接触を有効にする (接触ON)', isSend: false));
+      list.add(const ConnectTypeOption(
+          value: disableTouchable, label: '動作: 接触を無効にする (接触OFF)', isSend: false));
+      list.add(const ConnectTypeOption(
+          value: toggleTouchable, label: '動作: 接触の有効/無効切替', isSend: false));
     }
 
+    // 4. アクセス制御
     if (cube == CubeType.buttonOrSwitch ||
+        cube == CubeType.commonOther ||
         cube == CubeType.decoyMessage ||
         cube == CubeType.teleporter) {
       list.add(const ConnectTypeOption(
+          value: enableAccessible,
+          label: '動作: アクセスを有効にする (アクセスON)',
+          isSend: false));
+      list.add(const ConnectTypeOption(
+          value: disableAccessible,
+          label: '動作: アクセスを無効にする (アクセスOFF)',
+          isSend: false));
+      list.add(const ConnectTypeOption(
           value: toggleAccessible,
-          label: '動作: アクセス機能有効/無効',
+          label: '動作: アクセス機能有効/無効切替',
           isSend: false));
     }
 
+    // 5. ボタン/スイッチのON/OFF
     if (cube == CubeType.buttonOrSwitch) {
+      list.add(const ConnectTypeOption(
+          value: turnOn, label: '動作: オン(ON)にする', isSend: false));
+      list.add(const ConnectTypeOption(
+          value: turnOff, label: '動作: オフ(OFF)にする', isSend: false));
       list.add(const ConnectTypeOption(
           value: toggleOnOff, label: '動作: オン/オフ切替', isSend: false));
     }
 
+    // 6. 各キューブ専用動作
     if (cube == CubeType.timerA || cube == CubeType.timerB) {
       list.add(const ConnectTypeOption(
-          value: timerStartStop,
-          label: '動作: カウント開始/停止',
-          isSend: false));
+          value: timerStart, label: '動作: カウント開始', isSend: false));
       list.add(const ConnectTypeOption(
-          value: timerAddSub, label: '動作: タイマー秒数加減', isSend: false));
+          value: timerStop, label: '動作: カウント停止', isSend: false));
+      list.add(const ConnectTypeOption(
+          value: timerStartStop, label: '動作: 開始/停止切替', isSend: false));
+      list.add(const ConnectTypeOption(
+          value: timerAdd, label: '動作: タイマー秒数加算', isSend: false));
+      list.add(const ConnectTypeOption(
+          value: timerSub, label: '動作: タイマー秒数減算', isSend: false));
       list.add(const ConnectTypeOption(
           value: timerReset, label: '動作: タイマーリセット', isSend: false));
     } else if (cube == CubeType.textEffect) {
@@ -265,7 +345,7 @@ class ConnectDefinitions {
           value: playSoundEffect, label: '動作: SE再生', isSend: false));
     } else if (cube == CubeType.logicAnd) {
       list.add(const ConnectTypeOption(
-          value: resetReceived, label: '動作: 受信内容リセット', isSend: false));
+          value: resetReceived, label: '動作: 受信条件リセット', isSend: false));
     } else if (cube == CubeType.counter) {
       list.add(const ConnectTypeOption(
           value: incrementCount, label: '動作: カウント数 +1', isSend: false));
@@ -284,45 +364,71 @@ class ConnectDefinitions {
       case send:
         return '送信 (基本)';
       case sendOn:
-        return '送信: オンになる';
+        return '送信: オンになる時';
       case sendOff:
-        return '送信: オフになる';
+        return '送信: オフになる時';
       case sendTimerExpire:
-        return '送信: 0/指定秒達成時';
+        return '送信: タイマー達成時';
       case sendEffectEnd:
         return '送信: 演出再生完了後';
       case sendLogicSatisfied:
         return '送信: 条件1・2達成時';
       case sendCountReached:
-        return '送信: 指定回数以上受信時';
+        return '送信: 指定回数受信時';
       case sendDelayElapsed:
         return '送信: 指定時間経過後';
       case sendRandom:
         return '送信: ランダム送信';
       case sendActionInteract:
-        return '送信: 動作・操作時';
+        return '送信: 動作・操作・接触時';
       case receive:
         return '受信 (基本)';
       case enable:
-        return '動作: 有効化';
+        return '動作: 有効化 (送受信有効)';
       case disable:
-        return '動作: 無効化';
+        return '動作: 無効化 (送受信無効)';
+      case toggleEnable:
+        return '動作: 有効/無効切替';
+      case show:
+        return '動作: 表示する (表示ON)';
+      case hide:
+        return '動作: 非表示にする (表示OFF)';
       case toggleVisible:
         return '動作: 表示/非表示切替';
+      case enableTouchable:
+        return '動作: 接触有効 (接触ON)';
+      case disableTouchable:
+        return '動作: 接触無効 (接触OFF)';
       case toggleTouchable:
         return '動作: 接触切替';
+      case enableAccessible:
+        return '動作: アクセス有効 (アクセスON)';
+      case disableAccessible:
+        return '動作: アクセス無効 (アクセスOFF)';
       case toggleAccessible:
         return '動作: アクセス切替';
+      case turnOn:
+        return '動作: オン(ON)にする';
+      case turnOff:
+        return '動作: オフ(OFF)にする';
       case toggleOnOff:
         return '動作: オン/オフ切替';
+      case timerStart:
+        return '動作: カウント開始';
+      case timerStop:
+        return '動作: カウント停止';
       case timerStartStop:
-        return '動作: 開始/停止';
+        return '動作: 開始/停止切替';
+      case timerAdd:
+        return '動作: 秒数加算';
+      case timerSub:
+        return '動作: 秒数減算';
       case timerAddSub:
         return '動作: 秒数加減';
       case timerReset:
-        return '動作: リセット';
+        return '動作: タイマーリセット';
       case playTextEffect:
-        return '動作: テキスト演出';
+        return '動作: テキスト演出再生';
       case playSoundEffect:
         return '動作: SE再生';
       case resetReceived:
@@ -366,16 +472,42 @@ class ConnectDefinitions {
         return '動作(有効化)';
       case disable:
         return '動作(無効化)';
+      case toggleEnable:
+        return '動作(有効/無効切替)';
+      case show:
+        return '動作(表示ON)';
+      case hide:
+        return '動作(表示OFF)';
       case toggleVisible:
         return '動作(表示切替)';
+      case enableTouchable:
+        return '動作(接触ON)';
+      case disableTouchable:
+        return '動作(接触OFF)';
       case toggleTouchable:
         return '動作(接触切替)';
+      case enableAccessible:
+        return '動作(アクセスON)';
+      case disableAccessible:
+        return '動作(アクセスOFF)';
       case toggleAccessible:
         return '動作(アクセス切替)';
+      case turnOn:
+        return '動作(ON)';
+      case turnOff:
+        return '動作(OFF)';
       case toggleOnOff:
         return '動作(ON/OFF切替)';
+      case timerStart:
+        return '動作(タイマー開始)';
+      case timerStop:
+        return '動作(タイマー停止)';
       case timerStartStop:
         return '動作(開始/停止)';
+      case timerAdd:
+        return '動作(秒数加算)';
+      case timerSub:
+        return '動作(秒数減算)';
       case timerAddSub:
         return '動作(秒数加減)';
       case timerReset:
@@ -391,7 +523,7 @@ class ConnectDefinitions {
       case resetCount:
         return '動作(カウントリセット)';
       case showMessage:
-        return '動作(メッセージ)';
+        return '動作(メッセージ表示)';
       default:
         return isSendType(type) ? '送信' : '受信';
     }

@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import '../../models/part_item.dart';
-import 'circuit_group_utils.dart';
+import 'sim_node_metrics.dart';
 
 class AutoLayoutUtils {
   static List<PartItem> arrangeNodes(List<PartItem> parts) {

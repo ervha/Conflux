@@ -1,41 +1,64 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
-import '../core/constants/cube_constants.dart';
-import '../models/connect_item.dart';
-import '../models/part_item.dart';
-import '../models/simulation_state.dart';
+import '../../core/constants/cube_constants.dart';
+import '../../models/connect_item.dart';
+import '../../models/part_item.dart';
+import '../../models/simulation_state.dart';
 
 class SimulationController extends ChangeNotifier {
   bool _isSimulationMode = false;
+  bool get isSimulationMode => _isSimulationMode;
+
   bool _isPaused = false;
+  bool get isPaused => _isPaused;
+
   double _speedMultiplier = 1.0;
+  double get speedMultiplier => _speedMultiplier;
+
   final Map<String, NodeSimulationState> _nodeStates = {};
+  Map<String, NodeSimulationState> get nodeStates => _nodeStates;
+
   final List<SimulationSignalEvent> _eventLogs = [];
+  List<SimulationSignalEvent> get eventLogs => List.unmodifiable(_eventLogs);
+
   Timer? _tickerTimer;
   List<PartItem> _currentParts = [];
 
-  bool get isSimulationMode => _isSimulationMode;
-  bool get isPaused => _isPaused;
-  double get speedMultiplier => _speedMultiplier;
-  Map<String, NodeSimulationState> get nodeStates => _nodeStates;
-  List<SimulationSignalEvent> get eventLogs => _eventLogs;
-
-  void updateParts(List<PartItem> parts) {
-    _currentParts = parts;
-    _initMissingNodeStates(parts);
+  void togglePause() {
+    _isPaused = !_isPaused;
+    if (_isPaused) {
+      _stopTicker();
+    } else {
+      if (_isSimulationMode) {
+        _startTicker();
+      }
+    }
+    notifyListeners();
   }
 
-  void _initMissingNodeStates(List<PartItem> parts) {
-    for (final p in parts) {
-      if (!_nodeStates.containsKey(p.id)) {
-        _nodeStates[p.id] = NodeSimulationState(
-          partId: p.id,
-          isEnabled: !p.initialDisabled,
-          isVisible: p.isVisible,
-          isTouchable: p.isTouchable,
-          isAccessible: p.isAccessible,
-          currentTimerSeconds: p.timerSeconds,
+  void updateParts(List<PartItem> parts) => syncWithParts(parts);
+
+  void stepTick() {
+    if (!_isSimulationMode) return;
+    _onTick(0.1);
+  }
+
+  void syncWithParts(List<PartItem> parts) {
+    _currentParts = parts;
+    final validIds = parts.map((p) => p.id).toSet();
+
+    _nodeStates.removeWhere((id, _) => !validIds.contains(id));
+
+    for (final part in parts) {
+      if (!_nodeStates.containsKey(part.id)) {
+        _nodeStates[part.id] = NodeSimulationState(
+          partId: part.id,
+          isEnabled: !part.initialDisabled,
+          isVisible: part.isVisible,
+          isTouchable: part.isTouchable,
+          isAccessible: part.isAccessible,
+          currentTimerSeconds: part.timerSeconds,
         );
       }
     }
@@ -43,29 +66,14 @@ class SimulationController extends ChangeNotifier {
 
   void toggleSimulationMode() {
     _isSimulationMode = !_isSimulationMode;
-    _isPaused = false;
     if (_isSimulationMode) {
+      resetAllStates();
       _startTicker();
     } else {
       _stopTicker();
+      resetAllStates();
     }
     notifyListeners();
-  }
-
-  void togglePause() {
-    if (!_isSimulationMode) return;
-    _isPaused = !_isPaused;
-    if (_isPaused) {
-      _stopTicker();
-    } else {
-      _startTicker();
-    }
-    notifyListeners();
-  }
-
-  void stepTick() {
-    if (!_isSimulationMode) return;
-    _onTick(0.1);
   }
 
   void setSpeedMultiplier(double speed) {
@@ -118,7 +126,8 @@ class SimulationController extends ChangeNotifier {
         if (state.delayProgress >= part.delaySeconds) {
           state.isDelayPending = false;
           state.delayProgress = 0.0;
-          _triggerPartSendConnects(part, specificType: ConnectDefinitions.sendDelayElapsed);
+          _triggerPartSendConnects(part,
+              specificType: ConnectDefinitions.sendDelayElapsed);
           hasChanges = true;
         } else {
           hasChanges = true;
@@ -131,7 +140,8 @@ class SimulationController extends ChangeNotifier {
             state.currentTimerSeconds--;
             if (state.currentTimerSeconds <= 0) {
               state.isTimerRunning = false;
-              _triggerPartSendConnects(part, specificType: ConnectDefinitions.sendTimerExpire);
+              _triggerPartSendConnects(part,
+                  specificType: ConnectDefinitions.sendTimerExpire);
             }
             hasChanges = true;
           }
@@ -140,7 +150,8 @@ class SimulationController extends ChangeNotifier {
             state.currentTimerSeconds++;
             if (state.currentTimerSeconds >= part.timerSeconds) {
               state.isTimerRunning = false;
-              _triggerPartSendConnects(part, specificType: ConnectDefinitions.sendTimerExpire);
+              _triggerPartSendConnects(part,
+                  specificType: ConnectDefinitions.sendTimerExpire);
             }
             hasChanges = true;
           }
@@ -169,7 +180,8 @@ class SimulationController extends ChangeNotifier {
         part.cubeType == CubeType.decoyMessage ||
         part.cubeType == CubeType.teleporter ||
         part.cubeType == CubeType.floatingMine) {
-      _triggerPartSendConnects(part, specificType: ConnectDefinitions.sendActionInteract);
+      _triggerPartSendConnects(part,
+          specificType: ConnectDefinitions.sendActionInteract);
     } else {
       _triggerPartSendConnects(part);
     }
@@ -178,7 +190,8 @@ class SimulationController extends ChangeNotifier {
     state.lastTriggeredTime = DateTime.now();
     notifyListeners();
 
-    Future.delayed(const Duration(milliseconds: 300), () {
+    final highlightDuration = (300 / _speedMultiplier).round().clamp(100, 600);
+    Future.delayed(Duration(milliseconds: highlightDuration), () {
       state.isHighlighted = false;
       notifyListeners();
     });
@@ -195,7 +208,8 @@ class SimulationController extends ChangeNotifier {
     state.lastTriggeredTime = DateTime.now();
     notifyListeners();
 
-    Future.delayed(const Duration(milliseconds: 300), () {
+    final highlightDuration = (300 / _speedMultiplier).round().clamp(100, 600);
+    Future.delayed(Duration(milliseconds: highlightDuration), () {
       state.isHighlighted = false;
       notifyListeners();
     });
@@ -204,7 +218,11 @@ class SimulationController extends ChangeNotifier {
   void triggerPartChannelReceive(PartItem part, ConnectItem recvConn) {
     if (!_isSimulationMode) return;
     final state = _nodeStates[part.id];
-    if (state == null || !state.isEnabled) return;
+    if (state == null) return;
+
+    if (!state.isEnabled && !ConnectDefinitions.isEnableType(recvConn.type)) {
+      return;
+    }
 
     _handleReceiveSignal(part, recvConn, part);
   }
@@ -228,7 +246,8 @@ class SimulationController extends ChangeNotifier {
         }
         return;
       }
-      final basicSends = sends.where((s) => s.type == ConnectDefinitions.send).toList();
+      final basicSends =
+          sends.where((s) => s.type == ConnectDefinitions.send).toList();
       if (basicSends.isNotEmpty) {
         for (final conn in basicSends) {
           _dispatchSignal(senderPart, conn);
@@ -254,6 +273,7 @@ class SimulationController extends ChangeNotifier {
       actionLabel: '${senderPart.partName} から送信 (${sendConn.typeLabel})',
     ));
 
+
     for (final receiverPart in _currentParts) {
       if (receiverPart.id == senderPart.id &&
           senderPart.cubeType != CubeType.commonOther) {
@@ -278,38 +298,105 @@ class SimulationController extends ChangeNotifier {
     final state = _nodeStates[receiverPart.id];
     if (state == null) return;
 
-    if (recvConn.type == ConnectDefinitions.enable) {
-      state.isEnabled = true;
-      _addLog(SimulationSignalEvent(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
-        channelNumber: recvConn.channelInt,
-        fromPartId: senderPart.id,
-        toPartId: receiverPart.id,
-        signalType: recvConn.type,
-        actionLabel: '${receiverPart.partName}: 有効化',
-      ));
-    } else if (recvConn.type == ConnectDefinitions.disable) {
-      state.isEnabled = false;
-      _addLog(SimulationSignalEvent(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
-        channelNumber: recvConn.channelInt,
-        fromPartId: senderPart.id,
-        toPartId: receiverPart.id,
-        signalType: recvConn.type,
-        actionLabel: '${receiverPart.partName}: 無効化',
-      ));
-    } else if (recvConn.type == ConnectDefinitions.toggleVisible) {
-      state.isVisible = !state.isVisible;
-    } else if (recvConn.type == ConnectDefinitions.toggleTouchable) {
-      state.isTouchable = !state.isTouchable;
-    } else if (recvConn.type == ConnectDefinitions.toggleAccessible) {
-      state.isAccessible = !state.isAccessible;
-    } else if (!state.isEnabled) {
-      return;
+    if (!state.isEnabled) {
+      if (recvConn.type != ConnectDefinitions.enable &&
+          recvConn.type != ConnectDefinitions.toggleEnable) {
+        return;
+      }
+    }
+
+    switch (recvConn.type) {
+      case ConnectDefinitions.enable:
+        state.isEnabled = true;
+        _addLog(SimulationSignalEvent(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          channelNumber: recvConn.channelInt,
+          fromPartId: senderPart.id,
+          toPartId: receiverPart.id,
+          signalType: recvConn.type,
+          actionLabel: '${receiverPart.partName}: 有効化',
+        ));
+        break;
+
+      case ConnectDefinitions.disable:
+        state.isEnabled = false;
+        _addLog(SimulationSignalEvent(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          channelNumber: recvConn.channelInt,
+          fromPartId: senderPart.id,
+          toPartId: receiverPart.id,
+          signalType: recvConn.type,
+          actionLabel: '${receiverPart.partName}: 無効化',
+        ));
+        break;
+
+      case ConnectDefinitions.toggleEnable:
+        state.isEnabled = !state.isEnabled;
+        _addLog(SimulationSignalEvent(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          channelNumber: recvConn.channelInt,
+          fromPartId: senderPart.id,
+          toPartId: receiverPart.id,
+          signalType: recvConn.type,
+          actionLabel: '${receiverPart.partName}: 有効/無効切替 (現在: ${state.isEnabled ? '有効' : '無効'})',
+        ));
+        break;
+
+      case ConnectDefinitions.show:
+        state.isVisible = true;
+        break;
+
+      case ConnectDefinitions.hide:
+        state.isVisible = false;
+        break;
+
+      case ConnectDefinitions.toggleVisible:
+        state.isVisible = !state.isVisible;
+        break;
+
+      case ConnectDefinitions.enableTouchable:
+        state.isTouchable = true;
+        break;
+
+      case ConnectDefinitions.disableTouchable:
+        state.isTouchable = false;
+        break;
+
+      case ConnectDefinitions.toggleTouchable:
+        state.isTouchable = !state.isTouchable;
+        break;
+
+      case ConnectDefinitions.enableAccessible:
+        state.isAccessible = true;
+        break;
+
+      case ConnectDefinitions.disableAccessible:
+        state.isAccessible = false;
+        break;
+
+      case ConnectDefinitions.toggleAccessible:
+        state.isAccessible = !state.isAccessible;
+        break;
+
+      case ConnectDefinitions.turnOn:
+        state.isPoweredOn = true;
+        break;
+
+      case ConnectDefinitions.turnOff:
+        state.isPoweredOn = false;
+        break;
+
+      case ConnectDefinitions.toggleOnOff:
+        state.isPoweredOn = !state.isPoweredOn;
+        break;
+
+      default:
+        break;
     }
 
     state.isHighlighted = true;
-    Future.delayed(const Duration(milliseconds: 350), () {
+    final highlightDuration = (350 / _speedMultiplier).round().clamp(100, 600);
+    Future.delayed(Duration(milliseconds: highlightDuration), () {
       state.isHighlighted = false;
       notifyListeners();
     });
@@ -326,7 +413,8 @@ class SimulationController extends ChangeNotifier {
         fromPartId: senderPart.id,
         toPartId: receiverPart.id,
         signalType: recvConn.type,
-        actionLabel: '${receiverPart.partName}: 遅延開始 (${receiverPart.delaySeconds}秒)',
+        actionLabel:
+            '${receiverPart.partName}: 遅延開始 (${receiverPart.delaySeconds}秒)',
       ));
     } else if (receiverPart.cubeType == CubeType.counter) {
       if (recvConn.type == ConnectDefinitions.resetCount || isLabelReset) {
@@ -338,7 +426,8 @@ class SimulationController extends ChangeNotifier {
           fromPartId: senderPart.id,
           toPartId: receiverPart.id,
           signalType: recvConn.type,
-          actionLabel: '${receiverPart.partName}: カウントリセット (0/${receiverPart.targetCount})',
+          actionLabel:
+              '${receiverPart.partName}: カウントリセット (0/${receiverPart.targetCount})',
         ));
       } else {
         state.currentCount++;
@@ -405,8 +494,16 @@ class SimulationController extends ChangeNotifier {
       if (recvConn.type == ConnectDefinitions.timerReset || isLabelReset) {
         state.currentTimerSeconds = receiverPart.timerSeconds;
         state.isTimerRunning = false;
+      } else if (recvConn.type == ConnectDefinitions.timerStart) {
+        state.isTimerRunning = true;
+      } else if (recvConn.type == ConnectDefinitions.timerStop) {
+        state.isTimerRunning = false;
       } else if (recvConn.type == ConnectDefinitions.timerStartStop) {
         state.isTimerRunning = !state.isTimerRunning;
+      } else if (recvConn.type == ConnectDefinitions.timerAdd) {
+        state.currentTimerSeconds += 5;
+      } else if (recvConn.type == ConnectDefinitions.timerSub) {
+        state.currentTimerSeconds = max(0, state.currentTimerSeconds - 5);
       } else {
         state.isTimerRunning = true;
       }
@@ -418,7 +515,8 @@ class SimulationController extends ChangeNotifier {
         fromPartId: senderPart.id,
         toPartId: receiverPart.id,
         signalType: recvConn.type,
-        actionLabel: '${receiverPart.partName}: [${receiverPart.textEffect}] 演出再生',
+        actionLabel:
+            '${receiverPart.partName}: [${receiverPart.textEffect}] 演出再生',
       ));
       _triggerPartSendConnects(receiverPart,
           specificType: ConnectDefinitions.sendEffectEnd);
@@ -438,7 +536,8 @@ class SimulationController extends ChangeNotifier {
         fromPartId: senderPart.id,
         toPartId: receiverPart.id,
         signalType: recvConn.type,
-        actionLabel: '${receiverPart.partName}: SE [${receiverPart.soundEffect}] 再生',
+        actionLabel:
+            '${receiverPart.partName}: SE [${receiverPart.soundEffect}] 再生',
       ));
       _triggerPartSendConnects(receiverPart,
           specificType: ConnectDefinitions.sendEffectEnd);
@@ -467,12 +566,7 @@ class SimulationController extends ChangeNotifier {
           notifyListeners();
         }
       });
-    } else if (receiverPart.cubeType == CubeType.buttonOrSwitch) {
-      if (recvConn.type == ConnectDefinitions.toggleOnOff) {
-        state.isPoweredOn = !state.isPoweredOn;
-      }
     } else {
-      // 汎用パーツで受信時に送信コネクトがあればリレー送信
       if (receiverPart.sendConnects.isNotEmpty) {
         _triggerPartSendConnects(receiverPart);
       }

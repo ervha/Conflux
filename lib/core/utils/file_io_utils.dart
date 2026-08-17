@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'package:csv/csv.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:share_plus/share_plus.dart';
 import '../../models/connect_item.dart';
 import '../../models/part_item.dart';
 
@@ -146,5 +148,77 @@ class FileIOUtils {
     } catch (_) {
       return [];
     }
+  }
+
+  static Future<List<PartItem>?> pickAndImportCsvFile() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['csv'],
+      withData: true,
+    );
+
+    if (result == null || result.files.isEmpty) return null;
+    final file = result.files.first;
+    if (file.bytes == null) return null;
+
+    final csvContent = utf8.decode(file.bytes!);
+    return parseCsv(csvContent);
+  }
+
+  static Future<Map<String, dynamic>?> pickAndImportJsonFile() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['json'],
+      withData: true,
+    );
+
+    if (result == null || result.files.isEmpty) return null;
+    final file = result.files.first;
+    if (file.bytes == null) return null;
+
+    final jsonContent = utf8.decode(file.bytes!);
+    return parseJson(jsonContent);
+  }
+
+  static Future<void> exportAndShareCsvFile({
+    required String spaceName,
+    required List<PartItem> parts,
+  }) async {
+    final csvString = exportToCsv(parts);
+    final bytes = utf8.encode(csvString);
+    final dateStr = DateTime.now().toIso8601String().substring(0, 10);
+    final filename = 'Connect_${spaceName}_$dateStr.csv';
+
+    await Share.shareXFiles(
+      [
+        XFile.fromData(
+          bytes,
+          name: filename,
+          mimeType: 'text/csv',
+        ),
+      ],
+      subject: 'Connect CSV - $spaceName',
+    );
+  }
+
+  static Future<void> exportAndShareJsonFile({
+    required List<String> spaces,
+    required List<PartItem> parts,
+  }) async {
+    final jsonString = exportToJson(spaces: spaces, parts: parts);
+    final bytes = utf8.encode(jsonString);
+    final dateStr = DateTime.now().toIso8601String().substring(0, 10);
+    final filename = 'Connect_Backup_$dateStr.json';
+
+    await Share.shareXFiles(
+      [
+        XFile.fromData(
+          bytes,
+          name: filename,
+          mimeType: 'application/json',
+        ),
+      ],
+      subject: 'Connect JSON バックアップ',
+    );
   }
 }

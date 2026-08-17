@@ -5,7 +5,6 @@ import 'package:connect_app/core/utils/auto_layout_utils.dart';
 import 'package:connect_app/core/utils/circuit_analyzer_utils.dart';
 import 'package:connect_app/core/utils/file_io_utils.dart';
 import 'package:connect_app/core/utils/validation_utils.dart';
-import 'package:connect_app/models/blueprint_template.dart';
 import 'package:connect_app/models/connect_item.dart';
 import 'package:connect_app/models/part_item.dart';
 import 'package:connect_app/providers/connect_provider.dart';
@@ -336,58 +335,27 @@ void main() {
       controller.dispose();
     });
 
-    test('ConnectProvider BlueprintTemplate creation, application, and deletion test', () async {
+    test('ConnectProvider Base64 space export and import test', () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       final repo = ConnectRepository(prefs);
       final provider = ConnectProvider(repo);
 
-      // 初回インストール時は空でスタートすることを確認
-      expect(provider.templates.isEmpty, true);
-      expect(provider.currentSpaceParts.isEmpty, true);
-
-      // テンプレートの作成と保存
-      final tpl = BlueprintTemplate(
-        id: 'test_tpl_1',
-        name: 'テスト用スイッチ',
-        description: 'テスト説明',
-        category: 'テスト',
-        parts: [
-          PartItem(
-            id: 'p1',
-            space: '',
-            partName: 'スイッチ1',
-            cubeType: CubeType.buttonOrSwitch,
-            connects: [
-              ConnectItem(
-                id: 'c1',
-                type: ConnectDefinitions.send,
-                label: '送信',
-                channelNumber: '001',
-              ),
-            ],
+      final p1 = PartItem(
+        id: 'p1',
+        space: provider.currentSpace,
+        partName: 'スイッチ1',
+        cubeType: CubeType.buttonOrSwitch,
+        connects: [
+          ConnectItem(
+            id: 'c1',
+            type: ConnectDefinitions.send,
+            label: '送信',
+            channelNumber: '001',
           ),
         ],
       );
-
-      await provider.saveTemplate(tpl);
-      expect(provider.templates.length, 1);
-      expect(provider.templates.first.name, 'テスト用スイッチ');
-
-      // テンプレートの展開
-      await provider.applyTemplate(
-        tpl,
-        createNewSpace: true,
-        newSpaceName: 'テンプレート展開スペース',
-      );
-
-      expect(provider.spaces.contains('テンプレート展開スペース'), true);
-      expect(provider.currentSpace, 'テンプレート展開スペース');
-      expect(provider.currentSpaceParts.length, 1);
-
-      // テンプレートの削除
-      await provider.deleteTemplate('test_tpl_1');
-      expect(provider.templates.isEmpty, true);
+      await provider.addPart(p1);
 
       // Base64共有の検証
       final b64 = provider.exportCurrentSpaceAsBase64();

@@ -5,7 +5,6 @@ import '../../../core/constants/cube_constants.dart';
 import '../../../core/utils/validation_utils.dart';
 import '../../../models/connect_item.dart';
 import '../../../models/part_item.dart';
-import '../../../models/blueprint_template.dart';
 import '../../../providers/connect_provider.dart';
 import 'widgets/connect_row_editor.dart';
 import 'widgets/cube_param_editor.dart';
@@ -188,37 +187,6 @@ class _PartEditSheetState extends State<PartEditSheet> {
     _validate();
   }
 
-  void _applyTemplate(BlueprintTemplate tpl) {
-    if (tpl.parts.isEmpty) return;
-    final firstPart = tpl.parts.first;
-
-    setState(() {
-      _nameController.text = firstPart.partName.isNotEmpty ? firstPart.partName : tpl.name;
-      _selectedCube = firstPart.cubeType;
-      _tagController.text = firstPart.tag;
-      _descController.text = firstPart.description.isNotEmpty ? firstPart.description : tpl.description;
-      _delaySeconds = firstPart.delaySeconds;
-      _targetCount = firstPart.targetCount;
-      _timerSeconds = firstPart.timerSeconds;
-      _timerSendSeconds = firstPart.timerSendSeconds;
-      _textEffect = firstPart.textEffect;
-      _soundEffect = firstPart.soundEffect;
-      _teleportNum = firstPart.teleportNum;
-      _mineDirection = firstPart.mineDirection;
-      _mineReturnTime = firstPart.mineReturnTime;
-      _mineDistance = firstPart.mineDistance;
-      _actionType = firstPart.actionType;
-      _isVisible = firstPart.isVisible;
-      _isTouchable = firstPart.isTouchable;
-      _isAccessible = firstPart.isAccessible;
-      _initialDisabled = firstPart.initialDisabled;
-      _connects = firstPart.connects
-          .map((c) => c.copyWith(id: 'conn_${_uuid.v4()}'))
-          .toList();
-    });
-    _validate();
-  }
-
   void _savePart() {
     if (!_formKey.currentState!.validate()) return;
     _validate();
@@ -271,96 +239,11 @@ class _PartEditSheetState extends State<PartEditSheet> {
     Navigator.pop(context);
   }
 
-  void _showSaveTemplateDialog() {
-    final nameCtrl = TextEditingController(text: _nameController.text.trim());
-    final descCtrl = TextEditingController(text: _descController.text.trim());
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('テンプレートとして保存'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameCtrl,
-              decoration: const InputDecoration(
-                labelText: 'テンプレート名',
-                hintText: '例: 起動スイッチ (1出力)',
-              ),
-              autofocus: true,
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: descCtrl,
-              decoration: const InputDecoration(
-                labelText: '説明（任意）',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('キャンセル'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final tplName = nameCtrl.text.trim();
-              if (tplName.isNotEmpty) {
-                final part = PartItem(
-                  id: 'tpl_part_1',
-                  space: '',
-                  partName: _nameController.text.trim(),
-                  cubeType: _selectedCube,
-                  tag: _tagController.text.trim(),
-                  description: descCtrl.text.trim(),
-                  delaySeconds: _delaySeconds,
-                  targetCount: _targetCount,
-                  timerSeconds: _timerSeconds,
-                  timerSendSeconds: _timerSendSeconds,
-                  textEffect: _textEffect,
-                  soundEffect: _soundEffect,
-                  teleportNum: _teleportNum,
-                  mineDirection: _mineDirection,
-                  mineReturnTime: _mineReturnTime,
-                  mineDistance: _mineDistance,
-                  actionType: _actionType,
-                  isVisible: _isVisible,
-                  isTouchable: _isTouchable,
-                  isAccessible: _isAccessible,
-                  initialDisabled: _initialDisabled,
-                  x: 0,
-                  y: 0,
-                  connects: _connects,
-                );
-                final tpl = BlueprintTemplate(
-                  id: 'tpl_${_uuid.v4()}',
-                  name: tplName,
-                  description: descCtrl.text.trim(),
-                  category: _tagController.text.trim().isNotEmpty ? _tagController.text.trim() : 'パーツ',
-                  parts: [part],
-                );
-                context.read<ConnectProvider>().saveTemplate(tpl);
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('テンプレート「$tplName」を保存しました')),
-                );
-              }
-            },
-            child: const Text('保存'),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final provider = context.watch<ConnectProvider>();
-    final templates = provider.templates;
     final tags = provider.tags;
 
     return DraggableScrollableSheet(
@@ -374,23 +257,6 @@ class _PartEditSheetState extends State<PartEditSheet> {
           title: Text(isEditing ? 'パーツ編集' : 'パーツ追加'),
           automaticallyImplyLeading: false,
           actions: [
-            if (templates.isNotEmpty)
-              PopupMenuButton<BlueprintTemplate>(
-                icon: const Icon(Icons.bookmark_border_rounded),
-                tooltip: 'テンプレートを適用',
-                onSelected: _applyTemplate,
-                itemBuilder: (ctx) => templates
-                    .map((t) => PopupMenuItem(
-                          value: t,
-                          child: Text(t.name),
-                        ))
-                    .toList(),
-              ),
-            IconButton(
-              icon: const Icon(Icons.bookmark_add_outlined),
-              tooltip: 'テンプレートとして保存',
-              onPressed: _showSaveTemplateDialog,
-            ),
             IconButton(
               icon: const Icon(Icons.close),
               onPressed: () => Navigator.pop(context),

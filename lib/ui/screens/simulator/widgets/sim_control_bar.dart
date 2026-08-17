@@ -63,14 +63,6 @@ class SimControlBar extends StatelessWidget {
                 tooltip: isPaused ? 'シミュレーション再開' : '一時停止',
                 onPressed: () => simController.togglePause(),
               ),
-              if (isPaused) ...[
-                const SizedBox(width: 4),
-                IconButton.filledTonal(
-                  icon: const Icon(Icons.skip_next_rounded, size: 20),
-                  tooltip: '1ステップ進める',
-                  onPressed: () => simController.stepTick(),
-                ),
-              ],
             ],
             const SizedBox(width: 8),
             PopupMenuButton<double>(

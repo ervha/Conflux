@@ -83,7 +83,6 @@ class AuthProvider extends ChangeNotifier {
         spaces: connectProvider.spaces,
         parts: connectProvider.allParts,
         allMemos: connectProvider.allChannelMemos,
-        templates: connectProvider.templates,
       );
 
       _lastSyncTime = DateTime.now();
@@ -118,7 +117,6 @@ class AuthProvider extends ChangeNotifier {
         spaces: data.spaces,
         parts: data.parts,
         allMemos: data.allMemos,
-        templates: data.templates,
       );
 
       _lastSyncTime = data.updatedAt;

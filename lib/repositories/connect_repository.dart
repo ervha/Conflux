@@ -1,13 +1,10 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../models/blueprint_template.dart';
 import '../../models/part_item.dart';
 
 class ConnectRepository {
   static const String _keyConnectData = 'ngs_connect_data';
   static const String _keySpaces = 'ngs_connect_spaces';
-  static const String _keyTemplates = 'ngs_templates_unified';
-  static const String _keyOldCustomPresets = 'ngs_custom_presets';
   static const String _keyTags = 'ngs_tags';
   static const String _keyThemeMode = 'ngs_theme_mode';
   static const String _keyChannelMemos = 'ngs_channel_memos';
@@ -56,44 +53,6 @@ class ConnectRepository {
     await _prefs.setString(_keyConnectData, json.encode(list));
   }
 
-  List<BlueprintTemplate> loadTemplates() {
-    final raw = _prefs.getString(_keyTemplates);
-    if (raw != null) {
-      try {
-        final list = (json.decode(raw) as List<dynamic>)
-            .map((e) => BlueprintTemplate.fromJson(e as Map<String, dynamic>))
-            .toList();
-        return list;
-      } catch (_) {}
-    }
-
-    final oldPresetsRaw = _prefs.getString(_keyOldCustomPresets);
-    if (oldPresetsRaw != null) {
-      try {
-        final oldList = (json.decode(oldPresetsRaw) as List<dynamic>)
-            .map((e) => BlueprintTemplate.fromJson(e as Map<String, dynamic>))
-            .toList();
-        if (oldList.isNotEmpty) {
-          saveTemplates(oldList);
-          return oldList;
-        }
-      } catch (_) {}
-    }
-
-    return [];
-  }
-
-  Future<void> saveTemplates(List<BlueprintTemplate> templates) async {
-    final list = templates.map((t) => t.toJson()).toList();
-    await _prefs.setString(_keyTemplates, json.encode(list));
-  }
-
-  Future<void> deleteTemplate(String id) async {
-    final templates = loadTemplates();
-    templates.removeWhere((t) => t.id == id);
-    await saveTemplates(templates);
-  }
-
   List<String> loadTags() {
     final raw = _prefs.getString(_keyTags);
     if (raw != null) {
@@ -126,15 +85,16 @@ class ConnectRepository {
         final decoded = json.decode(raw) as Map<String, dynamic>;
         final result = <String, Map<int, String>>{};
         for (final spaceEntry in decoded.entries) {
-          final spaceMap = spaceEntry.value as Map<String, dynamic>;
-          final inner = <int, String>{};
-          for (final memoEntry in spaceMap.entries) {
-            final ch = int.tryParse(memoEntry.key);
+          final spaceName = spaceEntry.key;
+          final channelMapRaw = spaceEntry.value as Map<String, dynamic>;
+          final channelMap = <int, String>{};
+          for (final chEntry in channelMapRaw.entries) {
+            final ch = int.tryParse(chEntry.key);
             if (ch != null) {
-              inner[ch] = memoEntry.value.toString();
+              channelMap[ch] = chEntry.value.toString();
             }
           }
-          result[spaceEntry.key] = inner;
+          result[spaceName] = channelMap;
         }
         return result;
       } catch (_) {}
@@ -142,15 +102,16 @@ class ConnectRepository {
     return {};
   }
 
-  Future<void> saveAllChannelMemos(Map<String, Map<int, String>> allMemos) async {
-    final map = <String, Map<String, String>>{};
+  Future<void> saveAllChannelMemos(
+      Map<String, Map<int, String>> allMemos) async {
+    final Map<String, Map<String, String>> exportMap = {};
     for (final spaceEntry in allMemos.entries) {
-      final inner = <String, String>{};
-      for (final memoEntry in spaceEntry.value.entries) {
-        inner[memoEntry.key.toString()] = memoEntry.value;
+      final chMap = <String, String>{};
+      for (final chEntry in spaceEntry.value.entries) {
+        chMap[chEntry.key.toString()] = chEntry.value;
       }
-      map[spaceEntry.key] = inner;
+      exportMap[spaceEntry.key] = chMap;
     }
-    await _prefs.setString(_keyChannelMemos, json.encode(map));
+    await _prefs.setString(_keyChannelMemos, json.encode(exportMap));
   }
 }

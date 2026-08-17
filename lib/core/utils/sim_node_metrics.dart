@@ -36,7 +36,9 @@ class SimNodeMetrics {
     if (part.cubeType == CubeType.counter) return true;
     if (part.cubeType.startsWith('タイマー')) return true;
     if (part.cubeType == CubeType.delay) return true;
-    if (!part.isVisible || !part.isTouchable || part.initialDisabled) return true;
+    if (!part.isVisible || !part.isTouchable || !part.isAccessible || part.initialDisabled) {
+      return true;
+    }
     if (part.textEffect.isNotEmpty || part.soundEffect.isNotEmpty) return true;
     return false;
   }

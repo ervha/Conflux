@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
+
 import '../../../core/constants/app_constants.dart';
-import '../../../models/blueprint_template.dart';
+import '../../../core/utils/file_io_utils.dart';
+import '../../../models/part_item.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/connect_provider.dart';
 
@@ -16,7 +17,6 @@ class SettingsScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final provider = context.watch<ConnectProvider>();
-    final templates = provider.templates;
     final tags = provider.tags;
 
     return Scaffold(
@@ -28,63 +28,6 @@ class SettingsScreen extends StatelessWidget {
         children: [
           _buildSectionHeader(context, 'Google アカウント & クラウド同期 (Firebase)'),
           _buildAccountSection(context),
-          const SizedBox(height: 20),
-          _buildSectionHeader(context, 'ブループリント & テンプレート (${templates.length})'),
-          Card(
-            child: Column(
-              children: [
-                if (templates.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Center(
-                      child: Text('登録されているブループリント/テンプレートはありません'),
-                    ),
-                  )
-                else
-                  ...templates.map((template) {
-                    return ListTile(
-                      leading: Icon(
-                        template.isSinglePart ? Icons.dashboard_customize_rounded : Icons.account_tree_rounded,
-                        color: colorScheme.primary,
-                      ),
-                      title: Text(
-                        template.name,
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      subtitle: Text(
-                        '${template.category} | パーツ ${template.parts.length} 個\n${template.description}',
-                        style: TextStyle(
-                          color: colorScheme.onSurfaceVariant,
-                          fontSize: 12,
-                        ),
-                      ),
-                      isThreeLine: template.description.isNotEmpty,
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          FilledButton.tonal(
-                            child: const Text('展開'),
-                            onPressed: () => _showApplyTemplateDialog(context, template),
-                          ),
-                          IconButton(
-                            icon: Icon(Icons.delete_outline, color: colorScheme.error),
-                            onPressed: () => _confirmDeleteTemplate(context, template),
-                          ),
-                        ],
-                      ),
-                    );
-                  }),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.save_as_rounded),
-                  title: const Text('現在のスペースをテンプレート保存'),
-                  subtitle: Text('「${provider.currentSpace}」の構成を回路ブループリントとして登録'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => _showSaveTemplateDialog(context),
-                ),
-              ],
-            ),
-          ),
           const SizedBox(height: 20),
           _buildSectionHeader(context, 'カスタムタグ (${tags.length})'),
           Card(
@@ -190,51 +133,69 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.file_upload_outlined),
-                  title: const Text('全データを JSON エクスポート'),
-                  subtitle: const Text('全スペース・パーツ・プリセットを一括保存'),
-                  onTap: () {
-                    final jsonStr = provider.exportJsonData();
-                    Share.share(jsonStr, subject: 'ConnectApp_Backup.json');
-                  },
-                  trailing: IconButton(
-                    icon: const Icon(Icons.copy_rounded),
-                    tooltip: 'クリップボードにコピー',
-                    onPressed: () {
-                      final jsonStr = provider.exportJsonData();
-                      Clipboard.setData(ClipboardData(text: jsonStr));
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('JSONをクリップボードにコピーしました')),
-                      );
-                    },
-                  ),
-                ),
-                const Divider(height: 1),
-                ListTile(
                   leading: const Icon(Icons.table_chart_rounded),
-                  title: const Text('CSV データをエクスポート'),
-                  subtitle: const Text('選択中スペースのパーツ一覧をCSV形式で保存'),
-                  onTap: () {
-                    final csvStr = provider.exportCsvData();
-                    Share.share(csvStr, subject: 'ConnectApp_Space.csv');
+                  title: const Text('CSV ファイルをエクスポート・共有'),
+                  subtitle: Text('「${provider.currentSpace}」のパーツ一覧を.csvファイルで出力'),
+                  trailing: const Icon(Icons.share_rounded),
+                  onTap: () async {
+                    await FileIOUtils.exportAndShareCsvFile(
+                      spaceName: provider.currentSpace,
+                      parts: provider.currentSpaceParts,
+                    );
                   },
-                  trailing: IconButton(
-                    icon: const Icon(Icons.copy_rounded),
-                    tooltip: 'クリップボードにコピー',
-                    onPressed: () {
-                      final csvStr = provider.exportCsvData();
-                      Clipboard.setData(ClipboardData(text: csvStr));
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('CSVをクリップボードにコピーしました')),
-                      );
-                    },
-                  ),
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.file_download_outlined),
-                  title: const Text('JSON / CSV からインポート'),
-                  subtitle: const Text('クリップボードまたはファイルから読み込み'),
+                  leading: const Icon(Icons.file_upload_outlined),
+                  title: const Text('全データ JSON バックアップファイル保存'),
+                  subtitle: const Text('全スペース・パーツを一括で.jsonファイル出力'),
+                  trailing: const Icon(Icons.share_rounded),
+                  onTap: () async {
+                    await FileIOUtils.exportAndShareJsonFile(
+                      spaces: provider.spaces,
+                      parts: provider.allParts,
+                    );
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.folder_open_rounded),
+                  title: const Text('CSV / JSON ファイルからインポート'),
+                  subtitle: const Text('端末内の.csv または .json ファイルを選択して読み込み'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () async {
+                    final importedParts = await FileIOUtils.pickAndImportCsvFile();
+                    if (importedParts != null && importedParts.isNotEmpty) {
+                      for (final p in importedParts) {
+                        await provider.addPart(p);
+                      }
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('CSVファイルから ${importedParts.length} 件のパーツを取り込みました')),
+                        );
+                      }
+                      return;
+                    }
+                    final jsonData = await FileIOUtils.pickAndImportJsonFile();
+                    if (jsonData != null) {
+                      final jsonStr = FileIOUtils.exportToJson(
+                        spaces: (jsonData['spaces'] as List<dynamic>).map((e) => e.toString()).toList(),
+                        parts: jsonData['parts'] as List<PartItem>,
+                      );
+                      await provider.importJsonData(jsonStr);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('JSONバックアップから全スペースを復元しました')),
+                        );
+                      }
+                    }
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.paste_rounded),
+                  title: const Text('テキスト貼り付けからインポート'),
+                  subtitle: const Text('クリップボードの CSV / JSON テキストから読み込み'),
                   onTap: () => _showImportDialog(context),
                 ),
               ],
@@ -538,181 +499,6 @@ class SettingsScreen extends StatelessWidget {
               fontWeight: FontWeight.bold,
               color: Theme.of(context).colorScheme.primary,
             ),
-      ),
-    );
-  }
-
-  void _showApplyTemplateDialog(BuildContext context, BlueprintTemplate template) {
-    final provider = context.read<ConnectProvider>();
-    bool createNew = false;
-    final spaceNameCtrl = TextEditingController(text: template.name);
-
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text('テンプレート「${template.name}」を展開'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '収録パーツ: ${template.parts.length} 個\nカテゴリ: ${template.category}',
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              if (template.description.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(template.description),
-              ],
-              const SizedBox(height: 16),
-              SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(
-                    value: false,
-                    label: Text('現在スペースに追加'),
-                    icon: Icon(Icons.add_to_photos_rounded),
-                  ),
-                  ButtonSegment(
-                    value: true,
-                    label: Text('新規スペース作成'),
-                    icon: Icon(Icons.create_new_folder_rounded),
-                  ),
-                ],
-                selected: {createNew},
-                onSelectionChanged: (val) {
-                  setDialogState(() => createNew = val.first);
-                },
-              ),
-              const SizedBox(height: 12),
-              if (createNew)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: TextField(
-                    controller: spaceNameCtrl,
-                    decoration: const InputDecoration(
-                      labelText: '新しいスペース名',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              child: const Text('キャンセル'),
-              onPressed: () => Navigator.pop(ctx),
-            ),
-            FilledButton(
-              child: const Text('展開する'),
-              onPressed: () {
-                provider.applyTemplate(
-                  template,
-                  createNewSpace: createNew,
-                  newSpaceName: spaceNameCtrl.text.trim(),
-                );
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('テンプレート「${template.name}」を展開しました')),
-                );
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _confirmDeleteTemplate(BuildContext context, BlueprintTemplate template) {
-    final provider = context.read<ConnectProvider>();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('テンプレートの削除'),
-        content: Text('「${template.name}」を削除してもよろしいですか？'),
-        actions: [
-          TextButton(
-            child: const Text('キャンセル'),
-            onPressed: () => Navigator.pop(ctx),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-              foregroundColor: Theme.of(context).colorScheme.onError,
-            ),
-            child: const Text('削除'),
-            onPressed: () {
-              provider.deleteTemplate(template.id);
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('「${template.name}」を削除しました')),
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showSaveTemplateDialog(BuildContext context) {
-    final provider = context.read<ConnectProvider>();
-    final titleCtrl = TextEditingController(text: '${provider.currentSpace} テンプレート');
-    final descCtrl = TextEditingController();
-    String category = '回路設計図';
-
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('現在のスペースをテンプレート保存'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: titleCtrl,
-                decoration: const InputDecoration(labelText: 'テンプレート名'),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: descCtrl,
-                decoration: const InputDecoration(labelText: '説明（任意）'),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: category,
-                decoration: const InputDecoration(labelText: 'カテゴリ'),
-                items: const [
-                  DropdownMenuItem(value: '回路設計図', child: Text('回路設計図')),
-                  DropdownMenuItem(value: '論理回路', child: Text('論理回路')),
-                  DropdownMenuItem(value: 'ギミック', child: Text('ギミック')),
-                  DropdownMenuItem(value: 'アトラクション', child: Text('アトラクション')),
-                  DropdownMenuItem(value: 'パーツ単体', child: Text('パーツ単体')),
-                ],
-                onChanged: (val) => setDialogState(() => category = val!),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              child: const Text('キャンセル'),
-              onPressed: () => Navigator.pop(ctx),
-            ),
-            FilledButton(
-              child: const Text('保存'),
-              onPressed: () {
-                if (titleCtrl.text.trim().isEmpty) return;
-                provider.saveSpaceAsTemplate(
-                  titleCtrl.text.trim(),
-                  category,
-                  descCtrl.text.trim(),
-                );
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('テンプレートを保存しました')),
-                );
-              },
-            ),
-          ],
-        ),
       ),
     );
   }

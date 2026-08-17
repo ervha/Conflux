@@ -1,4 +1,5 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'core/theme/app_theme.dart';
@@ -22,11 +23,16 @@ void main() async {
   final repository = await ConnectRepository.init();
   final authService = AuthService();
   final syncService = FirestoreSyncService();
+  final connectProvider = ConnectProvider(repository);
+
+  if (kIsWeb) {
+    _handleWebUrlShareCode(connectProvider);
+  }
 
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => ConnectProvider(repository)),
+        ChangeNotifierProvider.value(value: connectProvider),
         ChangeNotifierProvider(create: (_) => SimulationController()),
         ChangeNotifierProvider(
           create: (_) => AuthProvider(
@@ -38,6 +44,34 @@ void main() async {
       child: const ConnectApp(),
     ),
   );
+}
+
+void _handleWebUrlShareCode(ConnectProvider provider) {
+  try {
+    final uri = Uri.base;
+    final queryCode = uri.queryParameters['code'] ??
+        uri.queryParameters['share'] ??
+        uri.queryParameters['c'];
+
+    String? code = queryCode;
+    if (code == null && uri.fragment.isNotEmpty) {
+      final fragment = uri.fragment;
+      if (fragment.contains('code=')) {
+        final params = Uri.splitQueryString(fragment.replaceFirst(RegExp(r'^[/?]+'), ''));
+        code = params['code'] ?? params['share'] ?? params['c'];
+      }
+    }
+
+    if (code != null && code.trim().isNotEmpty) {
+      final spaceName = uri.queryParameters['name'] ?? '共有スペース';
+      provider.importSpaceFromBase64(
+        code.trim(),
+        spaceName: spaceName,
+      );
+    }
+  } catch (e) {
+    debugPrint('Web URL share code parse error: $e');
+  }
 }
 
 class ConnectApp extends StatelessWidget {
