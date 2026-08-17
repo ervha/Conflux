@@ -332,10 +332,36 @@ class AutoLayoutUtils {
 
       final sortedLayerKeys = layers.keys.toList()..sort();
 
-      // 4. 重心法（Barycenter Heuristic）＋ 同名グループ親和性による Y 座標最適化
+      // 4. 重心法（Barycenter Heuristic）＋ 同名グループ親和性 ＋ アダプティブスペーシングによる Y 座標最適化
       final nodeYPositions = <String, double>{};
 
-      // Layer 0 の初期配置（ベース名が共通のものを隣接させる）
+      // アダプティブスペーシング計算関数: パーツ同士の関係性（同名グループ、異種ブロック、分岐・合流）に応じて最適な余白を決定
+      double getAdaptiveVerticalSpacing(PartItem upper, PartItem lower) {
+        final baseUpper = partBaseNameMap[upper.id] ?? '';
+        final baseLower = partBaseNameMap[lower.id] ?? '';
+
+        // 1. 同一ベース名グループ（例: '赤3_T' と '赤3_F'）: 現在の丁度いいコンパクトな距離感 (32px)
+        if (baseUpper.isNotEmpty && baseUpper == baseLower) {
+          return 32.0;
+        }
+
+        // 2. 異なる機能ブロック・グループ間の境界: しっかりスペースを空けて視覚的に分離 (72px)
+        if (baseUpper.isNotEmpty && baseLower.isNotEmpty && baseUpper != baseLower) {
+          return 72.0;
+        }
+
+        // 3. 分岐（Fan-out >= 2）または合流（Fan-in >= 2）ノードの周り: 配線が重ならず抜けるゆとりスペース (54px)
+        final upperFanOut = (compOut[upper.id] ?? {}).length;
+        final lowerFanIn = (compIn[lower.id] ?? {}).length;
+        if (upperFanOut >= 2 || lowerFanIn >= 2) {
+          return 54.0;
+        }
+
+        // 4. 通常のデフォルト余白
+        return 44.0;
+      }
+
+      // Layer 0 の初期配置（ベース名が共通のものを隣接させ、グループ境界はスペースを空ける）
       final layer0Nodes = layers[sortedLayerKeys.first] ?? [];
       layer0Nodes.sort((a, b) {
         final baseA = partBaseNameMap[a.id] ?? '';
@@ -346,9 +372,14 @@ class AutoLayoutUtils {
       });
 
       double initY = 0.0;
-      for (final node in layer0Nodes) {
+      for (int idx = 0; idx < layer0Nodes.length; idx++) {
+        final node = layer0Nodes[idx];
         nodeYPositions[node.id] = initY;
-        initY += SimNodeMetrics.getNodeHeight(node) + minNodeSpacingY;
+        final nodeH = SimNodeMetrics.getNodeHeight(node);
+        final spacing = (idx < layer0Nodes.length - 1)
+            ? getAdaptiveVerticalSpacing(node, layer0Nodes[idx + 1])
+            : minNodeSpacingY;
+        initY += nodeH + spacing;
       }
 
       // Forward & Backward Sweeps を反復して配線直線性・重心位置・名前グループ近接度を最適化
@@ -424,13 +455,18 @@ class AutoLayoutUtils {
             return ya.compareTo(yb);
           });
 
-          // 重なりを解消しながら配置（必要以上に上詰めにせず、targetY を尊重）
+          // 重なりを解消しながらアダプティブ余白で配置（必要以上に上詰めにせず、targetY を尊重）
           double curY = -double.infinity;
-          for (final node in currentNodes) {
+          for (int idx = 0; idx < currentNodes.length; idx++) {
+            final node = currentNodes[idx];
             final target = targetYMap[node.id] ?? 0.0;
             final placeY = math.max(target, curY);
             nodeYPositions[node.id] = placeY;
-            curY = placeY + SimNodeMetrics.getNodeHeight(node) + minNodeSpacingY;
+
+            final spacing = (idx < currentNodes.length - 1)
+                ? getAdaptiveVerticalSpacing(node, currentNodes[idx + 1])
+                : minNodeSpacingY;
+            curY = placeY + SimNodeMetrics.getNodeHeight(node) + spacing;
           }
         }
 
@@ -502,11 +538,16 @@ class AutoLayoutUtils {
           });
 
           double curY = -double.infinity;
-          for (final node in currentNodes) {
+          for (int idx = 0; idx < currentNodes.length; idx++) {
+            final node = currentNodes[idx];
             final target = targetYMap[node.id] ?? 0.0;
             final placeY = math.max(target, curY);
             nodeYPositions[node.id] = placeY;
-            curY = placeY + SimNodeMetrics.getNodeHeight(node) + minNodeSpacingY;
+
+            final spacing = (idx < currentNodes.length - 1)
+                ? getAdaptiveVerticalSpacing(node, currentNodes[idx + 1])
+                : minNodeSpacingY;
+            curY = placeY + SimNodeMetrics.getNodeHeight(node) + spacing;
           }
         }
       }
