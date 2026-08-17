@@ -62,8 +62,8 @@ class SimNodeWidget extends StatelessWidget {
     final textMainColor = isDark ? Colors.white : const Color(0xFF0F172A);
     final textSubColor =
         isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-    final anchorColor =
-        isDark ? const Color(0xFF9CA3AF) : const Color(0xFF6B7280);
+
+    final channelMatrix = context.watch<ConnectProvider>().getChannelMatrix();
 
     return GestureDetector(
       onTap: onTap,
@@ -511,6 +511,18 @@ class SimNodeWidget extends StatelessWidget {
                 };
               }
 
+              final chInfo = channelMatrix[chInt];
+              final bool isSendUnconnected = conn.isSend && (chInt <= 0 || chInfo == null || chInfo.receivers.isEmpty);
+              final bool isRecvUnconnected = !conn.isSend && (chInt <= 0 || chInfo == null || chInfo.senders.isEmpty);
+
+              final leftDotColor = conn.isSend
+                  ? (isDark ? const Color(0xFF4B5563) : const Color(0xFFD1D5DB))
+                  : (isRecvUnconnected ? const Color(0xFFEF4444) : chColor);
+
+              final rightDotColor = !conn.isSend
+                  ? (isDark ? const Color(0xFF4B5563) : const Color(0xFFD1D5DB))
+                  : (isSendUnconnected ? const Color(0xFFEF4444) : chColor);
+
               final shortLabel = conn.shortTypeLabel.isNotEmpty
                   ? conn.shortTypeLabel
                   : (conn.isSend ? '送信' : '受信');
@@ -536,13 +548,30 @@ class SimNodeWidget extends StatelessWidget {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        // 左端アンカー点（● 直径 8.0px）
-                        Container(
-                          width: SimNodeMetrics.anchorDiameter,
-                          height: SimNodeMetrics.anchorDiameter,
-                          decoration: BoxDecoration(
-                            color: anchorColor,
-                            shape: BoxShape.circle,
+                        // 左端アンカー点（● 直径 8.0px - 受信端子）
+                        Tooltip(
+                          message: isRecvUnconnected
+                              ? '未接続: 送信元パーツがありません'
+                              : (!conn.isSend ? '受信端子 (接続済み)' : ''),
+                          child: Container(
+                            width: SimNodeMetrics.anchorDiameter,
+                            height: SimNodeMetrics.anchorDiameter,
+                            decoration: BoxDecoration(
+                              color: leftDotColor,
+                              shape: BoxShape.circle,
+                              border: isRecvUnconnected
+                                  ? Border.all(color: const Color(0xFFFF8A80), width: 1.5)
+                                  : null,
+                              boxShadow: isRecvUnconnected
+                                  ? [
+                                      BoxShadow(
+                                        color: const Color(0xFFEF4444).withValues(alpha: 0.6),
+                                        blurRadius: 4,
+                                        spreadRadius: 1,
+                                      ),
+                                    ]
+                                  : null,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -553,7 +582,9 @@ class SimNodeWidget extends StatelessWidget {
                               ? Icons.arrow_upward_rounded
                               : Icons.arrow_downward_rounded,
                           size: 14,
-                          color: chColor,
+                          color: (conn.isSend ? isSendUnconnected : isRecvUnconnected)
+                              ? const Color(0xFFEF4444)
+                              : chColor,
                         ),
                         const SizedBox(width: 4),
 
@@ -562,7 +593,9 @@ class SimNodeWidget extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 5, vertical: 2),
                           decoration: BoxDecoration(
-                            color: chColor,
+                            color: (conn.isSend ? isSendUnconnected : isRecvUnconnected)
+                                ? const Color(0xFFEF4444)
+                                : chColor,
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
@@ -612,13 +645,30 @@ class SimNodeWidget extends StatelessWidget {
                         ],
                         const SizedBox(width: 6),
 
-                        // 右端アンカー点（● 直径 8.0px）
-                        Container(
-                          width: SimNodeMetrics.anchorDiameter,
-                          height: SimNodeMetrics.anchorDiameter,
-                          decoration: BoxDecoration(
-                            color: anchorColor,
-                            shape: BoxShape.circle,
+                        // 右端アンカー点（● 直径 8.0px - 送信端子）
+                        Tooltip(
+                          message: isSendUnconnected
+                              ? '未接続: 受信パーツがありません'
+                              : (conn.isSend ? '送信端子 (接続済み)' : ''),
+                          child: Container(
+                            width: SimNodeMetrics.anchorDiameter,
+                            height: SimNodeMetrics.anchorDiameter,
+                            decoration: BoxDecoration(
+                              color: rightDotColor,
+                              shape: BoxShape.circle,
+                              border: isSendUnconnected
+                                  ? Border.all(color: const Color(0xFFFF8A80), width: 1.5)
+                                  : null,
+                              boxShadow: isSendUnconnected
+                                  ? [
+                                      BoxShadow(
+                                        color: const Color(0xFFEF4444).withValues(alpha: 0.6),
+                                        blurRadius: 4,
+                                        spreadRadius: 1,
+                                      ),
+                                    ]
+                                  : null,
+                            ),
                           ),
                         ),
                       ],
