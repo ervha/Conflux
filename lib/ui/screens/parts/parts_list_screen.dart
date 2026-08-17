@@ -4,7 +4,6 @@ import '../../../core/constants/cube_constants.dart';
 import '../../../models/part_item.dart';
 import '../../../providers/connect_provider.dart';
 import 'part_edit_sheet.dart';
-import 'widgets/ngs_ingame_view_sheet.dart';
 import 'widgets/part_card.dart';
 import 'widgets/space_selector_bar.dart';
 import '../simulator/widgets/circuit_optimizer_dialog.dart';
@@ -201,11 +200,6 @@ class _PartsListScreenState extends State<PartsListScreen> {
                   );
                 }),
               ],
-            ),
-            IconButton(
-              icon: const Icon(Icons.gamepad_rounded),
-              tooltip: 'ゲーム内設定UI完全一致ビュー (実機入力モード)',
-              onPressed: () => NgsInGameViewSheet.show(context),
             ),
             IconButton(
               icon: const Icon(Icons.auto_fix_high_rounded),
