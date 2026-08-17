@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../../../core/constants/channel_colors.dart';
 import '../../../../core/constants/cube_constants.dart';
 import '../../../../models/connect_item.dart';
 
-class ConnectRowEditor extends StatelessWidget {
+class ConnectRowEditor extends StatefulWidget {
   final ConnectItem connect;
   final String cubeType;
   final ValueChanged<ConnectItem> onChanged;
@@ -18,15 +19,77 @@ class ConnectRowEditor extends StatelessWidget {
   });
 
   @override
+  State<ConnectRowEditor> createState() => _ConnectRowEditorState();
+}
+
+class _ConnectRowEditorState extends State<ConnectRowEditor> {
+  late TextEditingController _channelController;
+  late FocusNode _channelFocusNode;
+
+  @override
+  void initState() {
+    super.initState();
+    _channelController =
+        TextEditingController(text: widget.connect.channelInt.toString());
+    _channelFocusNode = FocusNode();
+    _channelFocusNode.addListener(_handleChannelFocusChange);
+  }
+
+  @override
+  void didUpdateWidget(covariant ConnectRowEditor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.connect.channelNumber != widget.connect.channelNumber) {
+      if (!_channelFocusNode.hasFocus) {
+        _channelController.text = widget.connect.channelInt.toString();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _channelFocusNode.removeListener(_handleChannelFocusChange);
+    _channelFocusNode.dispose();
+    _channelController.dispose();
+    super.dispose();
+  }
+
+  void _handleChannelFocusChange() {
+    if (!_channelFocusNode.hasFocus) {
+      _normalizeAndApplyChannel(_channelController.text);
+    }
+  }
+
+  void _normalizeAndApplyChannel(String text) {
+    int val = int.tryParse(text) ?? widget.connect.channelInt;
+    if (val < 1) val = 1;
+    if (val > 999) val = 999;
+    _channelController.text = val.toString();
+    final newCh = val.toString().padLeft(3, '0');
+    if (newCh != widget.connect.channelNumber) {
+      widget.onChanged(widget.connect.copyWith(channelNumber: newCh));
+    }
+  }
+
+  void _stepChannel(int delta) {
+    int current = widget.connect.channelInt;
+    int next = current + delta;
+    if (next < 1) next = 1;
+    if (next > 999) next = 999;
+    _channelController.text = next.toString();
+    widget.onChanged(
+        widget.connect.copyWith(channelNumber: next.toString().padLeft(3, '0')));
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final chInt = connect.channelInt;
+    final chInt = widget.connect.channelInt;
     final chColor = ChannelColors.getColor(chInt);
 
-    final sendOptions = ConnectDefinitions.getSendOptions(cubeType);
-    final receiveOptions = ConnectDefinitions.getReceiveOptions(cubeType);
+    final sendOptions = ConnectDefinitions.getSendOptions(widget.cubeType);
+    final receiveOptions = ConnectDefinitions.getReceiveOptions(widget.cubeType);
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 4),
@@ -44,8 +107,9 @@ class ConnectRowEditor extends StatelessWidget {
             children: [
               Expanded(
                 child: DropdownButtonFormField<String>(
-                  initialValue: _isValidType(connect.type, sendOptions, receiveOptions)
-                      ? connect.type
+                  initialValue: _isValidType(
+                          widget.connect.type, sendOptions, receiveOptions)
+                      ? widget.connect.type
                       : sendOptions.first.value,
                   decoration: const InputDecoration(
                     labelText: 'コネクト種別 / 動作',
@@ -87,7 +151,7 @@ class ConnectRowEditor extends StatelessWidget {
                   ],
                   onChanged: (val) {
                     if (val != null && !val.startsWith('__header')) {
-                      onChanged(connect.copyWith(type: val));
+                      widget.onChanged(widget.connect.copyWith(type: val));
                     }
                   },
                 ),
@@ -99,7 +163,7 @@ class ConnectRowEditor extends StatelessWidget {
                   foregroundColor: colorScheme.error,
                   backgroundColor: colorScheme.errorContainer,
                 ),
-                onPressed: onRemove,
+                onPressed: widget.onRemove,
               ),
             ],
           ),
@@ -107,10 +171,13 @@ class ConnectRowEditor extends StatelessWidget {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                 decoration: BoxDecoration(
                   color: colorScheme.surfaceContainerHigh,
                   borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: chColor.withValues(alpha: 0.3),
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -118,34 +185,53 @@ class ConnectRowEditor extends StatelessWidget {
                     IconButton(
                       icon: const Icon(Icons.remove, size: 16),
                       visualDensity: VisualDensity.compact,
-                      onPressed: chInt > 1
-                          ? () {
-                              final newCh = (chInt - 1).toString().padLeft(3, '0');
-                              onChanged(connect.copyWith(channelNumber: newCh));
-                            }
-                          : null,
+                      onPressed: chInt > 1 ? () => _stepChannel(-1) : null,
                     ),
                     Container(
-                      width: 50,
+                      width: 76,
                       alignment: Alignment.center,
-                      child: Text(
-                        'CH ${connect.formattedChannel}',
+                      child: TextFormField(
+                        controller: _channelController,
+                        focusNode: _channelFocusNode,
+                        keyboardType: TextInputType.number,
+                        textAlign: TextAlign.center,
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           color: chColor,
-                          fontSize: 13,
+                          fontSize: 13.5,
                         ),
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(3),
+                        ],
+                        decoration: InputDecoration(
+                          isDense: true,
+                          prefixText: 'CH ',
+                          prefixStyle: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: chColor.withValues(alpha: 0.8),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 2, vertical: 6),
+                          border: InputBorder.none,
+                        ),
+                        onChanged: (val) {
+                          final parsed = int.tryParse(val);
+                          if (parsed != null && parsed >= 1 && parsed <= 999) {
+                            final newCh = parsed.toString().padLeft(3, '0');
+                            widget.onChanged(widget.connect
+                                .copyWith(channelNumber: newCh));
+                          }
+                        },
+                        onFieldSubmitted: (val) =>
+                            _normalizeAndApplyChannel(val),
                       ),
                     ),
                     IconButton(
                       icon: const Icon(Icons.add, size: 16),
                       visualDensity: VisualDensity.compact,
-                      onPressed: chInt < 999
-                          ? () {
-                              final newCh = (chInt + 1).toString().padLeft(3, '0');
-                              onChanged(connect.copyWith(channelNumber: newCh));
-                            }
-                          : null,
+                      onPressed: chInt < 999 ? () => _stepChannel(1) : null,
                     ),
                   ],
                 ),
@@ -153,7 +239,7 @@ class ConnectRowEditor extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: TextFormField(
-                  initialValue: connect.label,
+                  initialValue: widget.connect.label,
                   decoration: const InputDecoration(
                     labelText: 'ラベル (例: ON時, クリア)',
                     hintText: '用途や条件',
@@ -161,7 +247,7 @@ class ConnectRowEditor extends StatelessWidget {
                         EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   ),
                   onChanged: (val) {
-                    onChanged(connect.copyWith(label: val));
+                    widget.onChanged(widget.connect.copyWith(label: val));
                   },
                 ),
               ),
