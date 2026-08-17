@@ -219,8 +219,9 @@ class AutoLayoutUtils {
       final maxLayerMap = <String, int>{};
       for (final id in compIds) {
         final children = dagOut[id] ?? {};
+        // あとに続く配線がない終端ノードは、親の直後列（minLayerMap[id]）に固定して遠くへ追いやらない
         if (children.isEmpty) {
-          maxLayerMap[id] = minLayerMap[id] ?? maxGraphLayer;
+          maxLayerMap[id] = minLayerMap[id] ?? 0;
         }
       }
 
@@ -254,7 +255,7 @@ class AutoLayoutUtils {
         maxLayerMap.putIfAbsent(id, () => minLayerMap[id] ?? 0);
       }
 
-      // 3-3. 普遍的エッジ長最小化: 接続相手の直前列に自然配置
+      // 3-3. 普遍的エッジ長最小化: 親の直後列・子の直前列へ最短距離（1列）で配置
       final layerMap = <String, int>{};
       for (final id in compIds) {
         final minL = minLayerMap[id] ?? 0;
@@ -267,6 +268,12 @@ class AutoLayoutUtils {
 
         final parents = dagIn[id] ?? {};
         final children = dagOut[id] ?? {};
+
+        // 親があるノードは親の直後列（minL）を最優先にし、あとに続く配線がなくても遠くへ離さない
+        if (parents.isNotEmpty) {
+          layerMap[id] = minL;
+          continue;
+        }
 
         // 親がなく子ノードがある入力系ノードは、送信先ノード群の直前列に自然に引き寄せる
         if (parents.isEmpty && children.isNotEmpty) {
@@ -281,33 +288,7 @@ class AutoLayoutUtils {
           }
         }
 
-        int bestL = minL;
-        double minCost = double.infinity;
-        final currentBase = partBaseNameMap[id] ?? '';
-
-        for (int candidate = minL; candidate <= maxL; candidate++) {
-          double cost = 0.0;
-          // 親ノード（前の配線・上流）の近さを最優先（重み 4.0〜6.0倍）
-          for (final pid in parents) {
-            final pL = minLayerMap[pid] ?? 0;
-            final pBase = partBaseNameMap[pid] ?? '';
-            final weight = (currentBase.isNotEmpty && currentBase == pBase) ? 6.0 : 4.0;
-            cost += (candidate - (pL + 1)).abs() * weight;
-          }
-          // 子ノード（後の配線・下流）の近さは補助的（重み 1.0〜2.0倍）
-          for (final cid in children) {
-            final cL = maxLayerMap[cid] ?? candidate;
-            final cBase = partBaseNameMap[cid] ?? '';
-            final weight = (currentBase.isNotEmpty && currentBase == cBase) ? 2.0 : 1.0;
-            cost += (cL - 1 - candidate).abs() * weight;
-          }
-
-          if (cost < minCost) {
-            minCost = cost;
-            bestL = candidate;
-          }
-        }
-        layerMap[id] = bestL;
+        layerMap[id] = minL;
       }
 
       // 同一ベース名の同列揃え（普遍的DAG判定）
