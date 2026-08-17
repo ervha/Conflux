@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import '../../models/part_item.dart';
+import '../constants/cube_constants.dart';
 import 'sim_node_metrics.dart';
 
 class AutoLayoutUtils {
@@ -31,8 +32,31 @@ class AutoLayoutUtils {
       }
     }
 
+    // ワイヤレスチャンネル（4箇所以上への一括送信、または一括リセット系）を特定
+    final wirelessChannels = <int>{};
+    for (final entry in channelReceivers.entries) {
+      if (entry.value.length >= 4) {
+        wirelessChannels.add(entry.key);
+      }
+    }
+    for (final p in parts) {
+      for (final c in p.receiveConnects) {
+        if (c.channelInt > 0 &&
+            (c.type == ConnectDefinitions.resetReceived ||
+                c.type == ConnectDefinitions.timerReset ||
+                c.type == ConnectDefinitions.resetCount ||
+                c.type.contains('reset') ||
+                c.label.contains('リセット'))) {
+          wirelessChannels.add(c.channelInt);
+        }
+      }
+    }
+
     for (final entry in channelSenders.entries) {
       final ch = entry.key;
+      // ワイヤレス配線（実線で繋がっていないパーツ）は整列グラフの接続から除外
+      if (wirelessChannels.contains(ch)) continue;
+
       final senders = entry.value;
       final receivers = channelReceivers[ch] ?? [];
 

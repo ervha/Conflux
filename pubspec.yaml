@@ -2,7 +2,7 @@ name: connect_app
 description: "A comprehensive PSO2 NGS Creative Space Connect management and simulation Flutter application."
 publish_to: 'none'
 
-version: 3.0.19+99
+version: 3.0.20+100
 
 environment:
   sdk: ^3.12.2
