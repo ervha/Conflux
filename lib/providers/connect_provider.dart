@@ -39,6 +39,14 @@ class ConnectProvider extends ChangeNotifier {
   bool get canEditCurrentSpace =>
       _activeLiveRoom == null || _activeLiveRoom!.canEdit;
 
+  VoidCallback? onDataChanged;
+
+  @override
+  void notifyListeners() {
+    onDataChanged?.call();
+    super.notifyListeners();
+  }
+
   ConnectProvider(this._repository) {
     _loadAll();
   }

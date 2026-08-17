@@ -27,6 +27,15 @@ void main() async {
   final authService = AuthService();
   final syncService = FirestoreSyncService();
   final connectProvider = ConnectProvider(repository);
+  final authProvider = AuthProvider(
+    authService: authService,
+    syncService: syncService,
+  );
+
+  authProvider.registerConnectProvider(connectProvider);
+  connectProvider.onDataChanged = () {
+    authProvider.scheduleAutoSync(connectProvider);
+  };
 
   if (kIsWeb) {
     _handleWebUrlShareCode(connectProvider);
@@ -38,12 +47,7 @@ void main() async {
         Provider.value(value: authService),
         ChangeNotifierProvider.value(value: connectProvider),
         ChangeNotifierProvider(create: (_) => SimulationController()),
-        ChangeNotifierProvider(
-          create: (_) => AuthProvider(
-            authService: authService,
-            syncService: syncService,
-          ),
-        ),
+        ChangeNotifierProvider.value(value: authProvider),
       ],
       child: const ConnectApp(),
     ),

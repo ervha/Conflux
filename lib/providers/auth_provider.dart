@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
@@ -14,6 +15,11 @@ class AuthProvider extends ChangeNotifier {
   DateTime? _lastSyncTime;
   String? _errorMessage;
 
+  bool _autoSyncEnabled = true;
+  Timer? _periodicSyncTimer;
+  Timer? _debounceSyncTimer;
+  ConnectProvider? _registeredConnectProvider;
+
   AuthProvider({
     required this.authService,
     required this.syncService,
@@ -27,12 +33,92 @@ class AuthProvider extends ChangeNotifier {
   bool get isSyncing => _isSyncing;
   DateTime? get lastSyncTime => _lastSyncTime;
   String? get errorMessage => _errorMessage;
+  bool get autoSyncEnabled => _autoSyncEnabled;
 
   void _init() {
     authService.authStateChanges.listen((User? user) {
       _user = user;
+      if (_user != null) {
+        _startPeriodicSyncTimer();
+      } else {
+        _stopPeriodicSyncTimer();
+      }
       notifyListeners();
     });
+  }
+
+  void registerConnectProvider(ConnectProvider connectProvider) {
+    _registeredConnectProvider = connectProvider;
+    if (_user != null && _autoSyncEnabled) {
+      _startPeriodicSyncTimer();
+    }
+  }
+
+  void setAutoSyncEnabled(bool enabled) {
+    _autoSyncEnabled = enabled;
+    if (enabled && _user != null) {
+      _startPeriodicSyncTimer();
+    } else {
+      _stopPeriodicSyncTimer();
+    }
+    notifyListeners();
+  }
+
+  void _startPeriodicSyncTimer() {
+    _stopPeriodicSyncTimer();
+    if (!_autoSyncEnabled || _user == null) return;
+
+    _periodicSyncTimer = Timer.periodic(const Duration(minutes: 2), (_) {
+      if (_user != null &&
+          _autoSyncEnabled &&
+          _registeredConnectProvider != null &&
+          !_isSyncing) {
+        syncToCloudSilent(_registeredConnectProvider!);
+      }
+    });
+  }
+
+  void _stopPeriodicSyncTimer() {
+    _periodicSyncTimer?.cancel();
+    _periodicSyncTimer = null;
+    _debounceSyncTimer?.cancel();
+    _debounceSyncTimer = null;
+  }
+
+  void scheduleAutoSync(ConnectProvider connectProvider) {
+    _registeredConnectProvider = connectProvider;
+    if (!_autoSyncEnabled || _user == null) return;
+
+    _debounceSyncTimer?.cancel();
+    _debounceSyncTimer = Timer(const Duration(seconds: 4), () {
+      if (_user != null && _autoSyncEnabled && !_isSyncing) {
+        syncToCloudSilent(connectProvider);
+      }
+    });
+  }
+
+  Future<void> syncToCloudSilent(ConnectProvider connectProvider) async {
+    if (_user == null || _isSyncing) return;
+
+    _isSyncing = true;
+    notifyListeners();
+
+    try {
+      await syncService.saveToCloud(
+        userId: _user!.uid,
+        spaces: connectProvider.spaces,
+        parts: connectProvider.allParts,
+        allMemos: connectProvider.allChannelMemos,
+      );
+
+      _lastSyncTime = DateTime.now();
+      _isSyncing = false;
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Silent Auto Sync Error: $e');
+      _isSyncing = false;
+      notifyListeners();
+    }
   }
 
   Future<bool> signInWithGoogle() async {
@@ -44,6 +130,9 @@ class AuthProvider extends ChangeNotifier {
       final credential = await authService.signInWithGoogle();
       _user = credential?.user;
       _isLoading = false;
+      if (_user != null && _autoSyncEnabled) {
+        _startPeriodicSyncTimer();
+      }
       notifyListeners();
       return _user != null;
     } catch (e) {
@@ -59,6 +148,7 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
+      _stopPeriodicSyncTimer();
       await authService.signOut();
       _user = null;
       _isLoading = false;
@@ -129,5 +219,11 @@ class AuthProvider extends ChangeNotifier {
       notifyListeners();
       return false;
     }
+  }
+
+  @override
+  void dispose() {
+    _stopPeriodicSyncTimer();
+    super.dispose();
   }
 }

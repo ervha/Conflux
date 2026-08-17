@@ -421,6 +421,28 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ],
             ),
+            const SizedBox(height: 12),
+            Container(
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: SwitchListTile(
+                dense: true,
+                value: auth.autoSyncEnabled,
+                title: const Text(
+                  '自動クラウドバックアップ',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                ),
+                subtitle: const Text(
+                  '回路の変更時および2分ごとにバックグラウンドで自動保存',
+                  style: TextStyle(fontSize: 11),
+                ),
+                onChanged: (val) {
+                  context.read<AuthProvider>().setAutoSyncEnabled(val);
+                },
+              ),
+            ),
             const SizedBox(height: 16),
             if (auth.errorMessage != null)
               Padding(
@@ -441,7 +463,7 @@ class SettingsScreen extends StatelessWidget {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.cloud_upload_rounded),
-                    label: const Text('クラウドへ保存'),
+                    label: const Text('今すぐ保存'),
                     onPressed: auth.isSyncing
                         ? null
                         : () async {
