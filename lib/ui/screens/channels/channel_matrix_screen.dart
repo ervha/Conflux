@@ -5,6 +5,7 @@ import '../../../models/channel_info.dart';
 import '../../../providers/connect_provider.dart';
 import '../parts/part_edit_sheet.dart';
 import '../parts/widgets/space_selector_bar.dart';
+import '../simulator/widgets/wiring_checklist_dialog.dart';
 import 'widgets/channel_mini_map_dialog.dart';
 import 'widgets/channel_renumber_dialog.dart';
 
@@ -309,6 +310,11 @@ class _ChannelMatrixScreenState extends State<ChannelMatrixScreen>
             icon: const Icon(Icons.grid_view_rounded),
             tooltip: 'チャンネルマップ (CH 1-999)',
             onPressed: () => ChannelMiniMapDialog.show(context),
+          ),
+          IconButton(
+            icon: const Icon(Icons.checklist_rtl_rounded),
+            tooltip: 'ゲーム内配線チェックリスト (施工モード)',
+            onPressed: () => WiringChecklistDialog.show(context),
           ),
           IconButton(
             icon: const Icon(Icons.analytics_outlined),

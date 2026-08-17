@@ -152,4 +152,31 @@ class ConnectRepository {
   Future<void> saveMyCreatedRoomIds(List<String> roomIds) async {
     await _prefs.setString(_keyMyCreatedRooms, json.encode(roomIds));
   }
+
+  static const String _keyWiringCheckPrefix = 'ngs_wiring_checks_';
+
+  Set<String> loadCheckedConnectIds(String spaceName) {
+    final raw = _prefs.getString('$_keyWiringCheckPrefix$spaceName');
+    if (raw != null) {
+      try {
+        final list = (json.decode(raw) as List<dynamic>)
+            .map((e) => e.toString())
+            .toSet();
+        return list;
+      } catch (_) {}
+    }
+    return {};
+  }
+
+  Future<void> saveCheckedConnectIds(
+      String spaceName, Set<String> checkedIds) async {
+    await _prefs.setString(
+      '$_keyWiringCheckPrefix$spaceName',
+      json.encode(checkedIds.toList()),
+    );
+  }
+
+  Future<void> clearCheckedConnectIds(String spaceName) async {
+    await _prefs.remove('$_keyWiringCheckPrefix$spaceName');
+  }
 }

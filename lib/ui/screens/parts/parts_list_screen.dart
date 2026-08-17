@@ -6,6 +6,7 @@ import '../../../providers/connect_provider.dart';
 import 'part_edit_sheet.dart';
 import 'widgets/part_card.dart';
 import 'widgets/space_selector_bar.dart';
+import '../simulator/widgets/wiring_checklist_dialog.dart';
 
 class PartsListScreen extends StatefulWidget {
   const PartsListScreen({super.key});
@@ -198,6 +199,11 @@ class _PartsListScreenState extends State<PartsListScreen> {
                   );
                 }),
               ],
+            ),
+            IconButton(
+              icon: const Icon(Icons.checklist_rtl_rounded),
+              tooltip: 'ゲーム内配線チェックリスト (施工モード)',
+              onPressed: () => WiringChecklistDialog.show(context),
             ),
             IconButton(
               icon: const Icon(Icons.undo_rounded),

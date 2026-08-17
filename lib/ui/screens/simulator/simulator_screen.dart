@@ -10,6 +10,7 @@ import 'widgets/live_room_dialog.dart';
 import 'widgets/recipe_sheet_dialog.dart';
 import 'widgets/sim_canvas.dart';
 import 'widgets/sim_control_bar.dart';
+import 'widgets/wiring_checklist_dialog.dart';
 
 class SimulatorScreen extends StatefulWidget {
   const SimulatorScreen({super.key});
@@ -71,6 +72,11 @@ class _SimulatorScreenState extends State<SimulatorScreen> {
             icon: const Icon(Icons.grid_view_rounded),
             tooltip: 'チャンネルマップ',
             onPressed: () => ChannelMiniMapDialog.show(context),
+          ),
+          IconButton(
+            icon: const Icon(Icons.checklist_rtl_rounded),
+            tooltip: 'ゲーム内配線チェックリスト (施工モード)',
+            onPressed: () => WiringChecklistDialog.show(context),
           ),
           Badge(
             label: Text('${diag.healthScore}%'),

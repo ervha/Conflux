@@ -38,12 +38,14 @@ class ConnectProvider extends ChangeNotifier {
   String? _joinedTemporarySpace;
   List<String> _myCreatedRoomIds = [];
   List<LiveRoom> _myCreatedRooms = [];
+  Set<String> _checkedConnectIds = {};
 
   LiveRoom? get activeLiveRoom => _activeLiveRoom;
   bool get isLiveRoomConnected => _activeLiveRoom != null;
   bool get canEditCurrentSpace =>
       _activeLiveRoom == null || _activeLiveRoom!.canEdit;
   List<LiveRoom> get myCreatedRooms => _myCreatedRooms;
+  Set<String> get checkedConnectIds => _checkedConnectIds;
 
   VoidCallback? onDataChanged;
 
@@ -125,8 +127,8 @@ class ConnectProvider extends ChangeNotifier {
     _parts = _repository.loadParts();
     _tags = _repository.loadTags();
     _allChannelMemos = _repository.loadAllChannelMemos();
-
     _myCreatedRoomIds = _repository.loadMyCreatedRoomIds();
+    _checkedConnectIds = _repository.loadCheckedConnectIds(_currentSpace);
 
     final themeStr = _repository.loadThemeMode();
     if (themeStr == 'light') {
@@ -172,11 +174,9 @@ class ConnectProvider extends ChangeNotifier {
 
   void setThemeMode(ThemeMode mode) {
     _themeMode = mode;
-    final str = mode == ThemeMode.light
-        ? 'light'
-        : mode == ThemeMode.dark
-            ? 'dark'
-            : 'system';
+    String str = 'system';
+    if (mode == ThemeMode.light) str = 'light';
+    if (mode == ThemeMode.dark) str = 'dark';
     _repository.saveThemeMode(str);
     notifyListeners();
   }
@@ -215,8 +215,41 @@ class ConnectProvider extends ChangeNotifier {
       _searchQuery = '';
       _selectedTagFilter = null;
       _selectedCubeTypeFilter = null;
+      _checkedConnectIds = _repository.loadCheckedConnectIds(_currentSpace);
       notifyListeners();
     }
+  }
+
+  Future<void> toggleCheckedConnectId(String connectId) async {
+    if (_checkedConnectIds.contains(connectId)) {
+      _checkedConnectIds.remove(connectId);
+    } else {
+      _checkedConnectIds.add(connectId);
+    }
+    await _repository.saveCheckedConnectIds(_currentSpace, _checkedConnectIds);
+    notifyListeners();
+  }
+
+  Future<void> clearCheckedConnectIds() async {
+    _checkedConnectIds.clear();
+    await _repository.clearCheckedConnectIds(_currentSpace);
+    notifyListeners();
+  }
+
+  Future<void> setAllConnectsChecked(bool checked) async {
+    if (checked) {
+      final allIds = <String>{};
+      for (final p in currentSpaceParts) {
+        for (final c in p.connects) {
+          allIds.add(c.id);
+        }
+      }
+      _checkedConnectIds = allIds;
+    } else {
+      _checkedConnectIds.clear();
+    }
+    await _repository.saveCheckedConnectIds(_currentSpace, _checkedConnectIds);
+    notifyListeners();
   }
 
   Future<void> addSpace(String newSpaceName) async {

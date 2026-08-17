@@ -209,6 +209,39 @@ void main() {
       expect(provider.allParts.any((p) => p.id == 'p1'), false);
       expect(provider.allParts.any((p) => p.id == 'p2'), false);
     });
+
+    test('Wiring Checklist toggle and clear tests', () async {
+      final p = PartItem(
+        id: 'p_check',
+        space: provider.currentSpace,
+        partName: '配線テストパーツ',
+        cubeType: CubeType.buttonOrSwitch,
+        connects: [
+          ConnectItem(
+            id: 'c_chk_1',
+            type: ConnectDefinitions.sendOn,
+            channelNumber: '001',
+          ),
+          ConnectItem(
+            id: 'c_chk_2',
+            type: ConnectDefinitions.sendOff,
+            channelNumber: '002',
+          ),
+        ],
+      );
+      await provider.addPart(p);
+
+      expect(provider.checkedConnectIds.contains('c_chk_1'), false);
+      await provider.toggleCheckedConnectId('c_chk_1');
+      expect(provider.checkedConnectIds.contains('c_chk_1'), true);
+
+      await provider.setAllConnectsChecked(true);
+      expect(provider.checkedConnectIds.contains('c_chk_1'), true);
+      expect(provider.checkedConnectIds.contains('c_chk_2'), true);
+
+      await provider.clearCheckedConnectIds();
+      expect(provider.checkedConnectIds.isEmpty, true);
+    });
   });
 
   group('SimulationController Logic Propagation Tests', () {
