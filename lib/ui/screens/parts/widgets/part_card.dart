@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/channel_colors.dart';
 import '../../../../core/constants/cube_constants.dart';
 import '../../../../models/part_item.dart';
+import 'ngs_ingame_view_sheet.dart';
 
 class PartCard extends StatefulWidget {
   final PartItem part;
+  final int index;
   final VoidCallback onEdit;
   final VoidCallback onDuplicate;
   final VoidCallback onDelete;
@@ -12,6 +14,7 @@ class PartCard extends StatefulWidget {
   const PartCard({
     super.key,
     required this.part,
+    this.index = 0,
     required this.onEdit,
     required this.onDuplicate,
     required this.onDelete,
@@ -119,11 +122,22 @@ class _PartCardState extends State<PartCard> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         onSelected: (val) {
+                          if (val == 'ingame') NgsInGameViewSheet.show(context, initialIndex: widget.index);
                           if (val == 'edit') widget.onEdit();
                           if (val == 'duplicate') widget.onDuplicate();
                           if (val == 'delete') widget.onDelete();
                         },
                         itemBuilder: (ctx) => [
+                          const PopupMenuItem(
+                            value: 'ingame',
+                            child: Row(
+                              children: [
+                                Icon(Icons.gamepad_outlined, size: 18, color: Color(0xFF58A6FF)),
+                                SizedBox(width: 8),
+                                Text('ゲーム内設定UIで表示'),
+                              ],
+                            ),
+                          ),
                           const PopupMenuItem(
                             value: 'edit',
                             child: Row(
