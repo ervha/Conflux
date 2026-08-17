@@ -6,6 +6,7 @@ import '../core/utils/circuit_analyzer_utils.dart';
 import '../core/utils/sim_node_metrics.dart';
 import '../core/utils/file_io_utils.dart';
 import '../core/utils/validation_utils.dart';
+import '../core/utils/web_url_utils.dart';
 import '../models/channel_info.dart';
 import '../models/live_room.dart';
 import '../models/part_item.dart';
@@ -945,6 +946,7 @@ class ConnectProvider extends ChangeNotifier {
   Future<void> leaveLiveRoom() async {
     await _liveRoomService.leaveRoom();
     _activeLiveRoom = null;
+    WebUrlUtils.resetUrlParams();
     await _repository.saveParts(_parts);
     await _repository.saveAllChannelMemos(_allChannelMemos);
     notifyListeners();
