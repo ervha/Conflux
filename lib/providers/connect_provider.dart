@@ -8,6 +8,7 @@ import '../core/utils/file_io_utils.dart';
 import '../core/utils/validation_utils.dart';
 import '../core/utils/web_url_utils.dart';
 import '../models/channel_info.dart';
+import '../models/connect_backup_snapshot.dart';
 import '../models/live_room.dart';
 import '../models/part_item.dart';
 import '../repositories/connect_repository.dart';
@@ -145,6 +146,47 @@ class ConnectProvider extends ChangeNotifier {
 
   void setFocusedChannel(int? channel) {
     _focusedChannel = channel;
+    notifyListeners();
+  }
+
+  List<ConnectBackupSnapshot> get backupSnapshots =>
+      _repository.loadBackupSnapshots();
+
+  Future<void> createBackupSnapshot(String reason) async {
+    final snapshot = ConnectBackupSnapshot(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      timestamp: DateTime.now(),
+      reason: reason,
+      spaces: List.from(_spaces),
+      parts: _parts.map((p) => p.copyWith()).toList(),
+      allChannelMemos: Map.from(_allChannelMemos),
+    );
+    await _repository.saveBackupSnapshot(snapshot);
+    notifyListeners();
+  }
+
+  Future<void> restoreBackupSnapshot(ConnectBackupSnapshot snapshot) async {
+    await createBackupSnapshot('復元前の自動退避');
+
+    _spaces = List.from(snapshot.spaces);
+    if (_spaces.isEmpty) _spaces = ['スペース1'];
+    if (!_spaces.contains(_currentSpace)) {
+      _currentSpace = _spaces.first;
+    }
+    _parts = snapshot.parts.map((p) => p.copyWith()).toList();
+    _allChannelMemos = Map.from(snapshot.allChannelMemos);
+
+    await _repository.saveSpaces(_spaces);
+    await _repository.saveParts(_parts);
+    await _repository.saveAllChannelMemos(_allChannelMemos);
+
+    _undoStack.clear();
+    _redoStack.clear();
+    notifyListeners();
+  }
+
+  Future<void> deleteBackupSnapshot(String id) async {
+    await _repository.deleteBackupSnapshot(id);
     notifyListeners();
   }
 
@@ -928,6 +970,8 @@ class ConnectProvider extends ChangeNotifier {
   }
 
   Future<LiveRoom> createLiveRoom({required String ownerId}) async {
+    await createBackupSnapshot('LiveRoom作成前の自動退避 ($_currentSpace)');
+
     final room = await _liveRoomService.createRoom(
       spaceName: _currentSpace,
       ownerId: ownerId,
@@ -966,6 +1010,10 @@ class ConnectProvider extends ChangeNotifier {
     bool? isOwnerOverride,
   }) async {
     final cleanRoomId = roomId.trim().toUpperCase();
+
+    // 参加直前に必ず現在の全スペース状態を自動退避スナップショットとして保存
+    await createBackupSnapshot('LiveRoom参加前の自動退避 ($cleanRoomId)');
+
     final isKnownOwner =
         isOwnerOverride ?? _myCreatedRoomIds.contains(cleanRoomId);
 

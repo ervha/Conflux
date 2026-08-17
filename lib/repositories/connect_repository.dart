@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../models/connect_backup_snapshot.dart';
 import '../../models/part_item.dart';
 
 class ConnectRepository {
@@ -178,5 +179,39 @@ class ConnectRepository {
 
   Future<void> clearCheckedConnectIds(String spaceName) async {
     await _prefs.remove('$_keyWiringCheckPrefix$spaceName');
+  }
+
+  static const String _keyBackupSnapshots = 'ngs_backup_snapshots_v1';
+
+  List<ConnectBackupSnapshot> loadBackupSnapshots() {
+    final raw = _prefs.getString(_keyBackupSnapshots);
+    if (raw != null) {
+      try {
+        final list = (json.decode(raw) as List<dynamic>)
+            .map((e) => ConnectBackupSnapshot.fromJson(
+                Map<String, dynamic>.from(e as Map)))
+            .toList();
+        list.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+        return list;
+      } catch (_) {}
+    }
+    return [];
+  }
+
+  Future<void> saveBackupSnapshot(ConnectBackupSnapshot snapshot) async {
+    final list = loadBackupSnapshots();
+    list.insert(0, snapshot);
+    if (list.length > 50) {
+      list.removeRange(50, list.length);
+    }
+    final encoded = json.encode(list.map((s) => s.toJson()).toList());
+    await _prefs.setString(_keyBackupSnapshots, encoded);
+  }
+
+  Future<void> deleteBackupSnapshot(String id) async {
+    final list = loadBackupSnapshots();
+    list.removeWhere((s) => s.id == id);
+    final encoded = json.encode(list.map((s) => s.toJson()).toList());
+    await _prefs.setString(_keyBackupSnapshots, encoded);
   }
 }

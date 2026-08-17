@@ -8,6 +8,7 @@ import '../../../models/part_item.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/connect_provider.dart';
 import '../simulator/widgets/live_room_dialog.dart';
+import 'widgets/backup_restore_sheet.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -153,9 +154,19 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.table_chart_rounded),
-                  title: const Text('CSV ファイルをエクスポート・共有'),
-                  subtitle: Text('「${provider.currentSpace}」のパーツ一覧を.csvファイルで出力'),
+                  leading: Icon(Icons.history_toggle_off_rounded,
+                      color: colorScheme.primary),
+                  title: const Text('タイムマシン自動バックアップ・世代復元'),
+                  subtitle: Text(
+                      '編集やLiveRoom参加時に自動作成された過去世代 (${provider.backupSnapshots.length}件) から復元'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => BackupRestoreSheet.show(context),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.table_chart_outlined),
+                  title: const Text('CSV ファイル出力 (現在のスペース)'),
+                  subtitle: const Text('現在のスペースのパーツ一覧を.csv形式で保存・共有'),
                   trailing: const Icon(Icons.share_rounded),
                   onTap: () async {
                     await FileIOUtils.exportAndShareCsvFile(
