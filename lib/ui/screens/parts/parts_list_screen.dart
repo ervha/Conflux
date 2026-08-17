@@ -6,7 +6,6 @@ import '../../../providers/connect_provider.dart';
 import 'part_edit_sheet.dart';
 import 'widgets/part_card.dart';
 import 'widgets/space_selector_bar.dart';
-import '../simulator/widgets/circuit_optimizer_dialog.dart';
 import '../simulator/widgets/wiring_checklist_dialog.dart';
 
 class PartsListScreen extends StatefulWidget {
@@ -200,11 +199,6 @@ class _PartsListScreenState extends State<PartsListScreen> {
                   );
                 }),
               ],
-            ),
-            IconButton(
-              icon: const Icon(Icons.auto_fix_high_rounded),
-              tooltip: '回路最適化アナライザー (パーツ削減・CH節約)',
-              onPressed: () => CircuitOptimizerDialog.show(context),
             ),
             IconButton(
               icon: const Icon(Icons.checklist_rtl_rounded),

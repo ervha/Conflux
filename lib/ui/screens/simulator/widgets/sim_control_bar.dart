@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../../providers/connect_provider.dart';
 import '../../../../providers/simulation_controller.dart';
-import 'circuit_optimizer_dialog.dart';
 import 'circuit_stress_test_dialog.dart';
 import 'sim_log_sheet.dart';
 import 'sim_timeline_sheet.dart';
@@ -192,12 +191,6 @@ class SimControlBar extends StatelessWidget {
               icon: const Icon(Icons.refresh_rounded, size: 18),
               label: const Text('リセット'),
               onPressed: () => simController.resetAllStates(),
-            ),
-            const SizedBox(width: 8),
-            IconButton.filledTonal(
-              icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
-              tooltip: '回路最適化アナライザー (パーツ削減・CH節約)',
-              onPressed: () => CircuitOptimizerDialog.show(context),
             ),
             const SizedBox(width: 8),
             IconButton.filledTonal(
