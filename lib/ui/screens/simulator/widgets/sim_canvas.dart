@@ -261,10 +261,11 @@ class _SimCanvasState extends State<SimCanvas>
               }
 
               final linePaint = Paint()
-                ..color = chColor.withValues(alpha: 0.85)
-                ..strokeWidth = 2.5
+                ..color = chColor.withValues(alpha: 0.95)
+                ..strokeWidth = 3.0
                 ..style = PaintingStyle.stroke
-                ..strokeCap = StrokeCap.round;
+                ..strokeCap = StrokeCap.round
+                ..strokeJoin = StrokeJoin.round;
 
               final path = Path();
               path.moveTo(p1.dx, p1.dy);
@@ -1150,8 +1151,12 @@ class _ConnectLinesPainter extends CustomPainter {
               }
             }
 
-            final double alpha = isChFocused ? 0.95 : 0.15;
-            final double strokeWidth = isChFocused ? 2.5 : 1.2;
+            final double alpha = (focusedChannel == null)
+                ? (isDark ? 0.92 : 0.88)
+                : (isChFocused ? 1.0 : 0.12);
+            final double strokeWidth = (focusedChannel == null)
+                ? 2.8
+                : (isChFocused ? 3.8 : 1.2);
 
             final linePaint = Paint()
               ..color = chColor.withValues(alpha: alpha)
@@ -1192,8 +1197,9 @@ class _ConnectLinesPainter extends CustomPainter {
             final dotPaint = Paint()
               ..color = chColor.withValues(alpha: alpha)
               ..style = PaintingStyle.fill;
-            canvas.drawCircle(p1, isChFocused ? 4.5 : 3.0, dotPaint);
-            canvas.drawCircle(p2, isChFocused ? 4.5 : 3.0, dotPaint);
+            final dotRadius = (focusedChannel == null) ? 4.0 : (isChFocused ? 5.0 : 2.5);
+            canvas.drawCircle(p1, dotRadius, dotPaint);
+            canvas.drawCircle(p2, dotRadius, dotPaint);
           }
         }
       }
