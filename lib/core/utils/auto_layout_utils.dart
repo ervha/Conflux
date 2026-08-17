@@ -391,6 +391,93 @@ class AutoLayoutUtils {
         }
       }
 
+      // 5. 交差数最小化ステップ（Adjacent Transpositions / 2-Opt 局所探索）
+      // 実際のアンカーY座標を用いて、隣接ノードを入れ替えた場合に配線の交差数が減るかを厳密に評価
+      int countCrossingsBetweenLayers(List<PartItem> leftNodes, List<PartItem> rightNodes) {
+        final edges = <_LayoutEdge>[];
+        for (final src in leftNodes) {
+          final srcY = nodeYPositions[src.id] ?? 0.0;
+          for (int sIdx = 0; sIdx < src.connects.length; sIdx++) {
+            final sConn = src.connects[sIdx];
+            if (!sConn.isSend || sConn.channelInt <= 0) continue;
+            final ch = sConn.channelInt;
+
+            for (final dst in rightNodes) {
+              final dstY = nodeYPositions[dst.id] ?? 0.0;
+              for (int rIdx = 0; rIdx < dst.connects.length; rIdx++) {
+                final rConn = dst.connects[rIdx];
+                if (rConn.isSend || rConn.channelInt != ch) continue;
+
+                final y1 = srcY + SimNodeMetrics.getRelativeAnchorY(src, sIdx);
+                final y2 = dstY + SimNodeMetrics.getRelativeAnchorY(dst, rIdx);
+                edges.add(_LayoutEdge(y1, y2));
+              }
+            }
+          }
+        }
+
+        int crossings = 0;
+        for (int i = 0; i < edges.length; i++) {
+          for (int j = i + 1; j < edges.length; j++) {
+            final e1 = edges[i];
+            final e2 = edges[j];
+            if ((e1.y1 - e2.y1) * (e1.y2 - e2.y2) < 0) {
+              crossings++;
+            }
+          }
+        }
+        return crossings;
+      }
+
+      // 各レイヤー内で隣接ノードの入れ替えによる交差数削減を反復実行
+      for (int optPass = 0; optPass < 3; optPass++) {
+        bool improved = false;
+        for (int i = 0; i < sortedLayerKeys.length; i++) {
+          final lKey = sortedLayerKeys[i];
+          final currentNodes = layers[lKey] ?? [];
+          if (currentNodes.length < 2) continue;
+
+          final prevNodes = (i > 0) ? (layers[sortedLayerKeys[i - 1]] ?? []) : <PartItem>[];
+          final nextNodes = (i < sortedLayerKeys.length - 1) ? (layers[sortedLayerKeys[i + 1]] ?? []) : <PartItem>[];
+
+          for (int j = 0; j < currentNodes.length - 1; j++) {
+            final currentCrossings = (prevNodes.isNotEmpty ? countCrossingsBetweenLayers(prevNodes, currentNodes) : 0) +
+                (nextNodes.isNotEmpty ? countCrossingsBetweenLayers(currentNodes, nextNodes) : 0);
+
+            // ノード j と j+1 をスワップして試行
+            final nodeA = currentNodes[j];
+            final nodeB = currentNodes[j + 1];
+            currentNodes[j] = nodeB;
+            currentNodes[j + 1] = nodeA;
+
+            // スワップ後のY座標を再計算
+            final tempYPositions = Map<String, double>.from(nodeYPositions);
+            double curY = -double.infinity;
+            for (final n in currentNodes) {
+              final target = nodeYPositions[n.id] ?? 0.0;
+              final placeY = math.max(target, curY);
+              nodeYPositions[n.id] = placeY;
+              curY = placeY + SimNodeMetrics.getNodeHeight(n) + minNodeSpacingY;
+            }
+
+            final swappedCrossings = (prevNodes.isNotEmpty ? countCrossingsBetweenLayers(prevNodes, currentNodes) : 0) +
+                (nextNodes.isNotEmpty ? countCrossingsBetweenLayers(currentNodes, nextNodes) : 0);
+
+            if (swappedCrossings < currentCrossings) {
+              // 改善されたのでスワップ確定
+              improved = true;
+            } else {
+              // 改善しなかったので元に戻す
+              currentNodes[j] = nodeA;
+              currentNodes[j + 1] = nodeB;
+              nodeYPositions.clear();
+              nodeYPositions.addAll(tempYPositions);
+            }
+          }
+        }
+        if (!improved) break;
+      }
+
       // 5. このサブグラフ内の最小Yを0に正規化し、currentComponentTopY に加算
       double compMinY = double.infinity;
       double compMaxY = -double.infinity;
@@ -428,4 +515,10 @@ class AutoLayoutUtils {
 
     return updatedParts.map((p) => p.copyWith(x: p.x + offsetX, y: p.y + offsetY)).toList();
   }
+}
+
+class _LayoutEdge {
+  final double y1;
+  final double y2;
+  const _LayoutEdge(this.y1, this.y2);
 }
