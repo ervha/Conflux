@@ -46,6 +46,7 @@ class _SimCanvasState extends State<SimCanvas>
   void initState() {
     super.initState();
     _transformController = TransformationController();
+    _transformController.addListener(_onTransformChanged);
     _pulseAnimController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1400),
@@ -55,6 +56,12 @@ class _SimCanvasState extends State<SimCanvas>
       _fitAllNodes();
       _focusNode.requestFocus();
     });
+  }
+
+  void _onTransformChanged() {
+    if (mounted && _showRadar) {
+      setState(() {});
+    }
   }
 
   @override
@@ -71,6 +78,7 @@ class _SimCanvasState extends State<SimCanvas>
 
   @override
   void dispose() {
+    _transformController.removeListener(_onTransformChanged);
     _transformController.dispose();
     _pulseAnimController.dispose();
     _focusNode.dispose();
@@ -631,16 +639,21 @@ class _SimCanvasState extends State<SimCanvas>
               }
             }
           },
-          child: Container(
-            color: isDark ? const Color(0xFF14171A) : const Color(0xFFF0F4F8),
-            child: Stack(
-              children: [
-                InteractiveViewer(
-                  transformationController: _transformController,
-                  boundaryMargin: const EdgeInsets.all(6000),
-                  constrained: false,
-                  minScale: 0.05,
-                  maxScale: 4.0,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final vpWidth = constraints.maxWidth;
+              final vpHeight = constraints.maxHeight;
+
+              return Container(
+                color: isDark ? const Color(0xFF14171A) : const Color(0xFFF0F4F8),
+                child: Stack(
+                  children: [
+                    InteractiveViewer(
+                      transformationController: _transformController,
+                      boundaryMargin: const EdgeInsets.all(6000),
+                      constrained: false,
+                      minScale: 0.05,
+                      maxScale: 4.0,
                   child: RepaintBoundary(
                     key: _canvasRepaintKey,
                     child: SizedBox(
@@ -806,11 +819,19 @@ class _SimCanvasState extends State<SimCanvas>
                             },
                             child: CustomPaint(
                               painter: SimMinimapPainter(
-                                parts: parts,
+                                parts: parts.map((p) {
+                                  final curPos = _draggingOffsets[p.id];
+                                  if (curPos != null) {
+                                    return p.copyWith(x: curPos.dx, y: curPos.dy);
+                                  }
+                                  return p;
+                                }).toList(),
                                 canvasWidth: canvasWidth,
                                 canvasHeight: canvasHeight,
                                 viewportTx: currentTx,
                                 viewportTy: currentTy,
+                                viewportWidth: vpWidth,
+                                viewportHeight: vpHeight,
                                 scale: currentScale,
                                 colorScheme: colorScheme,
                                 isDark: isDark,
@@ -993,10 +1014,12 @@ class _SimCanvasState extends State<SimCanvas>
                 ),
               ],
             ),
-          ),
-        ),
+          );
+        },
       ),
-    );
+    ),
+  ),
+);
   }
 }
 
@@ -1183,6 +1206,8 @@ class SimMinimapPainter extends CustomPainter {
   final double canvasHeight;
   final double viewportTx;
   final double viewportTy;
+  final double viewportWidth;
+  final double viewportHeight;
   final double scale;
   final ColorScheme colorScheme;
   final bool isDark;
@@ -1193,6 +1218,8 @@ class SimMinimapPainter extends CustomPainter {
     required this.canvasHeight,
     required this.viewportTx,
     required this.viewportTy,
+    required this.viewportWidth,
+    required this.viewportHeight,
     required this.scale,
     required this.colorScheme,
     required this.isDark,
@@ -1290,8 +1317,8 @@ class SimMinimapPainter extends CustomPainter {
 
     final vpX = -viewportTx / scale;
     final vpY = -viewportTy / scale;
-    final vpW = 400.0 / scale;
-    final vpH = 600.0 / scale;
+    final vpW = viewportWidth / scale;
+    final vpH = viewportHeight / scale;
 
     final vpRect = Rect.fromLTWH(vpX, vpY, vpW, vpH);
     canvas.drawRect(vpRect, viewportPaint);
