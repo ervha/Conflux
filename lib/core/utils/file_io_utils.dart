@@ -5,20 +5,28 @@ import 'package:share_plus/share_plus.dart';
 import '../../models/connect_item.dart';
 import '../../models/part_item.dart';
 
-enum FileImportType { csv, json }
+enum FileImportType { csv, json, base64 }
 
 class FileImportPayload {
   final FileImportType type;
   final List<PartItem>? csvParts;
   final Map<String, dynamic>? jsonData;
+  final String? base64Code;
 
   FileImportPayload.csv(this.csvParts)
       : type = FileImportType.csv,
-        jsonData = null;
+        jsonData = null,
+        base64Code = null;
 
   FileImportPayload.json(this.jsonData)
       : type = FileImportType.json,
-        csvParts = null;
+        csvParts = null,
+        base64Code = null;
+
+  FileImportPayload.base64(this.base64Code)
+      : type = FileImportType.base64,
+        csvParts = null,
+        jsonData = null;
 }
 
 class FileIOUtils {
@@ -169,7 +177,7 @@ class FileIOUtils {
   static Future<FileImportPayload?> pickAndImportFile() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['csv', 'json'],
+      allowedExtensions: ['csv', 'json', 'connect', 'b64', 'txt'],
       withData: true,
     );
 
@@ -187,12 +195,43 @@ class FileIOUtils {
       }
     }
 
+    if (ext == 'connect' || ext == 'b64') {
+      return FileImportPayload.base64(content.trim());
+    }
+
     final parsedCsv = parseCsv(content);
     if (parsedCsv.isNotEmpty) {
       return FileImportPayload.csv(parsedCsv);
     }
 
+    try {
+      final decoded = utf8.decode(base64Decode(content.trim()));
+      if (decoded.contains('parts') || decoded.contains('spaces')) {
+        return FileImportPayload.base64(content.trim());
+      }
+    } catch (_) {}
+
     return null;
+  }
+
+  static Future<void> exportAndShareBase64File({
+    required String spaceName,
+    required String base64Code,
+  }) async {
+    final bytes = utf8.encode(base64Code);
+    final dateStr = DateTime.now().toIso8601String().substring(0, 10);
+    final filename = 'Connect_${spaceName}_$dateStr.connect';
+
+    await Share.shareXFiles(
+      [
+        XFile.fromData(
+          bytes,
+          name: filename,
+          mimeType: 'text/plain',
+        ),
+      ],
+      subject: 'Connect スペースファイル - $spaceName',
+    );
   }
 
   static Future<void> exportAndShareCsvFile({

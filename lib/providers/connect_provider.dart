@@ -439,12 +439,19 @@ class ConnectProvider extends ChangeNotifier {
       'channelMemos': _allChannelMemos[_currentSpace]?.map((k, v) => MapEntry(k.toString(), v)) ?? {},
     };
     final jsonStr = json.encode(payload);
-    return base64Url.encode(utf8.encode(jsonStr));
+    return base64Encode(utf8.encode(jsonStr));
   }
 
   Future<bool> importSpaceFromBase64(String base64Str, {String? spaceName}) async {
     try {
-      final jsonStr = utf8.decode(base64Url.decode(base64Str.trim()));
+      final clean = base64Str.trim();
+      String jsonStr;
+      try {
+        jsonStr = utf8.decode(base64Decode(clean));
+      } catch (_) {
+        jsonStr = utf8.decode(base64Url.decode(clean));
+      }
+
       final payload = json.decode(jsonStr) as Map<String, dynamic>;
 
       _pushHistory();
@@ -484,6 +491,7 @@ class ConnectProvider extends ChangeNotifier {
       _currentSpace = targetSpace;
       await _repository.saveSpaces(_spaces);
       await _repository.saveParts(_parts);
+      _syncChangesToLiveRoom();
       notifyListeners();
       return true;
     } catch (_) {

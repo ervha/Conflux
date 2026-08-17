@@ -140,6 +140,20 @@ class SettingsScreen extends StatelessWidget {
             child: Column(
               children: [
                 ListTile(
+                  leading: const Icon(Icons.file_download_outlined),
+                  title: const Text('Base64 スペースファイル保存 (.connect)'),
+                  subtitle: Text('「${provider.currentSpace}」を暗号化ファイル形式で保存・共有'),
+                  trailing: const Icon(Icons.share_rounded),
+                  onTap: () async {
+                    final code = provider.exportCurrentSpaceAsBase64();
+                    await FileIOUtils.exportAndShareBase64File(
+                      spaceName: provider.currentSpace,
+                      base64Code: code,
+                    );
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
                   leading: const Icon(Icons.qr_code_2_rounded),
                   title: const Text('Base64 クイック共有コード生成'),
                   subtitle: const Text('現在のスペースを1行のテキストコードとして出力'),
@@ -197,14 +211,28 @@ class SettingsScreen extends StatelessWidget {
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.folder_open_rounded),
-                  title: const Text('CSV / JSON ファイルからインポート'),
-                  subtitle: const Text('端末内の.csv または .json ファイルを選択して読み込み'),
+                  title: const Text('ファイルからインポート (.connect / .json / .csv)'),
+                  subtitle: const Text('端末内の Base64 / JSON / CSV ファイルを選択して自動読み込み'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () async {
                     final payload = await FileIOUtils.pickAndImportFile();
                     if (payload == null) return;
 
-                    if (payload.type == FileImportType.csv && payload.csvParts != null) {
+                    if (payload.type == FileImportType.base64 && payload.base64Code != null) {
+                      final success = await provider.importSpaceFromBase64(
+                        payload.base64Code!,
+                        spaceName: '${provider.currentSpace} (復元)',
+                      );
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(success
+                                ? 'Base64ファイルからスペースを復元しました'
+                                : 'Base64ファイルの形式が不正です'),
+                          ),
+                        );
+                      }
+                    } else if (payload.type == FileImportType.csv && payload.csvParts != null) {
                       final parts = payload.csvParts!;
                       for (final p in parts) {
                         await provider.addPart(p);
