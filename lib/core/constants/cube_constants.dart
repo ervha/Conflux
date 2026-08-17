@@ -134,8 +134,10 @@ class ConnectDefinitions {
   static const String sendRandom = 'send_random';
   static const String sendActionInteract = 'send_action_interact';
 
-  // 受信タイプ - 基本
+  // 受信タイプ - 基本・論理条件
   static const String receive = 'receive';
+  static const String receiveCond1 = 'receive_cond1';
+  static const String receiveCond2 = 'receive_cond2';
 
   // 受信タイプ - 送受信（動作）制御
   static const String enable = 'enable';
@@ -270,21 +272,29 @@ class ConnectDefinitions {
   }
 
   static List<ConnectTypeOption> getReceiveOptions(String cube) {
-    final list = <ConnectTypeOption>[
-      const ConnectTypeOption(value: receive, label: '受信 (基本)', isSend: false),
+    final list = <ConnectTypeOption>[];
 
-      // 1. 送受信（動作）有効/無効
-      const ConnectTypeOption(
-          value: enable, label: '動作: 有効化 (送受信を有効にする)', isSend: false),
-      const ConnectTypeOption(
-          value: disable, label: '動作: 無効化 (送受信を無効にする)', isSend: false),
+    if (cube == CubeType.logicAnd) {
+      list.add(const ConnectTypeOption(
+          value: receiveCond1, label: '動作: 受信 (条件1)', isSend: false));
+      list.add(const ConnectTypeOption(
+          value: receiveCond2, label: '動作: 受信 (条件2)', isSend: false));
+    } else {
+      list.add(const ConnectTypeOption(
+          value: receive, label: '受信 (基本)', isSend: false));
+    }
 
-      // 2. 表示/非表示
-      const ConnectTypeOption(
-          value: show, label: '動作: 表示する (表示ON)', isSend: false),
-      const ConnectTypeOption(
-          value: hide, label: '動作: 非表示にする (表示OFF)', isSend: false),
-    ];
+    // 1. 送受信（動作）有効/無効
+    list.add(const ConnectTypeOption(
+        value: enable, label: '動作: 有効化 (送受信を有効にする)', isSend: false));
+    list.add(const ConnectTypeOption(
+        value: disable, label: '動作: 無効化 (送受信を無効にする)', isSend: false));
+
+    // 2. 表示/非表示
+    list.add(const ConnectTypeOption(
+        value: show, label: '動作: 表示する (表示ON)', isSend: false));
+    list.add(const ConnectTypeOption(
+        value: hide, label: '動作: 非表示にする (表示OFF)', isSend: false));
 
     // 3. 接触制御
     if (cube != CubeType.decoyMessage &&
@@ -377,6 +387,10 @@ class ConnectDefinitions {
         return '送信: 動作・操作・接触時';
       case receive:
         return '受信 (基本)';
+      case receiveCond1:
+        return '動作: 受信 (条件1)';
+      case receiveCond2:
+        return '動作: 受信 (条件2)';
       case enable:
         return '動作: 有効化 (送受信有効)';
       case disable:
@@ -456,6 +470,10 @@ class ConnectDefinitions {
         return '送信(カウント達成)';
       case sendDelayElapsed:
         return '送信(遅延後)';
+      case receiveCond1:
+        return '受信(条件1)';
+      case receiveCond2:
+        return '受信(条件2)';
       case sendRandom:
         return '送信(ランダム)';
       case sendActionInteract:

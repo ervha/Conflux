@@ -59,6 +59,70 @@ void main() {
       expect(errors.first.contains('送信設定は最大 1 個まで'), true);
     });
 
+    test('ValidationUtils should validate logicAnd condition1/condition2 and duplicate action limits', () {
+      final validConnects = [
+        ConnectItem(
+          id: '1',
+          type: ConnectDefinitions.receiveCond1,
+          channelNumber: '001',
+        ),
+        ConnectItem(
+          id: '2',
+          type: ConnectDefinitions.receiveCond2,
+          channelNumber: '002',
+        ),
+        ConnectItem(
+          id: '3',
+          type: ConnectDefinitions.enable,
+          channelNumber: '003',
+        ),
+        ConnectItem(
+          id: '4',
+          type: ConnectDefinitions.show,
+          channelNumber: '004',
+        ),
+      ];
+
+      final noErrors = ValidationUtils.validatePart(
+        partName: '混合キューブ',
+        cubeType: CubeType.logicAnd,
+        connects: validConnects,
+      );
+      expect(noErrors.isEmpty, true);
+
+      final duplicateConnects = [
+        ConnectItem(
+          id: '1',
+          type: ConnectDefinitions.receiveCond1,
+          channelNumber: '001',
+        ),
+        ConnectItem(
+          id: '2',
+          type: ConnectDefinitions.receiveCond1,
+          channelNumber: '002',
+        ),
+        ConnectItem(
+          id: '3',
+          type: ConnectDefinitions.enable,
+          channelNumber: '003',
+        ),
+        ConnectItem(
+          id: '4',
+          type: ConnectDefinitions.enable,
+          channelNumber: '004',
+        ),
+      ];
+
+      final errors = ValidationUtils.validatePart(
+        partName: '混合キューブ',
+        cubeType: CubeType.logicAnd,
+        connects: duplicateConnects,
+      );
+      expect(errors.length >= 2, true);
+      expect(errors.any((e) => e.contains('条件1')), true);
+      expect(errors.any((e) => e.contains('有効化')), true);
+    });
+
     test('FileIOUtils JSON export and import test', () {
       final parts = [
         PartItem(

@@ -15,20 +15,20 @@ class ValidationUtils {
     }
 
     final maxSend = CubeType.getMaxSendLimit(cubeType);
-    final maxReceive = CubeType.getMaxReceiveLimit(cubeType);
 
     int sendCount = 0;
-    int receiveCount = 0;
     int sendOnCount = 0;
     int sendOffCount = 0;
 
+    final typeCounts = <String, int>{};
+
     for (final c in connects) {
+      typeCounts[c.type] = (typeCounts[c.type] ?? 0) + 1;
+
       if (c.isSend) {
         sendCount++;
         if (c.type == ConnectDefinitions.sendOn) sendOnCount++;
         if (c.type == ConnectDefinitions.sendOff) sendOffCount++;
-      } else if (!ConnectDefinitions.isBasicStateReceiveType(c.type)) {
-        receiveCount++;
       }
 
       final ch = c.channelInt;
@@ -49,18 +49,33 @@ class ValidationUtils {
 
     if (cubeType == CubeType.buttonOrSwitch) {
       if (sendOnCount > 1) {
-        errors.add('「送信: オンになる」は最大 1 個まで設定可能です。');
+        errors.add('「送信: オンになる時」は最大 1 個まで設定可能です。');
       }
       if (sendOffCount > 1) {
-        errors.add('「送信: オフになる」は最大 1 個まで設定可能です。');
+        errors.add('「送信: オフになる時」は最大 1 個まで設定可能です。');
       }
     }
 
-    if (receiveCount > maxReceive) {
-      if (cubeType == CubeType.logicAnd) {
-        errors.add('混合キューブの受信設定は最大 2 個までです。（現在: $receiveCount 個）');
-      } else {
-        errors.add('「$cubeType」の受信設定は最大 $maxReceive 個までです。（現在: $receiveCount 個）');
+    // 混合キューブの条件1・条件2の上限チェック（各1個まで）
+    if (cubeType == CubeType.logicAnd) {
+      final cond1Count = typeCounts[ConnectDefinitions.receiveCond1] ?? 0;
+      final cond2Count = typeCounts[ConnectDefinitions.receiveCond2] ?? 0;
+      if (cond1Count > 1) {
+        errors.add('混合キューブの「動作: 受信 (条件1)」は最大 1 個まで設定可能です。');
+      }
+      if (cond2Count > 1) {
+        errors.add('混合キューブの「動作: 受信 (条件2)」は最大 1 個まで設定可能です。');
+      }
+    }
+
+    // 各動作タイプ（受信動作・基本状態設定等）の重複設定チェック（同じ種別は2つ以上設定不可）
+    for (final entry in typeCounts.entries) {
+      final type = entry.key;
+      final count = entry.value;
+
+      if (!ConnectDefinitions.isSendType(type) && count > 1) {
+        final label = ConnectDefinitions.getLabel(type);
+        errors.add('「$label」は 1 パーツにつき最大 1 個までしか設定できません。（現在: $count 個）');
       }
     }
 

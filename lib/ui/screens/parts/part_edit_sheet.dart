@@ -140,22 +140,17 @@ class _PartEditSheetState extends State<PartEditSheet> {
         }
       }
 
-      final maxSend = CubeType.getMaxSendLimit(newCube);
-      final maxReceive = CubeType.getMaxReceiveLimit(newCube);
+      final sendOptions = ConnectDefinitions.getSendOptions(newCube);
+      final recvOptions = ConnectDefinitions.getReceiveOptions(newCube);
+      final validTypes = {...sendOptions.map((o) => o.value), ...recvOptions.map((o) => o.value)};
 
-      int sendCount = 0;
-      int receiveCount = 0;
       for (int i = 0; i < _connects.length; i++) {
         final c = _connects[i];
-        if (c.isSend) {
-          sendCount++;
-          if (sendCount > maxSend) {
-            _connects[i] = c.copyWith(type: ConnectDefinitions.receive);
-          }
-        } else if (!ConnectDefinitions.isBasicStateReceiveType(c.type)) {
-          receiveCount++;
-          if (receiveCount > maxReceive) {
-            _connects[i] = c.copyWith(type: ConnectDefinitions.send);
+        if (!validTypes.contains(c.type)) {
+          if (c.isSend) {
+            _connects[i] = c.copyWith(type: sendOptions.first.value);
+          } else {
+            _connects[i] = c.copyWith(type: recvOptions.first.value);
           }
         }
       }
@@ -172,9 +167,28 @@ class _PartEditSheetState extends State<PartEditSheet> {
     final maxSend = CubeType.getMaxSendLimit(_selectedCube);
     final currentSendCount = _connects.where((c) => c.isSend).length;
 
-    final type = (currentSendCount >= maxSend)
-        ? ConnectDefinitions.receive
-        : ConnectDefinitions.send;
+    String type;
+    if (currentSendCount < maxSend) {
+      final sendOptions = ConnectDefinitions.getSendOptions(_selectedCube);
+      type = sendOptions.first.value;
+    } else if (_selectedCube == CubeType.logicAnd) {
+      final hasCond1 = _connects.any((c) => c.type == ConnectDefinitions.receiveCond1);
+      final hasCond2 = _connects.any((c) => c.type == ConnectDefinitions.receiveCond2);
+      if (!hasCond1) {
+        type = ConnectDefinitions.receiveCond1;
+      } else if (!hasCond2) {
+        type = ConnectDefinitions.receiveCond2;
+      } else {
+        type = ConnectDefinitions.enable;
+      }
+    } else {
+      final recvOptions = ConnectDefinitions.getReceiveOptions(_selectedCube);
+      final usedTypes = _connects.map((c) => c.type).toSet();
+      type = recvOptions.firstWhere(
+        (o) => !usedTypes.contains(o.value),
+        orElse: () => recvOptions.first,
+      ).value;
+    }
 
     setState(() {
       _connects.add(ConnectItem(

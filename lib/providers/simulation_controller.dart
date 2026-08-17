@@ -653,6 +653,7 @@ class SimulationController extends ChangeNotifier {
             .where((c) =>
                 c.channelInt > 0 &&
                 c.type != ConnectDefinitions.resetReceived &&
+                !ConnectDefinitions.isBasicStateReceiveType(c.type) &&
                 !c.label.contains('リセット') &&
                 !c.label.toLowerCase().contains('reset'))
             .map((c) => c.channelInt)
