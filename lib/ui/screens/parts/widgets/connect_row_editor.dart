@@ -9,6 +9,9 @@ class ConnectRowEditor extends StatefulWidget {
   final String cubeType;
   final ValueChanged<ConnectItem> onChanged;
   final VoidCallback onRemove;
+  final Widget? dragHandle;
+  final VoidCallback? onMoveUp;
+  final VoidCallback? onMoveDown;
 
   const ConnectRowEditor({
     super.key,
@@ -16,6 +19,9 @@ class ConnectRowEditor extends StatefulWidget {
     required this.cubeType,
     required this.onChanged,
     required this.onRemove,
+    this.dragHandle,
+    this.onMoveUp,
+    this.onMoveDown,
   });
 
   @override
@@ -105,6 +111,10 @@ class _ConnectRowEditorState extends State<ConnectRowEditor> {
         children: [
           Row(
             children: [
+              if (widget.dragHandle != null) ...[
+                widget.dragHandle!,
+                const SizedBox(width: 4),
+              ],
               Expanded(
                 child: DropdownButtonFormField<String>(
                   initialValue: _isValidType(
@@ -156,7 +166,27 @@ class _ConnectRowEditorState extends State<ConnectRowEditor> {
                   },
                 ),
               ),
-              const SizedBox(width: 8),
+              if (widget.onMoveUp != null || widget.onMoveDown != null) ...[
+                const SizedBox(width: 4),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (widget.onMoveUp != null)
+                      InkWell(
+                        onTap: widget.onMoveUp,
+                        borderRadius: BorderRadius.circular(4),
+                        child: Icon(Icons.arrow_drop_up, size: 18, color: colorScheme.onSurfaceVariant),
+                      ),
+                    if (widget.onMoveDown != null)
+                      InkWell(
+                        onTap: widget.onMoveDown,
+                        borderRadius: BorderRadius.circular(4),
+                        child: Icon(Icons.arrow_drop_down, size: 18, color: colorScheme.onSurfaceVariant),
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(width: 4),
               IconButton.filledTonal(
                 icon: const Icon(Icons.close, size: 18),
                 style: IconButton.styleFrom(

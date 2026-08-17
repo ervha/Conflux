@@ -475,26 +475,72 @@ class _PartEditSheetState extends State<PartEditSheet> {
                   );
                 },
               ),
-              ..._connects.asMap().entries.map((entry) {
-                final idx = entry.key;
-                final conn = entry.value;
-                return ConnectRowEditor(
-                  connect: conn,
-                  cubeType: _selectedCube,
-                  onChanged: (updated) {
-                    setState(() {
-                      _connects[idx] = updated;
-                    });
-                    _validate();
-                  },
-                  onRemove: () {
-                    setState(() {
-                      _connects.removeAt(idx);
-                    });
-                    _validate();
-                  },
-                );
-              }),
+              ReorderableListView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                buildDefaultDragHandles: false,
+                proxyDecorator: (child, index, animation) {
+                  return Material(
+                    elevation: 6,
+                    borderRadius: BorderRadius.circular(12),
+                    child: child,
+                  );
+                },
+                onReorder: (oldIndex, newIndex) {
+                  setState(() {
+                    if (newIndex > oldIndex) newIndex--;
+                    final item = _connects.removeAt(oldIndex);
+                    _connects.insert(newIndex, item);
+                  });
+                  _validate();
+                },
+                itemCount: _connects.length,
+                itemBuilder: (context, idx) {
+                  final conn = _connects[idx];
+                  return ConnectRowEditor(
+                    key: ValueKey(conn.id),
+                    connect: conn,
+                    cubeType: _selectedCube,
+                    dragHandle: ReorderableDragStartListener(
+                      index: idx,
+                      child: const Padding(
+                        padding: EdgeInsets.only(right: 4),
+                        child: Icon(Icons.drag_indicator, size: 20),
+                      ),
+                    ),
+                    onMoveUp: idx > 0
+                        ? () {
+                            setState(() {
+                              final item = _connects.removeAt(idx);
+                              _connects.insert(idx - 1, item);
+                            });
+                            _validate();
+                          }
+                        : null,
+                    onMoveDown: idx < _connects.length - 1
+                        ? () {
+                            setState(() {
+                              final item = _connects.removeAt(idx);
+                              _connects.insert(idx + 1, item);
+                            });
+                            _validate();
+                          }
+                        : null,
+                    onChanged: (updated) {
+                      setState(() {
+                        _connects[idx] = updated;
+                      });
+                      _validate();
+                    },
+                    onRemove: () {
+                      setState(() {
+                        _connects.removeAt(idx);
+                      });
+                      _validate();
+                    },
+                  );
+                },
+              ),
               const SizedBox(height: 16),
               Card(
                 color: colorScheme.surfaceContainer,
