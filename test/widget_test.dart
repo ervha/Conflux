@@ -775,5 +775,87 @@ void main() {
       expect(results.length, 4);
       expect(results.any((r) => r.status == StressTestStatus.failed), true);
     });
+
+    test('AutoLayoutUtils should neatly arrange complex branched circuits with horizontal trunk alignment', () {
+      final root = PartItem(
+        id: 'root',
+        space: 'スペース1',
+        partName: '赤3',
+        cubeType: CubeType.buttonOrSwitch,
+        connects: [
+          ConnectItem(id: 'c_r1', type: ConnectDefinitions.sendOn, channelNumber: '001'),
+          ConnectItem(id: 'c_r2', type: ConnectDefinitions.sendOn, channelNumber: '002'),
+        ],
+      );
+
+      final branch1 = PartItem(
+        id: 'b1',
+        space: 'スペース1',
+        partName: '赤3_F',
+        cubeType: CubeType.buttonOrSwitch,
+        connects: [
+          ConnectItem(id: 'c_b1_in', type: ConnectDefinitions.turnOn, channelNumber: '001'),
+          ConnectItem(id: 'c_b1_out', type: ConnectDefinitions.sendOn, channelNumber: '010'),
+        ],
+      );
+
+      final branch2 = PartItem(
+        id: 'b2',
+        space: 'スペース1',
+        partName: '赤3_T',
+        cubeType: CubeType.buttonOrSwitch,
+        connects: [
+          ConnectItem(id: 'c_b2_in', type: ConnectDefinitions.turnOn, channelNumber: '002'),
+          ConnectItem(id: 'c_b2_out', type: ConnectDefinitions.sendOn, channelNumber: '011'),
+        ],
+      );
+
+      // 直列チェーン: chain1 -> chain2 -> chain3
+      final chain1 = PartItem(
+        id: 'ch1',
+        space: 'スペース1',
+        partName: '青1',
+        cubeType: CubeType.buttonOrSwitch,
+        connects: [
+          ConnectItem(id: 'c_c1_in', type: ConnectDefinitions.turnOn, channelNumber: '010'),
+          ConnectItem(id: 'c_c1_out', type: ConnectDefinitions.sendOn, channelNumber: '020'),
+        ],
+      );
+
+      final chain2 = PartItem(
+        id: 'ch2',
+        space: 'スペース1',
+        partName: '青2',
+        cubeType: CubeType.buttonOrSwitch,
+        connects: [
+          ConnectItem(id: 'c_c2_in', type: ConnectDefinitions.turnOn, channelNumber: '020'),
+          ConnectItem(id: 'c_c2_out', type: ConnectDefinitions.sendOn, channelNumber: '021'),
+        ],
+      );
+
+      final chain3 = PartItem(
+        id: 'ch3',
+        space: 'スペース1',
+        partName: '青3',
+        cubeType: CubeType.buttonOrSwitch,
+        connects: [
+          ConnectItem(id: 'c_c3_in', type: ConnectDefinitions.turnOn, channelNumber: '021'),
+        ],
+      );
+
+      final arranged = AutoLayoutUtils.arrangeNodes([root, branch1, branch2, chain1, chain2, chain3]);
+      expect(arranged.length, 6);
+
+      final map = {for (final p in arranged) p.id: p};
+      // root は一番左
+      expect(map['root']!.x < map['b1']!.x, true);
+      // branch は chain1 より左
+      expect(map['b1']!.x < map['ch1']!.x, true);
+      // chain1, chain2, chain3 は順に右へ進む
+      expect(map['ch1']!.x < map['ch2']!.x, true);
+      expect(map['ch2']!.x < map['ch3']!.x, true);
+      // chain1 と chain2 は水平（Y座標の差が小さい）
+      expect((map['ch1']!.y - map['ch2']!.y).abs() <= 50.0, true);
+    });
   });
 }
