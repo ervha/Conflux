@@ -91,6 +91,25 @@ class AutoLayoutUtils {
 
     double currentComponentTopY = startY;
 
+    // 補助関数: パーツ名から共通プレフィックス/ベース名を抽出（例: '赤3_F' -> '赤3', '青1_T' -> '青1'）
+    String extractBaseName(String name) {
+      final trimmed = name.trim();
+      if (trimmed.isEmpty) return '';
+      // アンダースコア、ハイフン、スペース、コロン等の区切り文字で分割
+      final splitMatch = RegExp(r'^(.+?)[_\-\s:：#＃/／](.+)$').firstMatch(trimmed);
+      if (splitMatch != null && splitMatch.group(1)!.trim().isNotEmpty) {
+        return splitMatch.group(1)!.trim();
+      }
+      // 末尾の T, F, 1, 2, 切替 などのサフィックスを除去
+      final suffixMatch = RegExp(r'^(.+?)(_?[TFA-Za-z0-9]+|切替|判定|スイッチ|タイマー|リセット)$').firstMatch(trimmed);
+      if (suffixMatch != null && suffixMatch.group(1)!.trim().isNotEmpty) {
+        return suffixMatch.group(1)!.trim();
+      }
+      return trimmed;
+    }
+
+    final partBaseNameMap = {for (final p in parts) p.id: extractBaseName(p.partName)};
+
     for (final comp in components) {
       if (comp.isEmpty) continue;
 
@@ -193,19 +212,27 @@ class AutoLayoutUtils {
 
       final sortedLayerKeys = layers.keys.toList()..sort();
 
-      // 4. 重心法（Barycenter Heuristic）による Y 座標の最適化
+      // 4. 重心法（Barycenter Heuristic）＋ 同名グループ親和性による Y 座標最適化
       final nodeYPositions = <String, double>{};
 
-      // Layer 0 の初期配置
+      // Layer 0 の初期配置（ベース名が共通のものを隣接させる）
       final layer0Nodes = layers[sortedLayerKeys.first] ?? [];
+      layer0Nodes.sort((a, b) {
+        final baseA = partBaseNameMap[a.id] ?? '';
+        final baseB = partBaseNameMap[b.id] ?? '';
+        final baseCmp = baseA.compareTo(baseB);
+        if (baseCmp != 0) return baseCmp;
+        return a.partName.compareTo(b.partName);
+      });
+
       double initY = 0.0;
       for (final node in layer0Nodes) {
         nodeYPositions[node.id] = initY;
         initY += SimNodeMetrics.getNodeHeight(node) + minNodeSpacingY;
       }
 
-      // Forward & Backward Sweeps を反復して配線直線性・重心位置を最適化
-      for (int sweep = 0; sweep < 4; sweep++) {
+      // Forward & Backward Sweeps を反復して配線直線性・重心位置・名前グループ近接度を最適化
+      for (int sweep = 0; sweep < 5; sweep++) {
         // Forward Sweep (左から右へ)
         for (int i = 1; i < sortedLayerKeys.length; i++) {
           final lKey = sortedLayerKeys[i];
@@ -213,31 +240,67 @@ class AutoLayoutUtils {
 
           final targetYMap = <String, double>{};
           for (final node in currentNodes) {
+            final nodeBase = partBaseNameMap[node.id] ?? '';
             final parents = compIn[node.id] ?? {};
             if (parents.isNotEmpty) {
               double sumIdealY = 0.0;
-              int count = 0;
+              double totalWeight = 0.0;
               for (final pid in parents) {
                 final parentY = nodeYPositions[pid];
                 final parentPart = partMap[pid];
                 if (parentY != null && parentPart != null) {
-                  // 親ノードの中心と子ノードの中心を一致させる理想のY位置
+                  final parentBase = partBaseNameMap[pid] ?? '';
+                  // 親ノードとベース名が一致する場合は親和性ボーナス（重み 2.5倍）
+                  final weight = (nodeBase.isNotEmpty && nodeBase == parentBase) ? 2.5 : 1.0;
+
                   final parentCenterY = parentY + SimNodeMetrics.getNodeHeight(parentPart) / 2.0;
                   final idealY = parentCenterY - (SimNodeMetrics.getNodeHeight(node) / 2.0);
-                  sumIdealY += idealY;
-                  count++;
+                  sumIdealY += idealY * weight;
+                  totalWeight += weight;
                 }
               }
-              targetYMap[node.id] = count > 0 ? (sumIdealY / count) : (nodeYPositions[node.id] ?? 0.0);
+              targetYMap[node.id] = totalWeight > 0 ? (sumIdealY / totalWeight) : (nodeYPositions[node.id] ?? 0.0);
             } else {
               targetYMap[node.id] = nodeYPositions[node.id] ?? 0.0;
             }
           }
 
-          // 目標Y座標でソート
+          // 同一レイヤー内の同名グループ（例: '赤3_T' と '赤3_F'）の目標Y座標を相互に引き寄せる
+          final layerBaseGroups = <String, List<PartItem>>{};
+          for (final node in currentNodes) {
+            final base = partBaseNameMap[node.id] ?? '';
+            if (base.isNotEmpty) {
+              layerBaseGroups.putIfAbsent(base, () => []).add(node);
+            }
+          }
+
+          for (final group in layerBaseGroups.values) {
+            if (group.length > 1) {
+              double groupMeanY = 0.0;
+              for (final n in group) {
+                groupMeanY += targetYMap[n.id] ?? 0.0;
+              }
+              groupMeanY /= group.length;
+
+              // 各ノードの targetY をグループ平均へ 35% 引き寄せる
+              for (final n in group) {
+                final currentTarget = targetYMap[n.id] ?? 0.0;
+                targetYMap[n.id] = (currentTarget * 0.65) + (groupMeanY * 0.35);
+              }
+            }
+          }
+
+          // 目標Y座標およびベース名でソート（同じベース名のノードが隣接してまとまるように）
           currentNodes.sort((a, b) {
             final ya = targetYMap[a.id] ?? 0.0;
             final yb = targetYMap[b.id] ?? 0.0;
+            final baseA = partBaseNameMap[a.id] ?? '';
+            final baseB = partBaseNameMap[b.id] ?? '';
+
+            // ほぼ同じ高さ（60px以内）なら、同じベース名のものをまとめる
+            if ((ya - yb).abs() < 60.0 && baseA.isNotEmpty && baseA == baseB) {
+              return a.partName.compareTo(b.partName);
+            }
             return ya.compareTo(yb);
           });
 
@@ -258,29 +321,63 @@ class AutoLayoutUtils {
 
           final targetYMap = <String, double>{};
           for (final node in currentNodes) {
+            final nodeBase = partBaseNameMap[node.id] ?? '';
             final children = compOut[node.id] ?? {};
             if (children.isNotEmpty) {
               double sumIdealY = 0.0;
-              int count = 0;
+              double totalWeight = 0.0;
               for (final cid in children) {
                 final childY = nodeYPositions[cid];
                 final childPart = partMap[cid];
                 if (childY != null && childPart != null) {
+                  final childBase = partBaseNameMap[cid] ?? '';
+                  final weight = (nodeBase.isNotEmpty && nodeBase == childBase) ? 2.5 : 1.0;
+
                   final childCenterY = childY + SimNodeMetrics.getNodeHeight(childPart) / 2.0;
                   final idealY = childCenterY - (SimNodeMetrics.getNodeHeight(node) / 2.0);
-                  sumIdealY += idealY;
-                  count++;
+                  sumIdealY += idealY * weight;
+                  totalWeight += weight;
                 }
               }
-              targetYMap[node.id] = count > 0 ? (sumIdealY / count) : (nodeYPositions[node.id] ?? 0.0);
+              targetYMap[node.id] = totalWeight > 0 ? (sumIdealY / totalWeight) : (nodeYPositions[node.id] ?? 0.0);
             } else {
               targetYMap[node.id] = nodeYPositions[node.id] ?? 0.0;
+            }
+          }
+
+          // 同一レイヤー内の同名グループの目標Y座標を相互に引き寄せる
+          final layerBaseGroups = <String, List<PartItem>>{};
+          for (final node in currentNodes) {
+            final base = partBaseNameMap[node.id] ?? '';
+            if (base.isNotEmpty) {
+              layerBaseGroups.putIfAbsent(base, () => []).add(node);
+            }
+          }
+
+          for (final group in layerBaseGroups.values) {
+            if (group.length > 1) {
+              double groupMeanY = 0.0;
+              for (final n in group) {
+                groupMeanY += targetYMap[n.id] ?? 0.0;
+              }
+              groupMeanY /= group.length;
+
+              for (final n in group) {
+                final currentTarget = targetYMap[n.id] ?? 0.0;
+                targetYMap[n.id] = (currentTarget * 0.65) + (groupMeanY * 0.35);
+              }
             }
           }
 
           currentNodes.sort((a, b) {
             final ya = targetYMap[a.id] ?? 0.0;
             final yb = targetYMap[b.id] ?? 0.0;
+            final baseA = partBaseNameMap[a.id] ?? '';
+            final baseB = partBaseNameMap[b.id] ?? '';
+
+            if ((ya - yb).abs() < 60.0 && baseA.isNotEmpty && baseA == baseB) {
+              return a.partName.compareTo(b.partName);
+            }
             return ya.compareTo(yb);
           });
 
