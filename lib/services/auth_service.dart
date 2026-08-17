@@ -56,6 +56,26 @@ class AuthService {
       throw Exception('Firebaseが初期化されていないため、Googleサインインは現在利用できません。');
     }
 
+    if (kIsWeb) {
+      try {
+        final googleProvider = GoogleAuthProvider();
+        googleProvider.addScope('email');
+        googleProvider.addScope('profile');
+        return await auth.signInWithPopup(googleProvider);
+      } catch (e) {
+        debugPrint('Web Google Sign-In Error: $e');
+        final errStr = e.toString().toLowerCase();
+        if (errStr.contains('popup_closed') || errStr.contains('cancelled')) {
+          return null;
+        } else if (errStr.contains('unauthorized-domain') ||
+            errStr.contains('auth-domain')) {
+          throw Exception(
+              'このドメインは Firebase Authentication で許可されていません。\nFirebase Console の「Authentication > Settings > 承認済みドメイン」にドメイン（例: ngs.reiun.com または localhost）を追加してください。');
+        }
+        throw Exception('Google サインインに失敗しました: $e');
+      }
+    }
+
     try {
       final googleSignIn = await _getGoogleSignInInstance();
       final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
@@ -103,8 +123,10 @@ class AuthService {
 
   Future<void> signOut() async {
     try {
-      final googleSignIn = await _getGoogleSignInInstance();
-      await googleSignIn.signOut();
+      if (!kIsWeb) {
+        final googleSignIn = await _getGoogleSignInInstance();
+        await googleSignIn.signOut();
+      }
       await _auth?.signOut();
     } catch (e) {
       debugPrint('Sign-Out Error: $e');
