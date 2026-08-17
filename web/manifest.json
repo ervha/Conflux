@@ -4,7 +4,7 @@
     "start_url": ".",
     "display": "standalone",
     "background_color": "#14171A",
-    "theme_color": "#3B82F6",
+    "theme_color": "#2563EB",
     "description": "PSO2 NGS クリエイティブスペース コネクト設計・シミュレーション管理 Webアプリ",
     "orientation": "any",
     "prefer_related_applications": false,
