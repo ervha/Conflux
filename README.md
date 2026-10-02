@@ -1,17 +1,161 @@
-# connect_app
+# Connect App (PSO2:NGS コネクト管理・シミュレータ)
 
-A new Flutter project.
+『PHANTASY STAR ONLINE 2 NEW GENESIS』（PSO2:NGS）のクリエイティブスペース（CS）におけるコネクトシステム（回路・ギミック設計）の設計、検証、管理、およびリアルタイム共同編集を行うための総合支援アプリケーションです。
 
-## Getting Started
+---
 
-This project is a starting point for a Flutter application.
+## 主な機能
 
-A few resources to get you started if this is your first Flutter project:
+### 1. パーツおよびコネクト管理
+- **複数スペース対応**: 複数のクリエイティブスペース（島・設計図単位）を個別に保存・切り替え・管理。
+- **各種キューブ・パーツ完全対応**:
+  - 基本・一般パーツ（ボタン、スイッチ、ドア、共通/その他パーツなど）
+  - 論理・制御キューブ（混合キューブ[AND]、カウントアップキューブ、ディレイキューブ、ランダムキューブなど）
+  - タイマー・演出キューブ（タイマーキューブA/B、テキスト演出キューブ、サウンドキューブA/Bなど）
+  - ギミック・特殊パーツ（アークスデコイ、メッセージパック、テレポーター、フローティングマインなど）
+  - 判定エリア（接触判定エリア、アクション判定エリアなど）
+- **詳細なパラメータ設定**: 各パーツ固有のプロパティ（遅延時間、目標カウント、タイマー秒数、テキスト/サウンド演出、移動方向、有効/無効の初期状態など）を忠実に再現。
+- **柔軟なコネクト設定**: 送信/受信の方向、チャンネル割り当て、発火条件、遅延設定、アクション種別の編集。
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+### 2. インタラクティブ回路シミュレータ
+- **ビジュアル配線キャンバス**: 登録したパーツとコネクト結線をグラフィカルなノードグラフとして可視化（パン・ズーム・ドラッグ移動対応）。
+- **スマート自動整列（Auto-Layout）**: 主ルートとブランチツリーを自動解析し、複雑な大規模回路も視認性の高い階層構造へ自動レイアウト。大域的な一括リセット等の配線はワイヤレス配線（端子ラベル表示）として識別。
+- **リアルタイム動作シミュレーション**:
+  - スタート・一時停止・ステップ実行・リセット
+  - シミュレーション速度調整（0.5x - 3.0x）
+  - 信号伝搬アニメーションとパルス可視化
+- **実行ログおよびタイムライン**: 発火イベント、遅延キュー、状態変化を時系列でモニタリング可能。
+- **配線図画像エクスポート**: キャンバス上の回路図をPNG画像として保存・共有。
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+### 3. 回路診断およびストレステスト
+- **回路アナライザー**:
+  - 未接続の端子や到達不能な孤立パーツの検出
+  - 循環参照（無限ループ）の検知と警告
+  - チャンネル競合や非効率な配線の指摘
+- **ストレステスト機能**: 高頻度の入力トリガーや同時負荷を擬似的に発生させ、意図しない挙動や過負荷の発生を事前検証。
+- **実機用配線チェックリスト**: ゲーム内（PSO2:NGS本編）で実際に配線作業を行う際、1本ずつ完了状態をチェックしながら進められる作業用チェックリスト。
+
+### 4. チャンネルマトリクスおよびリナンバリング
+- **チャンネル使用状況の一覧表示**: 全チャンネル（CH1〜）の利用パーツ、送信元と受信先の対応関係をマトリクス形式で俯瞰。
+- **一括リナンバリング**: 回路の整理や拡張に伴うチャンネル番号の一括シフト・再割り当て。
+- **チャンネルミニマップ**: チャンネル全体の接続分布を素早く把握。
+
+### 5. リアルタイム共同編集（ライブ機能）
+- **Firebase Firestore連携ルーム**: 作成したスペースをリアルタイムで複数人と共同編集。
+- **権限分離**: 編集権限コード（編集用パスコード）と閲覧専用コード（ビュー用パスコード）によるアクセス制御。
+- **Web共有リンク**: URLパラメータ（クエリやハッシュ）による直接ルーム参加やスペースデータの一発インポートに対応。
+
+### 6. クラウド同期およびデータ連携
+- **Googleアカウント認証 & クラウドバックアップ**: ログインによる複数端末間の自動同期。
+- **完全ローカル動作対応**: クラウド未接続時でもローカルストレージ（SharedPreferences）で全機能を利用可能。
+- **多彩なインポート/エクスポート**:
+  - JSON形式の完全バックアップ・復元
+  - スプレッドシート連携用CSVエクスポート/インポート
+  - クリップボード経由のBase64共有コード
+
+---
+
+## 技術スタック
+
+| 分類 | 技術 / ライブラリ | 用途 |
+|---|---|---|
+| 言語 | Dart (SDK ^3.12.2) | アプリケーションロジック |
+| フレームワーク | Flutter 3 | マルチプラットフォームUIフレームワーク |
+| 状態管理 | Provider | アプリ全体およびシミュレータの状態管理 |
+| バックエンド・BaaS | Firebase Core / Auth / Firestore | クラウド同期、Google認証、リアルタイム共同編集 |
+| ローカルストレージ | shared_preferences | オフラインデータ永続化 |
+| データ処理・連携 | csv, file_picker, share_plus, path_provider | ファイル入出力、CSV処理、共有機能 |
+| UI・デザイン | Google Fonts, Material 3 Design | レスポンシブで統一感のあるUI |
+
+---
+
+## ディレクトリ構成
+
+```text
+lib/
+├── firebase_options.dart          # Firebase設定（各プラットフォーム用）
+├── main.dart                      # アプリケーションエントリーポイント
+├── core/
+│   ├── constants/                 # 定数定義（パーツ種別、チャンネルカラー、アプリ情報）
+│   ├── theme/                     # Material 3 テーマ設定（ライト/ダーク）
+│   └── utils/                     # 各種ユーティリティ（自動レイアウト、回路診断、ストレステストなど）
+├── models/                        # データモデル（パーツ、コネクト、チャンネル、ライブルームなど）
+├── providers/                     # 状態管理プロバイダ（ConnectProvider, SimulationController, AuthProvider）
+├── repositories/                  # データ永続化・リポジトリ層
+├── services/                      # 外部サービス層（Firebase Auth, Firestore同期, ライブルーム管理）
+└── ui/
+    └── screens/
+        ├── main_navigation_screen.dart # メインナビゲーション
+        ├── parts/                      # パーツ一覧画面、編集シート、パラメータエディタ
+        ├── simulator/                  # シミュレータ画面、キャンバス、ログ、診断ダイアログ
+        ├── channels/                   # チャンネルマトリクス画面、リナンバリング
+        └── settings/                   # 設定画面、バックアップ/復元、クラウド同期
+```
+
+---
+
+## 開発環境のセットアップ
+
+### 前提条件
+- Flutter SDK (最新のStableチャネル推奨)
+- Dart SDK (^3.12.2)
+- 各プラットフォームの開発環境（Chrome/Edge、Android Studio、Visual Studioなど）
+
+### パッケージの取得
+```bash
+flutter pub get
+```
+
+### アプリケーションの起動
+
+#### Web版で実行する場合
+```bash
+flutter run -d chrome
+```
+
+#### Windowsデスクトップ版で実行する場合
+```bash
+flutter run -d windows
+```
+
+#### Android実機またはエミュレーターで実行する場合
+```bash
+flutter run -d android
+```
+
+---
+
+## 静的解析およびテスト
+
+コミットやビルド前に静的解析およびテストを実行します。
+
+```bash
+dart analyze
+flutter test
+```
+
+---
+
+## ビルド方法
+
+### Web版
+```bash
+flutter build web --release
+```
+
+### Android APK
+```bash
+flutter build apk --release
+```
+
+### Windows版
+```bash
+flutter build windows --release
+```
+
+---
+
+## ライセンス
+
+本プロジェクトは個人のファンメイドツールであり、株式会社セガの『PHANTASY STAR ONLINE 2 NEW GENESIS』とは直接の関係はありません。
+著作権法および利用規約に従ってご利用ください。
