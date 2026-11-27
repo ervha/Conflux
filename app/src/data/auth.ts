@@ -26,6 +26,20 @@ export type AuthState =
       readonly displayName: string | null;
     };
 
+export type GoogleAuthState = Extract<AuthState, { readonly kind: 'google' }>;
+
+/** クラウドに新規スペースを作成できるか（J3: Google ログインに限る）。 */
+export function canCreateCloudSpace(auth: AuthState): auth is GoogleAuthState {
+  return auth.kind === 'google';
+}
+
+/** 新規クラウドスペースの作成権限を検証する（J3）。 */
+export function assertCanCreateCloudSpace(auth: AuthState): asserts auth is GoogleAuthState {
+  if (!canCreateCloudSpace(auth)) {
+    throw new Error('新規スペースの作成には Google ログインが必要です。');
+  }
+}
+
 export function toAuthState(user: User | null): AuthState {
   if (!user) return { kind: 'guest' };
   if (user.isAnonymous) return { kind: 'anonymous', uid: user.uid };
@@ -81,6 +95,7 @@ export async function linkAnonymousWithCredential(auth: Auth, credential: AuthCr
   const anonymousUid = user.uid;
   try {
     const linked = await linkWithCredential(user, credential);
+    await linked.user.getIdToken(true);
     return { status: 'linked', auth: toAuthState(linked.user) };
   } catch (error) {
     if (isCredentialAlreadyInUse(error)) {
@@ -100,6 +115,7 @@ export async function linkAnonymousWithGooglePopup(auth: Auth): Promise<LinkResu
   const provider = new GoogleAuthProvider();
   try {
     const linked = await linkWithPopup(user, provider);
+    await linked.user.getIdToken(true);
     return { status: 'linked', auth: toAuthState(linked.user) };
   } catch (error) {
     if (isCredentialAlreadyInUse(error)) {

@@ -38,7 +38,7 @@ afterAll(async () => {
 
 async function openPair(partsCount = 8) {
   const board = makeEmuBoard(partsCount, 3);
-  const sid = await createSpace(owner.db, owner.uid, '同期テスト', board);
+  const sid = await createSpace(owner.db, owner.authState(), '同期テスト', board);
   const invite = await createInvite(owner.db, owner.uid, sid, 'editor');
   await joinWithInvite(editor.db, editor.uid, sid, invite.token, 'editor');
 

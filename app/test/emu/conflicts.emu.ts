@@ -37,7 +37,7 @@ afterAll(async () => {
 });
 
 async function setupPair(partsCount = 6) {
-  const sid = await createSpace(observer.db, observer.uid, '同時編集テスト', makeEmuBoard(partsCount, 3));
+  const sid = await createSpace(observer.db, observer.authState(), '同時編集テスト', makeEmuBoard(partsCount, 3));
   await joinWithInvite(
     clientA.db,
     clientA.uid,

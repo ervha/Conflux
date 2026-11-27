@@ -1,5 +1,5 @@
 // ゲスト（端末内）とログイン（アカウント単位）の両立、および J1 の初回ログイン選択。
-import { linkWithCredential, signInWithCredential } from 'firebase/auth';
+import { signInWithCredential } from 'firebase/auth';
 import {
   collection,
   disableNetwork,
@@ -8,6 +8,8 @@ import {
   getDocs,
   getDocsFromServer,
   query,
+  serverTimestamp,
+  setDoc,
   where,
 } from 'firebase/firestore';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
@@ -18,9 +20,11 @@ import {
   canonicalContent,
   checkKey,
   checksDocRef,
+  createInvite,
   createSpace,
   executeLoginMigration,
   isPristine,
+  joinWithInvite,
   linkAnonymousWithCredential,
   listMySpaces,
   openFirestoreSpace,
@@ -28,6 +32,7 @@ import {
   partKey,
   planLogin,
   randomToken,
+  spaceDocRef,
   type GuestSpace,
   type MigrationChoice,
 } from '@/data';
@@ -86,7 +91,7 @@ describe('新しい端末の初回ログインでクラウドを上書きしな�
     '%s: 空の初期スペースしかなければクラウドに何も書かない',
     async (choice) => {
       const old = await device('old', 'guest-u1');
-      await createSpace(old.db, old.uid, '本番回路', makeEmuBoard(12, 2));
+      await createSpace(old.db, old.authState(), '本番回路', makeEmuBoard(12, 2));
       const before = await cloudStateMap(old);
 
       const pristine = makeGuestSpace(0, 'スペース1');
@@ -94,7 +99,7 @@ describe('新しい端末の初回ログインでクラウドを上書きしな�
       const { store } = await setupGuestStore(pristine);
 
       const fresh = await device('fresh', 'guest-u1');
-      const result = await executeLoginMigration(fresh.db, fresh.uid, store, choice);
+      const result = await executeLoginMigration(fresh.db, fresh.authState(), store, choice);
       expect(result.plan.candidates).toEqual([]);
       expect(result.imported).toEqual([]);
       expect(await cloudStateMap(old)).toEqual(before);
@@ -105,7 +110,7 @@ describe('新しい端末の初回ログインでクラウドを上書きしな�
 describe('J1: 初回ログイン時の3つの選択（取り込む / 取り込まない / コピーとして残す）', () => {
   async function setupPair() {
     const old = await device('old', 'guest-u2');
-    await createSpace(old.db, old.uid, 'スペース1', makeEmuBoard(6, 2));
+    await createSpace(old.db, old.authState(), 'スペース1', makeEmuBoard(6, 2));
     const localSpace = makeGuestSpace(5, 'スペース1');
     const { kv, store } = await setupGuestStore(localSpace);
     const fresh = await device('fresh', 'guest-u2');
@@ -114,7 +119,7 @@ describe('J1: 初回ログイン時の3つの選択（取り込む / 取り込�
 
   it('取り込む（import）: 別スペースとして追加し、確認後に端末内から消す', async () => {
     const { old, fresh, localSpace, store, before } = await setupPair();
-    const res = await executeLoginMigration(fresh.db, fresh.uid, store, 'import');
+    const res = await executeLoginMigration(fresh.db, fresh.authState(), store, 'import');
 
     expect(res.imported).toEqual([localSpace.id]);
     expect(res.plan.sameName).toEqual([localSpace.id]);
@@ -132,7 +137,7 @@ describe('J1: 初回ログイン時の3つの選択（取り込む / 取り込�
 
   it('取り込まない（skip）: クラウドは変わらず、端末内にそのまま残る', async () => {
     const { old, fresh, localSpace, store, before } = await setupPair();
-    const res = await executeLoginMigration(fresh.db, fresh.uid, store, 'skip');
+    const res = await executeLoginMigration(fresh.db, fresh.authState(), store, 'skip');
 
     expect(res.imported).toEqual([]);
     expect(res.skippedLocal).toEqual([localSpace.id]);
@@ -142,7 +147,7 @@ describe('J1: 初回ログイン時の3つの選択（取り込む / 取り込�
 
   it('コピーとして残す（keep_copy）: クラウドに追加した上で端末内にも残す', async () => {
     const { old, fresh, localSpace, store, before } = await setupPair();
-    const res = await executeLoginMigration(fresh.db, fresh.uid, store, 'keep_copy');
+    const res = await executeLoginMigration(fresh.db, fresh.authState(), store, 'keep_copy');
 
     expect(res.imported).toEqual([localSpace.id]);
     expect(res.removedLocal).toEqual([]);
@@ -154,7 +159,7 @@ describe('J1: 初回ログイン時の3つの選択（取り込む / 取り込�
 
   it('オフラインでのログイン時は通常の getDocs が空を返しても移行を中止して端末内を保つ', async () => {
     const old = await device('old', 'guest-u3');
-    await createSpace(old.db, old.uid, 'クラウド既存', makeEmuBoard(4, 1));
+    await createSpace(old.db, old.authState(), 'クラウド既存', makeEmuBoard(4, 1));
     const local = makeGuestSpace(3, 'オフラインローカル');
     const { kv, store } = await setupGuestStore(local);
     const beforeLocal = new Map(kv.data);
@@ -165,7 +170,7 @@ describe('J1: 初回ログイン時の3つの選択（取り込む / 取り込�
     expect(cached.empty).toBe(true);
     expect(cached.metadata.fromCache).toBe(true);
 
-    await expect(executeLoginMigration(offline.db, offline.uid, store, 'import')).rejects.toThrow();
+    await expect(executeLoginMigration(offline.db, offline.authState(), store, 'import')).rejects.toThrow();
     expect(kv.data).toEqual(beforeLocal);
     await enableNetwork(offline.db);
   });
@@ -178,13 +183,13 @@ describe('取り込みの冪等性・途中終了・端末データ破損（#31-
     const client = await device('resume', 'guest-u4');
 
     await expect(
-      executeLoginMigration(client.db, client.uid, store, 'import', { chunkSize: 5, failAfterChunks: 2 }),
+      executeLoginMigration(client.db, client.authState(), store, 'import', { chunkSize: 5, failAfterChunks: 2 }),
     ).rejects.toThrow('simulated crash');
 
     const partial = await getDocsFromServer(collection(client.db, 'spaces', local.id, 'parts'));
     expect(partial.size).toBe(10);
 
-    const resumed = await executeLoginMigration(client.db, client.uid, store, 'import', { chunkSize: 5 });
+    const resumed = await executeLoginMigration(client.db, client.authState(), store, 'import', { chunkSize: 5 });
     expect(resumed.removedLocal).toEqual([local.id]);
     expect((await getDocsFromServer(collection(client.db, 'spaces', local.id, 'parts'))).size).toBe(18);
   });
@@ -193,7 +198,7 @@ describe('取り込みの冪等性・途中終了・端末データ破損（#31-
     const local = makeGuestSpace(5, '他端末編集済み');
     const { store } = await setupGuestStore(local);
     const c1 = await device('c1', 'guest-u5');
-    await executeLoginMigration(c1.db, c1.uid, store, 'keep_copy');
+    await executeLoginMigration(c1.db, c1.authState(), store, 'keep_copy');
 
     const c2 = await device('c2', 'guest-u5');
     const s2 = await SpaceSession.open(openFirestoreSpace(c2.db, c2.uid, local.id), { queuePolicy: { delayMs: 0 } });
@@ -202,7 +207,7 @@ describe('取り込みの冪等性・途中終了・端末データ破損（#31-
     await s2.dispatch({ type: 'deletePart', id: second!.id }).done;
     s2.close();
 
-    const again = await executeLoginMigration(c1.db, c1.uid, store, 'import');
+    const again = await executeLoginMigration(c1.db, c1.authState(), store, 'import');
     expect(again.alreadyImported).toEqual([local.id]);
     // 他端末で一部削除済みなので自動では端末内を消さない
     expect(again.removedLocal).toEqual([]);
@@ -220,26 +225,65 @@ describe('取り込みの冪等性・途中終了・端末データ破損（#31-
     await kv.set(brokenKey, 'corrupted-json');
 
     const c = await device('damaged', 'guest-u6');
-    const res = await executeLoginMigration(c.db, c.uid, store, 'import');
+    const res = await executeLoginMigration(c.db, c.authState(), store, 'import');
     expect(res.imported).toEqual([local.id]);
     expect(res.removedLocal).toEqual([]);
     expect(await kv.get(brokenKey)).toBe('corrupted-json');
   });
 
-  it('匿名ログインから新しい Google アカウントへの紐付けで UID とスペースを保つ（P12）', async () => {
+  it('匿名ログインから新しい Google アカウントへの紐付けで UID と参加中スペースを保ち、紐付け後にスペースを作成できる（P12・J3）', async () => {
+    const host = await device('host', 'j3-host');
+    const sharedSid = await createSpace(host.db, host.authState(), '招待元スペース', makeEmuBoard(2, 0));
+    const invite = await createInvite(host.db, host.uid, sharedSid, 'editor');
     const anon = await device('anon');
-    const sid = await createSpace(anon.db, anon.uid, '匿名スペース', makeEmuBoard(2, 0));
+    await joinWithInvite(anon.db, anon.uid, sharedSid, invite.token, 'editor');
     const originalUid = anon.uid;
 
-    const linked = await linkWithCredential(anon.auth.currentUser!, googleCredential('brand-new-google'));
-    expect(linked.user.uid).toBe(originalUid);
-    expect((await listMySpaces(anon.db, originalUid)).map((s) => s.id)).toEqual([sid]);
+    const local = makeGuestSpace(2, 'ローカル未移行');
+    const { store } = await setupGuestStore(local);
+    await expect(createSpace(anon.db, anon.authState(), '匿名不可')).rejects.toThrow(
+      '新規スペースの作成には Google ログインが必要です。',
+    );
+    await expect(executeLoginMigration(anon.db, anon.authState(), store, 'import')).rejects.toThrow(
+      '新規スペースの作成には Google ログインが必要です。',
+    );
+    await expect(
+      setDoc(spaceDocRef(anon.db, randomToken()), {
+        name: 'ルール直接作成',
+        ownerUid: anon.uid,
+        state: 'ready',
+        deletedAt: null,
+        rev: 1,
+        updatedBy: anon.uid,
+        updatedAt: serverTimestamp(),
+        createdAt: serverTimestamp(),
+      }),
+    ).rejects.toMatchObject({ code: 'permission-denied' });
+
+    const linked = await linkAnonymousWithCredential(anon.auth, googleCredential('brand-new-google'));
+    expect(linked.status).toBe('linked');
+    if (linked.status === 'linked') {
+      expect(linked.auth.kind).toBe('google');
+      if (linked.auth.kind === 'google') {
+        expect(linked.auth.uid).toBe(originalUid);
+      }
+    }
+    expect((await listMySpaces(anon.db, originalUid)).map((s) => s.id)).toEqual([sharedSid]);
+
+    const createdSid = await createSpace(anon.db, anon.authState(), '紐付け後スペース', makeEmuBoard(1, 0));
+    expect((await listMySpaces(anon.db, originalUid)).map((s) => s.id)).toEqual(
+      expect.arrayContaining([sharedSid, createdSid]),
+    );
   });
 
   it('既存の Google アカウントへ紐付けようとした場合は already-in-use を返し、ログインし直せる', async () => {
     await device('existing', 'existing-google');
+    const host = await device('host-2', 'j3-host-2');
+    const sharedSid = await createSpace(host.db, host.authState(), '共有元', makeEmuBoard(2, 0));
+    const invite = await createInvite(host.db, host.uid, sharedSid, 'viewer');
+
     const anon = await device('anon-2');
-    const sid = await createSpace(anon.db, anon.uid, '匿名の作業', makeEmuBoard(2, 0));
+    await joinWithInvite(anon.db, anon.uid, sharedSid, invite.token, 'viewer');
 
     const res = await linkAnonymousWithCredential(anon.auth, googleCredential('existing-google'));
     expect(res.status).toBe('already-in-use');
@@ -253,6 +297,5 @@ describe('取り込みの冪等性・途中終了・端末データ破損（#31-
     const guestData = await guestStore.load();
     const plan = await planLogin(anon.db, signedIn.user.uid, guestData);
     expect(plan.cloud).toEqual([]);
-    expect(sid).toBeTruthy();
   });
 });

@@ -2,7 +2,7 @@
 // 画面の表示状態（useShellStore）とは分離し、データの変更だけが保存を起こす。
 import { create } from 'zustand';
 import type { PartIssue } from '@/domain';
-import type { AuthState } from '@/data/auth';
+import { canCreateCloudSpace, type AuthState } from '@/data/auth';
 import type { Command } from '@/data/commands';
 import type { SpaceHandle } from '@/data/handle';
 import {
@@ -21,6 +21,7 @@ import {
 
 export interface SpaceStoreState {
   auth: AuthState;
+  canCreateCloudSpace: boolean;
   spaces: readonly SpaceListItem[];
   session: SpaceSession | null;
   spaceId: string | null;
@@ -82,10 +83,11 @@ const RESET_SESSION_FIELDS = {
 
 export const useSpaceStore = create<SpaceStoreState>()((set, get) => ({
   auth: { kind: 'guest' },
+  canCreateCloudSpace: false,
   spaces: [],
   ...RESET_SESSION_FIELDS,
 
-  setAuth: (auth) => set({ auth }),
+  setAuth: (auth) => set({ auth, canCreateCloudSpace: canCreateCloudSpace(auth) }),
   setSpaces: (spaces) => set({ spaces }),
 
   openSession: async (handle, options = {}) => {
