@@ -52,8 +52,9 @@ node g0/run.ts --target staging --trials 20 --cache memory,persistent --cut 6000
 | `--cache` | `memory` | `memory`、`persistent`（IndexedDB、単一タブ）。カンマ区切り |
 | `--cut` | `5000` | 切断の長さ（ミリ秒）。カンマ区切り |
 | `--trials` | `20` | 組み合わせごとの試行回数 |
-| `--recovery` | `resubscribe,toggle,recreate` | 停止したときに試す回復手段と順序 |
+| `--recovery` | `resubscribe,toggle,recreate` | 停止したときに試す回復手段と順序。`none` で回復手段を使わない（`--deliver-ms` を長くして、自然に届くまでを測る） |
 | `--deliver-ms` | `15000` | 停止とみなすまでの時間 |
+| `--recovery-wait-ms` | `--deliver-ms` と同じ | 回復手段を使ってから届くまで待つ時間。`--deliver-ms 5000 --recovery toggle --recovery-wait-ms 15000` で「5 秒届かなければ接続を切り直す」組み込み方を試せる |
 | `--detect-ms` | `5000` | 停止の検知の案のしきい値 |
 | `--label` | 接続先と時刻 | 結果のファイル名 |
 | `--keep` | なし | 後片付けをしない。既定では、組み合わせの終わりにスペースの下の文書（パーツ、メモ、招待、参加者）と A の匿名アカウントを、全体の終わりに B の匿名アカウントを消す。スペースの文書はルールで消せないため残る |

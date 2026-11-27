@@ -1,0 +1,922 @@
+{
+  "target": "staging",
+  "startedAt": "2026-11-27T13:30:14.179Z",
+  "settings": {
+    "modes": [
+      "proxy-reset"
+    ],
+    "caches": [
+      "memory"
+    ],
+    "cuts": [
+      60000
+    ],
+    "trials": 20,
+    "recoveries": [],
+    "deliverMs": 120000,
+    "detectMs": 5000
+  },
+  "environment": {
+    "node": "v24.22.3",
+    "platform": "Linux 7.0.0-44-generic",
+    "cpu": "Intel(R) Core(TM) i5-8500T CPU @ 2.10GHz",
+    "memoryGB": 7.6,
+    "chrome": "Chrome/158.0.8127.88"
+  },
+  "combinations": [
+    {
+      "mode": "proxy-reset",
+      "cache": "memory",
+      "cutMs": 60000,
+      "sid": "g0-proxy-reset-mwz0qy1l-bua4g3",
+      "ownerUid": "yNDSItBMwJOfigaUiZCGzjmvIFM2",
+      "rows": [
+        {
+          "trial": 1,
+          "initialLoadMs": 157,
+          "onLineDuringCut": true,
+          "deliveredMs": 3918,
+          "stuck": false,
+          "duringDeliveredAfterRestoreMs": null,
+          "settledAfterRestoreMs": 20199,
+          "inSyncAfterRestoreMs": 4919,
+          "offlineWrite": {
+            "ackedAfterRestoreMs": 20180,
+            "error": null
+          },
+          "recovery": [],
+          "recoveredBy": null,
+          "listeners": [
+            {
+              "key": "space",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "parts",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "memos",
+              "fromCache": false,
+              "hasPendingWrites": false
+            }
+          ],
+          "errors": [],
+          "browserEvents": [],
+          "proxy": {
+            "connections": 51,
+            "open": 1,
+            "refusedWhileCut": 40
+          }
+        },
+        {
+          "trial": 2,
+          "initialLoadMs": 103,
+          "onLineDuringCut": true,
+          "deliveredMs": 19090,
+          "stuck": false,
+          "duringDeliveredAfterRestoreMs": null,
+          "settledAfterRestoreMs": 58137,
+          "inSyncAfterRestoreMs": 20092,
+          "offlineWrite": {
+            "ackedAfterRestoreMs": 58069,
+            "error": null
+          },
+          "recovery": [],
+          "recoveredBy": null,
+          "listeners": [
+            {
+              "key": "space",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "parts",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "memos",
+              "fromCache": false,
+              "hasPendingWrites": false
+            }
+          ],
+          "errors": [],
+          "browserEvents": [],
+          "proxy": {
+            "connections": 94,
+            "open": 1,
+            "refusedWhileCut": 77
+          }
+        },
+        {
+          "trial": 3,
+          "initialLoadMs": 1852,
+          "onLineDuringCut": true,
+          "deliveredMs": 27044,
+          "stuck": false,
+          "duringDeliveredAfterRestoreMs": null,
+          "settledAfterRestoreMs": 28086,
+          "inSyncAfterRestoreMs": 28045,
+          "offlineWrite": {
+            "ackedAfterRestoreMs": 22922,
+            "error": null
+          },
+          "recovery": [],
+          "recoveredBy": null,
+          "listeners": [
+            {
+              "key": "space",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "parts",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "memos",
+              "fromCache": false,
+              "hasPendingWrites": false
+            }
+          ],
+          "errors": [],
+          "browserEvents": [],
+          "proxy": {
+            "connections": 136,
+            "open": 1,
+            "refusedWhileCut": 114
+          }
+        },
+        {
+          "trial": 4,
+          "initialLoadMs": 156,
+          "onLineDuringCut": true,
+          "deliveredMs": 1890,
+          "stuck": false,
+          "duringDeliveredAfterRestoreMs": null,
+          "settledAfterRestoreMs": 7808,
+          "inSyncAfterRestoreMs": 2891,
+          "offlineWrite": {
+            "ackedAfterRestoreMs": 7800,
+            "error": null
+          },
+          "recovery": [],
+          "recoveredBy": null,
+          "listeners": [
+            {
+              "key": "space",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "parts",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "memos",
+              "fromCache": false,
+              "hasPendingWrites": false
+            }
+          ],
+          "errors": [],
+          "browserEvents": [],
+          "proxy": {
+            "connections": 175,
+            "open": 1,
+            "refusedWhileCut": 152
+          }
+        },
+        {
+          "trial": 5,
+          "initialLoadMs": 154,
+          "onLineDuringCut": true,
+          "deliveredMs": 11422,
+          "stuck": false,
+          "duringDeliveredAfterRestoreMs": null,
+          "settledAfterRestoreMs": 19774,
+          "inSyncAfterRestoreMs": 12423,
+          "offlineWrite": {
+            "ackedAfterRestoreMs": 19739,
+            "error": null
+          },
+          "recovery": [],
+          "recoveredBy": null,
+          "listeners": [
+            {
+              "key": "space",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "parts",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "memos",
+              "fromCache": false,
+              "hasPendingWrites": false
+            }
+          ],
+          "errors": [],
+          "browserEvents": [],
+          "proxy": {
+            "connections": 217,
+            "open": 1,
+            "refusedWhileCut": 193
+          }
+        },
+        {
+          "trial": 6,
+          "initialLoadMs": 104,
+          "onLineDuringCut": true,
+          "deliveredMs": 15981,
+          "stuck": false,
+          "duringDeliveredAfterRestoreMs": null,
+          "settledAfterRestoreMs": 18043,
+          "inSyncAfterRestoreMs": 16982,
+          "offlineWrite": {
+            "ackedAfterRestoreMs": 17982,
+            "error": null
+          },
+          "recovery": [],
+          "recoveredBy": null,
+          "listeners": [
+            {
+              "key": "space",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "parts",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "memos",
+              "fromCache": false,
+              "hasPendingWrites": false
+            }
+          ],
+          "errors": [],
+          "browserEvents": [],
+          "proxy": {
+            "connections": 259,
+            "open": 1,
+            "refusedWhileCut": 234
+          }
+        },
+        {
+          "trial": 7,
+          "initialLoadMs": 206,
+          "onLineDuringCut": true,
+          "deliveredMs": 1064,
+          "stuck": false,
+          "duringDeliveredAfterRestoreMs": null,
+          "settledAfterRestoreMs": 12791,
+          "inSyncAfterRestoreMs": 2066,
+          "offlineWrite": {
+            "ackedAfterRestoreMs": 12729,
+            "error": null
+          },
+          "recovery": [],
+          "recoveredBy": null,
+          "listeners": [
+            {
+              "key": "space",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "parts",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "memos",
+              "fromCache": false,
+              "hasPendingWrites": false
+            }
+          ],
+          "errors": [],
+          "browserEvents": [],
+          "proxy": {
+            "connections": 300,
+            "open": 1,
+            "refusedWhileCut": 273
+          }
+        },
+        {
+          "trial": 8,
+          "initialLoadMs": 156,
+          "onLineDuringCut": true,
+          "deliveredMs": 533,
+          "stuck": false,
+          "duringDeliveredAfterRestoreMs": null,
+          "settledAfterRestoreMs": 12783,
+          "inSyncAfterRestoreMs": 1535,
+          "offlineWrite": {
+            "ackedAfterRestoreMs": 12710,
+            "error": null
+          },
+          "recovery": [],
+          "recoveredBy": null,
+          "listeners": [
+            {
+              "key": "space",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "parts",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "memos",
+              "fromCache": false,
+              "hasPendingWrites": false
+            }
+          ],
+          "errors": [],
+          "browserEvents": [],
+          "proxy": {
+            "connections": 342,
+            "open": 1,
+            "refusedWhileCut": 314
+          }
+        },
+        {
+          "trial": 9,
+          "initialLoadMs": 156,
+          "onLineDuringCut": true,
+          "deliveredMs": 12703,
+          "stuck": false,
+          "duringDeliveredAfterRestoreMs": null,
+          "settledAfterRestoreMs": 22710,
+          "inSyncAfterRestoreMs": 13705,
+          "offlineWrite": {
+            "ackedAfterRestoreMs": 22616,
+            "error": null
+          },
+          "recovery": [],
+          "recoveredBy": null,
+          "listeners": [
+            {
+              "key": "space",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "parts",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "memos",
+              "fromCache": false,
+              "hasPendingWrites": false
+            }
+          ],
+          "errors": [],
+          "browserEvents": [],
+          "proxy": {
+            "connections": 387,
+            "open": 1,
+            "refusedWhileCut": 358
+          }
+        },
+        {
+          "trial": 10,
+          "initialLoadMs": 155,
+          "onLineDuringCut": true,
+          "deliveredMs": 13490,
+          "stuck": false,
+          "duringDeliveredAfterRestoreMs": null,
+          "settledAfterRestoreMs": 14591,
+          "inSyncAfterRestoreMs": 14491,
+          "offlineWrite": {
+            "ackedAfterRestoreMs": 11612,
+            "error": null
+          },
+          "recovery": [],
+          "recoveredBy": null,
+          "listeners": [
+            {
+              "key": "space",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "parts",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "memos",
+              "fromCache": false,
+              "hasPendingWrites": false
+            }
+          ],
+          "errors": [],
+          "browserEvents": [],
+          "proxy": {
+            "connections": 429,
+            "open": 1,
+            "refusedWhileCut": 399
+          }
+        },
+        {
+          "trial": 11,
+          "initialLoadMs": 102,
+          "onLineDuringCut": true,
+          "deliveredMs": 1837,
+          "stuck": false,
+          "duringDeliveredAfterRestoreMs": null,
+          "settledAfterRestoreMs": 2843,
+          "inSyncAfterRestoreMs": 2838,
+          "offlineWrite": {
+            "ackedAfterRestoreMs": 2571,
+            "error": null
+          },
+          "recovery": [],
+          "recoveredBy": null,
+          "listeners": [
+            {
+              "key": "space",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "parts",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "memos",
+              "fromCache": false,
+              "hasPendingWrites": false
+            }
+          ],
+          "errors": [],
+          "browserEvents": [],
+          "proxy": {
+            "connections": 466,
+            "open": 1,
+            "refusedWhileCut": 435
+          }
+        },
+        {
+          "trial": 12,
+          "initialLoadMs": 364,
+          "onLineDuringCut": true,
+          "deliveredMs": 12994,
+          "stuck": false,
+          "duringDeliveredAfterRestoreMs": null,
+          "settledAfterRestoreMs": 14095,
+          "inSyncAfterRestoreMs": 13996,
+          "offlineWrite": {
+            "ackedAfterRestoreMs": 7998,
+            "error": null
+          },
+          "recovery": [],
+          "recoveredBy": null,
+          "listeners": [
+            {
+              "key": "space",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "parts",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "memos",
+              "fromCache": false,
+              "hasPendingWrites": false
+            }
+          ],
+          "errors": [],
+          "browserEvents": [],
+          "proxy": {
+            "connections": 508,
+            "open": 1,
+            "refusedWhileCut": 476
+          }
+        },
+        {
+          "trial": 13,
+          "initialLoadMs": 104,
+          "onLineDuringCut": true,
+          "deliveredMs": 8451,
+          "stuck": false,
+          "duringDeliveredAfterRestoreMs": null,
+          "settledAfterRestoreMs": 9630,
+          "inSyncAfterRestoreMs": 9453,
+          "offlineWrite": {
+            "ackedAfterRestoreMs": 9589,
+            "error": null
+          },
+          "recovery": [],
+          "recoveredBy": null,
+          "listeners": [
+            {
+              "key": "space",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "parts",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "memos",
+              "fromCache": false,
+              "hasPendingWrites": false
+            }
+          ],
+          "errors": [],
+          "browserEvents": [],
+          "proxy": {
+            "connections": 552,
+            "open": 4,
+            "refusedWhileCut": 515
+          }
+        },
+        {
+          "trial": 14,
+          "initialLoadMs": 257,
+          "onLineDuringCut": true,
+          "deliveredMs": 35348,
+          "stuck": false,
+          "duringDeliveredAfterRestoreMs": null,
+          "settledAfterRestoreMs": 36363,
+          "inSyncAfterRestoreMs": 36348,
+          "offlineWrite": {
+            "ackedAfterRestoreMs": 18360,
+            "error": null
+          },
+          "recovery": [],
+          "recoveredBy": null,
+          "listeners": [
+            {
+              "key": "space",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "parts",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "memos",
+              "fromCache": false,
+              "hasPendingWrites": false
+            }
+          ],
+          "errors": [],
+          "browserEvents": [],
+          "proxy": {
+            "connections": 603,
+            "open": 3,
+            "refusedWhileCut": 561
+          }
+        },
+        {
+          "trial": 15,
+          "initialLoadMs": 567,
+          "onLineDuringCut": true,
+          "deliveredMs": 897,
+          "stuck": false,
+          "duringDeliveredAfterRestoreMs": null,
+          "settledAfterRestoreMs": 35254,
+          "inSyncAfterRestoreMs": 1899,
+          "offlineWrite": {
+            "ackedAfterRestoreMs": 35167,
+            "error": null
+          },
+          "recovery": [],
+          "recoveredBy": null,
+          "listeners": [
+            {
+              "key": "space",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "parts",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "memos",
+              "fromCache": false,
+              "hasPendingWrites": false
+            }
+          ],
+          "errors": [],
+          "browserEvents": [],
+          "proxy": {
+            "connections": 647,
+            "open": 2,
+            "refusedWhileCut": 602
+          }
+        },
+        {
+          "trial": 16,
+          "initialLoadMs": 256,
+          "onLineDuringCut": true,
+          "deliveredMs": 5425,
+          "stuck": false,
+          "duringDeliveredAfterRestoreMs": null,
+          "settledAfterRestoreMs": 23418,
+          "inSyncAfterRestoreMs": 6427,
+          "offlineWrite": {
+            "ackedAfterRestoreMs": 23316,
+            "error": null
+          },
+          "recovery": [],
+          "recoveredBy": null,
+          "listeners": [
+            {
+              "key": "space",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "parts",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "memos",
+              "fromCache": false,
+              "hasPendingWrites": false
+            }
+          ],
+          "errors": [],
+          "browserEvents": [],
+          "proxy": {
+            "connections": 688,
+            "open": 1,
+            "refusedWhileCut": 642
+          }
+        },
+        {
+          "trial": 17,
+          "initialLoadMs": 156,
+          "onLineDuringCut": true,
+          "deliveredMs": 9247,
+          "stuck": false,
+          "duringDeliveredAfterRestoreMs": null,
+          "settledAfterRestoreMs": 23365,
+          "inSyncAfterRestoreMs": 10249,
+          "offlineWrite": {
+            "ackedAfterRestoreMs": 23342,
+            "error": null
+          },
+          "recovery": [],
+          "recoveredBy": null,
+          "listeners": [
+            {
+              "key": "space",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "parts",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "memos",
+              "fromCache": false,
+              "hasPendingWrites": false
+            }
+          ],
+          "errors": [],
+          "browserEvents": [],
+          "proxy": {
+            "connections": 728,
+            "open": 1,
+            "refusedWhileCut": 681
+          }
+        },
+        {
+          "trial": 18,
+          "initialLoadMs": 103,
+          "onLineDuringCut": true,
+          "deliveredMs": 914,
+          "stuck": false,
+          "duringDeliveredAfterRestoreMs": null,
+          "settledAfterRestoreMs": 15677,
+          "inSyncAfterRestoreMs": 1915,
+          "offlineWrite": {
+            "ackedAfterRestoreMs": 15598,
+            "error": null
+          },
+          "recovery": [],
+          "recoveredBy": null,
+          "listeners": [
+            {
+              "key": "space",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "parts",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "memos",
+              "fromCache": false,
+              "hasPendingWrites": false
+            }
+          ],
+          "errors": [],
+          "browserEvents": [],
+          "proxy": {
+            "connections": 766,
+            "open": 1,
+            "refusedWhileCut": 718
+          }
+        },
+        {
+          "trial": 19,
+          "initialLoadMs": 155,
+          "onLineDuringCut": true,
+          "deliveredMs": 1651,
+          "stuck": false,
+          "duringDeliveredAfterRestoreMs": null,
+          "settledAfterRestoreMs": 25856,
+          "inSyncAfterRestoreMs": 2652,
+          "offlineWrite": {
+            "ackedAfterRestoreMs": 25834,
+            "error": null
+          },
+          "recovery": [],
+          "recoveredBy": null,
+          "listeners": [
+            {
+              "key": "space",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "parts",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "memos",
+              "fromCache": false,
+              "hasPendingWrites": false
+            }
+          ],
+          "errors": [],
+          "browserEvents": [],
+          "proxy": {
+            "connections": 806,
+            "open": 1,
+            "refusedWhileCut": 757
+          }
+        },
+        {
+          "trial": 20,
+          "initialLoadMs": 880,
+          "onLineDuringCut": true,
+          "deliveredMs": 13809,
+          "stuck": false,
+          "duringDeliveredAfterRestoreMs": null,
+          "settledAfterRestoreMs": 15464,
+          "inSyncAfterRestoreMs": 14811,
+          "offlineWrite": {
+            "ackedAfterRestoreMs": 15424,
+            "error": null
+          },
+          "recovery": [],
+          "recoveredBy": null,
+          "listeners": [
+            {
+              "key": "space",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "parts",
+              "fromCache": false,
+              "hasPendingWrites": false
+            },
+            {
+              "key": "memos",
+              "fromCache": false,
+              "hasPendingWrites": false
+            }
+          ],
+          "errors": [],
+          "browserEvents": [],
+          "proxy": {
+            "connections": 848,
+            "open": 1,
+            "refusedWhileCut": 798
+          }
+        }
+      ],
+      "summary": {
+        "trials": 20,
+        "errors": 0,
+        "stuck": 0,
+        "duringNotDelivered": 20,
+        "offlineWriteNotAcked": 0,
+        "deliveredMs": {
+          "p50": 8451,
+          "p95": 27044,
+          "max": 35348
+        },
+        "settledAfterRestoreMs": {
+          "p50": 18043,
+          "p95": 36363,
+          "max": 58137
+        },
+        "recoveredBy": {},
+        "unrecovered": 0,
+        "detector": {
+          "detectMs": 5000,
+          "truePositive": 0,
+          "falsePositive": 19,
+          "falseNegative": 0
+        }
+      },
+      "consoleMessages": [
+        "2026-11-27T13:53:29.665Z [2026-11-27T13:53:29.664Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Write' stream 0x89a0200f transport errored. Name:  Message: ",
+        "2026-11-27T13:53:34.379Z [2026-11-27T13:53:34.378Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Write' stream 0x89a02010 transport errored. Name:  Message: ",
+        "2026-11-27T13:53:41.796Z [2026-11-27T13:53:41.795Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Write' stream 0x89a02011 transport errored. Name:  Message: ",
+        "2026-11-27T13:53:50.008Z [2026-11-27T13:53:50.007Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Write' stream 0x89a02012 transport errored. Name:  Message: ",
+        "2026-11-27T13:54:03.518Z [2026-11-27T13:54:03.518Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Listen' stream 0x89a0200a transport errored. Name:  Message: ",
+        "2026-11-27T13:54:03.520Z [2026-11-27T13:54:03.520Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Listen' stream 0x89a02013 transport errored. Name:  Message: ",
+        "2026-11-27T13:54:04.352Z [2026-11-27T13:54:04.352Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Listen' stream 0x89a02014 transport errored. Name:  Message: ",
+        "2026-11-27T13:54:05.338Z [2026-11-27T13:54:05.338Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Write' stream 0x89a02015 transport errored. Name:  Message: ",
+        "2026-11-27T13:54:06.302Z [2026-11-27T13:54:06.301Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Listen' stream 0x89a02016 transport errored. Name:  Message: ",
+        "2026-11-27T13:54:08.414Z [2026-11-27T13:54:08.413Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Listen' stream 0x89a02017 transport errored. Name:  Message: ",
+        "2026-11-27T13:54:12.366Z [2026-11-27T13:54:12.365Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Listen' stream 0x89a02018 transport errored. Name:  Message: ",
+        "2026-11-27T13:54:15.428Z [2026-11-27T13:54:15.427Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Listen' stream 0x89a02019 transport errored. Name:  Message: ",
+        "2026-11-27T13:54:21.951Z [2026-11-27T13:54:21.950Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Write' stream 0x89a0201a transport errored. Name:  Message: ",
+        "2026-11-27T13:54:40.250Z [2026-11-27T13:54:40.250Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Write' stream 0x89a0201e transport errored. Name:  Message: ",
+        "2026-11-27T13:54:40.252Z [2026-11-27T13:54:40.251Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Write' stream 0x89a0201f transport errored. Name:  Message: ",
+        "2026-11-27T13:54:41.676Z [2026-11-27T13:54:41.675Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Write' stream 0x89a02020 transport errored. Name:  Message: ",
+        "2026-11-27T13:54:42.655Z [2026-11-27T13:54:42.654Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Write' stream 0x89a02021 transport errored. Name:  Message: ",
+        "2026-11-27T13:54:45.224Z [2026-11-27T13:54:45.222Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Write' stream 0x89a02022 transport errored. Name:  Message: ",
+        "2026-11-27T13:54:47.938Z [2026-11-27T13:54:47.937Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Write' stream 0x89a02023 transport errored. Name:  Message: ",
+        "2026-11-27T13:54:52.250Z [2026-11-27T13:54:52.249Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Write' stream 0x89a02024 transport errored. Name:  Message: ",
+        "2026-11-27T13:55:01.914Z [2026-11-27T13:55:01.913Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Write' stream 0x89a02025 transport errored. Name:  Message: ",
+        "2026-11-27T13:55:05.567Z [2026-11-27T13:55:05.566Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Listen' stream 0x89a0201d transport errored. Name:  Message: ",
+        "2026-11-27T13:55:05.570Z [2026-11-27T13:55:05.569Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Listen' stream 0x89a02026 transport errored. Name:  Message: ",
+        "2026-11-27T13:55:06.368Z [2026-11-27T13:55:06.367Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Listen' stream 0x89a02027 transport errored. Name:  Message: ",
+        "2026-11-27T13:55:08.310Z [2026-11-27T13:55:08.309Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Listen' stream 0x89a02028 transport errored. Name:  Message: ",
+        "2026-11-27T13:55:11.266Z [2026-11-27T13:55:11.265Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Listen' stream 0x89a02029 transport errored. Name:  Message: ",
+        "2026-11-27T13:55:14.164Z [2026-11-27T13:55:14.163Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Listen' stream 0x89a0202a transport errored. Name:  Message: ",
+        "2026-11-27T13:55:14.912Z [2026-11-27T13:55:14.911Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Write' stream 0x89a0202b transport errored. Name:  Message: ",
+        "2026-11-27T13:55:18.104Z [2026-11-27T13:55:18.103Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Listen' stream 0x89a0202c transport errored. Name:  Message: ",
+        "2026-11-27T13:55:28.612Z [2026-11-27T13:55:28.611Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Listen' stream 0x89a0202d transport errored. Name:  Message: ",
+        "2026-11-27T13:55:33.901Z [2026-11-27T13:55:33.900Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Write' stream 0x89a0202e transport errored. Name:  Message: ",
+        "2026-11-27T13:56:07.003Z [2026-11-27T13:56:07.000Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Write' stream 0x89a02032 transport errored. Name:  Message: ",
+        "2026-11-27T13:56:07.009Z [2026-11-27T13:56:07.008Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Write' stream 0x89a02033 transport errored. Name:  Message: ",
+        "2026-11-27T13:56:08.106Z [2026-11-27T13:56:08.105Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Write' stream 0x89a02034 transport errored. Name:  Message: ",
+        "2026-11-27T13:56:10.034Z [2026-11-27T13:56:10.033Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Write' stream 0x89a02035 transport errored. Name:  Message: ",
+        "2026-11-27T13:56:11.302Z [2026-11-27T13:56:11.301Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Write' stream 0x89a02036 transport errored. Name:  Message: ",
+        "2026-11-27T13:56:14.969Z [2026-11-27T13:56:14.968Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Write' stream 0x89a02037 transport errored. Name:  Message: ",
+        "2026-11-27T13:56:18.022Z [2026-11-27T13:56:18.021Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Write' stream 0x89a02038 transport errored. Name:  Message: ",
+        "2026-11-27T13:56:23.194Z [2026-11-27T13:56:23.193Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Write' stream 0x89a02039 transport errored. Name:  Message: ",
+        "2026-11-27T13:56:31.639Z [2026-11-27T13:56:31.638Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Write' stream 0x89a0203a transport errored. Name:  Message: ",
+        "2026-11-27T13:56:35.000Z [2026-11-27T13:56:34.999Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Listen' stream 0x89a02031 transport errored. Name:  Message: ",
+        "2026-11-27T13:56:35.002Z [2026-11-27T13:56:35.001Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Listen' stream 0x89a0203b transport errored. Name:  Message: ",
+        "2026-11-27T13:56:35.674Z [2026-11-27T13:56:35.673Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Listen' stream 0x89a0203c transport errored. Name:  Message: ",
+        "2026-11-27T13:56:37.316Z [2026-11-27T13:56:37.315Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Listen' stream 0x89a0203d transport errored. Name:  Message: ",
+        "2026-11-27T13:56:38.471Z [2026-11-27T13:56:38.470Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Listen' stream 0x89a0203e transport errored. Name:  Message: ",
+        "2026-11-27T13:56:40.511Z [2026-11-27T13:56:40.510Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Listen' stream 0x89a0203f transport errored. Name:  Message: ",
+        "2026-11-27T13:56:45.291Z [2026-11-27T13:56:45.291Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Listen' stream 0x89a02040 transport errored. Name:  Message: ",
+        "2026-11-27T13:56:55.482Z [2026-11-27T13:56:55.481Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Listen' stream 0x89a02041 transport errored. Name:  Message: ",
+        "2026-11-27T13:56:56.671Z [2026-11-27T13:56:56.670Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Write' stream 0x89a02042 transport errored. Name:  Message: ",
+        "2026-11-27T13:57:01.224Z [2026-11-27T13:57:01.223Z]  @firebase/firestore: Firestore (13.4.0): WebChannelConnection RPC 'Listen' stream 0x89a02043 transport errored. Name:  Message: "
+      ],
+      "cleanup": {
+        "deleted": 9,
+        "failed": [],
+        "account": "deleted"
+      }
+    }
+  ],
+  "writerUid": "gf0PYwBUEOYazoeQnVlfEmGtu4X2",
+  "finishedAt": "2026-11-27T13:57:25.525Z",
+  "writerAccount": "deleted"
+}
