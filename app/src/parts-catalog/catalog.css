@@ -1,0 +1,130 @@
+/*
+ * パーツ仕様一覧ページ専用スタイルシート（本体テーマとは疎結合）。
+ * 技術仕様書・便覧として可読性と対比を保つため、グラデーションや発光を使わず oklch トークンで統一する。
+ */
+@import 'tailwindcss';
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --cat-bg: oklch(0.982 0.004 85);
+  --cat-surface: oklch(0.998 0.002 85);
+  --cat-surface-subtle: oklch(0.955 0.006 85);
+  --cat-fg: oklch(0.205 0.012 255);
+  --cat-fg-muted: oklch(0.455 0.012 255);
+  --cat-border: oklch(0.875 0.008 85);
+  --cat-border-strong: oklch(0.62 0.012 255);
+  --cat-accent: oklch(0.43 0.115 245);
+  --cat-accent-surface: oklch(0.945 0.022 245);
+  --cat-accent-fg: oklch(0.32 0.105 245);
+  --cat-on-accent: oklch(0.99 0 0);
+  --cat-ring: oklch(0.43 0.115 245);
+
+  --cat-status-verified-fg: oklch(0.35 0.105 152);
+  --cat-status-verified-bg: oklch(0.95 0.026 152);
+  --cat-status-verified-border: oklch(0.79 0.065 152);
+
+  --cat-status-documented-fg: oklch(0.36 0.1 240);
+  --cat-status-documented-bg: oklch(0.948 0.024 240);
+  --cat-status-documented-border: oklch(0.8 0.06 240);
+
+  --cat-status-unverified-fg: oklch(0.4 0.11 65);
+  --cat-status-unverified-bg: oklch(0.955 0.032 72);
+  --cat-status-unverified-border: oklch(0.81 0.08 68);
+}
+
+.dark {
+  --cat-bg: oklch(0.165 0.01 255);
+  --cat-surface: oklch(0.205 0.01 255);
+  --cat-surface-subtle: oklch(0.245 0.012 255);
+  --cat-fg: oklch(0.94 0.006 85);
+  --cat-fg-muted: oklch(0.73 0.01 255);
+  --cat-border: oklch(0.3 0.012 255);
+  --cat-border-strong: oklch(0.5 0.014 255);
+  --cat-accent: oklch(0.72 0.095 240);
+  --cat-accent-surface: oklch(0.275 0.045 245);
+  --cat-accent-fg: oklch(0.86 0.065 240);
+  --cat-on-accent: oklch(0.165 0.01 255);
+  --cat-ring: oklch(0.72 0.095 240);
+
+  --cat-status-verified-fg: oklch(0.83 0.09 152);
+  --cat-status-verified-bg: oklch(0.255 0.04 152);
+  --cat-status-verified-border: oklch(0.41 0.065 152);
+
+  --cat-status-documented-fg: oklch(0.84 0.08 240);
+  --cat-status-documented-bg: oklch(0.255 0.04 240);
+  --cat-status-documented-border: oklch(0.42 0.065 240);
+
+  --cat-status-unverified-fg: oklch(0.85 0.095 72);
+  --cat-status-unverified-bg: oklch(0.265 0.045 65);
+  --cat-status-unverified-border: oklch(0.44 0.075 68);
+}
+
+@theme inline {
+  --font-sans: 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'BIZ UDPGothic', 'Yu Gothic UI',
+    'Yu Gothic', 'Noto Sans CJK JP', 'Noto Sans JP', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'BIZ UDGothic', ui-monospace, 'SFMono-Regular', monospace;
+
+  --color-cat-bg: var(--cat-bg);
+  --color-cat-surface: var(--cat-surface);
+  --color-cat-surface-subtle: var(--cat-surface-subtle);
+  --color-cat-fg: var(--cat-fg);
+  --color-cat-fg-muted: var(--cat-fg-muted);
+  --color-cat-border: var(--cat-border);
+  --color-cat-border-strong: var(--cat-border-strong);
+  --color-cat-accent: var(--cat-accent);
+  --color-cat-accent-surface: var(--cat-accent-surface);
+  --color-cat-accent-fg: var(--cat-accent-fg);
+  --color-cat-on-accent: var(--cat-on-accent);
+  --color-cat-ring: var(--cat-ring);
+
+  --color-cat-status-verified-fg: var(--cat-status-verified-fg);
+  --color-cat-status-verified-bg: var(--cat-status-verified-bg);
+  --color-cat-status-verified-border: var(--cat-status-verified-border);
+
+  --color-cat-status-documented-fg: var(--cat-status-documented-fg);
+  --color-cat-status-documented-bg: var(--cat-status-documented-bg);
+  --color-cat-status-documented-border: var(--cat-status-documented-border);
+
+  --color-cat-status-unverified-fg: var(--cat-status-unverified-fg);
+  --color-cat-status-unverified-bg: var(--cat-status-unverified-bg);
+  --color-cat-status-unverified-border: var(--cat-status-unverified-border);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-padding-block-start: 4.5rem;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--cat-bg);
+    color: var(--cat-fg);
+    line-height: 1.6;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--cat-ring);
+    outline-offset: 2px;
+  }
+}
+
+.catalog-theme-switching *,
+.catalog-theme-switching *::before,
+.catalog-theme-switching *::after {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
