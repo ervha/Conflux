@@ -2,9 +2,9 @@
 // パーツのクエリ、メモ文書）を張り、run.ts から window.g0 の関数で操作する。
 // 1つのページが1つのクライアント。切断する側（A、オーナー）と書く側（B、編集者）に分ける。
 import { initializeApp, type FirebaseApp } from 'firebase/app';
-import { connectAuthEmulator, getAuth, signInAnonymously, type Auth } from 'firebase/auth';
+import { connectAuthEmulator, deleteUser, getAuth, signInAnonymously, type Auth } from 'firebase/auth';
 import {
-  collection, connectFirestoreEmulator, disableNetwork, doc, enableNetwork, increment, initializeFirestore,
+  collection, connectFirestoreEmulator, deleteDoc, disableNetwork, doc, enableNetwork, increment, initializeFirestore,
   memoryLocalCache, onSnapshot, onSnapshotsInSync, persistentLocalCache, persistentSingleTabManager,
   serverTimestamp, setDoc, terminate, Timestamp, updateDoc, writeBatch, type Firestore, type Unsubscribe,
 } from 'firebase/firestore';
@@ -38,6 +38,7 @@ const listeners = new Map<string, ListenerState>();
 const seen = new Map<string, number>();
 const inSync: number[] = [];
 const errors: string[] = [];
+let lastInvite: string | undefined;
 let offlineWrite: { startedAt: number; ackedAt: number | null; error: string | null } | null = null;
 const events: { at: number; type: string }[] = [];
 
@@ -129,6 +130,7 @@ const g0 = {
     });
     await terminate(d);
     db = undefined;
+    lastInvite = invite;
     return { invite };
   },
 
@@ -217,6 +219,44 @@ const g0 = {
     if (db) await Promise.race([terminate(db), new Promise((r) => setTimeout(r, 3000))]);
     db = newDb();
     subscribe(sid);
+  },
+
+  /**
+   * 後片付け（A、オーナー）。スペースの下の文書を消し、匿名アカウントを消す。
+   * スペースの文書は、試作Bのルールでクライアントから消せない（allow delete: if false）ため残る。
+   */
+  async cleanup(sid: string, memberUids: string[]) {
+    await g0.close();
+    const d = (db = newDb());
+    const deleted: string[] = [];
+    const failed: string[] = [];
+    const paths = [
+      ...PART_IDS.map((id) => ['spaces', sid, 'parts', id]),
+      ['spaces', sid, 'data', 'memos'],
+      ...(lastInvite ? [['spaces', sid, 'invites', lastInvite]] : []),
+      ...memberUids.map((uid) => ['spaces', sid, 'members', uid]),
+    ];
+    for (const path of paths) {
+      try {
+        await deleteDoc(doc(d, path.join('/')));
+        deleted.push(path.slice(2).join('/'));
+      } catch (e) {
+        failed.push(`${path.slice(2).join('/')}: ${(e as Error).message}`);
+      }
+    }
+    await g0.close();
+    const account = await g0.deleteAccount();
+    return { deleted: deleted.length, failed, account };
+  },
+
+  /** 匿名アカウントを消す。 */
+  async deleteAccount() {
+    try {
+      await deleteUser(auth.currentUser!);
+      return 'deleted';
+    } catch (e) {
+      return `failed: ${(e as Error).message}`;
+    }
   },
 
   async close() {

@@ -33,7 +33,11 @@ const { values: args } = parseArgs({
     'deliver-ms': { type: 'string', default: '15000' },
     // 停止の検知の案（7.4）: 復帰から この時間たっても、購読がサーバーの内容に戻らない
     'detect-ms': { type: 'string', default: '5000' },
+    // 回復手段を使ってから届くまで待つ時間（既定は --deliver-ms と同じ）
+    'recovery-wait-ms': { type: 'string' },
     label: { type: 'string' },
+    // 後片付けをしない（スペースの下の文書と匿名アカウントを残す）
+    keep: { type: 'boolean', default: false },
   },
 });
 
@@ -44,10 +48,12 @@ for (const m of modes) if (!MODES.includes(m)) throw new Error(`不明な切り�
 const caches = args.cache.split(',') as ('memory' | 'persistent')[];
 const cuts = args.cut.split(',').map(Number);
 const trials = Number(args.trials);
-const recoveries = args.recovery.split(',') as Recovery[];
+// none: 回復手段を使わず、自然に届くまでの時間を測る（--deliver-ms を長くして使う）
+const recoveries = (args.recovery === 'none' ? [] : args.recovery.split(',')) as Recovery[];
 for (const r of recoveries) if (!RECOVERIES.includes(r)) throw new Error(`不明な回復手段: ${r}`);
 const DELIVER_MS = Number(args['deliver-ms']);
 const DETECT_MS = Number(args['detect-ms']);
+const RECOVERY_WAIT_MS = Number(args['recovery-wait-ms'] ?? DELIVER_MS);
 const EMU = { host: '127.0.0.1', firestorePort: 8089, authPort: 9099 };
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -172,7 +178,7 @@ async function trial(a: Client, b: Client, sid: string, mode: Mode, cutMs: numbe
       if (method === 'recreate') await a.page.evaluate(`g0.recreate(${JSON.stringify(sid)})`);
       const probe = token(`rec-${method}`);
       await b.page.evaluate(`g0.writeOther(${JSON.stringify(sid)}, ${JSON.stringify(probe)})`);
-      const ok = await until(delivered(a, probe), DELIVER_MS);
+      const ok = await until(delivered(a, probe), RECOVERY_WAIT_MS);
       const settledMs = await until(async () => (await a.page.evaluate('g0.status()')).settled, 0);
       recovery.push({ method, deliveredMs: ok === null ? null : Date.now() - start, settledMs: settledMs === null ? null : Date.now() - start });
       if (ok !== null) {
@@ -247,7 +253,7 @@ const outDir = join(here, 'results');
 mkdirSync(outDir, { recursive: true });
 const result: any = {
   target, startedAt: startedAt.toISOString(),
-  settings: { modes, caches, cuts, trials, recoveries, deliverMs: DELIVER_MS, detectMs: DETECT_MS },
+  settings: { modes, caches, cuts, trials, recoveries, deliverMs: DELIVER_MS, recoveryWaitMs: RECOVERY_WAIT_MS, detectMs: DETECT_MS },
   environment: {
     node: process.version, platform: `${os.type()} ${os.release()}`, cpu: os.cpus()[0]?.model,
     memoryGB: Math.round(os.totalmem() / 2 ** 30 * 10) / 10,
@@ -258,6 +264,7 @@ const save = () => writeFileSync(join(outDir, `${label}.json`), `${JSON.stringif
 
 const b = await startClient('b', 'memory', false);
 result.environment.chrome = b.browser.version;
+result.writerUid = b.uid;
 try {
   for (const cache of caches) {
     for (const mode of modes) {
@@ -269,7 +276,7 @@ try {
           const { invite } = await a.page.evaluate(`g0.createSpace(${JSON.stringify(sid)})`);
           await b.page.evaluate(`g0.join(${JSON.stringify(sid)}, ${JSON.stringify(invite)})`);
           const rows: any[] = [];
-          combination = { mode, cache, cutMs, sid, rows, summary: {} as any };
+          combination = { mode, cache, cutMs, sid, ownerUid: a.uid, rows, summary: {} as any };
           result.combinations.push(combination);
           for (let i = 0; i < trials; i++) {
             let row: any;
@@ -287,6 +294,15 @@ try {
           console.log(JSON.stringify({ mode, cache, cutMs, ...combination.summary }));
         } finally {
           if (combination && a.page.messages.length) combination.consoleMessages = a.page.messages.slice(-50);
+          if (!args.keep) {
+            try {
+              const cleanup = await a.page.evaluate(`g0.cleanup(${JSON.stringify(sid)}, ${JSON.stringify([b.uid])})`);
+              if (combination) combination.cleanup = cleanup;
+              else result.orphanCleanup = [...(result.orphanCleanup ?? []), { sid, ...cleanup }];
+            } catch (error) {
+              if (combination) combination.cleanup = { error: String(error) };
+            }
+          }
           save();
           await stopClient(a);
         }
@@ -295,6 +311,7 @@ try {
   }
 } finally {
   result.finishedAt = new Date().toISOString();
+  if (!args.keep) result.writerAccount = await b.page.evaluate('g0.deleteAccount()').catch((e: unknown) => String(e));
   save();
   await stopClient(b);
   server.close();
