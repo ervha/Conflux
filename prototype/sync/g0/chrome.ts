@@ -121,9 +121,18 @@ export async function launchChrome(name: string, extraArgs: string[] = []): Prom
       } catch {
         // 終了済み
       }
+      const exited = child.exitCode !== null
+        ? Promise.resolve()
+        : new Promise((r) => child.once('exit', r));
       child.kill('SIGKILL');
       socket.close();
-      rmSync(profile, { recursive: true, force: true });
+      await Promise.race([exited, new Promise((r) => setTimeout(r, 5000))]);
+      // 終了直後も子プロセスが書き込むことがあるので、消せなくても止めない（プロファイルは一時的な場所）。
+      try {
+        rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      } catch (error) {
+        console.warn(`プロファイルを消せませんでした: ${profile}: ${error}`);
+      }
     },
   };
 }
