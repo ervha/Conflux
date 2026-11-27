@@ -21,5 +21,7 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "test"]
+  "include": ["src", "test"],
+  // 突き合わせはファイルを読むため Node の型を使う（tsconfig.parity.json）
+  "exclude": ["test/parity"]
 }
