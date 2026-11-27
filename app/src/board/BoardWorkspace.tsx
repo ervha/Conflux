@@ -1,0 +1,187 @@
+// 盤面（P06）と配線チェック（P09）・タイムライン・診断を統合するワークスペース。
+import { ReactFlowProvider, useReactFlow, type OnInit } from '@xyflow/react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { WiringChecklistPanel } from '@/checklist';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { orderedParts } from '@/data';
+import { nodeHeight } from '@/layout';
+import { useBoardStore } from '@/stores/useBoardStore';
+import { useChecklistStore } from '@/stores/useChecklistStore';
+import { useSpaceStore } from '@/stores/useSpaceStore';
+import { NODE } from '@/theme/dimensions';
+import { BoardCanvas } from './BoardCanvas';
+import { DiagnosticsPanel } from './DiagnosticsPanel';
+import { SimControlBar } from './SimControlBar';
+import { SimTimelinePanel } from './SimTimelinePanel';
+import type { BoardWorkspaceProps, PartFlowNode, WireFlowEdge } from './types';
+
+function isTextEditingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
+
+function BoardWorkspaceInner({
+  onEditPart,
+  onConnectParts,
+  theme = 'light',
+  onInit,
+}: BoardWorkspaceProps & { readonly onInit?: OnInit<PartFlowNode, WireFlowEdge> }) {
+  const { fitView, zoomIn, zoomOut, setCenter } = useReactFlow<PartFlowNode, WireFlowEdge>();
+
+  const spaceId = useSpaceStore((s) => s.spaceId);
+  const content = useSpaceStore((s) => s.content);
+  const canEdit = useSpaceStore((s) => s.canEdit);
+
+  const circuit = useBoardStore((s) => s.circuit);
+  const activeDrawer = useBoardStore((s) => s.activeDrawer);
+  const simRunning = useBoardStore((s) => s.sim.isSimulationMode && !s.sim.isPaused);
+  const speed = useBoardStore((s) => s.speed);
+  const syncParts = useBoardStore((s) => s.syncParts);
+  const setActiveDrawer = useBoardStore((s) => s.setActiveDrawer);
+  const setFocus = useBoardStore((s) => s.setFocus);
+
+  const checked = useChecklistStore((s) => s.checked);
+  const checklistLoading = useChecklistStore((s) => s.loading);
+  const checklistError = useChecklistStore((s) => s.error);
+  const toggleCheck = useChecklistStore((s) => s.toggle);
+  const setManyChecks = useChecklistStore((s) => s.setMany);
+
+  const prevSpaceIdRef = useRef<string | null>(null);
+  const parts = useMemo(() => orderedParts(content), [content]);
+
+  // スペース切り替え時はシミュレーション状態をリセットし、同一スペース内の編集時は状態を保って同期する。
+  useEffect(() => {
+    const spaceChanged = prevSpaceIdRef.current !== spaceId;
+    prevSpaceIdRef.current = spaceId;
+    syncParts(parts, { resetSimulation: spaceChanged });
+  }, [spaceId, parts, syncParts]);
+
+  // 実時間ミリ秒ベースのシミュレーションティック（評価ドキュメント P03・#13）。
+  useEffect(() => {
+    if (!simRunning) return;
+    let lastAt = performance.now();
+    const timer = setInterval(() => {
+      const now = performance.now();
+      const elapsed = Math.min(250, Math.max(0, now - lastAt));
+      lastAt = now;
+      const dtMs = Math.round(elapsed * speed);
+      if (dtMs > 0) useBoardStore.getState().tick(dtMs);
+    }, 50);
+    return () => clearInterval(timer);
+  }, [simRunning, speed]);
+
+  // 評価ドキュメント P06: Ctrl+Z / Ctrl+Y は編集の Undo/Redo、シミュレーション履歴は [ / ] キーに分ける。
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isTextEditingTarget(e.target)) return;
+      const mod = e.ctrlKey || e.metaKey;
+      const lower = e.key.toLowerCase();
+
+      if (mod && !e.altKey && !e.shiftKey && lower === 'z') {
+        e.preventDefault();
+        if (useSpaceStore.getState().canEdit) useSpaceStore.getState().undo();
+        return;
+      }
+      if (mod && !e.altKey && (lower === 'y' || (e.shiftKey && lower === 'z'))) {
+        e.preventDefault();
+        if (useSpaceStore.getState().canEdit) useSpaceStore.getState().redo();
+        return;
+      }
+      if (!mod && !e.altKey && e.key === '[') {
+        e.preventDefault();
+        useBoardStore.getState().stepHistory(-1);
+        return;
+      }
+      if (!mod && !e.altKey && e.key === ']') {
+        e.preventDefault();
+        useBoardStore.getState().stepHistory(1);
+        return;
+      }
+      if (mod && !e.altKey && e.key === '0') {
+        e.preventDefault();
+        void fitView({ padding: 0.12, maxZoom: 1.2 });
+        return;
+      }
+      if (mod && !e.altKey && (e.key === '=' || e.key === '+')) {
+        e.preventDefault();
+        void zoomIn();
+        return;
+      }
+      if (mod && !e.altKey && e.key === '-') {
+        e.preventDefault();
+        void zoomOut();
+        return;
+      }
+      if (e.key === 'Escape') {
+        useBoardStore.getState().setFocus(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [fitView, zoomIn, zoomOut]);
+
+  const handleJumpToPart = useCallback(
+    (partId: string) => {
+      const part = circuit.partById.get(partId);
+      if (!part) return;
+      void setCenter(part.x + NODE.width / 2, part.y + nodeHeight(part) / 2, { zoom: 1 });
+    },
+    [circuit, setCenter],
+  );
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <SimControlBar />
+      <div className="relative flex min-h-0 flex-1">
+        <div className="min-w-0 flex-1">
+          <BoardCanvas
+            onEditPart={onEditPart}
+            onConnectParts={onConnectParts}
+            theme={theme}
+            onInit={onInit}
+          />
+        </div>
+        {activeDrawer !== 'none' && (
+          <aside
+            aria-label="補助パネル"
+            className="absolute inset-y-0 right-0 z-20 w-full max-w-sm border-l bg-card shadow-lg md:static md:w-88 md:shrink-0 md:shadow-none"
+          >
+            {activeDrawer === 'checklist' && (
+              <WiringChecklistPanel
+                spaceName={content.name}
+                parts={parts}
+                memos={content.memos}
+                checked={checked}
+                canEdit={canEdit}
+                loading={checklistLoading}
+                error={checklistError}
+                onToggle={(partId, rowId) => toggleCheck(partId, rowId)}
+                onSetMany={(entries) => setManyChecks(entries)}
+                onFocusChannel={(ch) => setFocus(ch)}
+                onClose={() => setActiveDrawer('none')}
+              />
+            )}
+            {activeDrawer === 'timeline' && <SimTimelinePanel onClose={() => setActiveDrawer('none')} />}
+            {activeDrawer === 'diagnostics' && (
+              <DiagnosticsPanel onJumpToPart={handleJumpToPart} onClose={() => setActiveDrawer('none')} />
+            )}
+          </aside>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function BoardWorkspace(
+  props: BoardWorkspaceProps & { readonly onInit?: OnInit<PartFlowNode, WireFlowEdge> },
+) {
+  return (
+    <TooltipProvider delayDuration={350}>
+      <ReactFlowProvider>
+        <BoardWorkspaceInner {...props} />
+      </ReactFlowProvider>
+    </TooltipProvider>
+  );
+}

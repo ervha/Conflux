@@ -1,0 +1,211 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BoardWorkspace } from '@/board';
+import {
+  GuestStore,
+  MemoryStore,
+  createGuestCheckStorage,
+  openGuestSpace,
+  type Role,
+} from '@/data';
+import { CUBE_TYPES, checkPart } from '@/domain';
+import { buildPresetSeed, type PresetId } from '@/preview/presets';
+import { wrapHandleWithRole } from '@/preview/roleOverrideHandle';
+import { useBoardStore } from '@/stores/useBoardStore';
+import { useChecklistStore } from '@/stores/useChecklistStore';
+import { useSpaceStore } from '@/stores/useSpaceStore';
+
+async function openPreviewSession(preset: PresetId, role: Role) {
+  const kv = new MemoryStore();
+  const store = new GuestStore(kv);
+  await store.load();
+  const seed = buildPresetSeed(preset);
+  await store.saveAll({
+    id: seed.spaceId,
+    name: seed.name,
+    parts: new Map(seed.parts.map((p) => [p.id, p])),
+    memos: seed.memos,
+    trash: [],
+    checks: seed.checks,
+  });
+  const handle = wrapHandleWithRole(openGuestSpace(store, seed.spaceId), role);
+  await useSpaceStore.getState().openSession(handle, { queuePolicy: { delayMs: 0 } });
+  await useChecklistStore.getState().openChecklist(seed.spaceId, createGuestCheckStorage(store, seed.spaceId), {
+    canEdit: () => useSpaceStore.getState().canEdit,
+    policy: { delayMs: 0 },
+  });
+}
+
+describe('BoardWorkspace (P06)', () => {
+  let restoreClientRects: (() => void) | undefined;
+
+  beforeEach(() => {
+    // React Flow 13 の onlyRenderVisibleElements が jsdom でもキャンバス幅高を 0 扱いしないよう寸法を与える。
+    const origOffsetW = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
+    const origOffsetH = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+      configurable: true,
+      get() {
+        if (this instanceof HTMLElement && this.classList.contains('react-flow')) return 1280;
+        return origOffsetW?.get ? origOffsetW.get.call(this) : 0;
+      },
+    });
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get() {
+        if (this instanceof HTMLElement && this.classList.contains('react-flow')) return 800;
+        return origOffsetH?.get ? origOffsetH.get.call(this) : 0;
+      },
+    });
+    restoreClientRects = () => {
+      if (origOffsetW) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', origOffsetW);
+      if (origOffsetH) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', origOffsetH);
+    };
+
+    useBoardStore.setState({
+      focusedChannel: null,
+      activeDrawer: 'none',
+      highlighted: new Set(),
+    });
+  });
+
+  afterEach(() => {
+    restoreClientRects?.();
+    restoreClientRects = undefined;
+    useChecklistStore.getState().closeChecklist();
+    useSpaceStore.getState().closeSession();
+  });
+
+  it('全 16 種キューブのショーケース回路がすべて妥当（checkPart エラー 0 件）である', () => {
+    const seed = buildPresetSeed('showcase');
+    const cubeTypes = new Set(seed.parts.map((p) => p.cubeType));
+    for (const id of Object.keys(CUBE_TYPES)) {
+      expect(cubeTypes.has(id as keyof typeof CUBE_TYPES)).toBe(true);
+    }
+    for (const part of seed.parts) {
+      expect(checkPart(part).ok).toBe(true);
+    }
+  });
+
+  it('シミュレーション実行・receivedChannels 表示・タイムライン巻き戻しと未来ログ薄表示が動く', async () => {
+    await openPreviewSession('showcase', 'owner');
+    render(<BoardWorkspace />);
+
+    await waitFor(() => {
+      expect(useBoardStore.getState().nodes.length).toBe(17);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'シミュレーション開始' }));
+    expect(useBoardStore.getState().sim.isSimulationMode).toBe(true);
+
+    // 開始スイッチを 2 回操作し、受信側へ受信履歴が載ることを確認
+    useBoardStore.getState().userTrigger('p-btn');
+    useBoardStore.getState().userTrigger('p-btn');
+    expect(useBoardStore.getState().sim.nodes.get('p-rnd')?.receivedChannels).toContain(1);
+    expect(useBoardStore.getState().sim.history.entries.length).toBeGreaterThan(2);
+
+    // タイムラインを開いて 1 ステップ巻き戻すと、以降のログが未来項目（data-future="true"）になる
+    fireEvent.click(screen.getByRole('button', { name: /タイムライン/ }));
+    const stepBackBtn = screen.getByRole('button', { name: '1ステップ戻る ([)' });
+    fireEvent.click(stepBackBtn);
+
+    const futureItems = document.querySelectorAll('[data-future="true"]');
+    expect(futureItems.length).toBeGreaterThan(0);
+  });
+
+  it('編集の Ctrl+Z / Ctrl+Y とシミュレーション履歴の [ / ] が混線せず独立して動く', async () => {
+    await openPreviewSession('showcase', 'owner');
+    render(<BoardWorkspace />);
+
+    await waitFor(() => {
+      expect(useBoardStore.getState().nodes.length).toBe(17);
+    });
+
+    // シミュレーションを開始し 1 回トリガーして履歴を進める
+    fireEvent.click(screen.getByRole('button', { name: 'シミュレーション開始' }));
+    useBoardStore.getState().userTrigger('p-btn');
+    const latestIdx = useBoardStore.getState().sim.historyIndex;
+    expect(latestIdx).toBeGreaterThan(0);
+
+    // 同時にノードを移動する（編集履歴へ積む）
+    const origX = useSpaceStore.getState().content.parts.get('p-btn')!.x;
+    await useSpaceStore.getState().dispatch({ type: 'movePart', id: 'p-btn', x: origX + 120, y: 40 }).done;
+    expect(useSpaceStore.getState().content.parts.get('p-btn')!.x).toBe(origX + 120);
+
+    // [ キーはシミュレーション履歴だけを戻し、座標は変わらない
+    fireEvent.keyDown(window, { key: '[' });
+    expect(useBoardStore.getState().sim.historyIndex).toBe(latestIdx - 1);
+    expect(useSpaceStore.getState().content.parts.get('p-btn')!.x).toBe(origX + 120);
+
+    // ] キーでシミュレーション履歴を進める
+    fireEvent.keyDown(window, { key: ']' });
+    expect(useBoardStore.getState().sim.historyIndex).toBe(latestIdx);
+
+    // Ctrl+Z は編集だけを戻し、シミュレーション履歴位置は変わらない
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    await waitFor(() => {
+      expect(useSpaceStore.getState().content.parts.get('p-btn')!.x).toBe(origX);
+    });
+    expect(useBoardStore.getState().sim.historyIndex).toBe(latestIdx);
+
+    // Ctrl+Y で編集をやり直す
+    fireEvent.keyDown(window, { key: 'y', ctrlKey: true });
+    await waitFor(() => {
+      expect(useSpaceStore.getState().content.parts.get('p-btn')!.x).toBe(origX + 120);
+    });
+  });
+
+  it('閲覧者（viewer）では自動整列・Undo/Redo・削除複製・位置保存を禁止する', async () => {
+    await openPreviewSession('showcase', 'viewer');
+    render(<BoardWorkspace onConnectParts={vi.fn()} />);
+
+    await waitFor(() => {
+      expect(useBoardStore.getState().nodes.length).toBe(17);
+    });
+
+    expect(screen.getByText('閲覧専用')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '自動整列' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '元に戻す' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'やり直す' })).toBeDisabled();
+
+    // 閲覧者ではドラッグ後の commitPositions が正本座標へ戻す
+    const origPos = useSpaceStore.getState().content.parts.get('p-btn')!;
+    useBoardStore.setState({
+      nodes: useBoardStore.getState().nodes.map((n) => (n.id === 'p-btn' ? { ...n, position: { x: 999, y: 999 } } : n)),
+    });
+    const dispatchSpy = vi.fn();
+    useBoardStore.getState().commitPositions(['p-btn'], dispatchSpy, false);
+    expect(dispatchSpy).not.toHaveBeenCalled();
+    expect(useBoardStore.getState().nodes.find((n) => n.id === 'p-btn')!.position).toEqual({
+      x: origPos.x,
+      y: origPos.y,
+    });
+
+    // J8: 閲覧者では編集不可のため行ハンドル (.part-row-handle) を描画しない
+    expect(document.querySelectorAll('.part-row-handle')).toHaveLength(0);
+
+    // メニューを開いても「削除」「複製」は出ない
+    const menuButtons = screen.getAllByRole('button', { name: /の操作メニュー$/ });
+    if (menuButtons.length > 0) {
+      fireEvent.click(menuButtons[0]!);
+      expect(await screen.findByText('閲覧専用のため編集できません')).toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: '削除' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: '複製' })).not.toBeInTheDocument();
+    }
+  });
+
+  it('J8: 既定では行ハンドルを持たず、onConnectParts 指定かつ編集可のときだけ拡張ハンドルを描画する', async () => {
+    await openPreviewSession('showcase', 'owner');
+    const { rerender } = render(<BoardWorkspace />);
+
+    await waitFor(() => {
+      expect(document.querySelectorAll('[data-lod]').length).toBeGreaterThan(0);
+    });
+    expect(document.querySelectorAll('.part-row-handle')).toHaveLength(0);
+
+    rerender(<BoardWorkspace onConnectParts={vi.fn()} />);
+    await waitFor(() => {
+      expect(document.querySelectorAll('.part-row-handle').length).toBeGreaterThan(0);
+    });
+  });
+});

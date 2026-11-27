@@ -202,4 +202,26 @@ describe('commands', () => {
     // 不要な REMOVE 定数の参照チェック
     expect(REMOVE).toBeTypeOf('symbol');
   });
+
+  it('moveParts は複数パーツの座標だけを更新し order を変えない', () => {
+    const board = makeTestBoard(3, 0);
+    const ids = orderedParts(board).map((p) => p.id);
+    const changes = toChanges(board, 'space-1', {
+      type: 'moveParts',
+      positions: new Map([
+        [ids[0]!, { x: 400, y: 80 }],
+        [ids[2]!, { x: 800, y: 240 }],
+      ]),
+    });
+
+    expect(changes).toHaveLength(2);
+    const after = applyChanges(board, changes);
+    expect(orderedParts(after).map((p) => p.id)).toEqual(ids);
+    expect(after.parts.get(ids[0]!)!.x).toBe(400);
+    expect(after.parts.get(ids[0]!)!.y).toBe(80);
+    expect(after.parts.get(ids[2]!)!.x).toBe(800);
+    expect(after.parts.get(ids[2]!)!.y).toBe(240);
+    // 移動対象外はそのまま
+    expect(after.parts.get(ids[1]!)!.x).toBe(board.parts.get(ids[1]!)!.x);
+  });
 });
