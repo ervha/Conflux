@@ -7,9 +7,11 @@ Flutter 版からの移行先。計画は [docs/react-migration-evaluation.md](.
 - React + TypeScript + Vite
 - Tailwind CSS v4、shadcn/ui（`src/components/ui/`、既定の見た目）
 - Zustand（`src/stores/`）
+- Zod（`src/domain/schema.ts`）
 
 | 置き場 | 中身 |
 |---|---|
+| `src/domain/` | キューブ種別・コネクト種別の定義（内部 ID と表示名を分ける）、パラメータの選択肢と入力範囲、Zod スキーマと検証規則 |
 | `src/theme/theme.css` | 配色トークン（Tailwind の入口を兼ねる） |
 | `src/theme/dimensions.ts` | 寸法の定数（盤面のノード寸法、外枠） |
 | `src/stores/` | Zustand のストア |
