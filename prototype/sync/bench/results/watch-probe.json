@@ -1,0 +1,41 @@
+{
+ "environment": {
+  "date": "2026-11-27T05:19:28.555Z",
+  "baseCommit": "e77a603",
+  "cpu": "Intel(R) Core(TM) i5-8500T CPU @ 2.10GHz",
+  "cores": 6,
+  "memoryGB": 7.6,
+  "kernel": "7.0.0-44-generic",
+  "node": "v24.22.3",
+  "firebase": "13.4.0",
+  "firebaseTools": "14.27.0",
+  "loadAverage": [
+   0.91,
+   0.84,
+   0.62
+  ]
+ },
+ "rows": [
+  {
+   "parts": 10,
+   "sdkChangedDocs": 1,
+   "wireDocumentMessages": 10,
+   "resetMessages": 1,
+   "receivedKB": 10
+  },
+  {
+   "parts": 100,
+   "sdkChangedDocs": 1,
+   "wireDocumentMessages": 100,
+   "resetMessages": 1,
+   "receivedKB": 100.7
+  },
+  {
+   "parts": 300,
+   "sdkChangedDocs": 1,
+   "wireDocumentMessages": 300,
+   "resetMessages": 1,
+   "receivedKB": 301.4
+  }
+ ]
+}
