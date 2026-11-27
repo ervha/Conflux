@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { channelBadgeTextColor, channelColor, contrastRatio } from '@/board/channelColors';
+import { channelBadgeBackgroundColor, channelBadgeTextColor, channelColor, contrastRatio } from '@/board/channelColors';
 
 describe('channelColors', () => {
   it('CH 1〜64 は固定色表、CH 65〜999 は動的 HSL を返し重複のない色味を保つ', () => {
@@ -17,4 +17,12 @@ describe('channelColors', () => {
       expect(contrastRatio(bg, fg)).toBeGreaterThanOrEqual(4.5);
     }
   });
+});
+
+it('盤面バッジは全チャンネルと未接続色で文字とのコントラストが 7:1 以上', () => {
+  const colors = ['#dc2626', ...Array.from({ length: 999 }, (_, index) => channelColor(index + 1))];
+  for (const color of colors) {
+    const background = channelBadgeBackgroundColor(color);
+    expect(contrastRatio(background, channelBadgeTextColor(background))).toBeGreaterThanOrEqual(7);
+  }
 });

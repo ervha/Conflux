@@ -79,9 +79,29 @@ export function contrastRatio(colorA: string, colorB: string): number {
 const DARK_BADGE_INK = '#000000';
 const LIGHT_BADGE_INK = '#ffffff';
 
-/** チャンネル色バッジの文字色。背景輝度に応じて白または濃紺を選び、4.5:1 以上の視認性を保つ。 */
+/** チャンネル色バッジの文字色。背景輝度に応じて白または黒を選び、4.5:1 以上の視認性を保つ。 */
 export function channelBadgeTextColor(bgColor: string): typeof DARK_BADGE_INK | typeof LIGHT_BADGE_INK {
   const darkContrast = contrastRatio(DARK_BADGE_INK, bgColor);
   const lightContrast = contrastRatio(LIGHT_BADGE_INK, bgColor);
   return darkContrast >= lightContrast ? DARK_BADGE_INK : LIGHT_BADGE_INK;
+}
+
+/** 小さな盤面バッジ用に、元の色を保ちながら文字とのコントラストを 7:1 以上にする。 */
+export function channelBadgeBackgroundColor(color: string): string {
+  const ink = channelBadgeTextColor(color);
+  if (contrastRatio(color, ink) >= 7) return color;
+
+  const rgb = parseCssColorToRgb(color);
+  const target = ink === DARK_BADGE_INK ? 255 : 0;
+  let low = 0;
+  let high = 256;
+  const mixed = (amount: number) =>
+    `#${rgb.map((component) => Math.round(component * 255 + (target - component * 255) * amount / 256)
+      .toString(16).padStart(2, '0')).join('')}`;
+  while (low + 1 < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (contrastRatio(mixed(mid), ink) >= 7) high = mid;
+    else low = mid;
+  }
+  return mixed(high);
 }
