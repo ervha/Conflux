@@ -6,7 +6,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig([
-  globalIgnores(['dist', 'coverage']),
+  globalIgnores(['dist', 'coverage', 'test/g1/dist']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
@@ -17,6 +17,19 @@ export default defineConfig([
     ],
     languageOptions: {
       globals: globals.browser,
+    },
+  },
+  {
+    files: [
+      'vitest.emu.config.ts',
+      'test/emu/**/*.ts',
+      'test/g1/run.ts',
+      'test/g1/chrome.ts',
+      'test/g1/cutProxy.ts',
+      'test/g1/vite.config.ts',
+    ],
+    languageOptions: {
+      globals: globals.node,
     },
   },
   {

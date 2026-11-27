@@ -1,0 +1,516 @@
+// Firestore 用の SpaceHandle 実装（評価ドキュメント 3.1・3.2・3.4・3.8・P13）。
+// 役割の確認と購読を並行し、ごみ箱は開いたときだけ読む。
+import {
+  FieldPath,
+  collection,
+  deleteDoc,
+  deleteField,
+  disableNetwork,
+  doc,
+  enableNetwork,
+  getDocs,
+  increment,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+  type DocumentReference,
+  type Firestore,
+  type Unsubscribe,
+  type WriteBatch,
+} from 'firebase/firestore';
+import type { PartIssue } from '@/domain';
+import { REMOVE, applyEdits, type Change, type FieldEdit } from './changes';
+import {
+  OPTIONAL_CUBE_PARAM_KEYS,
+  decodePartFromFirestore,
+  encodePartForFirestore,
+  toMillis,
+  trashExpireTimestamp,
+} from './codec';
+import type { SpaceHandle, SyncMeta } from './handle';
+import {
+  EMPTY_CONTENT,
+  canEditWith,
+  isExpired,
+  type MemberRole,
+  type PartMeta,
+  type Role,
+  type SpaceContent,
+  type TrashedPart,
+} from './model';
+import type { WriteStats } from './writeQueue';
+
+export const DEFAULT_BATCH_CHUNK = 500;
+
+export interface FirestoreSpaceOptions {
+  readonly chunkSize?: number;
+  /** none: 欄単位の後勝ち（既定、J3）。reject: 手元 rev+1 を明示して競合を拒否させる。 */
+  readonly versionCheck?: 'none' | 'reject';
+}
+
+type Op =
+  | { readonly kind: 'set'; readonly ref: DocumentReference; readonly data: Record<string, unknown> }
+  | { readonly kind: 'update'; readonly ref: DocumentReference; readonly pairs: readonly unknown[] }
+  | { readonly kind: 'delete'; readonly ref: DocumentReference };
+
+const fsValue = (value: unknown) => (value === REMOVE ? deleteField() : value);
+
+function updateArgs(edits: readonly FieldEdit[]): unknown[] {
+  return edits.flatMap((e) => [new FieldPath(...(e.path as [string, ...string[]])), fsValue(e.value)]);
+}
+
+function addOpToBatch(batch: WriteBatch, op: Op): void {
+  if (op.kind === 'set') batch.set(op.ref, op.data);
+  else if (op.kind === 'delete') batch.delete(op.ref);
+  else {
+    const [field, value, ...more] = op.pairs as [FieldPath, unknown, ...unknown[]];
+    batch.update(op.ref, field, value, ...more);
+  }
+}
+
+function runSingleOp(op: Op): Promise<void> {
+  if (op.kind === 'set') return setDoc(op.ref, op.data);
+  if (op.kind === 'delete') return deleteDoc(op.ref);
+  const [field, value, ...more] = op.pairs as [FieldPath, unknown, ...unknown[]];
+  return updateDoc(op.ref, field, value, ...more);
+}
+
+export function commitOps(ops: readonly Op[], chunkSize = DEFAULT_BATCH_CHUNK): { stats: WriteStats; done: Promise<void> } {
+  if (ops.length === 0) return { stats: { docWrites: 0, commits: 0 }, done: Promise.resolve() };
+  if (ops.length === 1) {
+    return { stats: { docWrites: 1, commits: 1 }, done: runSingleOp(ops[0]!) };
+  }
+  const chunks: Op[][] = [];
+  for (let i = 0; i < ops.length; i += chunkSize) {
+    chunks.push(ops.slice(i, i + chunkSize));
+  }
+  const done = (async () => {
+    for (const chunk of chunks) {
+      const batch = writeBatch(chunks[0]![0]!.ref.firestore);
+      for (const op of chunk) addOpToBatch(batch, op);
+      await batch.commit();
+    }
+  })();
+  return { stats: { docWrites: ops.length, commits: chunks.length }, done };
+}
+
+export function openFirestoreSpace(
+  db: Firestore,
+  uid: string,
+  spaceId: string,
+  options: FirestoreSpaceOptions = {},
+): SpaceHandle {
+  const chunkSize = options.chunkSize ?? DEFAULT_BATCH_CHUNK;
+  const versionCheck = options.versionCheck ?? 'none';
+
+  const spaceDoc = doc(db, 'spaces', spaceId);
+  const partsCol = collection(db, 'spaces', spaceId, 'parts');
+  const memosDoc = doc(db, 'spaces', spaceId, 'data', 'memos');
+  const memberDoc = doc(db, 'spaces', spaceId, 'members', uid);
+
+  let state: SpaceContent = EMPTY_CONTENT;
+  let ownerUid: string | undefined;
+  let memberRole: MemberRole | null = null;
+  let spaceLoaded = false;
+  let memberLoaded = false;
+  let memosExists = false;
+  let fatalError: unknown | null = null;
+  let closed = false;
+
+  const partMetas = new Map<string, PartMeta>();
+  const issuesByPart = new Map<string, readonly PartIssue[]>();
+  const malformedByPart = new Map<string, readonly PartIssue[]>();
+  const listeners = new Set<() => void>();
+  const unsubscribes: Unsubscribe[] = [];
+
+  const pending = new Map<string, boolean>();
+  const cached = new Map<string, boolean>();
+  const seenLocal = new Set<string>();
+  const sources = ['space', 'parts', 'memos', 'member'] as const;
+
+  let readySettled = false;
+  let localSettled = false;
+  let resolveReady!: () => void;
+  let rejectReady!: (error: unknown) => void;
+  let resolveLocal!: () => void;
+  let rejectLocal!: (error: unknown) => void;
+
+  const ready = new Promise<void>((res, rej) => {
+    resolveReady = res;
+    rejectReady = rej;
+  });
+  const localReady = new Promise<void>((res, rej) => {
+    resolveLocal = res;
+    rejectLocal = rej;
+  });
+  ready.catch(() => undefined);
+  localReady.catch(() => undefined);
+
+  const currentRole = (): Role | null => {
+    if (ownerUid === uid) return 'owner';
+    return memberRole;
+  };
+
+  const notify = () => {
+    for (const listener of listeners) listener();
+  };
+
+  const fail = (error: unknown) => {
+    if (fatalError !== null) return;
+    fatalError = error;
+    for (const u of unsubscribes) u();
+    unsubscribes.length = 0;
+    if (!localSettled) {
+      localSettled = true;
+      rejectLocal(error);
+    }
+    if (!readySettled) {
+      readySettled = true;
+      rejectReady(error);
+    }
+    notify();
+  };
+
+  const checkMembershipConsistency = () => {
+    if (!spaceLoaded || !memberLoaded || fatalError !== null) return;
+    if (ownerUid !== uid && memberRole === null && cached.get('member') === false) {
+      fail(new Error('permission-denied: スペースへのアクセス権がありません。'));
+    }
+  };
+
+  const onSourceUpdate = (source: (typeof sources)[number], hasPendingWrites: boolean, fromCache: boolean) => {
+    if (closed || fatalError !== null) return;
+    pending.set(source, hasPendingWrites);
+    cached.set(source, fromCache);
+    seenLocal.add(source);
+    checkMembershipConsistency();
+    if (fatalError !== null) return;
+    if (!localSettled && sources.every((s) => seenLocal.has(s))) {
+      localSettled = true;
+      resolveLocal();
+    }
+    if (!readySettled && sources.every((s) => cached.get(s) === false)) {
+      readySettled = true;
+      resolveReady();
+    }
+    notify();
+  };
+
+  const snapOpts = { includeMetadataChanges: true };
+
+  unsubscribes.push(
+    onSnapshot(
+      spaceDoc,
+      snapOpts,
+      (snap) => {
+        spaceLoaded = true;
+        if (!snap.exists()) {
+          if (!snap.metadata.fromCache) {
+            fail(new Error('スペースが見つかりません。'));
+            return;
+          }
+          onSourceUpdate('space', snap.metadata.hasPendingWrites, snap.metadata.fromCache);
+          return;
+        }
+        const data = snap.data();
+        if (data.deletedAt !== null && data.deletedAt !== undefined) {
+          fail(new Error('このスペースは削除されました。'));
+          return;
+        }
+        ownerUid = typeof data.ownerUid === 'string' ? data.ownerUid : undefined;
+        state = { ...state, name: typeof data.name === 'string' ? data.name : '' };
+        onSourceUpdate('space', snap.metadata.hasPendingWrites, snap.metadata.fromCache);
+      },
+      fail,
+    ),
+    onSnapshot(
+      query(partsCol, where('deletedAt', '==', null)),
+      snapOpts,
+      (snap) => {
+        const changes = snap.docChanges();
+        if (changes.length > 0) {
+          const nextParts = new Map(state.parts);
+          for (const change of changes) {
+            const id = change.doc.id;
+            if (change.type === 'removed') {
+              nextParts.delete(id);
+              partMetas.delete(id);
+              issuesByPart.delete(id);
+              malformedByPart.delete(id);
+              continue;
+            }
+            const decoded = decodePartFromFirestore(
+              spaceId,
+              id,
+              change.doc.data({ serverTimestamps: 'estimate' }),
+            );
+            partMetas.set(id, decoded.meta);
+            if (decoded.kind === 'ok') {
+              malformedByPart.delete(id);
+              nextParts.set(id, decoded.part);
+              if (decoded.issues.length > 0) issuesByPart.set(id, decoded.issues);
+              else issuesByPart.delete(id);
+            } else {
+              nextParts.delete(id);
+              issuesByPart.delete(id);
+              malformedByPart.set(id, decoded.issues);
+            }
+          }
+          state = { ...state, parts: nextParts };
+        }
+        onSourceUpdate('parts', snap.metadata.hasPendingWrites, snap.metadata.fromCache);
+      },
+      fail,
+    ),
+    onSnapshot(
+      memosDoc,
+      snapOpts,
+      (snap) => {
+        memosExists = snap.exists();
+        const raw = snap.exists() ? (snap.data().memos as Record<string, unknown> | undefined) : undefined;
+        const memos: Record<string, string> = {};
+        if (raw && typeof raw === 'object') {
+          for (const [k, v] of Object.entries(raw)) {
+            if (typeof v === 'string') memos[k] = v;
+          }
+        }
+        state = { ...state, memos };
+        onSourceUpdate('memos', snap.metadata.hasPendingWrites, snap.metadata.fromCache);
+      },
+      fail,
+    ),
+    onSnapshot(
+      memberDoc,
+      snapOpts,
+      (snap) => {
+        memberLoaded = true;
+        if (snap.exists()) {
+          const role = snap.data().role;
+          memberRole = role === 'editor' || role === 'viewer' ? role : null;
+        } else {
+          memberRole = null;
+        }
+        onSourceUpdate('member', snap.metadata.hasPendingWrites, snap.metadata.fromCache);
+      },
+      fail,
+    ),
+  );
+
+  const apply = (changes: readonly Change[]): { stats: WriteStats; done: Promise<void> } => {
+    const ops: Op[] = [];
+    const memoChanges: Extract<Change, { t: 'memo' }>[] = [];
+    const useLiteralRev = versionCheck === 'reject';
+
+    for (const c of changes) {
+      switch (c.t) {
+        case 'create': {
+          const data: Record<string, unknown> = {
+            ...encodePartForFirestore(c.part),
+            deletedAt: c.trashed ? serverTimestamp() : null,
+            expireAt: c.trashed ? trashExpireTimestamp() : null,
+            rev: 1,
+            updatedBy: uid,
+            updatedAt: serverTimestamp(),
+          };
+          ops.push({ kind: 'set', ref: doc(partsCol, c.part.id), data });
+          break;
+        }
+        case 'update': {
+          const rev = useLiteralRev ? (partMetas.get(c.id)?.rev ?? 0) + 1 : increment(1);
+          ops.push({
+            kind: 'update',
+            ref: doc(partsCol, c.id),
+            pairs: [
+              ...updateArgs(c.edits),
+              new FieldPath('rev'),
+              rev,
+              new FieldPath('updatedBy'),
+              uid,
+              new FieldPath('updatedAt'),
+              serverTimestamp(),
+            ],
+          });
+          break;
+        }
+        case 'trash': {
+          const rev = useLiteralRev ? (partMetas.get(c.id)?.rev ?? 0) + 1 : increment(1);
+          ops.push({
+            kind: 'update',
+            ref: doc(partsCol, c.id),
+            pairs: [
+              ...(c.edits?.length ? updateArgs(c.edits) : []),
+              new FieldPath('deletedAt'),
+              serverTimestamp(),
+              new FieldPath('expireAt'),
+              trashExpireTimestamp(),
+              new FieldPath('rev'),
+              rev,
+              new FieldPath('updatedBy'),
+              uid,
+              new FieldPath('updatedAt'),
+              serverTimestamp(),
+            ],
+          });
+          break;
+        }
+        case 'restore': {
+          const restored = c.edits?.length ? applyEdits(c.part, c.edits) : c.part;
+          const encoded = encodePartForFirestore(restored);
+          const pairs: unknown[] = [];
+          for (const [key, value] of Object.entries(encoded)) {
+            pairs.push(new FieldPath(key), value);
+          }
+          for (const optKey of OPTIONAL_CUBE_PARAM_KEYS) {
+            if (!(optKey in encoded)) pairs.push(new FieldPath(optKey), deleteField());
+          }
+          pairs.push(
+            new FieldPath('deletedAt'),
+            null,
+            new FieldPath('expireAt'),
+            null,
+            new FieldPath('rev'),
+            increment(1),
+            new FieldPath('updatedBy'),
+            uid,
+            new FieldPath('updatedAt'),
+            serverTimestamp(),
+          );
+          ops.push({ kind: 'update', ref: doc(partsCol, c.part.id), pairs });
+          break;
+        }
+        case 'purge':
+          ops.push({ kind: 'delete', ref: doc(partsCol, c.id) });
+          break;
+        case 'memo':
+          memoChanges.push(c);
+          break;
+        case 'rename':
+          ops.push({
+            kind: 'update',
+            ref: spaceDoc,
+            pairs: [
+              new FieldPath('name'),
+              c.name,
+              new FieldPath('rev'),
+              increment(1),
+              new FieldPath('updatedBy'),
+              uid,
+              new FieldPath('updatedAt'),
+              serverTimestamp(),
+            ],
+          });
+          break;
+      }
+    }
+
+    if (memoChanges.length > 0) {
+      if (!memosExists) {
+        const nextMemos: Record<string, string> = { ...state.memos };
+        for (const m of memoChanges) {
+          if (m.text === null) delete nextMemos[m.ch];
+          else nextMemos[m.ch] = m.text;
+        }
+        ops.push({
+          kind: 'set',
+          ref: memosDoc,
+          data: { memos: nextMemos, rev: 1, updatedBy: uid, updatedAt: serverTimestamp() },
+        });
+      } else {
+        const pairs: unknown[] = [];
+        for (const m of memoChanges) {
+          pairs.push(new FieldPath('memos', m.ch), m.text ?? deleteField());
+        }
+        pairs.push(
+          new FieldPath('rev'),
+          increment(1),
+          new FieldPath('updatedBy'),
+          uid,
+          new FieldPath('updatedAt'),
+          serverTimestamp(),
+        );
+        ops.push({ kind: 'update', ref: memosDoc, pairs });
+      }
+    }
+
+    return commitOps(ops, chunkSize);
+  };
+
+  async function scanTrash(now: number): Promise<{ active: TrashedPart[]; expiredIds: string[] }> {
+    const snap = await getDocs(query(partsCol, where('deletedAt', '!=', null)));
+    const active: TrashedPart[] = [];
+    const expiredRefs: DocumentReference[] = [];
+    const expiredIds: string[] = [];
+
+    for (const d of snap.docs) {
+      const raw = d.data({ serverTimestamps: 'estimate' });
+      const deletedAt = toMillis(raw.deletedAt) ?? now;
+      if (isExpired(deletedAt, now)) {
+        expiredRefs.push(d.ref);
+        expiredIds.push(d.id);
+        continue;
+      }
+      const decoded = decodePartFromFirestore(spaceId, d.id, raw);
+      if (decoded.kind === 'ok') {
+        active.push({ part: decoded.part, deletedAt });
+      }
+    }
+
+    if (expiredRefs.length > 0) {
+      const role = currentRole();
+      if (role && canEditWith(role)) {
+        await commitOps(
+          expiredRefs.map((ref) => ({ kind: 'delete', ref }) as const),
+          chunkSize,
+        ).done;
+      }
+    }
+
+    active.sort((a, b) => b.deletedAt - a.deletedAt);
+    return { active, expiredIds };
+  }
+
+  return {
+    spaceId,
+    source: 'cloud',
+    ready,
+    localReady,
+    state: () => state,
+    role: currentRole,
+    meta: (): SyncMeta => ({
+      hasPendingWrites: [...pending.values()].some(Boolean),
+      fromCache: sources.some((s) => cached.get(s) !== false),
+      fatalError,
+    }),
+    partMeta: (partId) => partMetas.get(partId),
+    partIssues: () => issuesByPart,
+    malformedParts: () => malformedByPart,
+    apply,
+    async listTrash(now = Date.now()) {
+      return (await scanTrash(now)).active;
+    },
+    async purgeExpiredTrash(now = Date.now()) {
+      return (await scanTrash(now)).expiredIds;
+    },
+    async toggleNetwork() {
+      await disableNetwork(db);
+      await enableNetwork(db);
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    close() {
+      if (closed) return;
+      closed = true;
+      for (const u of unsubscribes) u();
+      unsubscribes.length = 0;
+      listeners.clear();
+    },
+  };
+}
