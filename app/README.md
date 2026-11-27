@@ -1,6 +1,6 @@
-# Connect（React 版）
+# Conflux（React 版 / app）
 
-Flutter 版からの移行先。計画は [docs/react-migration-evaluation.md](../docs/react-migration-evaluation.md) の8章。
+Flutter 版からの移行先となる React 版の Web アプリ本体（画面タイトルなどの表示名は過渡期として `Connect` を使用）。対象は React 版の開発者。設計方針と実施計画は [docs/react-migration-evaluation.md](../docs/react-migration-evaluation.md)、Firestore セキュリティルールと複合索引は [docs/firestore-rules.md](../docs/firestore-rules.md)、段階3 の同期検証結果は [docs/react-migration-g1-report.md](../docs/react-migration-g1-report.md) にまとめている。
 
 ## 構成
 
@@ -8,29 +8,39 @@ Flutter 版からの移行先。計画は [docs/react-migration-evaluation.md](.
 - Tailwind CSS v4、shadcn/ui（`src/components/ui/`、既定の見た目）
 - Zustand（`src/stores/`）
 - Zod（`src/domain/schema.ts`）
+- Firebase Auth / Firestore（JS SDK）
 
 | 置き場 | 中身 |
 |---|---|
-| `src/domain/` | キューブ種別・コネクト種別の定義（内部 ID と表示名を分ける）、パラメータの選択肢と入力範囲、Zod スキーマと検証規則 |
-| `src/engine/` | シミュレーションエンジン（P03）。状態と入力を受けて、新しい状態とイベントを返す純粋な関数。時間の規則は `time.ts` |
+| `src/domain/` | キューブ種別（16 種）・コネクト種別（41 種）の定義（内部 ID と表示名を分離）、パラメータの選択肢と入力範囲、Zod スキーマと検証規則（P01・P02） |
+| `src/engine/` | シミュレーションエンジン（P03）。状態と入力を受けて新しい状態とイベントを返す純粋な関数。時間の規則は `time.ts` |
 | `src/layout/` | 自動整列とノード寸法（P05）。整列は座標だけを返し、パーツの順序を変えない |
 | `src/analysis/` | 統合した診断（P04）と、チャンネルの集計・一括操作（P08）の純粋な関数 |
-| `src/theme/theme.css` | 配色トークン（Tailwind の入口を兼ねる） |
+| `src/data/` | 同期層、ローカル永続化（IndexedDB）、認証（ゲスト・匿名・Google）、招待とスペース共有、再接続の監視（`ReconnectWatcher`）、間引き書き込み（`WriteQueue`）、自分の操作だけの Undo、共有配線チェック（P09〜P14） |
+| `src/stores/` | Zustand ストア（`useShellStore.ts`、`useSpaceStore.ts`。詳細は [src/stores/README.md](src/stores/README.md)） |
+| `src/theme/theme.css` | 配色トークン（Tailwind CSS の読み込み元を兼ねる） |
 | `src/theme/dimensions.ts` | 寸法の定数（盤面のノード寸法、外枠） |
-| `src/stores/` | Zustand のストア |
 | `src/components/ui/` | shadcn/ui のコンポーネント（`npx shadcn@4.23.1 add <名前>` で追加） |
+| `firestore.rules` / `firestore.indexes.json` / `firebase.json` | Firestore セキュリティルール、複合索引、エミュレータ設定（Auth 9099、Firestore 8089） |
+| `test/` | 単体テスト、Dart 突き合わせ（[test/parity/README.md](test/parity/README.md)）、自動整列比較（[test/layout/fixtures/README.md](test/layout/fixtures/README.md)）、エミュレータテスト（`emu/`）、実ブラウザ G1 検証ハーネス（`g1/`） |
 
 公開パスは `/connect`（`vite.config.ts` の `base`）。
 
-## コマンド
+## 開発・テストコマンド
+
+Node.js 24 以上で動作する。エミュレータを使うテスト（`test:emu`、`g1:emulator`）には Java 17 が必要。メモリが限られる環境では `JAVA_TOOL_OPTIONS="-Xmx768m"` を指定し、エミュレータやビルド・テストを同時に複数走らせない。
 
 ```sh
 npm ci
-npm run dev        # http://localhost:5173/connect
-npm run typecheck
-npm run lint
-npm test
+npm run dev           # 開発サーバー（http://localhost:5173/connect）
+npm run typecheck     # TypeScript 型チェック
+npm run lint          # ESLint
+npm test              # 単体・ロジック・突き合わせテスト（Vitest）
 npm run test:parity   # 現行の Dart エンジンとの突き合わせ（40 回路）だけを実行
-npm run build
-npm run preview    # http://localhost:4173/connect
+npm run test:emu      # Firestore ルールと同期のエミュレータテスト
+npm run g1:build      # G1 検証用ページのビルド
+npm run g1:emulator   # エミュレータ上の実ブラウザ G1 フル検証
+npm run g1:staging    # ステージング用 G1 検証（前提は docs/react-migration-g1-report.md 7章）
+npm run build         # 本番ビルド
+npm run preview       # ビルド結果のプレビュー（http://localhost:4173/connect）
 ```

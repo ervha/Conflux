@@ -1,6 +1,6 @@
 # 試作A: 盤面とエンジン
 
-[Issue #27](https://github.com/ervha/Connect_App/issues/27) の検証用です。本体（Flutter）からは独立していて、UI は作り込んでいません。結果は [REPORT-A.md](REPORT-A.md) にあります。
+[Issue #27](https://github.com/ervha/Conflux/issues/27) の完了済み試作記録です。本体（Flutter 版）からは独立していて、UI は作り込んでいません。検証結果は [REPORT-A.md](REPORT-A.md) に、最新の移行設計と決定事項は [docs/react-migration-evaluation.md](../docs/react-migration-evaluation.md) に、本採用された実装は [app/](../app/README.md) にあります。
 
 Node 24 以上で動かします（`.ts` のスクリプトを直接実行します）。
 
