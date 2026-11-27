@@ -5,17 +5,17 @@ import { type Circuit, rowsOf } from './circuit';
 import { soundEffectLabel, textEffectLabel } from './labels';
 import { isEnableAction, isLabelReset } from './labelRules';
 import type { NodeState } from './state';
+import { type TimeRules, type TimerPart } from './time';
 import type { Transaction } from './transaction';
 
 /** 1回の伝播で処理する受信の上限。 */
 export const MAX_EVENTS_PER_PROPAGATION = 1000;
 
-/** タイマーの加算・減算の秒数（現行は 5 秒固定。正しい値はゲーム仕様で要判断 J9）。 */
-export const TIMER_ADJUST_SECONDS = 5;
-
 export interface Environment {
   /** 0 以上 bound 未満の整数を返す。ランダムキューブが使う。 */
   readonly randomInt: (bound: number) => number;
+  /** 時間の規則（time.ts）。 */
+  readonly time: TimeRules;
 }
 
 /** 1回の起点（操作・ディレイ明け・タイマー満了）から、遅延なしで連鎖する信号の伝播。 */
@@ -143,7 +143,7 @@ export class Propagator {
     const sound = soundEffectLabel(receiver);
 
     if (receiver.cubeType === CubeType.delay) {
-      this.tx.write(id, { isDelayPending: true, delayProgress: 0 });
+      this.tx.write(id, { isDelayPending: true, delayElapsedMs: 0 });
       logReceive(`遅延開始 (${receiver.delaySeconds}秒)`);
     } else if (receiver.cubeType === CubeType.counter) {
       if (recvRow.type === ConnectType.resetCount || labelReset) {
@@ -255,15 +255,12 @@ export class Propagator {
     }
   }
 
-  private applyTimerControl(
-    receiver: Extract<Part, { cubeType: 'timer_a' | 'timer_b' }>,
-    type: string,
-    labelReset: boolean,
-  ): void {
+  private applyTimerControl(receiver: TimerPart, type: string, labelReset: boolean): void {
     const state = this.tx.node(receiver.id)!;
+    const { time } = this.env;
     let change: Partial<NodeState>;
     if (type === ConnectType.timerReset || labelReset) {
-      change = { currentTimerSeconds: receiver.timerSeconds, isTimerRunning: false };
+      change = { timerMs: time.timerInitialMs(receiver), isTimerRunning: false };
     } else if (type === ConnectType.timerStart) {
       change = { isTimerRunning: true };
     } else if (type === ConnectType.timerStop) {
@@ -271,9 +268,10 @@ export class Propagator {
     } else if (type === ConnectType.timerStartStop) {
       change = { isTimerRunning: !state.isTimerRunning };
     } else if (type === ConnectType.timerAdd) {
-      change = { currentTimerSeconds: state.currentTimerSeconds + TIMER_ADJUST_SECONDS };
+      // 増加・減少のどちらでも現在値を増やす（現行どおり。増加のタイマーでは満了に近づく。意味は要判断 J9）
+      change = { timerMs: state.timerMs + time.timerAdjustMs };
     } else if (type === ConnectType.timerSub) {
-      change = { currentTimerSeconds: Math.max(0, state.currentTimerSeconds - TIMER_ADJUST_SECONDS) };
+      change = { timerMs: Math.max(0, state.timerMs - time.timerAdjustMs) };
     } else {
       change = { isTimerRunning: true };
     }

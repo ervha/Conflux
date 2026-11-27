@@ -5,10 +5,12 @@ import { type Circuit, rowsOf } from './circuit';
 import { isEnableAction } from './labelRules';
 import { type Environment, Propagator } from './propagation';
 import { initialNodeState, type NodeState, type SimulationState, snapshotAt } from './state';
+import { assertDuration, isTimerPart, realTimeRules, STEP_MS } from './time';
 import { type StepResult, Transaction } from './transaction';
 
 export const defaultEnvironment: Environment = {
   randomInt: (bound) => Math.floor(Math.random() * bound),
+  time: realTimeRules,
 };
 
 function unchanged(state: SimulationState): StepResult {
@@ -20,7 +22,11 @@ function findRow(circuit: Circuit, partId: string, rowId: string) {
 }
 
 /** パーツの追加・削除・変更をノード状態へ反映する。シミュレーション中でなければ基本状態を取り込み直す。 */
-export function syncWithParts(state: SimulationState, circuit: Circuit): SimulationState {
+export function syncWithParts(
+  state: SimulationState,
+  circuit: Circuit,
+  env: Environment = defaultEnvironment,
+): SimulationState {
   const nodes = new Map(state.nodes);
   const unlogged = new Set(state.unlogged);
   for (const id of nodes.keys()) {
@@ -32,17 +38,17 @@ export function syncWithParts(state: SimulationState, circuit: Circuit): Simulat
   for (const part of circuit.parts) {
     const current = nodes.get(part.id);
     if (!current) {
-      nodes.set(part.id, initialNodeState(part));
+      nodes.set(part.id, initialNodeState(part, env.time));
       unlogged.add(part.id);
     } else if (!state.isSimulationMode) {
-      const initial = initialNodeState(part);
+      const initial = initialNodeState(part, env.time);
       nodes.set(part.id, {
         ...current,
         isEnabled: initial.isEnabled,
         isVisible: initial.isVisible,
         isTouchable: initial.isTouchable,
         isAccessible: initial.isAccessible,
-        currentTimerSeconds: initial.currentTimerSeconds,
+        timerMs: initial.timerMs,
       });
       unlogged.add(part.id);
     }
@@ -50,10 +56,14 @@ export function syncWithParts(state: SimulationState, circuit: Circuit): Simulat
   return { ...state, nodes, unlogged };
 }
 
-export function resetAllStates(state: SimulationState, circuit: Circuit): SimulationState {
+export function resetAllStates(
+  state: SimulationState,
+  circuit: Circuit,
+  env: Environment = defaultEnvironment,
+): SimulationState {
   const nodes = new Map(state.nodes);
   for (const part of circuit.parts) {
-    if (nodes.has(part.id)) nodes.set(part.id, initialNodeState(part));
+    if (nodes.has(part.id)) nodes.set(part.id, initialNodeState(part, env.time));
   }
   return {
     ...state,
@@ -65,9 +75,13 @@ export function resetAllStates(state: SimulationState, circuit: Circuit): Simula
   };
 }
 
-export function toggleSimulationMode(state: SimulationState, circuit: Circuit): SimulationState {
+export function toggleSimulationMode(
+  state: SimulationState,
+  circuit: Circuit,
+  env: Environment = defaultEnvironment,
+): SimulationState {
   // Dart 版と同じく、一時停止の状態は切り替えても戻さない
-  return resetAllStates({ ...state, isSimulationMode: !state.isSimulationMode }, circuit);
+  return resetAllStates({ ...state, isSimulationMode: !state.isSimulationMode }, circuit, env);
 }
 
 export function togglePause(state: SimulationState): SimulationState {
@@ -151,63 +165,67 @@ export function userTriggerPart(
   return tx.result();
 }
 
-function advanceTime(tx: Transaction, propagator: Propagator, parts: readonly Part[], dt: number): void {
+function advanceTime(
+  tx: Transaction,
+  propagator: Propagator,
+  env: Environment,
+  parts: readonly Part[],
+  dtMs: number,
+): void {
   for (const part of parts) {
     const atStart = tx.node(part.id);
     if (!atStart?.isEnabled) continue;
 
     if (atStart.isDelayPending && part.cubeType === CubeType.delay) {
-      // Dart 版と同じ浮動小数点の加算。0.1 を10回足しても 1.0 に届かないため、1秒の遅延は11ティックかかる
-      const progress = atStart.delayProgress + dt;
-      if (progress >= part.delaySeconds) {
-        tx.write(part.id, { isDelayPending: false, delayProgress: 0 });
+      // 整数ミリ秒で数えるので、1秒の遅延は 100ms の tick 10回でちょうど明ける（現行は浮動小数点の加算で11回）
+      const elapsed = atStart.delayElapsedMs + dtMs;
+      if (elapsed >= part.delaySeconds * 1000) {
+        tx.write(part.id, { isDelayPending: false, delayElapsedMs: 0 });
         propagator.triggerSendConnects(part, propagator.newPropagation(), ConnectType.sendDelayElapsed);
       } else {
-        tx.write(part.id, { delayProgress: progress });
+        tx.write(part.id, { delayElapsedMs: elapsed });
       }
     }
 
     const node: NodeState = tx.node(part.id)!;
-    if (!node.isTimerRunning) continue;
+    if (!node.isTimerRunning || !isTimerPart(part)) continue;
 
-    // #13: 1ティックで ±1 秒進む。現行の挙動をそのまま再現している
-    let seconds: number;
-    let expired: boolean;
-    if (part.cubeType === CubeType.timerB && node.currentTimerSeconds > 0) {
-      seconds = node.currentTimerSeconds - 1;
-      expired = seconds <= 0;
-    } else if (part.cubeType === CubeType.timerA && node.currentTimerSeconds < part.timerSeconds) {
-      seconds = node.currentTimerSeconds + 1;
-      expired = seconds >= part.timerSeconds;
-    } else {
-      continue;
-    }
-    tx.write(part.id, expired ? { currentTimerSeconds: seconds, isTimerRunning: false } : { currentTimerSeconds: seconds });
-    if (expired) {
+    // #13: タイマーもディレイと同じ経過時間で進む（現行は tick 1回で ±1 秒）
+    const advance = env.time.advanceTimer(part, node.timerMs, dtMs);
+    if (!advance) continue;
+    tx.write(
+      part.id,
+      advance.expired ? { timerMs: advance.timerMs, isTimerRunning: false } : { timerMs: advance.timerMs },
+    );
+    if (advance.expired) {
       propagator.triggerSendConnects(part, propagator.newPropagation(), ConnectType.sendTimerExpire);
     }
   }
 }
 
-/** 時間を dt 秒進める。現行は 100ms÷速度ごとに dt=0.1 で呼ぶ。 */
+/**
+ * 時間を dtMs ミリ秒進める。dtMs は実際に経過した時間に速度の倍率をかけたもの（0 以上の整数）。
+ * 1回の呼び出しで、ディレイ・タイマーはそれぞれ最大1回だけ明ける（満了する）。
+ */
 export function tick(
   state: SimulationState,
   circuit: Circuit,
-  dt: number,
+  dtMs: number,
   env: Environment = defaultEnvironment,
 ): StepResult {
+  assertDuration(dtMs);
   const tx = new Transaction(state);
-  advanceTime(tx, new Propagator(circuit, tx, env), circuit.parts, dt);
+  advanceTime(tx, new Propagator(circuit, tx, env), env, circuit.parts, dtMs);
   return tx.result();
 }
 
-/** 1ステップ実行。待機中のディレイを1つ明けるか、なければ 0.1 秒進める。 */
+/** 1ステップ実行。待機中のディレイを1つ明けるか、なければ STEP_MS（100ms）進める。 */
 export function stepSignal(
   state: SimulationState,
   circuit: Circuit,
   env: Environment = defaultEnvironment,
 ): StepResult {
-  const running = state.isSimulationMode ? state : toggleSimulationMode(state, circuit);
+  const running = state.isSimulationMode ? state : toggleSimulationMode(state, circuit, env);
   const tx = new Transaction(running);
   if (!tx.isPaused) {
     tx.isPaused = true;
@@ -219,10 +237,10 @@ export function stepSignal(
     return node?.isEnabled && node.isDelayPending;
   });
   if (pending) {
-    tx.write(pending.id, { isDelayPending: false, delayProgress: 0 });
+    tx.write(pending.id, { isDelayPending: false, delayElapsedMs: 0 });
     propagator.triggerSendConnects(pending, propagator.newPropagation(), ConnectType.sendDelayElapsed);
   } else {
-    advanceTime(tx, propagator, circuit.parts, 0.1);
+    advanceTime(tx, propagator, env, circuit.parts, STEP_MS);
   }
   return tx.result();
 }

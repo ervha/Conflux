@@ -4,7 +4,8 @@
 // - isHighlighted / lastTriggeredTime: 表示の演出なので、StepResult.activatedPartIds を使って画面側で扱う
 // - receivedChannels: Dart 版に値を追加する処理がない（記録の追加は盤面を作る段階4で決める）
 // - timestamp: 時刻はエンジンに持たせない
-import { CubeType, type Part } from '@/domain';
+import type { Part } from '@/domain';
+import { isTimerPart, type TimeRules } from './time';
 
 /** 盤面のログの保持件数（現行どおり）。 */
 export const MAX_LOGS = 50;
@@ -19,12 +20,15 @@ export interface NodeState {
   readonly isAccessible: boolean;
   readonly isPoweredOn: boolean;
   readonly currentCount: number;
-  /** タイマーの現在の秒数。タイマー以外のキューブでは 0 のまま使わない。 */
-  readonly currentTimerSeconds: number;
+  /**
+   * タイマーの現在値（ミリ秒）。増加は経過時間、減少は残り時間。タイマー以外のキューブでは 0 のまま使わない。
+   * 画面に出す秒数は displayTimerSeconds で求める。
+   */
+  readonly timerMs: number;
   readonly isTimerRunning: boolean;
   readonly isDelayPending: boolean;
-  /** ディレイの経過秒数。 */
-  readonly delayProgress: number;
+  /** ディレイの経過時間（ミリ秒）。 */
+  readonly delayElapsedMs: number;
   readonly isLogicCondition1Met: boolean;
   readonly isLogicCondition2Met: boolean;
   readonly hasSentOnce: boolean;
@@ -77,8 +81,8 @@ export function emptyState(): SimulationState {
   };
 }
 
-/** パーツの基本状態から作る初期状態。Dart の NodeSimulationState.reset と同じ値になる。 */
-export function initialNodeState(part: Part): NodeState {
+/** パーツの基本状態から作る初期状態（Dart の NodeSimulationState.reset に当たる）。 */
+export function initialNodeState(part: Part, time: TimeRules): NodeState {
   return {
     partId: part.id,
     isEnabled: !part.initialDisabled,
@@ -87,20 +91,15 @@ export function initialNodeState(part: Part): NodeState {
     isAccessible: part.isAccessible,
     isPoweredOn: false,
     currentCount: 0,
-    currentTimerSeconds: timerSecondsOf(part) ?? 0,
+    timerMs: isTimerPart(part) ? time.timerInitialMs(part) : 0,
     isTimerRunning: false,
     isDelayPending: false,
-    delayProgress: 0,
+    delayElapsedMs: 0,
     isLogicCondition1Met: false,
     isLogicCondition2Met: false,
     hasSentOnce: false,
     currentDisplayMessage: '',
   };
-}
-
-/** タイマーキューブの設定秒数。タイマー以外は null。 */
-export function timerSecondsOf(part: Part): number | null {
-  return part.cubeType === CubeType.timerA || part.cubeType === CubeType.timerB ? part.timerSeconds : null;
 }
 
 export function snapshotAt(history: History, index: number): Map<string, NodeState> {
