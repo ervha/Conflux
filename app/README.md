@@ -1,6 +1,6 @@
 # Conflux（React 版 / app）
 
-Flutter 版からの移行先となる React 版の Web アプリ本体（画面タイトルなどの表示名は過渡期として `Connect` を使用）。対象は React 版の開発者。設計方針と実施計画は [docs/react-migration-evaluation.md](../docs/react-migration-evaluation.md)、Firestore セキュリティルールと複合索引は [docs/firestore-rules.md](../docs/firestore-rules.md)、段階3 の同期検証結果は [docs/react-migration-g1-report.md](../docs/react-migration-g1-report.md) にまとめている。
+Flutter 版からの移行先となる React 版の Web アプリ本体。対象は React 版の開発者。設計方針と実施計画は [docs/react-migration-evaluation.md](../docs/react-migration-evaluation.md)、Firestore セキュリティルールと複合索引は [docs/firestore-rules.md](../docs/firestore-rules.md)、段階3 の同期検証結果は [docs/react-migration-g1-report.md](../docs/react-migration-g1-report.md) にまとめている。
 
 ## 構成
 
