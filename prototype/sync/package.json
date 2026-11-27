@@ -12,7 +12,10 @@
     "bench:load": "firebase emulators:exec --project demo-connect-sync --only auth,firestore \"node bench/load-bench.ts\"",
     "bench:writes": "firebase emulators:exec --project demo-connect-sync --only auth,firestore \"node bench/writes-bench.ts\"",
     "bench:concurrency": "firebase emulators:exec --project demo-connect-sync --only auth,firestore \"node bench/concurrency-bench.ts matrix\" && firebase emulators:exec --project demo-connect-sync --only auth,firestore \"node bench/concurrency-bench.ts free\"",
-    "bench:debounce": "firebase emulators:exec --project demo-connect-sync --only auth,firestore \"node bench/debounce-bench.ts\""
+    "bench:debounce": "firebase emulators:exec --project demo-connect-sync --only auth,firestore \"node bench/debounce-bench.ts\"",
+    "g0:build": "vite build --config g0/vite.config.ts",
+    "g0:emulator": "npm run g0:build && firebase emulators:exec --project demo-connect-sync --only auth,firestore \"node g0/run.ts --target emulator\"",
+    "g0:staging": "npm run g0:build && node g0/run.ts --target staging"
   },
   "dependencies": {
     "firebase": "13.4.0"
@@ -21,6 +24,7 @@
     "@types/node": "26.6.11",
     "firebase-tools": "14.27.0",
     "typescript": "7.0.2",
+    "vite": "8.4.0",
     "vitest": "5.1.2"
   }
 }
