@@ -1,13 +1,13 @@
 # G0 再接続の検証ハーネス
 
-[Issue #45](https://github.com/ervha/Connect_App/issues/45)（ゲート G0）用です。[評価ドキュメント 7章](../../../docs/react-migration-evaluation.md#7-ゲート-g0-再接続後に購読が止まる事象の確認)の手順を、実ブラウザ（Chrome）とブラウザ版のモジュール SDK で繰り返します。結果と判定は [docs/react-migration-g0-report.md](../../../docs/react-migration-g0-report.md) にあります。
+[Issue #45](https://github.com/ervha/Conflux/issues/45)（ゲート G0）の検証用ハーネスです。[評価ドキュメント 7章](../../../docs/react-migration-evaluation.md#7-ゲート-g0-再接続後に購読が止まる事象の確認)の手順を、実ブラウザ（Chrome）とブラウザ版のモジュール SDK で繰り返します。結果と判定は [docs/react-migration-g0-report.md](../../../docs/react-migration-g0-report.md) に、段階3 実装に対する後続の検証ハーネスと報告は [`app/test/g1/`](../../../app/README.md) と [docs/react-migration-g1-report.md](../../../docs/react-migration-g1-report.md) にあります。
 
 ## 何をするか
 
 1. Chrome を2つ、別のプロファイルで起動します。A（オーナー）は切断する側、B（編集者）は書く側です。B は招待から参加します（試作Bのルールの通常の流れ）。
 2. A は試行ごとに新しい Firestore のインスタンスを作り、パーツ単位方式と同じ3つの購読（スペース文書、パーツのクエリ、メモ文書）を `includeMetadataChanges` で張ります。
 3. A の接続を切り、切断中に A が1件書き、B も1件書きます。指定の時間の後に戻します。
-4. 戻してから 1 秒後に B が書き（パーツとメモの両方）、A に届くまでの時間を測ります。**15 秒以内に届かなければ「停止」**です。
+4. 戻してから 1 秒後に B が書き（パーツとメモの両方）、A に届くまでの時間を測ります。**15 秒以内に届かなければ「停止」** です。
 5. 停止したら、回復手段を順に試し、手段ごとに B が書いて届くかを確かめます。
 
 | 切り方（`--modes`） | 内容 | 7.3 との対応 |
