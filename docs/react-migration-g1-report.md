@@ -1,0 +1,122 @@
+# ゲート G1: 段階 3 データ層・実ブラウザ同期検証の報告
+
+[Issue #44](https://github.com/ervha/Conflux/issues/44) の実装に伴うゲート G1 の検証結果です。[評価ドキュメント 8.1〜8.2](react-migration-evaluation.md#81-全体の順序)および [G0 報告 7章](react-migration-g0-report.md#7-段階3への引き継ぎ)に基づき、段階 3 で実装した同期層・ローカル永続化・セキュリティルールの動作を、単体テスト、Firestore エミュレータテスト、実ブラウザ（Chrome 2 プロファイル＋遮断プロキシ）で検証しました。
+
+実施日は 2026-11-27〜2026-11-28（JST）です。対象ブラウザはヘッドレス Chrome です（Firefox・Safari・実機 OS の回線断は[8章](#8-後段で確かめること)に記載）。
+
+## 1. 判定
+
+**エミュレータ上の G1 フル検証は全項目合格、ステージング（`conflux-test-23667`）での本番 `ReconnectWatcher` 実ブラウザ検証は 10 / 10 回合格です。**
+
+| 検証対象 | 結果 | 根拠・生データ |
+|---|---|---|
+| 静的検査・単体テスト・ビルド | 合格 | `typecheck`・`lint`・`build` エラー 0、Vitest 21 ファイル / 327 テスト合格 |
+| エミュレータテスト（ルール・同期・移行・#31） | 合格 | Vitest 5 ファイル / 53 テスト合格（`app/firestore.rules` 27 件含む） |
+| 実ブラウザ G1 フル検証（エミュレータ） | 合格 | [`emulator-g1.json`](../app/test/g1/results/emulator-g1.json)（#31 の 7 項目、J7 共有チェック、同時編集 `S2_and_S6`、見張り 6/6 回＋永続残留回復） |
+| 実ブラウザ見張り検証（ステージング `conflux-test-23667`） | 合格 | [`staging-watcher-60s.json`](../app/test/g1/results/staging-watcher-60s.json)（`watcher-compat` モード、60 秒 `proxy-reset` × 2 キャッシュ × 各 5 回 = 10/10 合格、最大 2,122ms） |
+| ステージングへの新ルール・複合索引適用 | 未実施 | 検証環境 `conflux-test-23667` には `prototype/sync/firestore.rules` が適用されたままのため、`newSchemaStagingProbe` は `permission-denied`。適用後の `npm run g1:staging` は[7章](#7-ステージングへの新ルール索引の適用手順)で実施する |
+
+## 2. 主な設計変更・決定の反映内容
+
+- **J1（初回ログイン時のゲストデータ扱い）**: 空でないローカルスペースに対して「取り込む（`import`）／取り込まない（`skip`）／コピーとして残す（`keep_copy`）」の 3 択を実装し、同名のクラウド所有スペースがある候補の識別と、サーバー確認後の削除（4 条件）を組み込みました。
+- **J2（ごみ箱の保持期間）**: ソフト削除から 30 日（`TRASH_RETENTION_MS`）を経過したごみ箱パーツを、`listTrash` / `purgeExpiredTrash` のオンデマンド走査時に除外・権限付きで完全削除するようにしました。
+- **J3・J4（同時編集・改名権限）**: フィールドパス更新による欄単位の後勝ちと `rev` 指定での競合検知（自動再送を含む）、自分の操作だけを戻す Undo を実装しました。スペース改名およびスペース削除はオーナー限定としました。
+- **J7（配線チェックの共有・案 A）**: 保存先を `spaces/{sid}/data/checks` に配置し、スペース参加者間でリアルタイムに共有する構成としました。変更権限は `parts`・`memos` と同じくオーナーと編集者のみに許可し（`canWrite(sid)`）、閲覧者は読み取り専用（`canRead(sid)`）で統一しました。300ms / 最大 1 秒の間引きと項目単位更新、`createSpace`・`importGuestSpace` での初期化、`deleteSpace` での削除、退出時のデータ維持を含みます。
+- **G0 引き継ぎ（`ReconnectWatcher`）**: `fromCache: true || hasPendingWrites: true` が 5 秒継続した場合（`navigator.onLine === true` 時）および `online` / `visibilitychange` 復帰時に `disableNetwork` → `enableNetwork` を実行する見張りを `SpaceSession` へ常時組み込みました。ステージング診断の結果を踏まえ、再試行間隔は `5 秒 → 10 秒 → 上限 12 秒`（`RECONNECT_BACKOFF_MS = [5_000, 10_000, 12_000]`）としています（[4.2節](#42-初回ステージング検証の時間切れ原因と対処)）。
+
+## 3. 検証環境と再現手順
+
+### 3.1 環境
+
+| 項目 | 内容 |
+|---|---|
+| マシン | Linux 7.0.0-44-generic、Intel Core i5-8500T @ 2.10GHz、メモリ 7.6GB |
+| ランタイム・ブラウザ | Node.js v24.22.3、Chrome（ヘッドレス、別プロファイル 2 系統＋`CutProxy`）、Java 17（`JAVA_TOOL_OPTIONS="-Xmx768m"`） |
+| Firebase | `firebase` 13.4.0（WebChannel）、`firebase-tools` 14.27.0 |
+| ハーネス | [`app/test/g1/`](../app/test/g1/)（本番コード [`app/src/data/`](../app/src/data/) を Vite 8.4.0 でバンドルして実行） |
+
+### 3.2 実行手順（`app/` で直列実行）
+
+```bash
+npm run typecheck && npm run lint && npm test && npm run build
+JAVA_TOOL_OPTIONS="-Xmx768m" npm run test:emu
+JAVA_TOOL_OPTIONS="-Xmx768m" npm run g1:emulator
+node test/g1/run.ts --target staging --mode watcher-compat --trials 5 --cache memory,persistent --cut 60000 --label staging-watcher-60s
+```
+
+## 4. 実ブラウザ検証の結果
+
+### 4.1 Issue #31 の 7 項目・J7 共有チェック・同時編集（エミュレータ・[`emulator-g1.json`](../app/test/g1/results/emulator-g1.json)）
+
+| 項目 | 検証内容（実ブラウザ 2 台・実 IndexedDB・実リロード） | 結果 |
+|---|---|---|
+| `#31-1` | 閲覧者が `localStorage` を偽装して `page.reload()` してもサーバーから `viewer`（`canEdit: false`）と判定され、パーツ直接更新と `spaces/{sid}/data/checks` 直接更新がいずれも `permission-denied` | 合格 |
+| `#31-2`・J1 | 空の初期スペースのみではクラウドに書かず、`skip`（ローカル保持）／`keep_copy`（クラウド追加＋ローカル保持）／`import`（同名判定 `sameName`・共有チェック移行確認後にローカル削除）と、オフライン移行時の拒否・ローカル保護を確認 | 合格 |
+| `#31-3` | 共有スペースと自分のスペースを同時に開いて切り替えて編集しても、他方のスペースを置き換えない | 合格 |
+| `#31-4` | 同名の他者スペースへ招待参加・退出しても、自分のクラウドスペースとゲスト IndexedDB を壊さない | 合格 |
+| `#31-5` | パーツ追加・1 書込並べ替え・座標のみ自動整列・間引き中メモの `pagehide` フラッシュ・ソフト削除とごみ箱確認・Undo が相手へ収束し、オーナーのスペース削除が開いている相手に `error` で伝わる | 合格 |
+| `#31-6`・J7 | 編集者とオーナー間の共有配線チェックが双方向にリアルタイム同期し、スペース改名後もメモと双方のチェックが保持される | 合格 |
+| `#31-7` | 実 IndexedDB に不正 JSON（`part/corrupt-space/part-1`）と未知形式（`schema=99`）を混入しても正常パーツ 2 件を保ち、破損 2 件を `quarantine/` へ退避、上書きと誤削除を拒否 | 合格 |
+| `S2_and_S6` | `proxy-reset` 切断中の同一パーツ別項目編集（名前と座標）は両方残り、ソフト削除と通常更新の競合は拒否されて `saveStatus === 'error'` を検知 | 合格 |
+
+### 4.2 初回ステージング検証の時間切れ原因と対処
+
+1. **現象**: ステージング（`watcher-compat`、60 秒 `proxy-reset`）の初回 5 回実行で、`memory` 5/5 回（4,026〜9,100ms）および `persistent` 1 回目（2,720ms）が合格した後、`persistent` 2 回目で変更受信後の完了確認（`settled` 待ち 10 秒）が時間切れとなりました。
+2. **原因特定**: 試行単位のリスナー状態と書き込み時刻を出力する診断実行（`staging-diag`、3/3 合格・各 4,040〜4,246ms）および前回ログ時刻を比較した結果、G0 報告 5.2 で確認されたとおり、復帰後に `Listen` 経路（相手の編集受信）と `Write` 経路（切断中オフライン書き込み `offlineWrite` の確定）が別々に再接続する場面があることを確認しました。`Listen` が先に復帰して変更受信を完了した時点で `offlineWrite` による `hasPendingWrites: true` が残っていた場合、従来のバックオフ（`[5, 10, 20, 30]` 秒）では直前の切り直しから次回の切り直しまで最大 30 秒待つため、10 秒の確認窓以内に再試行が回らないことが原因でした。
+3. **対処**: `ReconnectWatcher` の既定バックオフを `5 秒 → 10 秒 → 上限 12 秒`（`RECONNECT_BACKOFF_MS = [5_000, 10_000, 12_000]`）へ短縮し、最長でも 12 秒以内に再度の切り直しが走るようにしました。合わせて、G1 ハーネスの `settled` 待ちタイムアウトを G1 の 15 秒基準に揃えました。
+
+### 4.3 再接続の見張り（`ReconnectWatcher`、60 秒 `proxy-reset` 切断）
+
+エミュレータ（[`emulator-g1.json`](../app/test/g1/results/emulator-g1.json)）では全 6 回＋永続キャッシュ残留未確定分（実 `page.reload()` 後に起動直後から自動復旧）が合格しました。ステージング（[`staging-watcher-60s.json`](../app/test/g1/results/staging-watcher-60s.json)）の 10 回すべてで 15 秒基準を満たし、切断中の相手書き込み（`duringDelivered`）とオフライン中の自分の書き込み（`offlineWriteAcked`）も欠落なく確定しました。
+
+| 接続先 | キャッシュ | 試行 | 届くまで（ms） | 完了確認（ms） | 切り直し回数 | 備考 |
+|---|---|---:|---:|---:|---:|---|
+| エミュレータ | メモリ | #1〜#3 | 1,988 / 2,006 / 1,996 | - | 各 6 | すべて `reconnecting` 遷移・`during` 受信・`offlineAcked` 確認 |
+| エミュレータ | 永続 | #1〜#3 | 2,053 / 2,029 / 1,753 | - | 各 6 | 同上 |
+| エミュレータ | 永続（残留未確定分） | 再起動 1 回 | - | 15 秒内 | 1 | `page.reload()` 後に `saving -> reconnecting -> saved` で同期 |
+| ステージング | メモリ | #1 | 2,016 | 1 | 6 | `duringDelivered: true`, `offlineWriteAcked: true` |
+| ステージング | メモリ | #2 | 2,027 | 1 | 6 | 同上 |
+| ステージング | メモリ | #3 | 2,012 | 1 | 6 | 同上 |
+| ステージング | メモリ | #4 | 2,109 | 52 | 6 | 同上 |
+| ステージング | メモリ | #5 | 949 | 1,188 | 6 | 同上 |
+| ステージング | 永続 | #1 | 2,122 | 52 | 6 | 同上 |
+| ステージング | 永続 | #2 | 165 | 1,916 | 6 | `Listen` 先行後に `Write` が切り直し 1.9 秒で収束 |
+| ステージング | 永続 | #3 | 2,045 | 1 | 6 | 同上 |
+| ステージング | 永続 | #4 | 169 | 1,919 | 6 | `Listen` 先行後に `Write` が切り直し 1.9 秒で収束 |
+| ステージング | 永続 | #5 | 1,213 | 935 | 6 | 同上 |
+
+## 5. 単体テスト・エミュレータテストの内訳
+
+| スイート | 実行結果 | 主な検証対象 |
+|---|---|---|
+| `npm run typecheck` | 合格 | `tsconfig.app.json` / `tsconfig.node.json` / `tsconfig.fixtures.json` の型検査 |
+| `npm run lint` | 合格 | ESLint（`src/`・`test/`） |
+| `npm test` | 21 ファイル / 327 テスト合格 | 既存エンジン・レイアウト・整合性テストに加え、`data/`（分数キー・`Change` 結合・全コマンド・自分だけ Undo・`WriteQueue`・`ReconnectWatcher`・`ChecklistController` 共有・間引き・ロールバック・`GuestStore` 破損退避・`useSpaceStore`） |
+| `npm run test:emu` | 5 ファイル / 53 テスト合格 | `rules.emu.ts`（27 件: 3 役割権限、J7 共有チェックのオーナー/編集者更新可・閲覧者/他人拒否・旧パス `users/{uid}/checks/{sid}` 拒否、招待昇格防止、削除・改ざん防止）、`sync.emu.ts`（6 件）、`conflicts.emu.ts`（5 件）、`guest.emu.ts`（12 件）、`issue31.emu.ts`（3 件） |
+| `npm run build` | 合格 | `vite build`（本番バンドル出力） |
+
+## 6. ステージング（`conflux-test-23667`）の後片付け状況
+
+| 対象 | 本検証（`staging-watcher-60s`） | 診断実行（`staging-diag`） | 状態 |
+|---|---|---|---|
+| スペース配下文書（`parts`, `data/memos`, `invites`, `members`） | 18 件削除（9 件 × 2、失敗 0） | 9 件削除（失敗 0） | 削除済み |
+| 匿名アカウント（オーナー 2 + 1、書込側 `writer` 各 1） | 3 件削除（失敗 0） | 2 件削除（失敗 0） | 削除済み |
+| 親スペース文書（`spaces/g1-compat-*`） | `g1-compat-mwz6z3tp-iiccer`, `g1-compat-mwz75ywc-dvm6lr` | `g1-compat-mwz6islb-rtehrd` | ルール上クライアント削除禁止（`allow delete: if false`）のため空シェルのみ残存（初回タイムアウト時の 2 件も配下文書とアカウントは削除済み、親文書のみ残存） |
+
+検証用プロジェクトの親文書を整理する場合は、Firebase コンソールの Firestore Database → `spaces` から `g1-compat-` で始まる空文書を削除してください。
+
+## 7. ステージングへの新ルール・索引の適用手順
+
+本環境の Firebase CLI は未ログイン状態であり、`conflux-test-23667` にはまだ `prototype/sync/firestore.rules` が適用されています（`newSchemaStagingProbe.code === "permission-denied"`）。権限のある環境で以下を実行すると、[`app/firestore.rules`](../app/firestore.rules)・[`app/firestore.indexes.json`](../app/firestore.indexes.json) の反映と、ステージングに対する G1 フルスイート検証を実施できます。
+
+```bash
+cd app
+npx firebase deploy --only firestore:rules,firestore:indexes --project conflux-test-23667
+npm run g1:staging
+```
+
+## 8. 後段で確かめること・未決定事項
+
+- **匿名ログインの作成制限（評価ドキュメント J3）**: [`app/firestore.rules`](../app/firestore.rules) では匿名アカウントによるステージング検証と既存挙動を両立させるため、スペース作成を `signedIn()` のままとしています。認証 UI を組み込む段階で、新規スペース作成を Google 認証ユーザーに限定するか、匿名作成の制限方法と合わせて判断します。
+- **他ブラウザ・実環境での回線断**: Firefox・Safari・Android Chrome、OS レベルの Wi-Fi / 回線断、端末スリープ復帰、10 分以上のバックグラウンドからの復帰は、段階 4 以降の E2E（Playwright または実機）で確認します。
+- **本番配置ドメインでの認証挙動**: `ngs.reiun.com/connect` 配置における Google ログイン方式（ポップアップ／リダイレクト）および本番プロジェクトへのルール・複合索引・App Check の適用は公開前に実施します。
