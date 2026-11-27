@@ -38,11 +38,14 @@ export function channelMatrix(parts: readonly Part[], memos: ChannelMemos = new 
     }));
 }
 
-/** 使っていない最小のチャンネル。すべて使っていれば null（現行は 1 を返していた）。 */
-export function nextAvailableChannel(parts: readonly Part[]): number | null {
+/**
+ * 使っていない最小のチャンネル（現行の getNextAvailableChannel）。
+ * すべて使っていれば 1 を返す（現行どおり。使用中の番号を返すことになるので、扱いは未決定）。
+ */
+export function nextAvailableChannel(parts: readonly Part[]): number {
   const used = new Set(parts.flatMap((p) => Object.values(p.connects).map((r) => r.channel)));
   for (let ch = CHANNEL_RANGE.min; ch <= CHANNEL_RANGE.max; ch++) if (!used.has(ch)) return ch;
-  return null;
+  return CHANNEL_RANGE.min;
 }
 
 export interface SpaceStats {

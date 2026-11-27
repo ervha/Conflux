@@ -42,11 +42,11 @@ describe('集計', () => {
     expect(stats.cubeCounts.get('timer_a')).toBe(1);
   });
 
-  it('空きチャンネルは最小の未使用番号。すべて使っていれば null', () => {
+  it('空きチャンネルは最小の未使用番号。すべて使っていれば 1（現行どおり）', () => {
     expect(nextAvailableChannel(parts)).toBe(1);
     expect(nextAvailableChannel([p('x', [['send', 1], ['receive', 3]])])).toBe(2);
     const full = Array.from({ length: 999 }, (_, i) => p(`p${i}`, [['receive', i + 1]]));
-    expect(nextAvailableChannel(full)).toBeNull();
+    expect(nextAvailableChannel(full)).toBe(1);
   });
 });
 
