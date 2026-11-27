@@ -30,7 +30,7 @@ import { WIRE_HANDLE_ID, nodeHeight, rowHandleId } from '@/layout';
 import { useBoardStore } from '@/stores/useBoardStore';
 import { useSpaceStore } from '@/stores/useSpaceStore';
 import { NODE } from '@/theme/dimensions';
-import { channelBadgeTextColor, channelColor } from './channelColors';
+import { channelBadgeBackgroundColor, channelBadgeTextColor, channelColor } from './channelColors';
 import { CUBE_ICONS, formatCubeParamBadges } from './cubeMeta';
 import { useNodeActions } from './nodeActionsContext';
 import { LOD_ZOOM_THRESHOLD, type PartFlowNode } from './types';
@@ -148,7 +148,8 @@ function ConnectRowView({
   const focused = useBoardStore((s) => s.focusedChannel === row.channel);
 
   const color = unconnected ? 'var(--destructive)' : channelColor(row.channel);
-  const chipBg = unconnected ? '#dc2626' : channelColor(row.channel);
+  const rowColor = unconnected ? '#dc2626' : channelColor(row.channel);
+  const chipBg = channelBadgeBackgroundColor(rowColor);
   const chipFg = channelBadgeTextColor(chipBg);
   const shortLabel = getConnectShortLabel(row.type);
   const userLabel = row.label.trim();
@@ -161,8 +162,8 @@ function ConnectRowView({
     paddingRight: NODE.rowPaddingX - 1,
     ...(focused
       ? {
-          borderColor: chipBg,
-          backgroundColor: `color-mix(in oklch, ${chipBg} 12%, var(--board-row))`,
+          borderColor: rowColor,
+          backgroundColor: `color-mix(in oklch, ${rowColor} 12%, var(--board-row))`,
         }
       : undefined),
   };
