@@ -34,13 +34,13 @@ class LiveRoomService {
 
   static String generateRoomCode() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    final rand = Random();
+    final rand = Random.secure();
     return List.generate(6, (index) => chars[rand.nextInt(chars.length)]).join();
   }
 
   static String generatePasscode() {
     const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
-    final rand = Random();
+    final rand = Random.secure();
     return List.generate(6, (index) => chars[rand.nextInt(chars.length)]).join();
   }
 
@@ -111,7 +111,7 @@ class LiveRoomService {
           errStr.contains('denied') ||
           errStr.contains('権限')) {
         throw Exception(
-            'Firestoreの書き込み権限がありません。\nFirebase Console の Firestore「ルール」で\nmatch /rooms/{roomId} { allow read, write: if true; }\nを設定してください。');
+            'Firestoreの書き込み権限がありません。\nFirebase Console の Firestore「ルール」をご確認ください。');
       } else if (errStr.contains('network') || errStr.contains('unavailable')) {
         throw Exception('ネットワーク接続エラーが発生しました。インターネット接続をご確認ください。');
       }
