@@ -6,7 +6,26 @@ import '../../models/connect_item.dart';
 import '../../models/part_item.dart';
 import '../../models/simulation_state.dart';
 
+/// 1回の起点（操作・ディレイ明け・タイマー満了）から、遅延なしで連鎖する信号の伝播。
+class _Propagation {
+  _Propagation(this.id);
+
+  final int id;
+
+  /// いま処理中の経路上にある受信設定。ここへ戻ってきたら循環とみなす。
+  final Set<(String, ConnectItem)> activeReceives = {};
+
+  int receiveCount = 0;
+  bool isTruncated = false;
+}
+
 class SimulationController extends ChangeNotifier {
+  /// 1回の伝播で処理する受信の上限。
+  /// 循環がなくても、分岐と合流が多い回路では経路の数が急増するため打ち切る。
+  static const int maxEventsPerPropagation = 1000;
+
+  int _lastPropagationId = 0;
+
   bool _isSimulationMode = false;
   bool get isSimulationMode => _isSimulationMode;
 
@@ -33,6 +52,8 @@ class SimulationController extends ChangeNotifier {
 
   Timer? _tickerTimer;
   List<PartItem> _currentParts = [];
+
+  _Propagation _newPropagation() => _Propagation(++_lastPropagationId);
 
   void toggleTimeline() {
     _isTimelineOpen = !_isTimelineOpen;
@@ -112,7 +133,7 @@ class SimulationController extends ChangeNotifier {
       if (state.isDelayPending) {
         state.isDelayPending = false;
         state.delayProgress = 0.0;
-        _triggerPartSendConnects(part,
+        _triggerPartSendConnects(part, _newPropagation(),
             specificType: ConnectDefinitions.sendDelayElapsed);
         progressed = true;
         break;
@@ -220,7 +241,7 @@ class SimulationController extends ChangeNotifier {
         if (state.delayProgress >= part.delaySeconds) {
           state.isDelayPending = false;
           state.delayProgress = 0.0;
-          _triggerPartSendConnects(part,
+          _triggerPartSendConnects(part, _newPropagation(),
               specificType: ConnectDefinitions.sendDelayElapsed);
           hasChanges = true;
         } else {
@@ -234,7 +255,7 @@ class SimulationController extends ChangeNotifier {
             state.currentTimerSeconds--;
             if (state.currentTimerSeconds <= 0) {
               state.isTimerRunning = false;
-              _triggerPartSendConnects(part,
+              _triggerPartSendConnects(part, _newPropagation(),
                   specificType: ConnectDefinitions.sendTimerExpire);
             }
             hasChanges = true;
@@ -244,7 +265,7 @@ class SimulationController extends ChangeNotifier {
             state.currentTimerSeconds++;
             if (state.currentTimerSeconds >= part.timerSeconds) {
               state.isTimerRunning = false;
-              _triggerPartSendConnects(part,
+              _triggerPartSendConnects(part, _newPropagation(),
                   specificType: ConnectDefinitions.sendTimerExpire);
             }
             hasChanges = true;
@@ -268,16 +289,16 @@ class SimulationController extends ChangeNotifier {
       final sendType = state.isPoweredOn
           ? ConnectDefinitions.sendOn
           : ConnectDefinitions.sendOff;
-      _triggerPartSendConnects(part, specificType: sendType);
+      _triggerPartSendConnects(part, _newPropagation(), specificType: sendType);
     } else if (part.cubeType == CubeType.touchArea ||
         part.cubeType == CubeType.actionArea ||
         part.cubeType == CubeType.decoyMessage ||
         part.cubeType == CubeType.teleporter ||
         part.cubeType == CubeType.floatingMine) {
-      _triggerPartSendConnects(part,
+      _triggerPartSendConnects(part, _newPropagation(),
           specificType: ConnectDefinitions.sendActionInteract);
     } else {
-      _triggerPartSendConnects(part);
+      _triggerPartSendConnects(part, _newPropagation());
     }
 
     state.isHighlighted = true;
@@ -296,7 +317,7 @@ class SimulationController extends ChangeNotifier {
     final state = _nodeStates[part.id];
     if (state == null || !state.isEnabled) return;
 
-    _dispatchSignal(part, sendConn);
+    _dispatchSignal(part, sendConn, _newPropagation());
 
     state.isHighlighted = true;
     state.lastTriggeredTime = DateTime.now();
@@ -319,10 +340,14 @@ class SimulationController extends ChangeNotifier {
       return;
     }
 
-    _handleReceiveSignal(part, recvConn, part);
+    _handleReceiveSignal(part, recvConn, part, _newPropagation());
   }
 
-  void _triggerPartSendConnects(PartItem senderPart, {String? specificType}) {
+  void _triggerPartSendConnects(
+    PartItem senderPart,
+    _Propagation propagation, {
+    String? specificType,
+  }) {
     final state = _nodeStates[senderPart.id];
     if (state != null && !state.isEnabled) return;
 
@@ -332,7 +357,7 @@ class SimulationController extends ChangeNotifier {
     if (senderPart.cubeType == CubeType.random && sends.isNotEmpty) {
       final randIndex = Random().nextInt(sends.length);
       final targetConn = sends[randIndex];
-      _dispatchSignal(senderPart, targetConn);
+      _dispatchSignal(senderPart, targetConn, propagation);
       return;
     }
 
@@ -340,7 +365,7 @@ class SimulationController extends ChangeNotifier {
       final matching = sends.where((s) => s.type == specificType).toList();
       if (matching.isNotEmpty) {
         for (final conn in matching) {
-          _dispatchSignal(senderPart, conn);
+          _dispatchSignal(senderPart, conn, propagation);
         }
         return;
       }
@@ -348,7 +373,7 @@ class SimulationController extends ChangeNotifier {
           sends.where((s) => s.type == ConnectDefinitions.send).toList();
       if (basicSends.isNotEmpty) {
         for (final conn in basicSends) {
-          _dispatchSignal(senderPart, conn);
+          _dispatchSignal(senderPart, conn, propagation);
         }
         return;
       }
@@ -356,11 +381,18 @@ class SimulationController extends ChangeNotifier {
     }
 
     for (final sendConn in sends) {
-      _dispatchSignal(senderPart, sendConn);
+      _dispatchSignal(senderPart, sendConn, propagation);
     }
   }
 
-  void _dispatchSignal(PartItem senderPart, ConnectItem sendConn) {
+  void _dispatchSignal(
+    PartItem senderPart,
+    ConnectItem sendConn,
+    _Propagation propagation,
+  ) {
+    // 打ち切り後は送信ログも残さない（打ち切りログが流れないようにする）
+    if (propagation.isTruncated) return;
+
     final senderState = _nodeStates[senderPart.id];
     if (senderState != null && !senderState.isEnabled) return;
 
@@ -385,7 +417,7 @@ class SimulationController extends ChangeNotifier {
           .toList();
 
       for (final recvConn in matchingReceives) {
-        _handleReceiveSignal(receiverPart, recvConn, senderPart);
+        _handleReceiveSignal(receiverPart, recvConn, senderPart, propagation);
       }
     }
   }
@@ -394,7 +426,10 @@ class SimulationController extends ChangeNotifier {
     PartItem receiverPart,
     ConnectItem recvConn,
     PartItem senderPart,
+    _Propagation propagation,
   ) {
+    if (propagation.isTruncated) return;
+
     final state = _nodeStates[receiverPart.id];
     if (state == null) return;
 
@@ -403,6 +438,40 @@ class SimulationController extends ChangeNotifier {
       return;
     }
 
+    // 合流（別の経路から同じ受信設定に届く）は通し、経路を一周した再訪だけを止める
+    final visitKey = (receiverPart.id, recvConn);
+    if (propagation.activeReceives.contains(visitKey)) return;
+
+    if (propagation.receiveCount >= maxEventsPerPropagation) {
+      propagation.isTruncated = true;
+      _addLog(SimulationSignalEvent(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        channelNumber: recvConn.channelInt,
+        fromPartId: senderPart.id,
+        signalType: recvConn.type,
+        actionLabel:
+            '伝播#${propagation.id} を打ち切り: 1回の伝播の受信数が上限 ($maxEventsPerPropagation件) に達しました',
+      ));
+      return;
+    }
+
+    propagation.receiveCount++;
+    propagation.activeReceives.add(visitKey);
+    try {
+      _applyReceiveSignal(
+          state, receiverPart, recvConn, senderPart, propagation);
+    } finally {
+      propagation.activeReceives.remove(visitKey);
+    }
+  }
+
+  void _applyReceiveSignal(
+    NodeSimulationState state,
+    PartItem receiverPart,
+    ConnectItem recvConn,
+    PartItem senderPart,
+    _Propagation propagation,
+  ) {
     bool isStateChangeOnly = false;
 
     switch (recvConn.type) {
@@ -660,7 +729,7 @@ class SimulationController extends ChangeNotifier {
         if (state.currentCount >= receiverPart.targetCount) {
           if (!state.hasSentOnce) {
             state.hasSentOnce = true;
-            _triggerPartSendConnects(receiverPart,
+            _triggerPartSendConnects(receiverPart, propagation,
                 specificType: ConnectDefinitions.sendCountReached);
           }
         }
@@ -700,7 +769,7 @@ class SimulationController extends ChangeNotifier {
             signalType: ConnectDefinitions.sendLogicSatisfied,
             actionLabel: '${receiverPart.partName}: 条件1・2達成 送信',
           ));
-          _triggerPartSendConnects(receiverPart,
+          _triggerPartSendConnects(receiverPart, propagation,
               specificType: ConnectDefinitions.sendLogicSatisfied);
         }
       } else if (recvConn.type == ConnectDefinitions.receiveCond2) {
@@ -724,7 +793,7 @@ class SimulationController extends ChangeNotifier {
             signalType: ConnectDefinitions.sendLogicSatisfied,
             actionLabel: '${receiverPart.partName}: 条件1・2達成 送信',
           ));
-          _triggerPartSendConnects(receiverPart,
+          _triggerPartSendConnects(receiverPart, propagation,
               specificType: ConnectDefinitions.sendLogicSatisfied);
         }
       }
@@ -757,7 +826,7 @@ class SimulationController extends ChangeNotifier {
         actionLabel:
             '${receiverPart.partName}: [${receiverPart.textEffect}] 演出再生',
       ));
-      _triggerPartSendConnects(receiverPart,
+      _triggerPartSendConnects(receiverPart, propagation,
           specificType: ConnectDefinitions.sendEffectEnd);
       Future.delayed(const Duration(milliseconds: 2500), () {
         if (state.currentDisplayMessage == receiverPart.textEffect) {
@@ -778,7 +847,7 @@ class SimulationController extends ChangeNotifier {
         actionLabel:
             '${receiverPart.partName}: SE [${receiverPart.soundEffect}] 再生',
       ));
-      _triggerPartSendConnects(receiverPart,
+      _triggerPartSendConnects(receiverPart, propagation,
           specificType: ConnectDefinitions.sendEffectEnd);
       Future.delayed(const Duration(milliseconds: 2500), () {
         if (state.currentDisplayMessage == msg) {
@@ -815,7 +884,7 @@ class SimulationController extends ChangeNotifier {
         actionLabel: '${receiverPart.partName}: ${ConnectDefinitions.getLabel(recvConn.type)}',
       ));
       if (receiverPart.sendConnects.isNotEmpty) {
-        _triggerPartSendConnects(receiverPart);
+        _triggerPartSendConnects(receiverPart, propagation);
       }
     }
 
