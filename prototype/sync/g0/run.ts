@@ -34,6 +34,8 @@ const { values: args } = parseArgs({
     // 停止の検知の案（7.4）: 復帰から この時間たっても、購読がサーバーの内容に戻らない
     'detect-ms': { type: 'string', default: '5000' },
     label: { type: 'string' },
+    // 後片付けをしない（スペースの下の文書と匿名アカウントを残す）
+    keep: { type: 'boolean', default: false },
   },
 });
 
@@ -258,6 +260,7 @@ const save = () => writeFileSync(join(outDir, `${label}.json`), `${JSON.stringif
 
 const b = await startClient('b', 'memory', false);
 result.environment.chrome = b.browser.version;
+result.writerUid = b.uid;
 try {
   for (const cache of caches) {
     for (const mode of modes) {
@@ -269,7 +272,7 @@ try {
           const { invite } = await a.page.evaluate(`g0.createSpace(${JSON.stringify(sid)})`);
           await b.page.evaluate(`g0.join(${JSON.stringify(sid)}, ${JSON.stringify(invite)})`);
           const rows: any[] = [];
-          combination = { mode, cache, cutMs, sid, rows, summary: {} as any };
+          combination = { mode, cache, cutMs, sid, ownerUid: a.uid, rows, summary: {} as any };
           result.combinations.push(combination);
           for (let i = 0; i < trials; i++) {
             let row: any;
@@ -287,6 +290,15 @@ try {
           console.log(JSON.stringify({ mode, cache, cutMs, ...combination.summary }));
         } finally {
           if (combination && a.page.messages.length) combination.consoleMessages = a.page.messages.slice(-50);
+          if (!args.keep) {
+            try {
+              const cleanup = await a.page.evaluate(`g0.cleanup(${JSON.stringify(sid)}, ${JSON.stringify([b.uid])})`);
+              if (combination) combination.cleanup = cleanup;
+              else result.orphanCleanup = [...(result.orphanCleanup ?? []), { sid, ...cleanup }];
+            } catch (error) {
+              if (combination) combination.cleanup = { error: String(error) };
+            }
+          }
           save();
           await stopClient(a);
         }
@@ -295,6 +307,7 @@ try {
   }
 } finally {
   result.finishedAt = new Date().toISOString();
+  if (!args.keep) result.writerAccount = await b.page.evaluate('g0.deleteAccount()').catch((e: unknown) => String(e));
   save();
   await stopClient(b);
   server.close();

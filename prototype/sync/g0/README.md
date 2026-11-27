@@ -56,6 +56,7 @@ node g0/run.ts --target staging --trials 20 --cache memory,persistent --cut 6000
 | `--deliver-ms` | `15000` | 停止とみなすまでの時間 |
 | `--detect-ms` | `5000` | 停止の検知の案のしきい値 |
 | `--label` | 接続先と時刻 | 結果のファイル名 |
+| `--keep` | なし | 後片付けをしない。既定では、組み合わせの終わりにスペースの下の文書（パーツ、メモ、招待、参加者）と A の匿名アカウントを、全体の終わりに B の匿名アカウントを消す。スペースの文書はルールで消せないため残る |
 
 結果は `g0/results/<label>.json` に、試行ごとに上書き保存します（途中で止めても残る）。Chrome は `google-chrome`（`CHROME_PATH` で変更）、ヘッドレスで起動します。画面を出す場合は `G0_HEADFUL=1` です。プロファイルの置き場は `G0_PROFILE_ROOT` で変えられます。
 
