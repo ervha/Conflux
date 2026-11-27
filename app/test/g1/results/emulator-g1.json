@@ -1,0 +1,204 @@
+{
+  "target": "emulator",
+  "mode": "full",
+  "startedAt": "2026-11-27T16:17:35.572Z",
+  "settings": {
+    "caches": [
+      "memory",
+      "persistent"
+    ],
+    "cutMs": 60000,
+    "trials": 3
+  },
+  "environment": {
+    "node": "v24.22.3",
+    "platform": "Linux 7.0.0-44-generic",
+    "cpu": "Intel(R) Core(TM) i5-8500T CPU @ 2.10GHz",
+    "memoryGB": 7.6
+  },
+  "issue31": {
+    "#31-1": {
+      "ok": true,
+      "role": "viewer",
+      "rawWrite": "permission-denied",
+      "rawCheckWrite": "permission-denied"
+    },
+    "#31-2": {
+      "ok": true,
+      "pristineRes": {
+        "candidates": [],
+        "sameName": [],
+        "imported": [],
+        "alreadyImported": [],
+        "removedLocal": [],
+        "keptLocal": [],
+        "skippedLocal": []
+      },
+      "skipRes": {
+        "candidates": [
+          "guest-skip-1"
+        ],
+        "sameName": [],
+        "imported": [],
+        "alreadyImported": [],
+        "removedLocal": [],
+        "keptLocal": [],
+        "skippedLocal": [
+          "guest-skip-1"
+        ]
+      },
+      "keepCopyRes": {
+        "candidates": [
+          "guest-skip-1"
+        ],
+        "sameName": [],
+        "imported": [
+          "guest-skip-1"
+        ],
+        "alreadyImported": [],
+        "removedLocal": [],
+        "keptLocal": [
+          "guest-skip-1"
+        ],
+        "skippedLocal": []
+      },
+      "importRes": {
+        "candidates": [
+          "guest-import-1"
+        ],
+        "sameName": [
+          "guest-import-1"
+        ],
+        "imported": [
+          "guest-import-1"
+        ],
+        "alreadyImported": [],
+        "removedLocal": [
+          "guest-import-1"
+        ],
+        "keptLocal": [],
+        "skippedLocal": []
+      },
+      "offlineRejected": true
+    },
+    "#31-3": {
+      "ok": true
+    },
+    "#31-4": {
+      "ok": true
+    },
+    "#31-6": {
+      "ok": true
+    },
+    "#31-5": {
+      "ok": true
+    },
+    "#31-7": {
+      "ok": true,
+      "loadedSpaces": [
+        {
+          "id": "corrupt-space",
+          "parts": 2
+        }
+      ],
+      "problems": [
+        {
+          "key": "part/corrupt-space/part-1",
+          "reason": "Unexpected end of JSON input"
+        },
+        {
+          "key": "space/unknown-schema-space",
+          "reason": "知らない保存形式です (schema=99)"
+        }
+      ],
+      "quarantinedBroken": "{\"schema\":1,\"value\":{\"part\":",
+      "quarantinedSchema": "{\"schema\":99,\"value\":{\"name\":\"future\",\"memos\":{}}}",
+      "overwriteRejected": true,
+      "removeResult": false
+    }
+  },
+  "conflicts": {
+    "S2_and_S6": {
+      "ok": true
+    }
+  },
+  "watcher": [
+    {
+      "cache": "memory",
+      "cutMs": 60000,
+      "rows": [
+        {
+          "trial": 1,
+          "deliveredMs": 1988,
+          "reconnectAttempts": 6,
+          "totalReconnectAttempts": 6,
+          "sawReconnecting": true,
+          "duringDelivered": true,
+          "offlineAcked": true
+        },
+        {
+          "trial": 2,
+          "deliveredMs": 2006,
+          "reconnectAttempts": 6,
+          "totalReconnectAttempts": 12,
+          "sawReconnecting": true,
+          "duringDelivered": true,
+          "offlineAcked": true
+        },
+        {
+          "trial": 3,
+          "deliveredMs": 1996,
+          "reconnectAttempts": 6,
+          "totalReconnectAttempts": 18,
+          "sawReconnecting": true,
+          "duringDelivered": true,
+          "offlineAcked": true
+        }
+      ]
+    },
+    {
+      "cache": "persistent",
+      "cutMs": 60000,
+      "rows": [
+        {
+          "trial": 1,
+          "deliveredMs": 2053,
+          "reconnectAttempts": 6,
+          "totalReconnectAttempts": 6,
+          "sawReconnecting": true,
+          "duringDelivered": true,
+          "offlineAcked": true
+        },
+        {
+          "trial": 2,
+          "deliveredMs": 2029,
+          "reconnectAttempts": 6,
+          "totalReconnectAttempts": 12,
+          "sawReconnecting": true,
+          "duringDelivered": true,
+          "offlineAcked": true
+        },
+        {
+          "trial": 3,
+          "deliveredMs": 1753,
+          "reconnectAttempts": 6,
+          "totalReconnectAttempts": 18,
+          "sawReconnecting": true,
+          "duringDelivered": true,
+          "offlineAcked": true
+        }
+      ],
+      "persistentLeftover": {
+        "ok": true,
+        "reconnectAttempts": 1,
+        "statuses": [
+          "saving",
+          "reconnecting",
+          "saved"
+        ]
+      }
+    }
+  ],
+  "passed": true,
+  "finishedAt": "2026-11-27T16:24:11.373Z"
+}

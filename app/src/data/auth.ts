@@ -1,0 +1,123 @@
+// P12 認証の型と処理（ゲスト・匿名・Google を型で区別し、匿名→Google 紐付けとキャッシュ削除を行う）。
+import {
+  GoogleAuthProvider,
+  getRedirectResult,
+  linkWithCredential,
+  linkWithPopup,
+  onAuthStateChanged,
+  signInAnonymously,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+  type Auth,
+  type AuthCredential,
+  type Unsubscribe,
+  type User,
+} from 'firebase/auth';
+import { clearIndexedDbPersistence, terminate, type Firestore } from 'firebase/firestore';
+
+export type AuthState =
+  | { readonly kind: 'guest' }
+  | { readonly kind: 'anonymous'; readonly uid: string }
+  | {
+      readonly kind: 'google';
+      readonly uid: string;
+      readonly email: string | null;
+      readonly displayName: string | null;
+    };
+
+export function toAuthState(user: User | null): AuthState {
+  if (!user) return { kind: 'guest' };
+  if (user.isAnonymous) return { kind: 'anonymous', uid: user.uid };
+  return {
+    kind: 'google',
+    uid: user.uid,
+    email: user.email,
+    displayName: user.displayName,
+  };
+}
+
+export function observeAuth(auth: Auth, listener: (state: AuthState) => void): Unsubscribe {
+  return onAuthStateChanged(auth, (user) => {
+    listener(toAuthState(user));
+  });
+}
+
+export async function signInAnonymous(auth: Auth): Promise<AuthState> {
+  const credential = await signInAnonymously(auth);
+  return toAuthState(credential.user);
+}
+
+export async function signInWithGooglePopup(auth: Auth): Promise<AuthState> {
+  const provider = new GoogleAuthProvider();
+  const credential = await signInWithPopup(auth, provider);
+  return toAuthState(credential.user);
+}
+
+export async function signInWithGoogleRedirect(auth: Auth): Promise<void> {
+  const provider = new GoogleAuthProvider();
+  await signInWithRedirect(auth, provider);
+}
+
+export async function getGoogleRedirectResult(auth: Auth): Promise<AuthState | null> {
+  const credential = await getRedirectResult(auth);
+  return credential ? toAuthState(credential.user) : null;
+}
+
+export type LinkResult =
+  | { readonly status: 'linked'; readonly auth: AuthState }
+  | { readonly status: 'already-in-use'; readonly anonymousUid: string; readonly error: unknown };
+
+function isCredentialAlreadyInUse(error: unknown): boolean {
+  return (error as { code?: string } | null)?.code === 'auth/credential-already-in-use';
+}
+
+export async function linkAnonymousWithCredential(auth: Auth, credential: AuthCredential): Promise<LinkResult> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('未ログインのまま紐付けはできません。');
+  if (!user.isAnonymous) {
+    return { status: 'linked', auth: toAuthState(user) };
+  }
+  const anonymousUid = user.uid;
+  try {
+    const linked = await linkWithCredential(user, credential);
+    return { status: 'linked', auth: toAuthState(linked.user) };
+  } catch (error) {
+    if (isCredentialAlreadyInUse(error)) {
+      return { status: 'already-in-use', anonymousUid, error };
+    }
+    throw error;
+  }
+}
+
+export async function linkAnonymousWithGooglePopup(auth: Auth): Promise<LinkResult> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('未ログインのまま紐付けはできません。');
+  if (!user.isAnonymous) {
+    return { status: 'linked', auth: toAuthState(user) };
+  }
+  const anonymousUid = user.uid;
+  const provider = new GoogleAuthProvider();
+  try {
+    const linked = await linkWithPopup(user, provider);
+    return { status: 'linked', auth: toAuthState(linked.user) };
+  } catch (error) {
+    if (isCredentialAlreadyInUse(error)) {
+      return { status: 'already-in-use', anonymousUid, error };
+    }
+    throw error;
+  }
+}
+
+/** ログアウト時に Firestore の永続キャッシュを消す（共有端末で前の人のデータを残さない、P12）。 */
+export async function signOutAndClearCache(auth: Auth, db: Firestore): Promise<void> {
+  await signOut(auth);
+  await terminate(db);
+  try {
+    await clearIndexedDbPersistence(db);
+  } catch (error) {
+    const code = (error as { code?: string } | null)?.code;
+    // メモリキャッシュ使用時や他タブが開いている場合以外はそのまま失敗を伝える。
+    if (code !== 'unimplemented' && code !== 'failed-precondition') throw error;
+  }
+}
