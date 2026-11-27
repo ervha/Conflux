@@ -1,6 +1,7 @@
 // 盤面の上部操作バー（P06）。シミュレーション操作・チャンネルフォーカス・整列・Undo/Redo・補助パネル切替をまとめる。
 import { useReactFlow } from '@xyflow/react';
 import {
+  Clock,
   History,
   LayoutGrid,
   ListChecks,
@@ -45,6 +46,7 @@ export function SimControlBar() {
   const canEdit = useSpaceStore((s) => s.canEdit);
   const canUndo = useSpaceStore((s) => s.canUndo);
   const canRedo = useSpaceStore((s) => s.canRedo);
+  const historyCount = useSpaceStore((s) => s.history.length);
   const dispatch = useSpaceStore((s) => s.dispatch);
   const undo = useSpaceStore((s) => s.undo);
   const redo = useSpaceStore((s) => s.redo);
@@ -285,6 +287,22 @@ export function SimControlBar() {
           {sim.history.entries.length > 1 && (
             <Badge variant="secondary" className="rounded-[4px] py-0 font-mono text-[10px] font-semibold tabular-nums">
               {sim.history.entries.length}
+            </Badge>
+          )}
+        </Button>
+
+        <Button
+          type="button"
+          size="sm"
+          variant={activeDrawer === 'history' ? 'secondary' : 'outline'}
+          aria-pressed={activeDrawer === 'history'}
+          onClick={() => toggleDrawer('history')}
+        >
+          <Clock />
+          <span>編集履歴</span>
+          {historyCount > 0 && (
+            <Badge variant="secondary" className="rounded-[4px] py-0 font-mono text-[10px] font-semibold tabular-nums">
+              {historyCount}
             </Badge>
           )}
         </Button>

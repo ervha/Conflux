@@ -1,11 +1,22 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
+import { encodeConfluxFile, exportSpaceJson, type SpaceContent } from '@/data';
+import { CubeType, createPart, type Part } from '@/domain';
+import { useBoardStore } from '@/stores/useBoardStore';
+import { useChecklistStore } from '@/stores/useChecklistStore';
 import { useShellStore } from '@/stores/useShellStore';
+import { useSpaceStore } from '@/stores/useSpaceStore';
 
-describe('App（スモークテスト）', () => {
+describe('App（スモークテスト・入出力統合）', () => {
   beforeEach(() => {
     useShellStore.setState({ sidebarOpen: true });
+    useBoardStore.setState({ activeDrawer: 'none', focusedChannel: null, highlighted: new Set() });
+  });
+
+  afterEach(() => {
+    useChecklistStore.getState().closeChecklist();
+    useSpaceStore.getState().closeSession();
   });
 
   it('外枠とバージョンバッジが表示される', () => {
@@ -21,5 +32,92 @@ describe('App（スモークテスト）', () => {
     fireEvent.click(screen.getByRole('button', { name: 'サイドバーを閉じる' }));
     expect(screen.queryByRole('complementary', { name: 'サイドバー' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'サイドバーを開く' })).toBeInTheDocument();
+  });
+
+  it('スペース入出力で .conflux 書き出し・.conflux と素の JSON の読み込みができ、不正ファイルでは既存スペースを置き換えない', async () => {
+    render(<App />);
+
+    await waitFor(() => {
+      expect(useSpaceStore.getState().content.parts.size).toBe(17);
+    });
+    const originalSpaceId = useSpaceStore.getState().spaceId;
+
+    // 1. .conflux 書き出しボタンの動作確認
+    let exportedBlob: Blob | null = null;
+    let exportedName = '';
+    const createUrlSpy = vi.spyOn(URL, 'createObjectURL').mockImplementation((obj) => {
+      exportedBlob = obj as Blob;
+      return 'blob:app-conflux';
+    });
+    const revokeUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    const origAppend = document.body.appendChild.bind(document.body);
+    const appendSpy = vi.spyOn(document.body, 'appendChild').mockImplementation((node) => {
+      if (node instanceof HTMLAnchorElement) exportedName = node.download;
+      return origAppend(node);
+    });
+
+    try {
+      fireEvent.click(screen.getByRole('button', { name: '書き出し (.conflux)' }));
+      await waitFor(() => {
+        expect(clickSpy).toHaveBeenCalledTimes(1);
+      });
+      expect(exportedName).toMatch(/\.conflux$/);
+      expect(exportedBlob).not.toBeNull();
+    } finally {
+      appendSpy.mockRestore();
+      clickSpy.mockRestore();
+      revokeUrlSpy.mockRestore();
+      createUrlSpy.mockRestore();
+    }
+
+    const fileInput = screen.getByLabelText('スペースファイルを選択') as HTMLInputElement;
+
+    // 2. 不正データ読み込み時はエラーを表示し、開いているスペースは置き換えない
+    const invalidFile = new File(['{"format":"unknown"}'], 'broken.json', { type: 'application/json' });
+    fireEvent.change(fileInput, { target: { files: [invalidFile] } });
+    expect(await screen.findByText(/入出力エラー:/)).toBeInTheDocument();
+    expect(useSpaceStore.getState().spaceId).toBe(originalSpaceId);
+    expect(useSpaceStore.getState().content.parts.size).toBe(17);
+
+    // 3. 素の JSON を読み込むと新しいスペースとして追加される（元のスペースとは別 ID）
+    const plainContent: SpaceContent = {
+      name: 'JSON取り込みスペース',
+      parts: new Map([
+        ['temp-1', createPart({ id: 'temp-1', spaceId: 'temp', cubeType: CubeType.buttonOrSwitch, order: 'a', name: '取込ボタン' })],
+      ]),
+      memos: { '5': '取込メモ' },
+    };
+    const jsonFile = new File([exportSpaceJson(plainContent)], 'plain.json', { type: 'application/json' });
+    fireEvent.change(fileInput, { target: { files: [jsonFile] } });
+
+    await waitFor(() => {
+      expect(useSpaceStore.getState().content.name).toBe('JSON取り込みスペース');
+    });
+    const jsonSpaceId = useSpaceStore.getState().spaceId;
+    expect(jsonSpaceId).not.toBe(originalSpaceId);
+    expect(useSpaceStore.getState().content.parts.size).toBe(1);
+    expect(useSpaceStore.getState().content.memos).toEqual({ '5': '取込メモ' });
+
+    // 4. .conflux ファイルを読み込むとさらに別の新スペースが追加される
+    const confluxBytes = await encodeConfluxFile({
+      name: 'Conflux圧縮取り込み',
+      parts: new Map<string, Part>([
+        ['t1', createPart({ id: 't1', spaceId: 'x', cubeType: CubeType.delay, order: 'a', name: '遅延1' })],
+        ['t2', createPart({ id: 't2', spaceId: 'x', cubeType: CubeType.counter, order: 'b', name: 'カウンタ2' })],
+      ]),
+      memos: {},
+    });
+    const confluxCopy = new Uint8Array(confluxBytes.byteLength);
+    confluxCopy.set(confluxBytes);
+    const confluxFile = new File([confluxCopy], 'sample.conflux', { type: 'application/octet-stream' });
+    fireEvent.change(fileInput, { target: { files: [confluxFile] } });
+
+    await waitFor(() => {
+      expect(useSpaceStore.getState().content.name).toBe('Conflux圧縮取り込み');
+    });
+    expect(useSpaceStore.getState().spaceId).not.toBe(originalSpaceId);
+    expect(useSpaceStore.getState().spaceId).not.toBe(jsonSpaceId);
+    expect(useSpaceStore.getState().content.parts.size).toBe(2);
   });
 });

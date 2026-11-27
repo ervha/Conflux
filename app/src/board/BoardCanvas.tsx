@@ -20,6 +20,7 @@ import {
   AlertTriangle,
   Copy,
   Crosshair,
+  Download,
   Focus,
   Grid,
   ImageDown,
@@ -67,6 +68,7 @@ import { NODE } from '@/theme/dimensions';
 import { channelColor } from './channelColors';
 import { categoryMinimapColor } from './cubeMeta';
 import { exportBoardPng } from './exportPng';
+import { exportBoardSvg } from './exportSvg';
 import { NodeActionsContext } from './nodeActionsContext';
 import { PartNode } from './PartNode';
 import {
@@ -294,6 +296,16 @@ export function BoardCanvas({
     }
   };
 
+  const handleExportSvg = () => {
+    const parts = orderedParts(content);
+    setExportError(null);
+    try {
+      exportBoardSvg(parts, { orthogonal, theme });
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : 'SVG 書き出しに失敗しました。');
+    }
+  };
+
   return (
     <NodeActionsContext.Provider value={nodeActions}>
       <div className="flex h-full w-full flex-col bg-board-canvas">
@@ -436,6 +448,21 @@ export function BoardCanvas({
                 </Button>
               </TooltipTrigger>
               <TooltipContent>盤面全体を PNG 画像として保存</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  disabled={exporting || nodes.length === 0}
+                  onClick={handleExportSvg}
+                >
+                  <Download />
+                  SVG保存
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>盤面全体を SVG ファイルとして保存</TooltipContent>
             </Tooltip>
           </div>
 
