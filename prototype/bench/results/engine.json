@@ -1,0 +1,111 @@
+{
+  "environment": {
+    "node": "v24.22.3",
+    "cpu": "Intel(R) Core(TM) i5-8500T CPU @ 2.10GHz",
+    "logicalCpus": 6,
+    "memoryGB": 7.6
+  },
+  "warmup": 20,
+  "runs": 101,
+  "rows": [
+    {
+      "kind": "sparse",
+      "size": 100,
+      "wires": 99,
+      "receives": 99,
+      "events": 198,
+      "truncated": false,
+      "compileMs": 0.028,
+      "deriveWiresMs": 0.08,
+      "propagationMs": 0.207
+    },
+    {
+      "kind": "sparse",
+      "size": 300,
+      "wires": 299,
+      "receives": 299,
+      "events": 598,
+      "truncated": false,
+      "compileMs": 0.08,
+      "deriveWiresMs": 0.186,
+      "propagationMs": 0.518
+    },
+    {
+      "kind": "sparse",
+      "size": 1000,
+      "wires": 999,
+      "receives": 999,
+      "events": 1998,
+      "truncated": false,
+      "compileMs": 0.205,
+      "deriveWiresMs": 0.571,
+      "propagationMs": 1.777
+    },
+    {
+      "kind": "dense",
+      "size": 100,
+      "wires": 291,
+      "receives": 1000,
+      "events": 1613,
+      "truncated": true,
+      "compileMs": 0.016,
+      "deriveWiresMs": 0.06,
+      "propagationMs": 0.903
+    },
+    {
+      "kind": "dense",
+      "size": 300,
+      "wires": 891,
+      "receives": 1000,
+      "events": 1399,
+      "truncated": true,
+      "compileMs": 0.054,
+      "deriveWiresMs": 0.188,
+      "propagationMs": 0.876
+    },
+    {
+      "kind": "dense",
+      "size": 1000,
+      "wires": 2991,
+      "receives": 1000,
+      "events": 1733,
+      "truncated": true,
+      "compileMs": 0.174,
+      "deriveWiresMs": 0.632,
+      "propagationMs": 1.215
+    },
+    {
+      "kind": "fanout",
+      "size": 100,
+      "wires": 0,
+      "receives": 99,
+      "events": 100,
+      "truncated": false,
+      "compileMs": 0.013,
+      "deriveWiresMs": 0.036,
+      "propagationMs": 0.117
+    },
+    {
+      "kind": "fanout",
+      "size": 300,
+      "wires": 0,
+      "receives": 299,
+      "events": 300,
+      "truncated": false,
+      "compileMs": 0.043,
+      "deriveWiresMs": 0.111,
+      "propagationMs": 0.389
+    },
+    {
+      "kind": "fanout",
+      "size": 1000,
+      "wires": 0,
+      "receives": 999,
+      "events": 1000,
+      "truncated": false,
+      "compileMs": 0.136,
+      "deriveWiresMs": 0.246,
+      "propagationMs": 1.346
+    }
+  ]
+}
