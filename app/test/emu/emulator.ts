@@ -18,7 +18,7 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import { ConnectType, CubeType, createPart, type ConnectRow, type CubeTypeId, type Part } from '@/domain';
-import { keysBetween, type MemoMap } from '@/data';
+import { keysBetween, toAuthState, type AuthState, type MemoMap } from '@/data';
 
 export const PROJECT_ID = 'demo-connect-app';
 export const HOST = '127.0.0.1';
@@ -33,6 +33,7 @@ export interface EmuClient {
   readonly auth: Auth;
   readonly db: Firestore;
   readonly uid: string;
+  authState(): AuthState;
   dispose(): Promise<void>;
 }
 
@@ -75,6 +76,7 @@ export async function createEmuClient(name: string, options: EmuClientOptions = 
     auth,
     db,
     uid: auth.currentUser?.uid ?? '',
+    authState: () => toAuthState(auth.currentUser),
     async dispose() {
       await terminate(db);
       await deleteApp(app);

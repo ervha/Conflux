@@ -6,6 +6,25 @@ import { makeTestPart } from './helpers';
 describe('useSpaceStore', () => {
   afterEach(() => {
     useSpaceStore.getState().closeSession();
+    useSpaceStore.getState().setAuth({ kind: 'guest' });
+  });
+
+  it('canCreateCloudSpace が Google ログイン時のみ true になる（J3）', () => {
+    expect(useSpaceStore.getState().canCreateCloudSpace).toBe(false);
+
+    useSpaceStore.getState().setAuth({ kind: 'anonymous', uid: 'anon-1' });
+    expect(useSpaceStore.getState().canCreateCloudSpace).toBe(false);
+
+    useSpaceStore.getState().setAuth({
+      kind: 'google',
+      uid: 'google-1',
+      email: 'user@example.test',
+      displayName: 'Test User',
+    });
+    expect(useSpaceStore.getState().canCreateCloudSpace).toBe(true);
+
+    useSpaceStore.getState().setAuth({ kind: 'guest' });
+    expect(useSpaceStore.getState().canCreateCloudSpace).toBe(false);
   });
 
   it('ゲストの SpaceHandle を開いて編集・Undo・Redo・スペース切り替えができる', async () => {
