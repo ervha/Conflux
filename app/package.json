@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:parity": "vitest run test/parity"
   },
   "dependencies": {
     "class-variance-authority": "0.7.1",

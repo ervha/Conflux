@@ -1,0 +1,51 @@
+// @vitest-environment node
+// 現行の Dart エンジンが出した結果（fixtures/dart-traces.json.gz）と、app のエンジンの結果を突き合わせる。
+// 回路と期待値は prototype/parity/ で作ったもの（fixtures/README.md）。
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { gunzipSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import type { LegacyCase } from './legacy';
+import { DELAY_FIELD, normalize, runCase, type Trace } from './runCase';
+
+const fixture = (name: string) => path.join(import.meta.dirname, 'fixtures', name);
+
+const cases = JSON.parse(readFileSync(fixture('cases.json'), 'utf8')) as LegacyCase[];
+const traces = JSON.parse(gunzipSync(readFileSync(fixture('dart-traces.json.gz'))).toString('utf8')) as Trace[];
+
+describe('現行 Dart エンジンとの突き合わせ（40 回路）', () => {
+  it('回路と期待値の件数がそろっている', () => {
+    expect(cases).toHaveLength(40);
+    expect(traces).toHaveLength(cases.length);
+  });
+
+  it.each(cases.map((c, i) => [c.name, i] as const))('%s: 全ステップの状態・ログ・履歴が一致する', (_, i) => {
+    const testCase = cases[i]!;
+    const run = runCase(testCase);
+    // Map の順序や undefined の扱いを JSON と同じにそろえる
+    const actual = normalize(JSON.parse(JSON.stringify(run.trace)) as Trace, run);
+    const expected = normalize(traces[i]!, run);
+    expect(actual.steps).toHaveLength(expected.steps.length);
+    actual.steps.forEach((step, j) => {
+      expect(step, `step ${j} ${testCase.ops[j]!.op}`).toEqual(expected.steps[j]);
+    });
+    expect(actual.history).toEqual(expected.history);
+  });
+
+  it('ディレイの経過時間は、どの回路でも 0 のまま（ディレイの時間の仕様は突き合わせに含まれない）', () => {
+    // 操作列は stepSignal だけで時間を進め、stepSignal は待機中のディレイを経過時間によらず明ける。
+    // そのため #13 のディレイの変更（浮動小数点の秒から整数ミリ秒）は、突き合わせの結果に影響しない。
+    const allNodes = traces.flatMap((t) => [...t.steps.map((s) => s.nodes), ...t.history]);
+    const values = new Set(allNodes.flatMap((nodes) => Object.values(nodes).map((v) => v[DELAY_FIELD])));
+    expect(values).toEqual(new Set([0]));
+  });
+
+  it('期待値を直すのは、種別に合わない SE（サウンドキューブB の「正解」）だけ', () => {
+    const replaced = cases.flatMap((c) => {
+      const run = runCase(c);
+      return run.replacements.map((r) => [run.partsById.get(r.partId)?.cubeType, r.from, r.to]);
+    });
+    expect(replaced.length).toBeGreaterThan(0);
+    expect(new Set(replaced.map((r) => r.join('|')))).toEqual(new Set(['sound_b|正解|歓声']));
+  });
+});

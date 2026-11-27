@@ -21,5 +21,7 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "test"]
+  "include": ["src", "test"],
+  // ファイルを読むテストは Node の型を使う（tsconfig.fixtures.json）
+  "exclude": ["test/parity", "test/layout"]
 }
