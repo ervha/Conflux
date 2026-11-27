@@ -1,0 +1,24 @@
+{
+ "現行方式の再現": {
+  "partsBefore": 30,
+  "partsAfter": 0
+ },
+ "オフラインの読み取り": {
+  "getDocs": {
+   "empty": true,
+   "fromCache": true
+  },
+  "getDocsFromServer": "error"
+ },
+ "2つのタブの同時取り込み": [
+  {
+   "status": "already-imported",
+   "partsWritten": 0
+  },
+  {
+   "status": "imported",
+   "partsWritten": 40
+  }
+ ],
+ "匿名からの紐付け（既存アカウント）": "auth/credential-already-in-use"
+}
