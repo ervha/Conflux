@@ -1,0 +1,98 @@
+{
+ "environment": {
+  "date": "2026-11-27T06:20:06.216Z",
+  "baseCommit": "e77a603",
+  "cpu": "Intel(R) Core(TM) i5-8500T CPU @ 2.10GHz",
+  "cores": 6,
+  "memoryGB": 7.6,
+  "kernel": "7.0.0-44-generic",
+  "node": "v24.22.3",
+  "firebase": "13.4.0",
+  "firebaseTools": "14.27.0",
+  "loadAverage": [
+   0.43,
+   0.35,
+   0.77
+  ]
+ },
+ "parts": 20,
+ "runs": 2,
+ "policies": [
+  {
+   "id": "即時",
+   "policy": {
+    "delayMs": 0
+   }
+  },
+  {
+   "id": "300ms",
+   "policy": {
+    "delayMs": 300
+   }
+  },
+  {
+   "id": "1s",
+   "policy": {
+    "delayMs": 1000
+   }
+  },
+  {
+   "id": "300ms・最大1s",
+   "policy": {
+    "delayMs": 300,
+    "maxWaitMs": 1000
+   }
+  }
+ ],
+ "workloads": [
+  {
+   "id": "typing",
+   "label": "文字を続けて入力（150ms 間隔で20回）",
+   "inputs": 20
+  },
+  {
+   "id": "bursts",
+   "label": "区切って入力（150ms 間隔で5回 × 4、間に 800ms）",
+   "inputs": 20
+  },
+  {
+   "id": "stepper",
+   "label": "数値の連打（250ms 間隔で10回）",
+   "inputs": 10
+  },
+  {
+   "id": "single",
+   "label": "間隔をあけた単発の変更（1.5s 間隔で5回）",
+   "inputs": 5
+  },
+  {
+   "id": "drag-live",
+   "label": "ドラッグ中も共有（60Hz で2秒、離したら確定）",
+   "inputs": 120
+  },
+  {
+   "id": "drag-end",
+   "label": "ドラッグは確定だけ共有",
+   "inputs": 1
+  },
+  {
+   "id": "many-parts",
+   "label": "別々のパーツを続けて編集（100ms 間隔で10個）",
+   "inputs": 10
+  }
+ ],
+ "rows": [
+  {
+   "rttMs": 100,
+   "policy": "即時",
+   "workload": "drag-live",
+   "inputs": 120,
+   "docWrites": 120,
+   "commits": 120,
+   "latencyMedianMs": 2513.1,
+   "latencyP95Ms": 4532.4,
+   "latencyMaxMs": 4839.8,
+   "unsentMaxMs": 1
+  }
+ ]
+}
