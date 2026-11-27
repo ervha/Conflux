@@ -3,7 +3,7 @@
  *
  * 盤面のノード寸法は現行の Flutter 版（lib/core/utils/sim_node_metrics.dart）の固定値。
  * 配線の端点はこの値から計算するため、DOM の実測には頼らない（評価文書 P05）。
- * 端点や高さを求める関数は段階2（自動整列）で、この定数を使って追加する。
+ * 端点や高さは src/layout/nodeMetrics.ts が、この定数から求める。
  * デザインの作り直し（J11）で寸法を変えるときは、この定数だけを変える。
  */
 export const NODE = {

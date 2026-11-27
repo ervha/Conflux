@@ -22,6 +22,6 @@
     }
   },
   "include": ["src", "test"],
-  // 突き合わせはファイルを読むため Node の型を使う（tsconfig.parity.json）
-  "exclude": ["test/parity"]
+  // ファイルを読むテストは Node の型を使う（tsconfig.fixtures.json）
+  "exclude": ["test/parity", "test/layout"]
 }
