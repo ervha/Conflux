@@ -9,6 +9,14 @@ const BASE_PATH = '/connect';
 export default defineConfig({
   base: BASE_PATH,
   plugins: [react(), tailwindcss()],
+  build: {
+    rollupOptions: {
+      input: {
+        main: path.resolve(import.meta.dirname, 'index.html'),
+        parts: path.resolve(import.meta.dirname, 'parts/index.html'),
+      },
+    },
+  },
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),

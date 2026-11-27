@@ -1,0 +1,110 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { ConnectType, CUBE_CATEGORIES, CUBE_CATEGORY_IDS, CUBE_TYPE_IDS, CUBE_TYPES } from '@/domain';
+import { PartsCatalogPage } from '@/parts-catalog/PartsCatalogPage';
+
+describe('PartsCatalogPage', () => {
+  beforeEach(() => {
+    document.documentElement.classList.remove('dark', 'catalog-theme-switching');
+  });
+
+  it('全 5 分類と全 16 種のパーツ、確認状態集計が表示され、実機確認済みは 0 件になっている', () => {
+    render(<PartsCatalogPage />);
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'クリエイティブスペース パーツ仕様一覧' }),
+    ).toBeInTheDocument();
+
+    for (const catId of CUBE_CATEGORY_IDS) {
+      expect(
+        screen.getByRole('heading', { level: 2, name: CUBE_CATEGORIES[catId].label }),
+      ).toBeInTheDocument();
+    }
+
+    for (const cubeId of CUBE_TYPE_IDS) {
+      expect(
+        screen.getByRole('heading', { level: 3, name: CUBE_TYPES[cubeId].label }),
+      ).toBeInTheDocument();
+    }
+
+    expect(document.querySelectorAll('[data-verification-status="verified"]')).toHaveLength(0);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '全 16 種を表示中（実機確認済み 0 / 資料ベース 8 / 未確認 8）',
+    );
+  });
+
+  it('キーワード検索・クリアボタン・状態通知が連動する', () => {
+    render(<PartsCatalogPage />);
+
+    const searchInput = screen.getByLabelText('キーワード検索');
+    fireEvent.change(searchInput, { target: { value: 'logic_and' } });
+
+    expect(screen.getByRole('status')).toHaveTextContent('表示中: 1 / 16 種');
+    expect(
+      screen.getByRole('heading', { level: 3, name: '混合キューブ' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { level: 3, name: 'ディレイキューブ' }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '検索語をクリア' }));
+    expect(screen.getByRole('status')).toHaveTextContent('全 16 種を表示中');
+  });
+
+  it('分類・確認状態・送受信動作による絞り込みと解除ができる', () => {
+    render(<PartsCatalogPage />);
+
+    const categoryGroup = screen.getByRole('group', { name: '分類' });
+    const areaBtn = within(categoryGroup).getByRole('button', { name: /判定エリア/ });
+    fireEvent.click(areaBtn);
+    expect(areaBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('status')).toHaveTextContent('表示中: 2 / 16 種');
+
+    const statusGroup = screen.getByRole('group', { name: '仕様確認状態' });
+    const verifiedBtn = within(statusGroup).getByRole('button', { name: /実機確認済み/ });
+    fireEvent.click(verifiedBtn);
+    expect(screen.getByRole('status')).toHaveTextContent('表示中: 0 / 16 種');
+    const emptyRegion = screen.getByRole('region', { name: '検索結果なし' });
+    expect(
+      within(emptyRegion).getByRole('heading', {
+        level: 2,
+        name: '条件に一致するパーツはありません',
+      }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(within(emptyRegion).getByRole('button', { name: '絞り込みを解除' }));
+    expect(screen.getByRole('status')).toHaveTextContent('全 16 種を表示中');
+
+    const connectSelect = screen.getByLabelText('送信条件・受信動作で絞り込み');
+    fireEvent.change(connectSelect, { target: { value: ConnectType.sendOn } });
+    expect(screen.getByRole('status')).toHaveTextContent('表示中: 1 / 16 種');
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'ボタンやスイッチ' }),
+    ).toBeInTheDocument();
+  });
+
+  it('コネクト種別一覧セクションで全 41 種を表示し、方向フィルタが動作する', () => {
+    render(<PartsCatalogPage />);
+
+    const appendix = screen.getByRole('region', { name: 'コネクト種別一覧' });
+    expect(within(appendix).getAllByRole('row')).toHaveLength(42); // header + 41 rows
+
+    const group = within(appendix).getByRole('group', { name: 'コネクト種別の表示切替' });
+    fireEvent.click(within(group).getByRole('button', { name: /送信/ }));
+    expect(within(appendix).getAllByRole('row')).toHaveLength(11);
+
+    fireEvent.click(within(group).getByRole('button', { name: /定義のみ・選択肢未採用/ }));
+    expect(within(appendix).getAllByRole('row')).toHaveLength(8);
+  });
+
+  it('テーマ切替ボタンで dark クラスを切り替えられる', () => {
+    render(<PartsCatalogPage />);
+
+    const toggle = screen.getByRole('button', { name: 'ダークテーマへ切り替え' });
+    fireEvent.click(toggle);
+    expect(document.documentElement).toHaveClass('dark');
+    expect(
+      screen.getByRole('button', { name: 'ライトテーマへ切り替え' }),
+    ).toBeInTheDocument();
+  });
+});
