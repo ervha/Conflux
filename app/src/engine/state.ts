@@ -32,6 +32,7 @@ export interface NodeState {
   readonly isLogicCondition1Met: boolean;
   readonly isLogicCondition2Met: boolean;
   readonly hasSentOnce: boolean;
+  readonly receivedChannels: readonly number[];
   readonly currentDisplayMessage: string;
 }
 
@@ -98,6 +99,7 @@ export function initialNodeState(part: Part, time: TimeRules): NodeState {
     isLogicCondition1Met: false,
     isLogicCondition2Met: false,
     hasSentOnce: false,
+    receivedChannels: [],
     currentDisplayMessage: '',
   };
 }
