@@ -133,4 +133,35 @@ describe('ChecklistController', () => {
     expect(env.savedCalls).toHaveLength(0);
     ctrl.close();
   });
+
+  it('setMany は複数行をまとめて更新して 1 回の保存に束ね、閲覧専用では拒否する', async () => {
+    const env = makeStorage();
+    const ctrl = new ChecklistController(env.storage, {
+      policy: { delayMs: 300, maxWaitMs: 1000 },
+    });
+    await ctrl.load();
+
+    ctrl.setMany([
+      { partId: 'p0', rowId: 'r0', checked: true },
+      { partId: 'p1', rowId: 'r1', checked: true },
+    ]);
+    await ctrl.flush();
+
+    expect(env.savedCalls).toHaveLength(1);
+    expect(env.savedCalls[0]!.changedKeys).toEqual([checkKey('p0', 'r0'), checkKey('p1', 'r1')]);
+    expect(ctrl.isChecked('p0', 'r0')).toBe(true);
+    expect(ctrl.isChecked('p1', 'r1')).toBe(true);
+
+    // 同じ値だけを再指定しても余計な保存を発生させない
+    ctrl.setMany([{ partId: 'p0', rowId: 'r0', checked: true }]);
+    await ctrl.flush();
+    expect(env.savedCalls).toHaveLength(1);
+    ctrl.close();
+
+    const roCtrl = new ChecklistController(env.storage, { canEdit: () => false });
+    await roCtrl.load();
+    expect(() => roCtrl.setMany([{ partId: 'p0', rowId: 'r0', checked: false }])).toThrow('閲覧専用');
+    expect(env.savedCalls).toHaveLength(1);
+    roCtrl.close();
+  });
 });

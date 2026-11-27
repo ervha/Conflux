@@ -156,17 +156,29 @@ export class ChecklistController {
   }
 
   setChecked(partId: string, rowId: string, value: boolean): void {
+    this.setMany([{ partId, rowId, checked: value }]);
+  }
+
+  setMany(entries: readonly { readonly partId: string; readonly rowId: string; readonly checked: boolean }[]): void {
     if (this.canEdit && !this.canEdit()) {
       throw new Error('閲覧専用のため配線チェックを変更できません。');
     }
-    const key = checkKey(partId, rowId);
-    const current = this.checked[key] === true;
-    if (current === value) return;
-    if (this.pendingEdits.size === 0) this.firstAt = Date.now();
-    this.pendingEdits.set(key, value);
+    let changed = false;
+    for (const entry of entries) {
+      const key = checkKey(entry.partId, entry.rowId);
+      const current = this.checked[key] === true;
+      if (current === entry.checked) continue;
+      if (this.pendingEdits.size === 0) this.firstAt = Date.now();
+      this.pendingEdits.set(key, entry.checked);
+      changed = true;
+    }
+    if (!changed) return;
     this.recompute();
     this.notify();
+    this.scheduleFlush();
+  }
 
+  private scheduleFlush(): void {
     if (this.policy.delayMs === 0) {
       void this.flush().catch(() => undefined);
       return;

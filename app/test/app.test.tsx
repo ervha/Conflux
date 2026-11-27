@@ -8,9 +8,10 @@ describe('App（スモークテスト）', () => {
     useShellStore.setState({ sidebarOpen: true });
   });
 
-  it('外枠が表示される', () => {
+  it('外枠とバージョンバッジが表示される', () => {
     render(<App />);
     expect(screen.getByRole('heading', { name: 'Connect' })).toBeInTheDocument();
+    expect(screen.getByText('v0.1.0')).toBeInTheDocument();
     expect(screen.getByRole('main')).toBeInTheDocument();
   });
 

@@ -81,4 +81,43 @@ describe('状態の扱い', () => {
       expect(sim.receivedCount(miss)).toBe(0);
     }
   });
+
+  it('NodeState.receivedChannels が受信時に重複なく記録され、カウンター・論理AND・タイマーのリセットで消去される', () => {
+    const parts = [
+      part('btn', [
+        conn('b1', ConnectType.sendOn, 1),
+        conn('b2', ConnectType.sendOn, 2),
+        conn('breset', ConnectType.sendOn, 9),
+      ]),
+      part(
+        'cnt',
+        [conn('c1', ConnectType.incrementCount, 1), conn('cr', ConnectType.resetCount, 9)],
+        { cubeType: CubeType.counter, targetCount: 3 },
+      ),
+      part(
+        'andGate',
+        [conn('a1', ConnectType.receiveCond1, 1), conn('a2', ConnectType.receiveCond2, 2), conn('ar', ConnectType.resetReceived, 9)],
+        { cubeType: CubeType.logicAnd },
+      ),
+      part(
+        'tmr',
+        [conn('t1', ConnectType.timerStart, 1), conn('tr', ConnectType.timerReset, 9)],
+        { cubeType: CubeType.timerA, timerSeconds: 10 },
+      ),
+    ];
+
+    const sim = new Sim(parts);
+    sim.send('btn', 0);
+    sim.send('btn', 0);
+    sim.send('btn', 1);
+
+    expect(sim.node('cnt').receivedChannels).toEqual([1]);
+    expect(sim.node('andGate').receivedChannels).toEqual([1, 2]);
+    expect(sim.node('tmr').receivedChannels).toEqual([1]);
+
+    sim.send('btn', 2);
+    expect(sim.node('cnt').receivedChannels).toEqual([]);
+    expect(sim.node('andGate').receivedChannels).toEqual([]);
+    expect(sim.node('tmr').receivedChannels).toEqual([]);
+  });
 });

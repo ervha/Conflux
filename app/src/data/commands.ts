@@ -19,6 +19,7 @@ export type Command =
   | { readonly type: 'editPart'; readonly id: string; readonly edits: readonly FieldEdit[]; readonly debounced?: boolean }
   | { readonly type: 'changeCubeType'; readonly id: string; readonly cubeType: CubeTypeId }
   | { readonly type: 'movePart'; readonly id: string; readonly x: number; readonly y: number }
+  | { readonly type: 'moveParts'; readonly positions: Positions }
   | {
       readonly type: 'reorderPart';
       readonly id: string;
@@ -265,8 +266,9 @@ export function toChanges(content: SpaceContent, spaceId: string, command: Comma
       const plan = planReplace(orderedParts(content), toChannelMemos(content.memos), command.from, command.to);
       return channelPlanToChanges(content, plan, command.memoChoices);
     }
+    case 'moveParts':
     case 'autoLayout': {
-      // 評価ドキュメント P05: 自動整列は座標だけを変え、パーツの順序は変えない。
+      // 評価ドキュメント P05: 自動整列・一括移動は座標だけを変え、パーツの順序は変えない。
       const changes: Change[] = [];
       for (const [id, pos] of command.positions) {
         const part = content.parts.get(id);
