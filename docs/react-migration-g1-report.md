@@ -10,11 +10,11 @@
 
 | 検証対象 | 結果 | 根拠・生データ |
 |---|---|---|
-| 静的検査・単体テスト・ビルド | 合格 | `typecheck`・`lint`・`build` エラー 0、Vitest 21 ファイル / 327 テスト合格 |
-| エミュレータテスト（ルール・同期・移行・#31） | 合格 | Vitest 5 ファイル / 53 テスト合格（`app/firestore.rules` 27 件含む） |
+| 静的検査・単体テスト・ビルド | 合格 | `typecheck`・`lint`・`build` エラー 0、Vitest 22 ファイル / 332 テスト合格（#52 反映後） |
+| エミュレータテスト（ルール・同期・移行・#31） | 合格 | Vitest 5 ファイル / 55 テスト合格（`app/firestore.rules` 29 件含む、#52 反映後） |
 | 実ブラウザ G1 フル検証（エミュレータ） | 合格 | [`emulator-g1.json`](../app/test/g1/results/emulator-g1.json)（#31 の 7 項目、J7 共有チェック、同時編集 `S2_and_S6`、見張り 6/6 回＋永続残留回復） |
 | 実ブラウザ見張り検証（ステージング `conflux-test-23667`） | 合格 | [`staging-watcher-60s.json`](../app/test/g1/results/staging-watcher-60s.json)（`watcher-compat` モード、60 秒 `proxy-reset` × 2 キャッシュ × 各 5 回 = 10/10 合格、最大 2,122ms） |
-| ステージングへの新ルール・複合索引適用 | 未実施 | 検証環境 `conflux-test-23667` には `prototype/sync/firestore.rules` が適用されたままのため、`newSchemaStagingProbe` は `permission-denied`。適用後の `npm run g1:staging` は[7章](#7-ステージングへの新ルール索引の適用手順)で実施する |
+| ステージングへの新ルール・複合索引適用 | 完了 | `conflux-test-23667` へ J3 制限入りの [`app/firestore.rules`](../app/firestore.rules) と [`app/firestore.indexes.json`](../app/firestore.indexes.json) を適用・確認済み（[7章](#7-ステージングへの新ルール索引の適用結果)）。G1 `full` 自動検証はエミュレータを正とし、ステージングでの実 Google ログイン挙動確認は段階 4 の認証 UI 実装後に行う |
 
 ## 2. 主な設計変更・決定の反映内容
 
@@ -22,6 +22,7 @@
 - **J2（ごみ箱の保持期間）**: ソフト削除から 30 日（`TRASH_RETENTION_MS`）を経過したごみ箱パーツを、`listTrash` / `purgeExpiredTrash` のオンデマンド走査時に除外・権限付きで完全削除するようにしました。
 - **J3・J4（同時編集・改名権限）**: フィールドパス更新による欄単位の後勝ちと `rev` 指定での競合検知（自動再送を含む）、自分の操作だけを戻す Undo を実装しました。スペース改名およびスペース削除はオーナー限定としました。
 - **J7（配線チェックの共有・案 A）**: 保存先を `spaces/{sid}/data/checks` に配置し、スペース参加者間でリアルタイムに共有する構成としました。変更権限は `parts`・`memos` と同じくオーナーと編集者のみに許可し（`canWrite(sid)`）、閲覧者は読み取り専用（`canRead(sid)`）で統一しました。300ms / 最大 1 秒の間引きと項目単位更新、`createSpace`・`importGuestSpace` での初期化、`deleteSpace` での削除、退出時のデータ維持を含みます。
+- **J3（匿名ログインの範囲・#52）**: `spaces/{sid}` の作成を Google ログイン（`request.auth.token.firebase.sign_in_provider == 'google.com'`）に限定し、アプリ側（`canCreateCloudSpace` / `assertCanCreateCloudSpace`、`createSpace`、`importGuestSpace`、`executeLoginMigration`、`useSpaceStore.canCreateCloudSpace`）でも Firestore 書き込み前に遮断する構成としました。匿名ログインは招待での参加（閲覧・編集）・一覧・退出に限定し、匿名から Google へのアカウント紐付け直後は `getIdToken(true)` で ID トークンを更新して即座にスペースを作成できるようにしています。
 - **G0 引き継ぎ（`ReconnectWatcher`）**: `fromCache: true || hasPendingWrites: true` が 5 秒継続した場合（`navigator.onLine === true` 時）および `online` / `visibilitychange` 復帰時に `disableNetwork` → `enableNetwork` を実行する見張りを `SpaceSession` へ常時組み込みました。ステージング診断の結果を踏まえ、再試行間隔は `5 秒 → 10 秒 → 上限 12 秒`（`RECONNECT_BACKOFF_MS = [5_000, 10_000, 12_000]`）としています（[4.2節](#42-初回ステージング検証の時間切れ原因と対処)）。
 
 ## 3. 検証環境と再現手順
@@ -91,8 +92,8 @@ node test/g1/run.ts --target staging --mode watcher-compat --trials 5 --cache me
 |---|---|---|
 | `npm run typecheck` | 合格 | `tsconfig.app.json` / `tsconfig.node.json` / `tsconfig.fixtures.json` の型検査 |
 | `npm run lint` | 合格 | ESLint（`src/`・`test/`） |
-| `npm test` | 21 ファイル / 327 テスト合格 | 既存エンジン・レイアウト・整合性テストに加え、`data/`（分数キー・`Change` 結合・全コマンド・自分だけ Undo・`WriteQueue`・`ReconnectWatcher`・`ChecklistController` 共有・間引き・ロールバック・`GuestStore` 破損退避・`useSpaceStore`） |
-| `npm run test:emu` | 5 ファイル / 53 テスト合格 | `rules.emu.ts`（27 件: 3 役割権限、J7 共有チェックのオーナー/編集者更新可・閲覧者/他人拒否・旧パス `users/{uid}/checks/{sid}` 拒否、招待昇格防止、削除・改ざん防止）、`sync.emu.ts`（6 件）、`conflicts.emu.ts`（5 件）、`guest.emu.ts`（12 件）、`issue31.emu.ts`（3 件） |
+| `npm test` | 22 ファイル / 332 テスト合格 | 既存エンジン・レイアウト・整合性テストに加え、`data/`（分数キー・`Change` 結合・全コマンド・自分だけ Undo・`WriteQueue`・`ReconnectWatcher`・`ChecklistController` 共有・間引き・ロールバック・`GuestStore` 破損退避・`useSpaceStore`・J3 の認証判定とスペース作成の事前遮断） |
+| `npm run test:emu` | 5 ファイル / 55 テスト合格 | `rules.emu.ts`（29 件: 3 役割権限、J3 の Google 限定作成・匿名/未ログイン/メール認証拒否・匿名での閲覧者/編集者招待参加許可、J7 共有チェックのオーナー/編集者更新可・閲覧者/他人拒否・旧パス `users/{uid}/checks/{sid}` 拒否、招待昇格防止、削除・改ざん防止）、`sync.emu.ts`（6 件）、`conflicts.emu.ts`（5 件）、`guest.emu.ts`（12 件: 匿名作成拒否と Google 紐付け後のスペース作成許可を含む）、`issue31.emu.ts`（3 件） |
 | `npm run build` | 合格 | `vite build`（本番バンドル出力） |
 
 ## 6. ステージング（`conflux-test-23667`）の後片付け状況
@@ -105,18 +106,22 @@ node test/g1/run.ts --target staging --mode watcher-compat --trials 5 --cache me
 
 検証用プロジェクトの親文書を整理する場合は、Firebase コンソールの Firestore Database → `spaces` から `g1-compat-` で始まる空文書を削除してください。
 
-## 7. ステージングへの新ルール・索引の適用手順
+## 7. ステージングへの新ルール・索引の適用結果
 
-本環境の Firebase CLI は未ログイン状態であり、`conflux-test-23667` にはまだ `prototype/sync/firestore.rules` が適用されています（`newSchemaStagingProbe.code === "permission-denied"`）。権限のある環境で以下を実行すると、[`app/firestore.rules`](../app/firestore.rules)・[`app/firestore.indexes.json`](../app/firestore.indexes.json) の反映と、ステージングに対する G1 フルスイート検証を実施できます。
+Issue #52 のフォローアップとして、[`app/firestore.rules`](../app/firestore.rules)（J3 制限を含む）と [`app/firestore.indexes.json`](../app/firestore.indexes.json) を検証用プロジェクト `conflux-test-23667` へ適用し、反映を確認しました。
 
 ```bash
 cd app
 npx firebase deploy --only firestore:rules,firestore:indexes --project conflux-test-23667
-npm run g1:staging
+npx firebase firestore:indexes --project conflux-test-23667
 ```
 
-## 8. 後段で確かめること・未決定事項
+- `spaces` コレクションの複合索引（`ownerUid` ASC / `deletedAt` ASC / `__name__` ASC）および `members` の `uid` フィールドオーバーライド（`COLLECTION` / `COLLECTION_GROUP` ともに `ASCENDING`）が反映されています。
+- `npm run g1:staging`（`full` モード）は、[`app/test/g1/page.ts`](../app/test/g1/page.ts) の `user` 指定が Auth Emulator 専用の擬似資格情報を用いていること、および `conflux-test-23667` 側で Google プロバイダ設定が未構成（`auth/operation-not-allowed`）であり匿名ログインでは J3 制限によりスペース作成が拒否されることから、ステージング上での自動一括実行は対象外としました。
+- G1 の `full` 自動検証はエミュレータ（`npm run g1:emulator`・`npm run test:emu`）を正とし、ステージングは上記ルール・複合索引の適用をもって完了とします。ステージング環境での実 Google ログインの挙動確認は、段階 4 で認証 UI を実装した後に行います。
 
-- **匿名ログインの作成制限（評価ドキュメント J3）**: [`app/firestore.rules`](../app/firestore.rules) では匿名アカウントによるステージング検証と既存挙動を両立させるため、スペース作成を `signedIn()` のままとしています。認証 UI を組み込む段階で、新規スペース作成を Google 認証ユーザーに限定するか、匿名作成の制限方法と合わせて判断します。
+## 8. 後段で確かめること
+
+- **ステージングでの実 Google ログイン挙動確認（J3 適用後）**: J3 制限の実装および `conflux-test-23667` へのルール・複合索引適用は #52 で完了済みです。ステージング環境での実 Google アカウントによるログイン・新規スペース作成・匿名から Google への紐付けは、段階 4 で認証 UI を実装した後に確認します。
 - **他ブラウザ・実環境での回線断**: Firefox・Safari・Android Chrome、OS レベルの Wi-Fi / 回線断、端末スリープ復帰、10 分以上のバックグラウンドからの復帰は、段階 4 以降の E2E（Playwright または実機）で確認します。
 - **本番配置ドメインでの認証挙動**: `ngs.reiun.com/connect` 配置における Google ログイン方式（ポップアップ／リダイレクト）および本番プロジェクトへのルール・複合索引・App Check の適用は公開前に実施します。
