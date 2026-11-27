@@ -1,4 +1,5 @@
 // Firestore ルール（app/firestore.rules）のテスト。UI の制御を通さず SDK から直接読み書きして確認する。
+import { createUserWithEmailAndPassword } from 'firebase/auth';
 import {
   FieldPath,
   Timestamp,
@@ -77,7 +78,7 @@ beforeAll(async () => {
   anonymous = await createEmuClient('anonymous');
   nobody = await createEmuClient('nobody', { signIn: false });
 
-  sid = await createSpace(owner.db, owner.uid, 'ルール検証スペース', board);
+  sid = await createSpace(owner.db, owner.authState(), 'ルール検証スペース', board);
   editInvite = await createInvite(owner.db, owner.uid, sid, 'editor');
   viewInvite = await createInvite(owner.db, owner.uid, sid, 'viewer');
   await joinWithInvite(editor.db, editor.uid, sid, editInvite.token, 'editor');
@@ -366,7 +367,7 @@ describe('データ検証・ソフト削除遷移・削除済みスペース', (
 
   it('スペース削除後は同じ ID の作り直しや読み書きを拒否し、一覧からも消える', async () => {
     const tempOwner = await createEmuClient('del-owner', { user: 'rules-del-owner' });
-    const tempSid = await createSpace(tempOwner.db, tempOwner.uid, '消すスペース', makeEmuBoard(2, 1));
+    const tempSid = await createSpace(tempOwner.db, tempOwner.authState(), '消すスペース', makeEmuBoard(2, 1));
     const inv = await createInvite(tempOwner.db, tempOwner.uid, tempSid, 'editor');
     await joinWithInvite(stranger.db, stranger.uid, tempSid, inv.token, 'editor');
     expect(await attempt(() => deleteDoc(checksDocRef(stranger.db, tempSid)))).toBe('拒否');
@@ -450,7 +451,7 @@ describe('データ検証・ソフト削除遷移・削除済みスペース', (
 
     // 削除専用テスト用スペースでオーナーによる data/checks 削除のみ許可されることも確かめる
     const checkDelOwner = await createEmuClient('check-del-owner', { user: 'rules-check-del-owner' });
-    const checkDelSid = await createSpace(checkDelOwner.db, checkDelOwner.uid, 'チェック削除検証', makeEmuBoard(1, 0));
+    const checkDelSid = await createSpace(checkDelOwner.db, checkDelOwner.authState(), 'チェック削除検証', makeEmuBoard(1, 0));
     expect(await attempt(() => deleteDoc(checksDocRef(checkDelOwner.db, checkDelSid)))).toBe('許可');
     await checkDelOwner.dispose();
 
@@ -465,5 +466,140 @@ describe('データ検証・ソフト削除遷移・削除済みスペース', (
     ).toBe('拒否');
     expect((await listMySpaces(editor.db, editor.uid)).map((s) => s.id)).toContain(sid);
     await leaveSpace(anonymous.db, anonymous.uid, sid);
+  });
+});
+
+describe('J3: 新規スペース作成は Google ログインに限る', () => {
+  const rawCreateSpace = (c: EmuClient, uidOverride?: string) => {
+    const uid = uidOverride ?? (c.uid || 'x');
+    return setDoc(spaceDocRef(c.db, randomToken()), {
+      name: 'J3直接作成テスト',
+      ownerUid: uid,
+      state: 'ready',
+      deletedAt: null,
+      rev: 1,
+      updatedBy: uid,
+      updatedAt: serverTimestamp(),
+      createdAt: serverTimestamp(),
+    });
+  };
+
+  it('Google ログインのみスペースを作成でき、匿名・未ログイン・メール認証は拒否される', async () => {
+    expect(await attempt(() => rawCreateSpace(owner))).toBe('許可');
+    expect(await attempt(() => rawCreateSpace(anonymous))).toBe('拒否');
+    expect(await attempt(() => rawCreateSpace(nobody))).toBe('拒否');
+
+    const pwClient = await createEmuClient('email-pw', { signIn: false });
+    try {
+      const cred = await createUserWithEmailAndPassword(pwClient.auth, 'pw-user@example.test', 'password-123');
+      expect(await attempt(() => rawCreateSpace(pwClient, cred.user.uid))).toBe('拒否');
+    } finally {
+      await pwClient.dispose();
+    }
+
+    await expect(createSpace(anonymous.db, anonymous.authState(), '匿名スペース作成')).rejects.toThrow(
+      '新規スペースの作成には Google ログインが必要です。',
+    );
+  });
+
+  it('匿名ログインでも招待での参加（閲覧・編集）・一覧・退出は許可され、作成だけは拒否される', async () => {
+    const anonGuest = await createEmuClient('j3-anon-guest');
+    try {
+      // 閲覧者として招待参加
+      expect(await attempt(() => joinWithInvite(anonGuest.db, anonGuest.uid, sid, viewInvite.token, 'viewer'))).toBe(
+        '許可',
+      );
+      expect(await fetchRole(anonGuest.db, anonGuest.uid, sid)).toBe('viewer');
+      expect((await listMySpaces(anonGuest.db, anonGuest.uid)).map((s) => s.id)).toContain(sid);
+      expect(await attempt(() => getDoc(spaceDocRef(anonGuest.db, sid)))).toBe('許可');
+      expect(await attempt(() => getDocs(collection(anonGuest.db, 'spaces', sid, 'parts')))).toBe('許可');
+      expect(await attempt(() => getDoc(memosDocRef(anonGuest.db, sid)))).toBe('許可');
+      expect(await attempt(() => getDoc(checksDocRef(anonGuest.db, sid)))).toBe('許可');
+      expect(await attempt(() => touchPart(anonGuest, P0))).toBe('拒否');
+      expect(
+        await attempt(() =>
+          updateDoc(
+            memosDocRef(anonGuest.db, sid),
+            new FieldPath('memos', '10'),
+            '閲覧者メモ',
+            new FieldPath('rev'),
+            increment(1),
+            new FieldPath('updatedBy'),
+            anonGuest.uid,
+            new FieldPath('updatedAt'),
+            serverTimestamp(),
+          ),
+        ),
+      ).toBe('拒否');
+      expect(
+        await attempt(() =>
+          updateDoc(
+            checksDocRef(anonGuest.db, sid),
+            new FieldPath('checked', `${P0}:row-0-1`),
+            true,
+            new FieldPath('rev'),
+            increment(1),
+            new FieldPath('updatedBy'),
+            anonGuest.uid,
+            new FieldPath('updatedAt'),
+            serverTimestamp(),
+          ),
+        ),
+      ).toBe('拒否');
+
+      // 編集者招待に入り直し、編集権限を持ちつつ新規スペース作成と改名は拒否される
+      expect(await attempt(() => joinWithInvite(anonGuest.db, anonGuest.uid, sid, editInvite.token, 'editor'))).toBe(
+        '許可',
+      );
+      expect(await fetchRole(anonGuest.db, anonGuest.uid, sid)).toBe('editor');
+      expect(await attempt(() => createRawPart(anonGuest, 810))).toBe('許可');
+      expect(await attempt(() => touchPart(anonGuest, P0))).toBe('許可');
+      expect(
+        await attempt(() =>
+          updateDoc(
+            memosDocRef(anonGuest.db, sid),
+            new FieldPath('memos', '11'),
+            '匿名編集メモ',
+            new FieldPath('rev'),
+            increment(1),
+            new FieldPath('updatedBy'),
+            anonGuest.uid,
+            new FieldPath('updatedAt'),
+            serverTimestamp(),
+          ),
+        ),
+      ).toBe('許可');
+      expect(
+        await attempt(() =>
+          updateDoc(
+            checksDocRef(anonGuest.db, sid),
+            new FieldPath('checked', `${P0}:row-0-1`),
+            true,
+            new FieldPath('rev'),
+            increment(1),
+            new FieldPath('updatedBy'),
+            anonGuest.uid,
+            new FieldPath('updatedAt'),
+            serverTimestamp(),
+          ),
+        ),
+      ).toBe('許可');
+      expect(
+        await attempt(() =>
+          updateDoc(spaceDocRef(anonGuest.db, sid), {
+            name: '匿名改名',
+            rev: increment(1),
+            updatedBy: anonGuest.uid,
+            updatedAt: serverTimestamp(),
+          }),
+        ),
+      ).toBe('拒否');
+      expect(await attempt(() => rawCreateSpace(anonGuest))).toBe('拒否');
+
+      await leaveSpace(anonGuest.db, anonGuest.uid, sid);
+      expect(await fetchRole(anonGuest.db, anonGuest.uid, sid)).toBeNull();
+    } finally {
+      await anonGuest.dispose();
+    }
   });
 });

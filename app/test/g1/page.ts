@@ -65,6 +65,7 @@ import {
   randomToken,
   signOutAndClearCache,
   spaceKey,
+  toAuthState,
   type Command,
   type FirebaseClients,
   type GuestSpace,
@@ -202,7 +203,7 @@ const g1 = {
     const c = requireClients();
     const sid = customId ?? randomToken();
     const board = makeBoard(partCount, memoCount, sid);
-    await createSpace(c.db, c.auth.currentUser!.uid, name, { id: sid, parts: board.parts, memos: board.memos });
+    await createSpace(c.db, toAuthState(c.auth.currentUser), name, { id: sid, parts: board.parts, memos: board.memos });
     return { sid, partIds: board.parts.map((p) => p.id) };
   },
 
@@ -218,7 +219,7 @@ const g1 = {
   async probeNewSchemaWrite() {
     const c = requireClients();
     try {
-      const sid = await createSpace(c.db, c.auth.currentUser!.uid, 'schema-probe', {
+      const sid = await createSpace(c.db, toAuthState(c.auth.currentUser), 'schema-probe', {
         parts: [makePart(0, 'probe')],
         memos: { '1': 'probe' },
       });
@@ -531,7 +532,7 @@ const g1 = {
     const c = requireClients();
     const idb = new IndexedDbStore();
     const store = new GuestStore(idb);
-    const res = await executeLoginMigration(c.db, c.auth.currentUser!.uid, store, choice);
+    const res = await executeLoginMigration(c.db, toAuthState(c.auth.currentUser), store, choice);
     await idb.close();
     return {
       candidates: res.plan.candidates.map((s) => s.id),

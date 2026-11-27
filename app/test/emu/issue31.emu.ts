@@ -40,8 +40,8 @@ async function readCloudContent(client: EmuClient, sid: string): Promise<string>
 
 describe('#31-3 スペースを切り替えても別のスペースが置き換わらない', () => {
   it('購読と書き込み先がセッションごとの spaceId に固定される', async () => {
-    const shared = await createSpace(alice.db, alice.uid, '共有スペース', makeEmuBoard(5, 2));
-    const mine = await createSpace(bob.db, bob.uid, '自分用スペース', makeEmuBoard(3, 1));
+    const shared = await createSpace(alice.db, alice.authState(), '共有スペース', makeEmuBoard(5, 2));
+    const mine = await createSpace(bob.db, bob.authState(), '自分用スペース', makeEmuBoard(3, 1));
     await joinWithInvite(bob.db, bob.uid, shared, (await createInvite(alice.db, alice.uid, shared, 'editor')).token, 'editor');
 
     const bobShared = await SpaceSession.open(openFirestoreSpace(bob.db, bob.uid, shared), { queuePolicy: { delayMs: 0 } });
@@ -69,8 +69,8 @@ describe('#31-3 スペースを切り替えても別のスペースが置き換�
 
 describe('#31-4 同名のスペースに参加・退出しても自分のスペースやゲストデータが変わらない', () => {
   it('参加は members の追加、退出はその削除だけ', async () => {
-    const mine = await createSpace(bob.db, bob.uid, 'スペース1', makeEmuBoard(3, 1));
-    const theirs = await createSpace(alice.db, alice.uid, 'スペース1', makeEmuBoard(7, 2));
+    const mine = await createSpace(bob.db, bob.authState(), 'スペース1', makeEmuBoard(3, 1));
+    const theirs = await createSpace(alice.db, alice.authState(), 'スペース1', makeEmuBoard(7, 2));
 
     const guestStore = new GuestStore(new MemoryStore());
     await guestStore.load();
@@ -101,7 +101,7 @@ describe('#31-4 同名のスペースに参加・退出しても自分のスペ�
 
 describe('#31-5・#31-6 スペース改名でメモが保たれ、スペース削除も全体に反映される', () => {
   it('改名してもチャンネルメモが残り、スペース削除は開いている相手に通知される', async () => {
-    const sid = await createSpace(alice.db, alice.uid, '旧名', makeEmuBoard(4, 3));
+    const sid = await createSpace(alice.db, alice.authState(), '旧名', makeEmuBoard(4, 3));
     await joinWithInvite(bob.db, bob.uid, sid, (await createInvite(alice.db, alice.uid, sid, 'viewer')).token, 'viewer');
 
     const aliceSession = await SpaceSession.open(openFirestoreSpace(alice.db, alice.uid, sid), {

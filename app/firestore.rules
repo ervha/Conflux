@@ -1,13 +1,20 @@
 rules_version = '2';
 
-// 段階3 Firestore セキュリティルール（評価ドキュメント 3.1・3.4・3.7・P01/P02・P09）。
+// 段階3 Firestore セキュリティルール（評価ドキュメント 3.1・3.4・3.7・P01/P02・P09・J3）。
 // 役割は spaces/{sid}.ownerUid と spaces/{sid}/members/{uid}.role だけから決める。
 // 合言葉は廃止し、推測できない token（32 文字以上）の招待リンクで参加する。
+// 新規スペースの作成は Google ログインに限り、招待での参加は匿名ログインでも許可する（J3）。
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() {
       return request.auth != null;
+    }
+
+    function isGoogleSignedIn() {
+      return signedIn()
+        && 'firebase' in request.auth.token
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
     }
 
     function uid() {
@@ -68,7 +75,8 @@ service cloud.firestore {
         && resource.data.ownerUid == uid()
         && resource.data.deletedAt == null;
 
-      allow create: if signedIn()
+      // J3: 新規スペースの作成は Google ログインに限る（匿名ログインは不可）。
+      allow create: if isGoogleSignedIn()
         && request.resource.data.ownerUid == uid()
         && validSpace(request.resource.data)
         && request.resource.data.rev == 1
