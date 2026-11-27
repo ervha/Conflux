@@ -135,6 +135,9 @@ export class Propagator {
       });
 
     this.tx.activated.add(id);
+    if (!state().receivedChannels.includes(recvRow.channel)) {
+      this.tx.write(id, { receivedChannels: [...state().receivedChannels, recvRow.channel] });
+    }
 
     if (this.applyStateChange(id, recvRow.type, logReceive)) return;
 
@@ -147,7 +150,7 @@ export class Propagator {
       logReceive(`遅延開始 (${receiver.delaySeconds}秒)`);
     } else if (receiver.cubeType === CubeType.counter) {
       if (recvRow.type === ConnectType.resetCount || labelReset) {
-        this.tx.write(id, { currentCount: 0, hasSentOnce: false });
+        this.tx.write(id, { currentCount: 0, hasSentOnce: false, receivedChannels: [] });
         logReceive(`カウントリセット (0/${receiver.targetCount})`);
       } else {
         this.tx.write(id, { currentCount: state().currentCount + 1 });
@@ -159,7 +162,12 @@ export class Propagator {
       }
     } else if (receiver.cubeType === CubeType.logicAnd) {
       if (recvRow.type === ConnectType.resetReceived || labelReset) {
-        this.tx.write(id, { isLogicCondition1Met: false, isLogicCondition2Met: false, hasSentOnce: false });
+        this.tx.write(id, {
+          isLogicCondition1Met: false,
+          isLogicCondition2Met: false,
+          hasSentOnce: false,
+          receivedChannels: [],
+        });
         logReceive('受信条件リセット (条件1・2)');
       } else if (recvRow.type === ConnectType.receiveCond1 || recvRow.type === ConnectType.receiveCond2) {
         const first = recvRow.type === ConnectType.receiveCond1;
@@ -260,7 +268,7 @@ export class Propagator {
     const { time } = this.env;
     let change: Partial<NodeState>;
     if (type === ConnectType.timerReset || labelReset) {
-      change = { timerMs: time.timerInitialMs(receiver), isTimerRunning: false };
+      change = { timerMs: time.timerInitialMs(receiver), isTimerRunning: false, receivedChannels: [] };
     } else if (type === ConnectType.timerStart) {
       change = { isTimerRunning: true };
     } else if (type === ConnectType.timerStop) {

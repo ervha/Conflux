@@ -1,7 +1,8 @@
 /*
- * 配色トークンの置き場（1か所）。
- * 値は shadcn/ui の既定（neutral）。デザインの作り直し（J11）では、このファイルの値だけを差し替える。
- * コンポーネントは色を直接書かず、bg-background や text-primary などのトークン経由で使う。
+ * 配色・書体トークンの置き場（1か所）。
+ * 盤面のデザイン方針（J11）: 「計装図面型（Technical Schematic）」。
+ * 盤面・ノード外枠・ツールバーを低彩度ニュートラルに抑え、最大 64 色以上のチャンネル配線と
+ * コネクト行・実行状態を主役として際立たせる。グラデーションや装飾の発光は使わない。
  */
 @import 'tailwindcss';
 @import 'tw-animate-css';
@@ -10,6 +11,9 @@
 
 :root {
   --radius: 0.625rem;
+  --font-sans: 'IBM Plex Sans JP', 'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'IBM Plex Mono', 'Noto Mono', 'DejaVu Sans Mono', ui-monospace, monospace;
+
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -28,6 +32,27 @@
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
+
+  /* 盤面・ノード用のセマンティックトークン（面のトーン階層: canvas < row < chrome < node < popover） */
+  --board-canvas: oklch(0.962 0.005 248);
+  --board-grid: oklch(0.875 0.006 248);
+  --board-chrome: oklch(0.99 0.002 248);
+  --board-hud: oklch(0.995 0.002 248 / 0.94);
+  --board-node: oklch(1 0 0);
+  --board-node-border: oklch(0.82 0.008 248);
+  --board-node-disabled: oklch(0.935 0.004 248);
+  --board-node-shadow: 0 1px 2px oklch(0.15 0.01 250 / 0.07), 0 0 0 1px oklch(0.15 0.01 250 / 0.02);
+  --board-row: oklch(0.968 0.004 248);
+  --board-row-border: oklch(0.885 0.006 248);
+  --board-active: oklch(0.62 0.16 62);
+  --board-success: oklch(0.45 0.14 156);
+  --board-success-subtle: oklch(0.95 0.03 156);
+  --board-warning: oklch(0.49 0.14 58);
+  --board-warning-subtle: oklch(0.955 0.035 75);
+  --board-info: oklch(0.47 0.14 248);
+  --board-info-subtle: oklch(0.95 0.025 248);
+  --board-danger-ink: oklch(0.46 0.2 27);
+  --board-danger-subtle: oklch(0.955 0.03 25);
 }
 
 .dark {
@@ -49,9 +74,31 @@
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
+
+  --board-canvas: oklch(0.145 0.006 255);
+  --board-grid: oklch(0.24 0.008 255);
+  --board-chrome: oklch(0.175 0.006 255);
+  --board-hud: oklch(0.195 0.008 255 / 0.94);
+  --board-node: oklch(0.195 0.007 255);
+  --board-node-border: oklch(0.32 0.01 255);
+  --board-node-disabled: oklch(0.165 0.005 255);
+  --board-node-shadow: 0 1px 3px oklch(0 0 0 / 0.45);
+  --board-row: oklch(0.16 0.006 255);
+  --board-row-border: oklch(0.275 0.008 255);
+  --board-active: oklch(0.76 0.15 72);
+  --board-success: oklch(0.72 0.14 156);
+  --board-success-subtle: oklch(0.24 0.04 156);
+  --board-warning: oklch(0.78 0.14 72);
+  --board-warning-subtle: oklch(0.25 0.045 64);
+  --board-info: oklch(0.72 0.13 245);
+  --board-info-subtle: oklch(0.24 0.04 248);
+  --board-danger-ink: oklch(0.78 0.16 22);
+  --board-danger-subtle: oklch(0.24 0.05 22);
 }
 
 @theme inline {
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -74,6 +121,25 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+
+  --color-board-canvas: var(--board-canvas);
+  --color-board-grid: var(--board-grid);
+  --color-board-chrome: var(--board-chrome);
+  --color-board-hud: var(--board-hud);
+  --color-board-node: var(--board-node);
+  --color-board-node-border: var(--board-node-border);
+  --color-board-node-disabled: var(--board-node-disabled);
+  --color-board-row: var(--board-row);
+  --color-board-row-border: var(--board-row-border);
+  --color-board-active: var(--board-active);
+  --color-board-success: var(--board-success);
+  --color-board-success-subtle: var(--board-success-subtle);
+  --color-board-warning: var(--board-warning);
+  --color-board-warning-subtle: var(--board-warning-subtle);
+  --color-board-info: var(--board-info);
+  --color-board-info-subtle: var(--board-info-subtle);
+  --color-board-danger-ink: var(--board-danger-ink);
+  --color-board-danger-subtle: var(--board-danger-subtle);
 }
 
 @layer base {
@@ -82,5 +148,85 @@
   }
   body {
     @apply bg-background text-foreground;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
+}
+
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+}
+
+/* React Flow 盤面の独自ノード・エッジ・帰属表示調整 */
+.react-flow__node-part {
+  background: transparent;
+  border: none;
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.react-flow__node-part.selectable:hover,
+.react-flow__node-part.selectable.selected,
+.react-flow__node-part.selectable:focus,
+.react-flow__node-part.selectable:focus-visible {
+  box-shadow: none;
+  outline: none;
+}
+
+/* 固定の接続ハンドル（React Flow がエッジを描画するためだけに置き、視覚上は隠す） */
+.part-wire-handle {
+  opacity: 0;
+  pointer-events: none;
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  background: transparent;
+}
+
+/* 将来 J8（ドラッグ接続）有効時に各コネクト行の端子上へ配置する対話ハンドル */
+.part-row-handle {
+  width: 14px;
+  height: 14px;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 9999px;
+  border: 1.5px solid transparent;
+  background: transparent;
+  transition: border-color 150ms ease-out, background-color 150ms ease-out;
+}
+
+.part-row-handle:hover,
+.part-row-handle.connectingfrom,
+.part-row-handle.connectingto {
+  border-color: var(--board-info);
+  background: color-mix(in oklch, var(--board-info) 18%, transparent);
+}
+
+.react-flow__attribution {
+  background: color-mix(in oklch, var(--board-node) 88%, transparent);
+  color: var(--muted-foreground);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 10px;
+}
+
+.react-flow__attribution a {
+  color: var(--muted-foreground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-motion {
+    transition: none !important;
   }
 }

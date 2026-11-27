@@ -1,0 +1,563 @@
+// React Flow 13 による盤面キャンバス（P06）。
+// 段階4ではドラッグ接続は入れない（J8）が、onConnectParts コールバックで後から接続規則を差し込める構造にしておく。
+import {
+  Background,
+  BackgroundVariant,
+  ConnectionMode,
+  MiniMap,
+  ReactFlow,
+  useReactFlow,
+  useViewportStore,
+  type Connection,
+  type EdgeTypes,
+  type NodeTypes,
+  type OnInit,
+  type OnNodeDrag,
+  type SelectionDragHandler,
+  type ViewportStore,
+} from '@xyflow/react';
+import {
+  AlertTriangle,
+  Copy,
+  Crosshair,
+  Focus,
+  Grid,
+  ImageDown,
+  Lock,
+  Map as MapIcon,
+  Maximize2,
+  Minus,
+  Pencil,
+  Plus,
+  Spline,
+  Trash2,
+  Workflow,
+} from 'lucide-react';
+import { memo, useCallback, useMemo, useState, type MouseEvent } from 'react';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Separator } from '@/components/ui/separator';
+import { Toggle } from '@/components/ui/toggle';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { orderedParts } from '@/data';
+import { CUBE_TYPES, formatChannel, getCubeLabel, sortConnectRows } from '@/domain';
+import { GRID_SIZE, nodeHeight, parseRowHandleId } from '@/layout';
+import { useBoardStore } from '@/stores/useBoardStore';
+import { useSpaceStore } from '@/stores/useSpaceStore';
+import { NODE } from '@/theme/dimensions';
+import { channelColor } from './channelColors';
+import { categoryMinimapColor } from './cubeMeta';
+import { exportBoardPng } from './exportPng';
+import { NodeActionsContext } from './nodeActionsContext';
+import { PartNode } from './PartNode';
+import {
+  LOD_ZOOM_THRESHOLD,
+  type PartConnectionRequest,
+  type PartFlowNode,
+  type WireFlowEdge,
+} from './types';
+import { WireEdge } from './WireEdge';
+
+const nodeTypes: NodeTypes = { part: PartNode };
+const edgeTypes: EdgeTypes = { wire: WireEdge };
+const FIT_VIEW_OPTIONS = { padding: 0.12, maxZoom: 1.2 } as const;
+
+const selectZoomPercent = (s: ViewportStore) => Math.round(s.transform[2] * 100);
+const selectSimplified = (s: ViewportStore) => s.transform[2] < LOD_ZOOM_THRESHOLD;
+
+interface NodeMenuState {
+  readonly partId: string;
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface BoardCanvasProps {
+  readonly onEditPart?: (partId: string) => void;
+  readonly onConnectParts?: (request: PartConnectionRequest) => void;
+  readonly theme?: 'light' | 'dark';
+  readonly onInit?: OnInit<PartFlowNode, WireFlowEdge>;
+}
+
+// ズーム率の購読をキャンバス本体から切り離し、パン/ズーム中に ReactFlow 全体が再描画されないようにする。
+const ZoomHud = memo(function ZoomHud() {
+  const { fitView, zoomIn, zoomOut } = useReactFlow<PartFlowNode, WireFlowEdge>();
+  const zoomPercent = useViewportStore(selectZoomPercent);
+  const simplified = useViewportStore(selectSimplified);
+
+  return (
+    <div className="absolute right-3 bottom-14 z-10 flex items-center gap-1 rounded-lg border bg-board-hud p-1 shadow-xs backdrop-blur-xs sm:bottom-10">
+      {simplified && (
+        <Badge variant="secondary" className="rounded-[4px] px-1.5 py-0 text-[10px]">
+          簡略表示
+        </Badge>
+      )}
+      <span className="px-1.5 font-mono text-[11px] tabular-nums text-muted-foreground">
+        {zoomPercent}%
+      </span>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            size="icon-xs"
+            variant="ghost"
+            aria-label="縮小"
+            onClick={() => void zoomOut()}
+          >
+            <Minus />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>縮小 (Ctrl+-)</TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            size="icon-xs"
+            variant="ghost"
+            aria-label="拡大"
+            onClick={() => void zoomIn()}
+          >
+            <Plus />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>拡大 (Ctrl+=)</TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            aria-label="全体表示"
+            onClick={() => void fitView(FIT_VIEW_OPTIONS)}
+          >
+            <Maximize2 />
+            全体
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>全体を表示 (Ctrl+0)</TooltipContent>
+      </Tooltip>
+    </div>
+  );
+});
+
+export function BoardCanvas({
+  onEditPart,
+  onConnectParts,
+  theme = 'light',
+  onInit,
+}: BoardCanvasProps) {
+  const { setCenter } = useReactFlow<PartFlowNode, WireFlowEdge>();
+
+  const spaceId = useSpaceStore((s) => s.spaceId);
+  const content = useSpaceStore((s) => s.content);
+  const canEdit = useSpaceStore((s) => s.canEdit);
+  const dispatch = useSpaceStore((s) => s.dispatch);
+
+  const nodes = useBoardStore((s) => s.nodes);
+  const edges = useBoardStore((s) => s.edges);
+  const circuit = useBoardStore((s) => s.circuit);
+  const isSimMode = useBoardStore((s) => s.sim.isSimulationMode);
+  const snapToGrid = useBoardStore((s) => s.snapToGrid);
+  const orthogonal = useBoardStore((s) => s.orthogonal);
+  const showMinimap = useBoardStore((s) => s.showMinimap);
+  const hasUnconnected = useBoardStore((s) => s.hasUnconnected);
+  const setPreference = useBoardStore((s) => s.setPreference);
+  const setFocus = useBoardStore((s) => s.setFocus);
+  const setActiveDrawer = useBoardStore((s) => s.setActiveDrawer);
+  const onNodesChange = useBoardStore((s) => s.onNodesChange);
+  const commitPositions = useBoardStore((s) => s.commitPositions);
+
+  const [menu, setMenu] = useState<NodeMenuState | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  const connectable = canEdit && Boolean(onConnectParts);
+  const menuPart = menu ? circuit.partById.get(menu.partId) : undefined;
+  const confirmDeletePart = confirmDeleteId ? circuit.partById.get(confirmDeleteId) : undefined;
+
+  const handleOpenMenu = useCallback((partId: string, anchor: { x: number; y: number }) => {
+    setMenu({ partId, x: anchor.x, y: anchor.y });
+  }, []);
+
+  const nodeActions = useMemo(
+    () => ({ onOpenMenu: handleOpenMenu, onEditPart, connectable }),
+    [handleOpenMenu, onEditPart, connectable],
+  );
+
+  const handleNodeDragStop = useCallback<OnNodeDrag<PartFlowNode>>(
+    (_event, _node, dragged) => {
+      commitPositions(
+        dragged.map((n) => n.id),
+        dispatch,
+        canEdit,
+      );
+    },
+    [commitPositions, dispatch, canEdit],
+  );
+
+  const handleSelectionDragStop = useCallback<SelectionDragHandler<PartFlowNode>>(
+    (_event, dragged) => {
+      commitPositions(
+        dragged.map((n) => n.id),
+        dispatch,
+        canEdit,
+      );
+    },
+    [commitPositions, dispatch, canEdit],
+  );
+
+  const handleNodeContextMenu = useCallback((event: MouseEvent, node: PartFlowNode) => {
+    event.preventDefault();
+    setMenu({ partId: node.id, x: event.clientX, y: event.clientY });
+  }, []);
+
+  const handleNodeDoubleClick = useCallback(
+    (_event: MouseEvent, node: PartFlowNode) => {
+      if (canEdit && !isSimMode && onEditPart) onEditPart(node.id);
+    },
+    [canEdit, isSimMode, onEditPart],
+  );
+
+  const handlePaneClick = useCallback(() => {
+    setMenu(null);
+  }, []);
+
+  const handleConnect = useCallback(
+    (connection: Connection) => {
+      if (!canEdit || !onConnectParts) return;
+      const src = parseRowHandleId(connection.sourceHandle);
+      const tgt = parseRowHandleId(connection.targetHandle);
+      onConnectParts({
+        sourcePartId: connection.source,
+        sourceRowId: src?.rowId ?? null,
+        sourceSide: src?.side ?? null,
+        targetPartId: connection.target,
+        targetRowId: tgt?.rowId ?? null,
+        targetSide: tgt?.side ?? null,
+      });
+    },
+    [canEdit, onConnectParts],
+  );
+
+  const minimapNodeColor = useCallback(
+    (n: PartFlowNode) => {
+      const part = useBoardStore.getState().circuit.partById.get(n.id);
+      return part ? categoryMinimapColor(CUBE_TYPES[part.cubeType].category, theme === 'dark') : '#64748b';
+    },
+    [theme],
+  );
+
+  const menuChannels = useMemo(() => {
+    if (!menuPart) return [];
+    const seen = new Set<number>();
+    const list: number[] = [];
+    for (const r of sortConnectRows(menuPart.connects)) {
+      if (!seen.has(r.channel)) {
+        seen.add(r.channel);
+        list.push(r.channel);
+      }
+    }
+    return list;
+  }, [menuPart]);
+
+  const handleExportPng = async () => {
+    const parts = orderedParts(content);
+    setExporting(true);
+    setExportError(null);
+    try {
+      await exportBoardPng(parts, { orthogonal, theme });
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : 'PNG 書き出しに失敗しました。');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  return (
+    <NodeActionsContext.Provider value={nodeActions}>
+      <div className="flex h-full w-full flex-col bg-board-canvas">
+        {hasUnconnected && (
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-board-warning/35 bg-board-warning-subtle/85 px-3 py-1 text-xs text-board-warning">
+            <span className="flex items-center gap-1.5 font-medium">
+              <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+              未接続のチャンネルがあります
+            </span>
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              className="border-board-warning/45 bg-background/85 text-board-warning hover:bg-background"
+              onClick={() => setActiveDrawer('diagnostics')}
+            >
+              診断を開く
+            </Button>
+          </div>
+        )}
+
+        {exportError && (
+          <div
+            role="alert"
+            className="flex shrink-0 items-center justify-between gap-2 border-b border-destructive/35 bg-board-danger-subtle px-3 py-1 text-xs text-board-danger-ink"
+          >
+            <span>{exportError}</span>
+            <button type="button" onClick={() => setExportError(null)} className="underline">
+              閉じる
+            </button>
+          </div>
+        )}
+
+        <div className="relative min-h-0 flex-1">
+          <ReactFlow<PartFlowNode, WireFlowEdge>
+            key={spaceId ?? 'empty'}
+            onInit={onInit}
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
+            onNodesChange={onNodesChange}
+            onNodeDragStop={handleNodeDragStop}
+            onSelectionDragStop={handleSelectionDragStop}
+            onNodeContextMenu={handleNodeContextMenu}
+            onNodeDoubleClick={handleNodeDoubleClick}
+            onPaneClick={handlePaneClick}
+            onConnect={connectable ? handleConnect : undefined}
+            connectionMode={ConnectionMode.Loose}
+            nodesConnectable={connectable}
+            nodesDraggable={canEdit}
+            edgesFocusable={false}
+            deleteKeyCode={null}
+            zoomOnDoubleClick={false}
+            onlyRenderVisibleElements={true}
+            minZoom={0.05}
+            maxZoom={4}
+            fitView
+            fitViewOptions={FIT_VIEW_OPTIONS}
+          >
+            <Background variant={BackgroundVariant.Lines} gap={GRID_SIZE} color="var(--board-grid)" />
+            {showMinimap && (
+              <MiniMap<PartFlowNode>
+                position="top-right"
+                pannable
+                zoomable
+                ariaLabel="盤面ミニマップ"
+                bgColor="var(--board-node)"
+                maskColor={theme === 'dark' ? 'rgba(15, 23, 42, 0.55)' : 'rgba(226, 232, 240, 0.65)'}
+                nodeColor={minimapNodeColor}
+                className="!rounded-lg !border !border-border !shadow-xs"
+              />
+            )}
+          </ReactFlow>
+
+          {nodes.length === 0 && (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
+              <Card className="gap-0 px-5 py-4 text-center text-sm text-muted-foreground shadow-xs">
+                このスペースにはパーツがありません。
+              </Card>
+            </div>
+          )}
+
+          {/* 左下ドック: 配線形・吸着・ミニマップ・PNG 書き出し */}
+          <div className="absolute bottom-3 left-3 z-10 flex flex-wrap items-center gap-1 rounded-lg border bg-board-hud p-1 shadow-xs backdrop-blur-xs">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Toggle
+                  size="xs"
+                  pressed={orthogonal}
+                  onPressedChange={(v) => setPreference('orthogonal', v)}
+                  aria-label="直角配線の切り替え"
+                >
+                  {orthogonal ? <Workflow /> : <Spline />}
+                  {orthogonal ? '直角配線' : '曲線配線'}
+                </Toggle>
+              </TooltipTrigger>
+              <TooltipContent>{orthogonal ? '曲線配線へ切り替え' : '直角配線へ切り替え'}</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Toggle
+                  size="xs"
+                  pressed={snapToGrid}
+                  onPressedChange={(v) => setPreference('snapToGrid', v)}
+                  aria-label="40px 格子吸着の切り替え"
+                >
+                  <Grid />
+                  40px吸着
+                </Toggle>
+              </TooltipTrigger>
+              <TooltipContent>ドラッグ終了時に 40px 格子へ吸着</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Toggle
+                  size="xs"
+                  pressed={showMinimap}
+                  onPressedChange={(v) => setPreference('showMinimap', v)}
+                  aria-label="ミニマップ表示の切り替え"
+                >
+                  <MapIcon />
+                  ミニマップ
+                </Toggle>
+              </TooltipTrigger>
+              <TooltipContent>右上のミニマップ表示を切り替え</TooltipContent>
+            </Tooltip>
+            <Separator orientation="vertical" className="mx-0.5 h-4" />
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  disabled={exporting || nodes.length === 0}
+                  onClick={() => void handleExportPng()}
+                >
+                  <ImageDown />
+                  {exporting ? '書き出し中...' : 'PNG保存'}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>盤面全体を PNG 画像として保存</TooltipContent>
+            </Tooltip>
+          </div>
+
+          {/* 右下（React Flow 帰属表示の上）: ズーム・全体表示・簡略表示状態 */}
+          <ZoomHud />
+        </div>
+
+        {/* ノード操作メニュー（右クリックおよびノード内メニューボタンから開く） */}
+        <DropdownMenu
+          open={Boolean(menu && menuPart)}
+          onOpenChange={(open) => {
+            if (!open) setMenu(null);
+          }}
+        >
+          <DropdownMenuTrigger asChild>
+            <span
+              aria-hidden="true"
+              className="pointer-events-none fixed size-px opacity-0"
+              style={{ left: menu?.x ?? 0, top: menu?.y ?? 0 }}
+            />
+          </DropdownMenuTrigger>
+          {menuPart && (
+            <DropdownMenuContent
+              align="start"
+              className="w-56"
+              aria-label={`${menuPart.name}の操作メニュー`}
+            >
+              <DropdownMenuLabel className="py-1.5">
+                <p className="truncate text-xs font-semibold text-foreground">{menuPart.name}</p>
+                <p className="truncate text-[11px] font-normal text-muted-foreground">
+                  {getCubeLabel(menuPart.cubeType)}
+                </p>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onSelect={() => {
+                  void setCenter(menuPart.x + NODE.width / 2, menuPart.y + nodeHeight(menuPart) / 2, {
+                    zoom: 1,
+                  });
+                }}
+              >
+                <Crosshair aria-hidden="true" />
+                中央に表示
+              </DropdownMenuItem>
+              {menuChannels.slice(0, 3).map((ch) => (
+                <DropdownMenuItem key={ch} onSelect={() => setFocus(ch)}>
+                  <Focus aria-hidden="true" />
+                  <span
+                    aria-hidden="true"
+                    className="size-2 shrink-0 rounded-full"
+                    style={{ backgroundColor: channelColor(ch) }}
+                  />
+                  <span className="font-mono tabular-nums">CH {formatChannel(ch)}</span> を強調
+                </DropdownMenuItem>
+              ))}
+              {canEdit ? (
+                <>
+                  <DropdownMenuSeparator />
+                  {onEditPart && (
+                    <DropdownMenuItem onSelect={() => onEditPart(menuPart.id)}>
+                      <Pencil aria-hidden="true" />
+                      パーツを編集
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem onSelect={() => dispatch({ type: 'duplicatePart', id: menuPart.id })}>
+                    <Copy aria-hidden="true" />
+                    複製
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onSelect={() => setConfirmDeleteId(menuPart.id)}
+                  >
+                    <Trash2 aria-hidden="true" />
+                    削除
+                  </DropdownMenuItem>
+                </>
+              ) : (
+                <>
+                  <DropdownMenuSeparator />
+                  <div className="flex items-center gap-1.5 px-2 py-1.5 text-[11px] text-muted-foreground">
+                    <Lock className="size-3 shrink-0" aria-hidden="true" />
+                    <span>閲覧専用のため編集できません</span>
+                  </div>
+                </>
+              )}
+            </DropdownMenuContent>
+          )}
+        </DropdownMenu>
+
+        {/* 削除の確認ダイアログ（ごみ箱へ移動） */}
+        <AlertDialog
+          open={Boolean(confirmDeletePart)}
+          onOpenChange={(open) => {
+            if (!open) setConfirmDeleteId(null);
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>パーツを削除</AlertDialogTitle>
+              <AlertDialogDescription>
+                {confirmDeletePart
+                  ? `「${confirmDeletePart.name}」をごみ箱へ移動します。元に戻す（Ctrl+Z）で取り消せます。`
+                  : ''}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>キャンセル</AlertDialogCancel>
+              <AlertDialogAction
+                variant="destructive"
+                onClick={() => {
+                  if (confirmDeletePart) {
+                    dispatch({ type: 'deletePart', id: confirmDeletePart.id });
+                  }
+                  setConfirmDeleteId(null);
+                }}
+              >
+                ごみ箱へ移動
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
+    </NodeActionsContext.Provider>
+  );
+}

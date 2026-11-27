@@ -10,6 +10,7 @@ import { isSendType, type Part } from '@/domain';
 import { dartSort } from './dartSort';
 import { compareKeys, sortedRows } from './graph';
 import { nodeHeight, type Point } from './nodeMetrics';
+import { wirelessChannels } from './wiring';
 
 export type Positions = ReadonlyMap<string, Point>;
 
@@ -19,8 +20,6 @@ const START_Y = 120;
 const COLUMN_SPACING = 290 + 140;
 const MIN_NODE_SPACING_Y = 32;
 const COMPONENT_SPACING_Y = 120;
-/** 受信行がこの数以上あるチャンネルは、配置の主経路から外す（盤面のワイヤレス表示と同じ閾値）。 */
-const WIRELESS_RECEIVER_THRESHOLD = 4;
 
 /** Dart の double.compareTo と同じ（-0.0 は 0.0 より小さい）。 */
 function compareDouble(a: number, b: number): number {
@@ -152,6 +151,8 @@ export function arrangeNodes(input: readonly Part[]): Positions {
   const partGroupPrefixMap = new Map(parts.map((p) => [p.id, extractGroupPrefix(p.name)]));
   const baseOf = (id: string) => partBaseNameMap.get(id) ?? '';
   const groupOf = (id: string) => partGroupPrefixMap.get(id) ?? '';
+  // ワイヤレスチャンネル（4箇所以上への一括同報、または一括リセット系）の判定を wiring.ts と共用する。
+  const wireless = wirelessChannels(parts);
 
   for (const comp of components) {
     if (comp.length === 0) continue;
@@ -190,30 +191,11 @@ export function arrangeNodes(input: readonly Part[]): Positions {
       dfsState.set(u, 2);
     };
 
-    // ワイヤレスチャンネル（4箇所以上への一括同報、または一括リセット系）を特定
-    const wirelessChannels = new Set<number>();
-    for (const [ch, receivers] of channelReceivers) {
-      if (receivers.length >= WIRELESS_RECEIVER_THRESHOLD) wirelessChannels.add(ch);
-    }
-    for (const p of parts) {
-      for (const c of receiveRows(p)) {
-        if (
-          c.type === 'reset_received' ||
-          c.type === 'timer_reset' ||
-          c.type === 'reset_count' ||
-          c.type.includes('reset') ||
-          c.label.includes('リセット')
-        ) {
-          wirelessChannels.add(c.channel);
-        }
-      }
-    }
-
     // 通常の実線制御エッジ（ワイヤレス・リセットを除外した主回路エッジ）
     const regularCompOut = new Map<string, Set<string>>([...compIds].map((id) => [id, new Set()]));
     for (const p of comp) {
       for (const c of sendRows(p)) {
-        if (wirelessChannels.has(c.channel)) continue;
+        if (wireless.has(c.channel)) continue;
         const receivers = (channelReceivers.get(c.channel) ?? []).filter((x) => compIds.has(x));
         for (const rId of receivers) {
           if (rId !== p.id) regularCompOut.get(p.id)?.add(rId);
