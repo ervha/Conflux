@@ -16,7 +16,7 @@ export interface CutProxy {
   port: number;
   cut(kind: CutKind): void;
   restore(): void;
-  /** 切断中に受け付けた（または切った）接続の数、張っている接続の数。 */
+  /** プロキシを起動してからの累計（接続の数、切断中に切った接続の数）と、いま張っている接続の数。 */
   stats(): { connections: number; open: number; refusedWhileCut: number };
   close(): Promise<void>;
 }
