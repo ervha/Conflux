@@ -248,7 +248,7 @@ export function App() {
           >
             <PanelLeft />
           </Button>
-          <h1 className="text-base font-semibold tracking-tight">Connect</h1>
+          <h1 className="text-base font-semibold tracking-tight">Conflux</h1>
           <Badge variant="outline" className="rounded-[4px] font-mono text-[11px] tabular-nums">
             v{pkg.version}
           </Badge>
