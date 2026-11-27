@@ -1,0 +1,207 @@
+// キューブ種別とその分類の定義。
+// 元データ: lib/core/constants/cube_constants.dart の CubeCategory・CubeType、
+// prototype/src/engine/constants.generated.ts・definitions.ts。
+// 現行は日本語の表示名そのものが値だった。ここでは英数字の内部 ID を値にし、表示名は項目の1つにする。
+
+import { ConnectType, type ConnectTypeId } from './connectTypes';
+
+export const CubeCategory = {
+  basic: 'basic',
+  logic: 'logic',
+  timerSound: 'timer_sound',
+  gimmick: 'gimmick',
+  area: 'area',
+} as const;
+
+export type CubeCategoryId = (typeof CubeCategory)[keyof typeof CubeCategory];
+
+/** 分類の表示名。並びは選択肢での表示順（現行の CubeCategory.all）。 */
+export const CUBE_CATEGORIES = {
+  [CubeCategory.basic]: { label: '基本・一般パーツ' },
+  [CubeCategory.logic]: { label: '論理・制御キューブ' },
+  [CubeCategory.timerSound]: { label: 'タイマー・演出キューブ' },
+  [CubeCategory.gimmick]: { label: 'ギミック・特殊パーツ' },
+  [CubeCategory.area]: { label: '判定エリア' },
+} as const satisfies Record<CubeCategoryId, { label: string }>;
+
+export const CUBE_CATEGORY_IDS = Object.values(CubeCategory) as [CubeCategoryId, ...CubeCategoryId[]];
+
+/** キューブ種別の内部 ID。保存・同期・判定にはこの値だけを使う。 */
+export const CubeType = {
+  buttonOrSwitch: 'button_or_switch',
+  commonOther: 'common_other',
+  logicAnd: 'logic_and',
+  counter: 'counter',
+  delay: 'delay',
+  random: 'random',
+  timerA: 'timer_a',
+  timerB: 'timer_b',
+  textEffect: 'text_effect',
+  soundA: 'sound_a',
+  soundB: 'sound_b',
+  decoyMessage: 'decoy_message',
+  teleporter: 'teleporter',
+  floatingMine: 'floating_mine',
+  touchArea: 'touch_area',
+  actionArea: 'action_area',
+} as const;
+
+export type CubeTypeId = (typeof CubeType)[keyof typeof CubeType];
+
+export interface CubeTypeDef {
+  /** 表示名（現行で値として使っていた文字列）。 */
+  readonly label: string;
+  readonly category: CubeCategoryId;
+  /** 送信行の上限（現行の getMaxSendLimit）。検証で使う。 */
+  readonly maxSend: number;
+  /**
+   * 受信行の上限（現行の getMaxReceiveLimit）。現行では定義だけで呼ばれていない。
+   * 適用するかは要判断 J9 の結論に従う（評価ドキュメント P02）。検証ではまだ使わない。
+   */
+  readonly maxReceive: number;
+  /** 初期状態の「接触」を設定できるか（現行の isTouchableSupported）。 */
+  readonly touchableSupported: boolean;
+  /** 初期状態の「アクセス」を設定できるか（現行の isAccessibleSupported）。 */
+  readonly accessibleSupported: boolean;
+  /** 判定エリアか（現行の isArea）。新規作成時の表示・初期無効の既定値に使う。 */
+  readonly area: boolean;
+}
+
+/** キューブ種別の定義表。並びは現行の CubeType.all（分類ごとの表示順と同じ）。 */
+export const CUBE_TYPES = {
+  [CubeType.buttonOrSwitch]: def('ボタンやスイッチ', CubeCategory.basic, { maxSend: 2, accessibleSupported: true }),
+  [CubeType.commonOther]: def('共通/その他', CubeCategory.basic, { accessibleSupported: true }),
+  [CubeType.logicAnd]: def('混合キューブ', CubeCategory.logic, { maxReceive: 2 }),
+  [CubeType.counter]: def('カウントアップキューブ', CubeCategory.logic, { maxReceive: 2 }),
+  [CubeType.delay]: def('ディレイキューブ', CubeCategory.logic),
+  [CubeType.random]: def('ランダムキューブ', CubeCategory.logic, { maxSend: 5 }),
+  [CubeType.timerA]: def('タイマーキューブA (増加)', CubeCategory.timerSound, { maxReceive: 3 }),
+  [CubeType.timerB]: def('タイマーキューブB (減少)', CubeCategory.timerSound, { maxReceive: 3 }),
+  [CubeType.textEffect]: def('テキスト演出キューブ', CubeCategory.timerSound),
+  [CubeType.soundA]: def('サウンドキューブA (正解・ハズレ・クリア)', CubeCategory.timerSound),
+  [CubeType.soundB]: def('サウンドキューブB (歓声・拍手・ブーイング)', CubeCategory.timerSound),
+  [CubeType.decoyMessage]: def('アークスデコイ・メッセージパック', CubeCategory.gimmick, { accessibleSupported: true }),
+  [CubeType.teleporter]: def('スペース内テレポーター・転移門', CubeCategory.gimmick, {
+    touchableSupported: false,
+    accessibleSupported: true,
+  }),
+  [CubeType.floatingMine]: def('フローティングマイン', CubeCategory.gimmick),
+  [CubeType.touchArea]: def('接触判定エリア', CubeCategory.area, { area: true }),
+  [CubeType.actionArea]: def('アクション判定エリア', CubeCategory.area, { area: true, touchableSupported: false }),
+} as const satisfies Record<CubeTypeId, CubeTypeDef>;
+
+function def(label: string, category: CubeCategoryId, overrides: Partial<CubeTypeDef> = {}): CubeTypeDef {
+  return {
+    label,
+    category,
+    maxSend: 1,
+    maxReceive: 8,
+    touchableSupported: true,
+    accessibleSupported: false,
+    area: false,
+    ...overrides,
+  };
+}
+
+/** すべてのキューブ種別の ID（定義表の並び）。Zod の enum に使う。 */
+export const CUBE_TYPE_IDS = Object.values(CubeType) as [CubeTypeId, ...CubeTypeId[]];
+
+const CUBE_TYPE_ID_SET: ReadonlySet<string> = new Set(CUBE_TYPE_IDS);
+
+export function isCubeTypeId(value: string): value is CubeTypeId {
+  return CUBE_TYPE_ID_SET.has(value);
+}
+
+export function getCubeLabel(cube: CubeTypeId): string {
+  return CUBE_TYPES[cube].label;
+}
+
+/** 分類ごとのキューブ種別（現行の categorizedCubes）。選択肢の表示に使う。 */
+export function getCubesByCategory(): { category: CubeCategoryId; cubes: CubeTypeId[] }[] {
+  return CUBE_CATEGORY_IDS.map((category) => ({
+    category,
+    cubes: CUBE_TYPE_IDS.filter((cube) => CUBE_TYPES[cube].category === category),
+  }));
+}
+
+/** タイマー系か。現行の `startsWith('タイマー')` の代わり。 */
+export function isTimerCube(cube: CubeTypeId): boolean {
+  return cube === CubeType.timerA || cube === CubeType.timerB;
+}
+
+/** サウンド系か。現行の `startsWith(CubeType.soundA)` などの代わり。 */
+export function isSoundCube(cube: CubeTypeId): boolean {
+  return cube === CubeType.soundA || cube === CubeType.soundB;
+}
+
+/** 選べる送信種別（現行の getSendOptions）。先頭が新しい行の既定値。 */
+export function getSendOptions(cube: CubeTypeId): ConnectTypeId[] {
+  switch (cube) {
+    case CubeType.buttonOrSwitch:
+      return [ConnectType.sendOn, ConnectType.sendOff];
+    case CubeType.timerA:
+    case CubeType.timerB:
+      return [ConnectType.sendTimerExpire];
+    case CubeType.textEffect:
+    case CubeType.soundA:
+    case CubeType.soundB:
+      return [ConnectType.sendEffectEnd];
+    case CubeType.logicAnd:
+      return [ConnectType.sendLogicSatisfied];
+    case CubeType.counter:
+      return [ConnectType.sendCountReached];
+    case CubeType.delay:
+      return [ConnectType.sendDelayElapsed];
+    case CubeType.random:
+      return [ConnectType.sendRandom];
+    case CubeType.decoyMessage:
+    case CubeType.teleporter:
+    case CubeType.floatingMine:
+    case CubeType.touchArea:
+    case CubeType.actionArea:
+      return [ConnectType.sendActionInteract];
+    case CubeType.commonOther:
+      return [ConnectType.send];
+  }
+}
+
+/** 選べる受信種別（現行の getReceiveOptions）。先頭が新しい行の既定値。 */
+export function getReceiveOptions(cube: CubeTypeId): ConnectTypeId[] {
+  const list: ConnectTypeId[] =
+    cube === CubeType.logicAnd ? [ConnectType.receiveCond1, ConnectType.receiveCond2] : [ConnectType.receive];
+
+  list.push(ConnectType.enable, ConnectType.disable, ConnectType.show, ConnectType.hide);
+
+  // 現行どおり。初期状態の接触（touchableSupported）とは対象が違う（デコイは初期状態だけ設定できる）。
+  if (cube !== CubeType.decoyMessage && cube !== CubeType.teleporter && cube !== CubeType.actionArea) {
+    list.push(ConnectType.enableTouchable, ConnectType.disableTouchable);
+  }
+  if (CUBE_TYPES[cube].accessibleSupported) {
+    list.push(ConnectType.enableAccessible, ConnectType.disableAccessible);
+  }
+  if (cube === CubeType.buttonOrSwitch) {
+    list.push(ConnectType.turnOn, ConnectType.turnOff);
+  }
+
+  if (isTimerCube(cube)) {
+    list.push(
+      ConnectType.timerStart,
+      ConnectType.timerStop,
+      ConnectType.timerAdd,
+      ConnectType.timerSub,
+      ConnectType.timerReset,
+    );
+  } else if (cube === CubeType.textEffect) {
+    list.push(ConnectType.playTextEffect);
+  } else if (isSoundCube(cube)) {
+    list.push(ConnectType.playSoundEffect);
+  } else if (cube === CubeType.logicAnd) {
+    list.push(ConnectType.resetReceived);
+  } else if (cube === CubeType.counter) {
+    list.push(ConnectType.incrementCount, ConnectType.resetCount);
+  } else if (cube === CubeType.decoyMessage) {
+    list.push(ConnectType.showMessage);
+  }
+
+  return list;
+}
