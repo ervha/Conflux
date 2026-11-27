@@ -3,7 +3,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:connect_app/core/constants/cube_constants.dart';
 import 'package:connect_app/core/utils/auto_layout_utils.dart';
 import 'package:connect_app/core/utils/circuit_analyzer_utils.dart';
-import 'package:connect_app/core/utils/circuit_optimizer_utils.dart';
 import 'package:connect_app/core/utils/circuit_stress_test_utils.dart';
 import 'package:connect_app/core/utils/file_io_utils.dart';
 import 'package:connect_app/core/utils/validation_utils.dart';
@@ -702,50 +701,6 @@ void main() {
 
       final viewerRoom = LiveRoom.fromMap(room.toJson(), role: RoomRole.viewer);
       expect(viewerRoom.canEdit, false);
-    });
-
-    test('CircuitOptimizerUtils should detect isolated parts and duplicate channels', () {
-      final isolated = PartItem(
-        id: 'iso',
-        space: 'スペース1',
-        partName: '孤立パーツ',
-        cubeType: CubeType.buttonOrSwitch,
-      );
-
-      final sender1 = PartItem(
-        id: 's1',
-        space: 'スペース1',
-        partName: '送信元1',
-        cubeType: CubeType.buttonOrSwitch,
-        connects: [
-          ConnectItem(id: 'c1', type: ConnectDefinitions.sendOn, channelNumber: '001'),
-        ],
-      );
-
-      final sender2 = PartItem(
-        id: 's2',
-        space: 'スペース1',
-        partName: '送信元2',
-        cubeType: CubeType.buttonOrSwitch,
-        connects: [
-          ConnectItem(id: 'c2', type: ConnectDefinitions.sendOn, channelNumber: '002'),
-        ],
-      );
-
-      final receiver = PartItem(
-        id: 'r1',
-        space: 'スペース1',
-        partName: '共通受信先',
-        cubeType: CubeType.commonOther,
-        connects: [
-          ConnectItem(id: 'rc1', type: ConnectDefinitions.show, channelNumber: '001'),
-          ConnectItem(id: 'rc2', type: ConnectDefinitions.show, channelNumber: '002'),
-        ],
-      );
-
-      final suggestions = CircuitOptimizerUtils.analyzeCircuit([isolated, sender1, sender2, receiver]);
-      expect(suggestions.any((s) => s.id.startsWith('isolated_')), true);
-      expect(suggestions.any((s) => s.id.startsWith('dup_ch_')), true);
     });
 
     test('CircuitStressTestUtils should run full test suite and detect zero delay loops', () {

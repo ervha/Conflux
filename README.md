@@ -64,7 +64,7 @@
 | 状態管理 | Provider | アプリ全体およびシミュレータの状態管理 |
 | バックエンド・BaaS | Firebase Core / Auth / Firestore | クラウド同期、Google認証、リアルタイム共同編集 |
 | ローカルストレージ | shared_preferences | オフラインデータ永続化 |
-| データ処理・連携 | csv, file_picker, share_plus, path_provider | ファイル入出力、CSV処理、共有機能 |
+| データ処理・連携 | csv, file_picker, share_plus | ファイル入出力、CSV処理、共有機能 |
 | UI・デザイン | Google Fonts, Material 3 Design | レスポンシブで統一感のあるUI |
 
 ---
