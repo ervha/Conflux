@@ -1,11 +1,12 @@
 # Conflux（React 版 / app）
 
-Flutter 版からの移行先となる React 版の Web アプリ本体。対象は React 版の開発者。設計方針と実施計画は [docs/react-migration-evaluation.md](../docs/react-migration-evaluation.md)、Firestore セキュリティルールと複合索引は [docs/firestore-rules.md](../docs/firestore-rules.md)、段階3 の同期検証結果は [docs/react-migration-g1-report.md](../docs/react-migration-g1-report.md) にまとめている。
+旧 Flutter 版（削除済み）からの移行先となる React 版の Web アプリ本体（v0.1.0）。対象は React 版の開発者。段階0〜4（基盤、定義、エンジン、同期データ層、盤面 UI・配線チェック UI）および段階5のスペース入出力（P15）・差分履歴（J6）・SVG 書き出しまで実装済みで、パーツ管理画面・チャンネルマトリクス画面と段階6・7は今後実施予定。設計方針と実施計画は [docs/react-migration-evaluation.md](../docs/react-migration-evaluation.md)、Firestore セキュリティルールと複合索引は [docs/firestore-rules.md](../docs/firestore-rules.md)、段階3の同期検証結果は [docs/react-migration-g1-report.md](../docs/react-migration-g1-report.md) にまとめている。
 
 ## 構成
 
 - React + TypeScript + Vite
 - Tailwind CSS v4、shadcn/ui（`src/components/ui/`、既定の見た目）
+- React Flow（`@xyflow/react` 13 系）
 - Zustand（`src/stores/`）
 - Zod（`src/domain/schema.ts`）
 - Firebase Auth / Firestore（JS SDK）
@@ -14,10 +15,14 @@ Flutter 版からの移行先となる React 版の Web アプリ本体。対象
 |---|---|
 | `src/domain/` | キューブ種別（16 種）・コネクト種別（41 種）の定義（内部 ID と表示名を分離）、パラメータの選択肢と入力範囲、Zod スキーマと検証規則（P01・P02） |
 | `src/engine/` | シミュレーションエンジン（P03）。状態と入力を受けて新しい状態とイベントを返す純粋な関数。時間の規則は `time.ts` |
-| `src/layout/` | 自動整列とノード寸法（P05）。整列は座標だけを返し、パーツの順序を変えない |
+| `src/layout/` | 自動整列、配線幾何計算、ノード寸法（P05）。整列は座標だけを返し、パーツの順序を変えない |
 | `src/analysis/` | 統合した診断（P04）と、チャンネルの集計・一括操作（P08）の純粋な関数 |
-| `src/data/` | 同期層、ローカル永続化（IndexedDB）、認証（ゲスト・匿名・Google）、招待とスペース共有、再接続の監視（`ReconnectWatcher`）、間引き書き込み（`WriteQueue`）、自分の操作だけの Undo、共有配線チェック（P09〜P14） |
-| `src/stores/` | Zustand ストア（`useShellStore.ts`、`useSpaceStore.ts`。詳細は [src/stores/README.md](src/stores/README.md)） |
+| `src/data/` | 同期層、ローカル永続化（IndexedDB）、認証（ゲスト・匿名・Google）、招待とスペース共有、再接続の監視（`ReconnectWatcher`）、間引き書き込み（`WriteQueue`）、自分の操作だけの Undo、共有配線チェック、`.conflux` / JSON スペース入出力（P15）、30 日保持の差分履歴と巻き戻し（J6） |
+| `src/board/` | 盤面キャンバス（React Flow）、ノード・配線描画、診断・シミュレーションタイムライン・編集履歴パネル、データからの SVG／PNG 書き出し（P06） |
+| `src/checklist/` | 共有配線チェックリスト UI と要約テキスト出力（P09） |
+| `src/parts-catalog/` | パーツ仕様一覧ページ（`parts/index.html`） |
+| `src/preview/` | ローカルプレビュー用のプリセット回路・権限切替ラッパー |
+| `src/stores/` | Zustand ストア（`useShellStore.ts`、`useSpaceStore.ts`、`useBoardStore.ts`、`useChecklistStore.ts`。詳細は [src/stores/README.md](src/stores/README.md)） |
 | `src/theme/theme.css` | 配色トークン（Tailwind CSS の読み込み元を兼ねる） |
 | `src/theme/dimensions.ts` | 寸法の定数（盤面のノード寸法、外枠） |
 | `src/components/ui/` | shadcn/ui のコンポーネント（`npx shadcn@4.23.1 add <名前>` で追加） |
@@ -35,7 +40,7 @@ npm ci
 npm run dev           # 開発サーバー（http://localhost:5173/connect）
 npm run typecheck     # TypeScript 型チェック
 npm run lint          # ESLint
-npm test              # 単体・ロジック・突き合わせテスト（Vitest）
+npm test              # 単体・ロジック・UI・突き合わせテスト（Vitest）
 npm run test:parity   # 現行の Dart エンジンとの突き合わせ（40 回路）だけを実行
 npm run test:emu      # Firestore ルールと同期のエミュレータテスト
 npm run g1:build      # G1 検証用ページのビルド

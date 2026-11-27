@@ -24,7 +24,7 @@
 
 ## 移行の現在地
 
-Conflux は既存の Flutter 版（`lib/`、v3.0.24）から React 版（`app/`）へ移行を進めています。Flutter 版は保守を行わない凍結状態にあり、React 版は段階0〜3およびゲート G0（条件付き合格）・ゲート G1（合格）まで完了しています。次の工程は段階4（盤面・配線チェック UI、[#50](https://github.com/ervha/Conflux/issues/50)）で、React 版のバージョンは段階4の開始時に `0.1.0` から始める予定です（[#49](https://github.com/ervha/Conflux/issues/49)）。設計と判断状況の詳細は [docs/react-migration-evaluation.md](react-migration-evaluation.md) を参照してください。
+Conflux は旧 Flutter 版（v3.0.24、コードはリポジトリから削除済み）から React 版（`app/`、v0.1.0）へ移行を進めています。React 版は段階0〜3、ゲート G0（条件付き合格）・ゲート G1（合格）、段階4（盤面・配線チェック UI、[#50](https://github.com/ervha/Conflux/issues/50)）、および段階5のスペース入出力（P15）・編集の差分履歴（J6）・盤面 SVG 書き出し（[#64](https://github.com/ervha/Conflux/issues/64)）まで完了しています。残りの工程は段階5のパーツ管理・チャンネルマトリクス画面、段階6（共有・設定 UI とデザイン仕上げ）、段階7（本番公開切り替え）です。設計と判断状況の詳細は [docs/react-migration-evaluation.md](react-migration-evaluation.md) を参照してください。
 
 ## 用語と表記の統一
 
@@ -33,7 +33,7 @@ Conflux は既存の Flutter 版（`lib/`、v3.0.24）から React 版（`app/`�
 | 分類 | 統一表記 | 扱い・補足 |
 |---|---|---|
 | プロジェクト名 | Conflux | リポジトリの URL は `https://github.com/ervha/Conflux/...` を使う |
-| 実装の区別 | Flutter 版（`lib/`、v3.0.24、凍結済み）／React 版（`app/`） | 画面タイトルなど既存の表示名として `Connect` が残る箇所は、その事実を補足する |
+| 実装の区別 | Flutter 版（v3.0.24、コード削除済み）／React 版（`app/`） | 過去のコードや仕様の記録を指す場合に「Flutter 版」と区別する |
 | ドメイン用語 | クリエイティブスペース（CS）、スペース、パーツ、キューブ種別、コネクト行、チャンネル、用途メモ、配線チェック、ワイヤレス配線 | ゲーム内の仕様と照合する箇所では、対応する識別子やゲーム内名称を併記する |
 | 役割と認証 | オーナー、編集者、閲覧者／ゲスト（未ログイン）、匿名ログイン、Google ログイン | 権限と認証状態の定義は [docs/react-migration-evaluation.md](react-migration-evaluation.md) と [docs/firestore-rules.md](firestore-rules.md) に従う |
 | 段階と識別番号 | 段階0〜段階7、ゲート G0／G1／G2、P01〜P17、J1〜J13 | 判断事項の番号（J1〜J13）は [docs/react-migration-evaluation.md](react-migration-evaluation.md) の9章を正本とする |

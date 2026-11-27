@@ -1,9 +1,10 @@
-// データ層・同期層の公開バレル（P10〜P14）。
+// データ層・同期層の公開バレル（P10〜P15・J6）。
 export * from './auth';
 export * from './changes';
 export * from './checks';
 export * from './codec';
 export * from './commands';
+export * from './diffHistory';
 export * from './firebase';
 export * from './firestoreHandle';
 export * from './guest/guestHandle';
@@ -11,6 +12,7 @@ export * from './guest/idbStore';
 export * from './guest/localStore';
 export * from './guest/migrate';
 export * from './handle';
+export * from './io';
 export * from './model';
 export * from './orderKey';
 export * from './reconnect';
