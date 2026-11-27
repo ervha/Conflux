@@ -1,0 +1,1472 @@
+{
+  "environment": {
+    "date": "2026-11-27T04:39:07.875Z",
+    "chrome": "Chrome/158.0.8127.88",
+    "headless": true,
+    "chromeArgs": "",
+    "loadAverageAtStart": [
+      0.83,
+      1.16,
+      1.01
+    ],
+    "webglRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "viewport": {
+      "width": 1600,
+      "height": 900
+    },
+    "cpu": "Intel(R) Core(TM) i5-8500T CPU @ 2.10GHz",
+    "logicalCpus": 6,
+    "memoryGB": 7.6,
+    "kernel": "7.0.0-44-generic",
+    "node": "v24.22.3",
+    "commit": "3936077",
+    "runsPerCondition": 3,
+    "loadAverageAtEnd": [
+      1.49,
+      1.36,
+      1.15
+    ]
+  },
+  "rows": [
+    {
+      "kind": "sparse",
+      "size": 100,
+      "cull": false,
+      "wires": 99,
+      "renderedNodes": 100,
+      "renderedWires": 99,
+      "domElements": 3205,
+      "events": 198,
+      "changedNodes": 99,
+      "truncated": false,
+      "firstRenderMs": {
+        "median": 166.2,
+        "min": 165.6,
+        "max": 166.4
+      },
+      "deriveMs": {
+        "median": 1.6,
+        "min": 1.6,
+        "max": 1.7
+      },
+      "engineMs": {
+        "median": 0.5,
+        "min": 0.4,
+        "max": 0.5
+      },
+      "commitMs": {
+        "median": 7,
+        "min": 6.6,
+        "max": 7.6
+      },
+      "paintMs": {
+        "median": 19.8,
+        "min": 19.8,
+        "max": 21.5
+      },
+      "smallEngineMs": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "smallCommitMs": {
+        "median": 0.6,
+        "min": 0.6,
+        "max": 0.7
+      },
+      "smallPaintMs": {
+        "median": 16.9,
+        "min": 16.9,
+        "max": 17.1
+      },
+      "dragMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "dragP95Ms": {
+        "median": 16.8,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "panMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "panP95Ms": {
+        "median": 16.8,
+        "min": 16.8,
+        "max": 16.8
+      },
+      "zoomMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "zoomP95Ms": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "heapMB": {
+        "median": 10,
+        "min": 10,
+        "max": 10
+      },
+      "consoleMessages": []
+    },
+    {
+      "kind": "sparse",
+      "size": 100,
+      "cull": true,
+      "wires": 99,
+      "renderedNodes": 15,
+      "renderedWires": 16,
+      "domElements": 505,
+      "events": 198,
+      "changedNodes": 99,
+      "truncated": false,
+      "firstRenderMs": {
+        "median": 132.3,
+        "min": 132.1,
+        "max": 132.9
+      },
+      "deriveMs": {
+        "median": 1.6,
+        "min": 1.6,
+        "max": 1.7
+      },
+      "engineMs": {
+        "median": 0.5,
+        "min": 0.4,
+        "max": 0.5
+      },
+      "commitMs": {
+        "median": 1.7,
+        "min": 1.7,
+        "max": 1.7
+      },
+      "paintMs": {
+        "median": 16.8,
+        "min": 16.8,
+        "max": 16.9
+      },
+      "smallEngineMs": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "smallCommitMs": {
+        "median": 0.1,
+        "min": 0.1,
+        "max": 0.1
+      },
+      "smallPaintMs": {
+        "median": 16.8,
+        "min": 16.6,
+        "max": 16.9
+      },
+      "dragMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "dragP95Ms": {
+        "median": 16.8,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "panMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "panP95Ms": {
+        "median": 16.8,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "zoomMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "zoomP95Ms": {
+        "median": 16.8,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "heapMB": {
+        "median": 12,
+        "min": 12,
+        "max": 12
+      },
+      "consoleMessages": []
+    },
+    {
+      "kind": "sparse",
+      "size": 300,
+      "cull": false,
+      "wires": 299,
+      "renderedNodes": 300,
+      "renderedWires": 299,
+      "domElements": 9605,
+      "events": 598,
+      "changedNodes": 299,
+      "truncated": false,
+      "firstRenderMs": {
+        "median": 361.2,
+        "min": 347.3,
+        "max": 366.3
+      },
+      "deriveMs": {
+        "median": 3.4,
+        "min": 3.3,
+        "max": 3.8
+      },
+      "engineMs": {
+        "median": 1.3,
+        "min": 1.2,
+        "max": 1.4
+      },
+      "commitMs": {
+        "median": 21.1,
+        "min": 20.5,
+        "max": 21.9
+      },
+      "paintMs": {
+        "median": 54.7,
+        "min": 54.5,
+        "max": 57.9
+      },
+      "smallEngineMs": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "smallCommitMs": {
+        "median": 1.2,
+        "min": 1.1,
+        "max": 1.2
+      },
+      "smallPaintMs": {
+        "median": 16.7,
+        "min": 16.6,
+        "max": 16.7
+      },
+      "dragMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "dragP95Ms": {
+        "median": 16.8,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "panMedianMs": {
+        "median": 33.2,
+        "min": 16.8,
+        "max": 33.3
+      },
+      "panP95Ms": {
+        "median": 33.4,
+        "min": 33.4,
+        "max": 33.4
+      },
+      "zoomMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "zoomP95Ms": {
+        "median": 33.4,
+        "min": 33.4,
+        "max": 33.4
+      },
+      "heapMB": {
+        "median": 22,
+        "min": 21,
+        "max": 22
+      },
+      "consoleMessages": []
+    },
+    {
+      "kind": "sparse",
+      "size": 300,
+      "cull": true,
+      "wires": 299,
+      "renderedNodes": 15,
+      "renderedWires": 16,
+      "domElements": 505,
+      "events": 598,
+      "changedNodes": 299,
+      "truncated": false,
+      "firstRenderMs": {
+        "median": 279.5,
+        "min": 278.8,
+        "max": 282.4
+      },
+      "deriveMs": {
+        "median": 3.5,
+        "min": 3.4,
+        "max": 3.7
+      },
+      "engineMs": {
+        "median": 1.1,
+        "min": 1.1,
+        "max": 1.1
+      },
+      "commitMs": {
+        "median": 2.3,
+        "min": 2.3,
+        "max": 2.3
+      },
+      "paintMs": {
+        "median": 16.6,
+        "min": 16.6,
+        "max": 16.6
+      },
+      "smallEngineMs": {
+        "median": 0,
+        "min": 0,
+        "max": 0.1
+      },
+      "smallCommitMs": {
+        "median": 0.1,
+        "min": 0.1,
+        "max": 0.1
+      },
+      "smallPaintMs": {
+        "median": 16.8,
+        "min": 16.8,
+        "max": 16.8
+      },
+      "dragMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "dragP95Ms": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "panMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "panP95Ms": {
+        "median": 16.8,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "zoomMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "zoomP95Ms": {
+        "median": 16.8,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "heapMB": {
+        "median": 7,
+        "min": 7,
+        "max": 7
+      },
+      "consoleMessages": []
+    },
+    {
+      "kind": "sparse",
+      "size": 1000,
+      "cull": false,
+      "wires": 999,
+      "renderedNodes": 1000,
+      "renderedWires": 999,
+      "domElements": 32005,
+      "events": 1998,
+      "changedNodes": 999,
+      "truncated": false,
+      "firstRenderMs": {
+        "median": 992.4,
+        "min": 987.9,
+        "max": 1007.9
+      },
+      "deriveMs": {
+        "median": 6.8,
+        "min": 6.6,
+        "max": 7.2
+      },
+      "engineMs": {
+        "median": 2.6,
+        "min": 2.5,
+        "max": 2.7
+      },
+      "commitMs": {
+        "median": 60.3,
+        "min": 60.2,
+        "max": 62.8
+      },
+      "paintMs": {
+        "median": 205.3,
+        "min": 201.8,
+        "max": 207.1
+      },
+      "smallEngineMs": {
+        "median": 0.2,
+        "min": 0.1,
+        "max": 0.2
+      },
+      "smallCommitMs": {
+        "median": 2.8,
+        "min": 2.7,
+        "max": 2.8
+      },
+      "smallPaintMs": {
+        "median": 34.5,
+        "min": 34,
+        "max": 35
+      },
+      "dragMedianMs": {
+        "median": 33.4,
+        "min": 33.3,
+        "max": 33.4
+      },
+      "dragP95Ms": {
+        "median": 50.1,
+        "min": 50.1,
+        "max": 50.1
+      },
+      "panMedianMs": {
+        "median": 66.7,
+        "min": 66.7,
+        "max": 66.7
+      },
+      "panP95Ms": {
+        "median": 150.1,
+        "min": 150,
+        "max": 150.1
+      },
+      "zoomMedianMs": {
+        "median": 66.7,
+        "min": 66.7,
+        "max": 66.7
+      },
+      "zoomP95Ms": {
+        "median": 133.3,
+        "min": 133.3,
+        "max": 133.3
+      },
+      "heapMB": {
+        "median": 61,
+        "min": 61,
+        "max": 61
+      },
+      "consoleMessages": []
+    },
+    {
+      "kind": "sparse",
+      "size": 1000,
+      "cull": true,
+      "wires": 999,
+      "renderedNodes": 15,
+      "renderedWires": 16,
+      "domElements": 505,
+      "events": 1998,
+      "changedNodes": 999,
+      "truncated": false,
+      "firstRenderMs": {
+        "median": 727.5,
+        "min": 713.9,
+        "max": 749.7
+      },
+      "deriveMs": {
+        "median": 6.8,
+        "min": 6.6,
+        "max": 6.9
+      },
+      "engineMs": {
+        "median": 3.3,
+        "min": 3.1,
+        "max": 3.6
+      },
+      "commitMs": {
+        "median": 4.3,
+        "min": 4.2,
+        "max": 4.3
+      },
+      "paintMs": {
+        "median": 16.7,
+        "min": 16.6,
+        "max": 16.8
+      },
+      "smallEngineMs": {
+        "median": 0.1,
+        "min": 0.1,
+        "max": 0.1
+      },
+      "smallCommitMs": {
+        "median": 0.2,
+        "min": 0.2,
+        "max": 0.2
+      },
+      "smallPaintMs": {
+        "median": 16.8,
+        "min": 16.8,
+        "max": 16.9
+      },
+      "dragMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "dragP95Ms": {
+        "median": 16.8,
+        "min": 16.8,
+        "max": 16.8
+      },
+      "panMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "panP95Ms": {
+        "median": 16.8,
+        "min": 16.8,
+        "max": 16.8
+      },
+      "zoomMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "zoomP95Ms": {
+        "median": 16.8,
+        "min": 16.8,
+        "max": 16.8
+      },
+      "heapMB": {
+        "median": 73,
+        "min": 72,
+        "max": 73
+      },
+      "consoleMessages": []
+    },
+    {
+      "kind": "dense",
+      "size": 100,
+      "cull": false,
+      "wires": 291,
+      "renderedNodes": 100,
+      "renderedWires": 291,
+      "domElements": 4341,
+      "events": 1613,
+      "changedNodes": 0,
+      "truncated": true,
+      "firstRenderMs": {
+        "median": 182.5,
+        "min": 181.6,
+        "max": 183
+      },
+      "deriveMs": {
+        "median": 1.7,
+        "min": 1.7,
+        "max": 2
+      },
+      "engineMs": {
+        "median": 1.7,
+        "min": 1.6,
+        "max": 1.9
+      },
+      "commitMs": {
+        "median": 4.4,
+        "min": 4.1,
+        "max": 4.7
+      },
+      "paintMs": {
+        "median": 16.6,
+        "min": 16.5,
+        "max": 16.6
+      },
+      "smallEngineMs": null,
+      "smallCommitMs": null,
+      "smallPaintMs": null,
+      "dragMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "dragP95Ms": {
+        "median": 16.8,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "panMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "panP95Ms": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "zoomMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "zoomP95Ms": {
+        "median": 16.8,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "heapMB": {
+        "median": 12,
+        "min": 12,
+        "max": 12
+      },
+      "consoleMessages": []
+    },
+    {
+      "kind": "dense",
+      "size": 100,
+      "cull": true,
+      "wires": 291,
+      "renderedNodes": 15,
+      "renderedWires": 54,
+      "domElements": 717,
+      "events": 1613,
+      "changedNodes": 0,
+      "truncated": true,
+      "firstRenderMs": {
+        "median": 149.7,
+        "min": 144.1,
+        "max": 150.3
+      },
+      "deriveMs": {
+        "median": 1.8,
+        "min": 1.7,
+        "max": 1.9
+      },
+      "engineMs": {
+        "median": 1.6,
+        "min": 1.5,
+        "max": 1.6
+      },
+      "commitMs": {
+        "median": 2.2,
+        "min": 2.1,
+        "max": 2.2
+      },
+      "paintMs": {
+        "median": 16.8,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "smallEngineMs": null,
+      "smallCommitMs": null,
+      "smallPaintMs": null,
+      "dragMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "dragP95Ms": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "panMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "panP95Ms": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "zoomMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "zoomP95Ms": {
+        "median": 16.8,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "heapMB": {
+        "median": 14,
+        "min": 14,
+        "max": 14
+      },
+      "consoleMessages": []
+    },
+    {
+      "kind": "dense",
+      "size": 300,
+      "cull": false,
+      "wires": 891,
+      "renderedNodes": 300,
+      "renderedWires": 891,
+      "domElements": 13125,
+      "events": 1399,
+      "changedNodes": 0,
+      "truncated": true,
+      "firstRenderMs": {
+        "median": 440.8,
+        "min": 432.1,
+        "max": 443.1
+      },
+      "deriveMs": {
+        "median": 3.6,
+        "min": 3.5,
+        "max": 3.6
+      },
+      "engineMs": {
+        "median": 1.6,
+        "min": 1.5,
+        "max": 1.6
+      },
+      "commitMs": {
+        "median": 9.2,
+        "min": 9,
+        "max": 9.4
+      },
+      "paintMs": {
+        "median": 25.2,
+        "min": 25,
+        "max": 25.4
+      },
+      "smallEngineMs": null,
+      "smallCommitMs": null,
+      "smallPaintMs": null,
+      "dragMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "dragP95Ms": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "panMedianMs": {
+        "median": 33.3,
+        "min": 33.3,
+        "max": 33.3
+      },
+      "panP95Ms": {
+        "median": 50,
+        "min": 50,
+        "max": 50
+      },
+      "zoomMedianMs": {
+        "median": 33.3,
+        "min": 33.3,
+        "max": 33.3
+      },
+      "zoomP95Ms": {
+        "median": 33.4,
+        "min": 33.4,
+        "max": 50
+      },
+      "heapMB": {
+        "median": 29,
+        "min": 29,
+        "max": 29
+      },
+      "consoleMessages": []
+    },
+    {
+      "kind": "dense",
+      "size": 300,
+      "cull": true,
+      "wires": 891,
+      "renderedNodes": 15,
+      "renderedWires": 54,
+      "domElements": 717,
+      "events": 1399,
+      "changedNodes": 0,
+      "truncated": true,
+      "firstRenderMs": {
+        "median": 282.9,
+        "min": 275.5,
+        "max": 282.9
+      },
+      "deriveMs": {
+        "median": 3.7,
+        "min": 3.6,
+        "max": 3.7
+      },
+      "engineMs": {
+        "median": 1.5,
+        "min": 1.5,
+        "max": 1.5
+      },
+      "commitMs": {
+        "median": 2.1,
+        "min": 2,
+        "max": 2.1
+      },
+      "paintMs": {
+        "median": 16.8,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "smallEngineMs": null,
+      "smallCommitMs": null,
+      "smallPaintMs": null,
+      "dragMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "dragP95Ms": {
+        "median": 16.8,
+        "min": 16.8,
+        "max": 16.8
+      },
+      "panMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "panP95Ms": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "zoomMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "zoomP95Ms": {
+        "median": 16.8,
+        "min": 16.8,
+        "max": 16.8
+      },
+      "heapMB": {
+        "median": 12,
+        "min": 12,
+        "max": 17
+      },
+      "consoleMessages": []
+    },
+    {
+      "kind": "dense",
+      "size": 1000,
+      "cull": false,
+      "wires": 2991,
+      "renderedNodes": 1000,
+      "renderedWires": 2991,
+      "domElements": 43941,
+      "events": 1733,
+      "changedNodes": 0,
+      "truncated": true,
+      "firstRenderMs": {
+        "median": 1273.9,
+        "min": 1246.5,
+        "max": 1289.9
+      },
+      "deriveMs": {
+        "median": 7.4,
+        "min": 7.1,
+        "max": 7.5
+      },
+      "engineMs": {
+        "median": 1.7,
+        "min": 1.6,
+        "max": 1.8
+      },
+      "commitMs": {
+        "median": 24,
+        "min": 23.9,
+        "max": 24.3
+      },
+      "paintMs": {
+        "median": 77.9,
+        "min": 77.5,
+        "max": 77.9
+      },
+      "smallEngineMs": null,
+      "smallCommitMs": null,
+      "smallPaintMs": null,
+      "dragMedianMs": {
+        "median": 50,
+        "min": 50,
+        "max": 50
+      },
+      "dragP95Ms": {
+        "median": 66.7,
+        "min": 66.6,
+        "max": 66.7
+      },
+      "panMedianMs": {
+        "median": 83.4,
+        "min": 83.4,
+        "max": 83.4
+      },
+      "panP95Ms": {
+        "median": 166.7,
+        "min": 166.6,
+        "max": 166.7
+      },
+      "zoomMedianMs": {
+        "median": 100,
+        "min": 100,
+        "max": 100
+      },
+      "zoomP95Ms": {
+        "median": 116.7,
+        "min": 116.7,
+        "max": 116.7
+      },
+      "heapMB": {
+        "median": 86,
+        "min": 86,
+        "max": 86
+      },
+      "consoleMessages": []
+    },
+    {
+      "kind": "dense",
+      "size": 1000,
+      "cull": true,
+      "wires": 2991,
+      "renderedNodes": 15,
+      "renderedWires": 54,
+      "domElements": 717,
+      "events": 1733,
+      "changedNodes": 0,
+      "truncated": true,
+      "firstRenderMs": {
+        "median": 712.4,
+        "min": 709.4,
+        "max": 713.7
+      },
+      "deriveMs": {
+        "median": 7.2,
+        "min": 6.8,
+        "max": 7.4
+      },
+      "engineMs": {
+        "median": 2.2,
+        "min": 2.2,
+        "max": 2.2
+      },
+      "commitMs": {
+        "median": 2.6,
+        "min": 2.6,
+        "max": 2.8
+      },
+      "paintMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.9
+      },
+      "smallEngineMs": null,
+      "smallCommitMs": null,
+      "smallPaintMs": null,
+      "dragMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "dragP95Ms": {
+        "median": 16.8,
+        "min": 16.8,
+        "max": 16.8
+      },
+      "panMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "panP95Ms": {
+        "median": 16.8,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "zoomMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "zoomP95Ms": {
+        "median": 16.8,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "heapMB": {
+        "median": 58,
+        "min": 55,
+        "max": 66
+      },
+      "consoleMessages": []
+    },
+    {
+      "kind": "fanout",
+      "size": 100,
+      "cull": false,
+      "wires": 0,
+      "renderedNodes": 100,
+      "renderedWires": 0,
+      "domElements": 1926,
+      "events": 100,
+      "changedNodes": 99,
+      "truncated": false,
+      "firstRenderMs": {
+        "median": 111.7,
+        "min": 109.8,
+        "max": 113.1
+      },
+      "deriveMs": {
+        "median": 1.1,
+        "min": 1,
+        "max": 1.2
+      },
+      "engineMs": {
+        "median": 0.3,
+        "min": 0.3,
+        "max": 0.3
+      },
+      "commitMs": {
+        "median": 4.3,
+        "min": 4.2,
+        "max": 4.3
+      },
+      "paintMs": {
+        "median": 16.5,
+        "min": 16.5,
+        "max": 16.7
+      },
+      "smallEngineMs": null,
+      "smallCommitMs": null,
+      "smallPaintMs": null,
+      "dragMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "dragP95Ms": {
+        "median": 16.8,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "panMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "panP95Ms": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "zoomMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "zoomP95Ms": {
+        "median": 16.8,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "heapMB": {
+        "median": 7,
+        "min": 7,
+        "max": 7
+      },
+      "consoleMessages": []
+    },
+    {
+      "kind": "fanout",
+      "size": 100,
+      "cull": true,
+      "wires": 0,
+      "renderedNodes": 15,
+      "renderedWires": 0,
+      "domElements": 311,
+      "events": 100,
+      "changedNodes": 99,
+      "truncated": false,
+      "firstRenderMs": {
+        "median": 116.4,
+        "min": 116.2,
+        "max": 116.4
+      },
+      "deriveMs": {
+        "median": 1.1,
+        "min": 1.1,
+        "max": 1.2
+      },
+      "engineMs": {
+        "median": 0.3,
+        "min": 0.3,
+        "max": 0.4
+      },
+      "commitMs": {
+        "median": 1.4,
+        "min": 1.4,
+        "max": 1.4
+      },
+      "paintMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 17
+      },
+      "smallEngineMs": null,
+      "smallCommitMs": null,
+      "smallPaintMs": null,
+      "dragMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "dragP95Ms": {
+        "median": 16.8,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "panMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "panP95Ms": {
+        "median": 16.8,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "zoomMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "zoomP95Ms": {
+        "median": 16.8,
+        "min": 16.8,
+        "max": 16.8
+      },
+      "heapMB": {
+        "median": 9,
+        "min": 9,
+        "max": 9
+      },
+      "consoleMessages": []
+    },
+    {
+      "kind": "fanout",
+      "size": 300,
+      "cull": false,
+      "wires": 0,
+      "renderedNodes": 300,
+      "renderedWires": 0,
+      "domElements": 5726,
+      "events": 300,
+      "changedNodes": 299,
+      "truncated": false,
+      "firstRenderMs": {
+        "median": 227.5,
+        "min": 226.8,
+        "max": 227.7
+      },
+      "deriveMs": {
+        "median": 2,
+        "min": 1.9,
+        "max": 2.1
+      },
+      "engineMs": {
+        "median": 0.7,
+        "min": 0.7,
+        "max": 0.9
+      },
+      "commitMs": {
+        "median": 13,
+        "min": 12.8,
+        "max": 14.5
+      },
+      "paintMs": {
+        "median": 36.3,
+        "min": 35.9,
+        "max": 38
+      },
+      "smallEngineMs": null,
+      "smallCommitMs": null,
+      "smallPaintMs": null,
+      "dragMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "dragP95Ms": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "panMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "panP95Ms": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "zoomMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "zoomP95Ms": {
+        "median": 16.8,
+        "min": 16.8,
+        "max": 33.3
+      },
+      "heapMB": {
+        "median": 14,
+        "min": 13,
+        "max": 14
+      },
+      "consoleMessages": []
+    },
+    {
+      "kind": "fanout",
+      "size": 300,
+      "cull": true,
+      "wires": 0,
+      "renderedNodes": 15,
+      "renderedWires": 0,
+      "domElements": 311,
+      "events": 300,
+      "changedNodes": 299,
+      "truncated": false,
+      "firstRenderMs": {
+        "median": 199.5,
+        "min": 199.3,
+        "max": 216.5
+      },
+      "deriveMs": {
+        "median": 2,
+        "min": 1.8,
+        "max": 2
+      },
+      "engineMs": {
+        "median": 0.8,
+        "min": 0.7,
+        "max": 0.9
+      },
+      "commitMs": {
+        "median": 1.6,
+        "min": 1.5,
+        "max": 1.6
+      },
+      "paintMs": {
+        "median": 16.9,
+        "min": 16.8,
+        "max": 16.9
+      },
+      "smallEngineMs": null,
+      "smallCommitMs": null,
+      "smallPaintMs": null,
+      "dragMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "dragP95Ms": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "panMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "panP95Ms": {
+        "median": 16.8,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "zoomMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "zoomP95Ms": {
+        "median": 16.8,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "heapMB": {
+        "median": 14,
+        "min": 14,
+        "max": 14
+      },
+      "consoleMessages": []
+    },
+    {
+      "kind": "fanout",
+      "size": 1000,
+      "cull": false,
+      "wires": 0,
+      "renderedNodes": 1000,
+      "renderedWires": 0,
+      "domElements": 19026,
+      "events": 1000,
+      "changedNodes": 999,
+      "truncated": false,
+      "firstRenderMs": {
+        "median": 615.4,
+        "min": 609.8,
+        "max": 626.7
+      },
+      "deriveMs": {
+        "median": 4.5,
+        "min": 4.5,
+        "max": 4.6
+      },
+      "engineMs": {
+        "median": 1.6,
+        "min": 1.5,
+        "max": 1.6
+      },
+      "commitMs": {
+        "median": 41.1,
+        "min": 40.8,
+        "max": 42.2
+      },
+      "paintMs": {
+        "median": 125.8,
+        "min": 125.2,
+        "max": 127.6
+      },
+      "smallEngineMs": null,
+      "smallCommitMs": null,
+      "smallPaintMs": null,
+      "dragMedianMs": {
+        "median": 33.3,
+        "min": 33.2,
+        "max": 33.3
+      },
+      "dragP95Ms": {
+        "median": 33.4,
+        "min": 33.4,
+        "max": 33.4
+      },
+      "panMedianMs": {
+        "median": 50,
+        "min": 50,
+        "max": 50
+      },
+      "panP95Ms": {
+        "median": 66.7,
+        "min": 66.6,
+        "max": 66.7
+      },
+      "zoomMedianMs": {
+        "median": 49.9,
+        "min": 49.9,
+        "max": 50
+      },
+      "zoomP95Ms": {
+        "median": 50.1,
+        "min": 50.1,
+        "max": 50.1
+      },
+      "heapMB": {
+        "median": 35,
+        "min": 35,
+        "max": 35
+      },
+      "consoleMessages": []
+    },
+    {
+      "kind": "fanout",
+      "size": 1000,
+      "cull": true,
+      "wires": 0,
+      "renderedNodes": 15,
+      "renderedWires": 0,
+      "domElements": 311,
+      "events": 1000,
+      "changedNodes": 999,
+      "truncated": false,
+      "firstRenderMs": {
+        "median": 520.1,
+        "min": 512.3,
+        "max": 522.8
+      },
+      "deriveMs": {
+        "median": 4.6,
+        "min": 4.6,
+        "max": 4.7
+      },
+      "engineMs": {
+        "median": 1.6,
+        "min": 1.5,
+        "max": 1.6
+      },
+      "commitMs": {
+        "median": 2.1,
+        "min": 2.1,
+        "max": 2.2
+      },
+      "paintMs": {
+        "median": 16.6,
+        "min": 16.6,
+        "max": 16.7
+      },
+      "smallEngineMs": null,
+      "smallCommitMs": null,
+      "smallPaintMs": null,
+      "dragMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "dragP95Ms": {
+        "median": 16.8,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "panMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "panP95Ms": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "zoomMedianMs": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.7
+      },
+      "zoomP95Ms": {
+        "median": 16.7,
+        "min": 16.7,
+        "max": 16.8
+      },
+      "heapMB": {
+        "median": 6,
+        "min": 6,
+        "max": 23
+      },
+      "consoleMessages": []
+    }
+  ]
+}
