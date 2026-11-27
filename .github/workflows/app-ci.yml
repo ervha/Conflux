@@ -44,6 +44,10 @@ jobs:
 
       - run: npm run lint
 
+      # 現行の Dart エンジンとの突き合わせ（40 回路）。test/parity/README.md
+      - name: Dart との突き合わせ
+        run: npm run test:parity
+
       - run: npm test
 
       - run: npm run build

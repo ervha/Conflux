@@ -1,0 +1,17 @@
+# Dart との突き合わせの入力と期待値
+
+`prototype/parity/fixtures/` の2つのファイルをそのまま複製したもの（内容は同じ。SHA-256 は下の表）。
+app/ だけで CI を回せるように、ここに置く。
+
+| ファイル | 中身 | 作り方 |
+|---|---|---|
+| `cases.json` | 40 回路と、それぞれ 30 個の操作列 | `prototype/` で `npm run parity:cases`（シード 27） |
+| `dart-traces.json.gz` | 現行の Dart エンジン（`lib/providers/simulation_controller.dart`）で上を実行した、全ステップの状態・ログ・履歴 | リポジトリ直下で `flutter test prototype/parity/export_dart_traces_test.dart` |
+
+```
+890f494ed756aefc40066a195054c145768a381918c8a8fcc2aea612c12e7628  cases.json
+f25b525732cc04cecc735e4402c8d69ea10d6205f876f7dcb11ef0310b20950d  dart-traces.json.gz
+```
+
+期待値は現行の挙動で凍結している。作り直さない（Flutter 版には手を入れないため、作り直しても同じ値になる）。
+比較の方法と、比較から外しているものは `../README.md` に書く。
