@@ -38,6 +38,11 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
 
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
       - run: npm ci
 
       - run: npm run typecheck
@@ -49,5 +54,10 @@ jobs:
         run: npm run test:parity
 
       - run: npm test
+
+      - name: Firestore ルールと同期のエミュレータテスト
+        run: npm run test:emu
+        env:
+          JAVA_TOOL_OPTIONS: -Xmx768m
 
       - run: npm run build
