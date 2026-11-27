@@ -2,6 +2,7 @@
 import * as engine from '@/engine';
 import { isTimerCube, type Part } from '@/domain';
 import { type LegacyCase, type LegacyPart, type Replacement, toPart } from './legacy';
+import { legacyTimeRules } from './legacyTime';
 
 /** NodeState を比較する順序。Dart 側（export_dart_traces_test.dart）と一致させる。 */
 export const NODE_FIELDS = [
@@ -22,6 +23,7 @@ export const NODE_FIELDS = [
 ] as const;
 
 export const TIMER_FIELD = NODE_FIELDS.indexOf('currentTimerSeconds');
+export const DELAY_FIELD = NODE_FIELDS.indexOf('delayProgress');
 export const MESSAGE_FIELD = NODE_FIELDS.indexOf('currentDisplayMessage');
 
 export type NodeDump = unknown[];
@@ -43,10 +45,14 @@ export interface Trace {
   history: NodesDump[];
 }
 
-/** 比較するノードの値を取り出す。各値の読み方（単位など）は呼び出し側が決める。 */
-export type NodeReader = (node: engine.NodeState) => NodeDump;
-
-export const readNode: NodeReader = (n) => NODE_FIELDS.map((f) => n[f]);
+/** Dart 側の項目の値を、エンジンの状態から取り出す。時間は秒に直す（Dart は秒で持つ）。 */
+export function readNode(n: engine.NodeState): NodeDump {
+  return NODE_FIELDS.map((f) => {
+    if (f === 'currentTimerSeconds') return n.timerMs / 1000;
+    if (f === 'delayProgress') return n.delayElapsedMs / 1000;
+    return n[f];
+  });
+}
 
 export interface CaseRun {
   readonly trace: Trace;
@@ -56,13 +62,13 @@ export interface CaseRun {
   readonly partsById: ReadonlyMap<string, Part>;
 }
 
-export function runCase(
-  testCase: LegacyCase,
-  options: { readNode?: NodeReader; env?: Partial<engine.Environment> } = {},
-): CaseRun {
-  const read = options.readNode ?? readNode;
-  // ランダムキューブは送信行が1つの回路だけを生成するので、常に 0 でよい
-  const env: engine.Environment = { ...engine.defaultEnvironment, randomInt: () => 0, ...options.env };
+export function runCase(testCase: LegacyCase): CaseRun {
+  const env: engine.Environment = {
+    // ランダムキューブは送信行が1つの回路だけを生成するので、常に 0 でよい
+    randomInt: () => 0,
+    // 時間の規則だけは現行のものに差し替える（README の「突き合わせの対象から外したもの」）
+    time: legacyTimeRules,
+  };
   const replacements: Replacement[] = [];
   const partsById = new Map<string, Part>();
   const convert = (parts: readonly LegacyPart[]) =>
@@ -73,9 +79,9 @@ export function runCase(
     });
 
   let circuit = engine.compileCircuit(convert(testCase.parts));
-  let state = engine.toggleSimulationMode(engine.syncWithParts(engine.emptyState(), circuit), circuit);
+  let state = engine.toggleSimulationMode(engine.syncWithParts(engine.emptyState(), circuit, env), circuit, env);
   const dumpNodes = (nodes: ReadonlyMap<string, engine.NodeState>): NodesDump =>
-    Object.fromEntries([...nodes].map(([id, n]) => [id, read(n)]));
+    Object.fromEntries([...nodes].map(([id, n]) => [id, readNode(n)]));
   const rowId = (partId: string, index: number) => engine.rowsOf(circuit, partId)[index]?.id ?? '';
 
   const steps = testCase.ops.map((op): StepDump => {
@@ -102,14 +108,14 @@ export function runCase(
         state = engine.seekHistory(state, op.index);
         break;
       case 'toggleMode':
-        state = engine.toggleSimulationMode(state, circuit);
+        state = engine.toggleSimulationMode(state, circuit, env);
         break;
       case 'togglePause':
         state = engine.togglePause(state);
         break;
       case 'sync':
         circuit = engine.compileCircuit(convert(op.parts));
-        state = engine.syncWithParts(state, circuit);
+        state = engine.syncWithParts(state, circuit, env);
         break;
     }
     return {

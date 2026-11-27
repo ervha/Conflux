@@ -6,7 +6,7 @@ import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import type { LegacyCase } from './legacy';
-import { normalize, runCase, type Trace } from './runCase';
+import { DELAY_FIELD, normalize, runCase, type Trace } from './runCase';
 
 const fixture = (name: string) => path.join(import.meta.dirname, 'fixtures', name);
 
@@ -30,6 +30,14 @@ describe('現行 Dart エンジンとの突き合わせ（40 回路）', () => {
       expect(step, `step ${j} ${testCase.ops[j]!.op}`).toEqual(expected.steps[j]);
     });
     expect(actual.history).toEqual(expected.history);
+  });
+
+  it('ディレイの経過時間は、どの回路でも 0 のまま（ディレイの時間の仕様は突き合わせに含まれない）', () => {
+    // 操作列は stepSignal だけで時間を進め、stepSignal は待機中のディレイを経過時間によらず明ける。
+    // そのため #13 のディレイの変更（浮動小数点の秒から整数ミリ秒）は、突き合わせの結果に影響しない。
+    const allNodes = traces.flatMap((t) => [...t.steps.map((s) => s.nodes), ...t.history]);
+    const values = new Set(allNodes.flatMap((nodes) => Object.values(nodes).map((v) => v[DELAY_FIELD])));
+    expect(values).toEqual(new Set([0]));
   });
 
   it('期待値を直すのは、種別に合わない SE（サウンドキューブB の「正解」）だけ', () => {

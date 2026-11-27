@@ -47,7 +47,11 @@ export class Sim {
   constructor(parts: readonly Part[], env: Partial<engine.Environment> = {}) {
     this.env = { ...engine.defaultEnvironment, ...env };
     this.circuit = engine.compileCircuit(parts.map((p, i) => ({ ...p, order: key(i) })));
-    this.state = engine.toggleSimulationMode(engine.syncWithParts(engine.emptyState(), this.circuit), this.circuit);
+    this.state = engine.toggleSimulationMode(
+      engine.syncWithParts(engine.emptyState(), this.circuit, this.env),
+      this.circuit,
+      this.env,
+    );
   }
 
   private apply(result: engine.StepResult): engine.StepResult {
@@ -72,8 +76,8 @@ export class Sim {
   userTrigger(partId: string) {
     return this.apply(engine.userTriggerPart(this.state, this.circuit, partId, this.env));
   }
-  tick(dt = 0.1) {
-    return this.apply(engine.tick(this.state, this.circuit, dt, this.env));
+  tick(dtMs: number = engine.STEP_MS) {
+    return this.apply(engine.tick(this.state, this.circuit, dtMs, this.env));
   }
   step() {
     return this.apply(engine.stepSignal(this.state, this.circuit, this.env));
