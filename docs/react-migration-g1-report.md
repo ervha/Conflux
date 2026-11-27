@@ -1,6 +1,6 @@
-# ゲート G1: 段階 3 データ層・実ブラウザ同期検証の報告
+# ゲート G1: 段階3 データ層・実ブラウザ同期検証の報告
 
-[Issue #44](https://github.com/ervha/Conflux/issues/44) の実装に伴うゲート G1 の検証結果です。[評価ドキュメント 8.1〜8.2](react-migration-evaluation.md#81-全体の順序)および [G0 報告 7章](react-migration-g0-report.md#7-段階3への引き継ぎ)に基づき、段階 3 で実装した同期層・ローカル永続化・セキュリティルールの動作を、単体テスト、Firestore エミュレータテスト、実ブラウザ（Chrome 2 プロファイル＋遮断プロキシ）で検証しました。
+同期層および段階4以降の実装担当者を対象とした、ゲート G1（[Issue #44](https://github.com/ervha/Conflux/issues/44)・[#52](https://github.com/ervha/Conflux/issues/52)）の完了済み検証記録（正本）です。[評価ドキュメント 8.1〜8.2](react-migration-evaluation.md#81-全体の順序)および [G0 報告 7章](react-migration-g0-report.md#7-段階3への引き継ぎ)に基づき、段階3で実装した同期層・ローカル永続化・セキュリティルールの動作を、単体テスト、Firestore エミュレータテスト、実ブラウザ（Chrome 2 プロファイル＋遮断プロキシ）で検証しました。
 
 実施日は 2026-11-27〜2026-11-28（JST）です。対象ブラウザはヘッドレス Chrome です（Firefox・Safari・実機 OS の回線断は[8章](#8-後段で確かめること)に記載）。
 
@@ -12,18 +12,20 @@
 |---|---|---|
 | 静的検査・単体テスト・ビルド | 合格 | `typecheck`・`lint`・`build` エラー 0、Vitest 22 ファイル / 332 テスト合格（#52 反映後） |
 | エミュレータテスト（ルール・同期・移行・#31） | 合格 | Vitest 5 ファイル / 55 テスト合格（`app/firestore.rules` 29 件含む、#52 反映後） |
-| 実ブラウザ G1 フル検証（エミュレータ） | 合格 | [`emulator-g1.json`](../app/test/g1/results/emulator-g1.json)（#31 の 7 項目、J7 共有チェック、同時編集 `S2_and_S6`、見張り 6/6 回＋永続残留回復） |
-| 実ブラウザ見張り検証（ステージング `conflux-test-23667`） | 合格 | [`staging-watcher-60s.json`](../app/test/g1/results/staging-watcher-60s.json)（`watcher-compat` モード、60 秒 `proxy-reset` × 2 キャッシュ × 各 5 回 = 10/10 合格、最大 2,122ms） |
-| ステージングへの新ルール・複合索引適用 | 完了 | `conflux-test-23667` へ J3 制限入りの [`app/firestore.rules`](../app/firestore.rules) と [`app/firestore.indexes.json`](../app/firestore.indexes.json) を適用・確認済み（[7章](#7-ステージングへの新ルール索引の適用結果)）。G1 `full` 自動検証はエミュレータを正とし、ステージングでの実 Google ログイン挙動確認は段階 4 の認証 UI 実装後に行う |
+| 実ブラウザ G1 フル検証（エミュレータ） | 合格 | [`emulator-g1.json`](../app/test/g1/results/emulator-g1.json)（#31 の 7 項目、J7 共有チェック、同時編集 `S2_and_S6`、再接続の監視 6/6 回＋永続残留回復） |
+| 実ブラウザ監視検証（ステージング `conflux-test-23667`） | 合格 | [`staging-watcher-60s.json`](../app/test/g1/results/staging-watcher-60s.json)（`watcher-compat` モード、60 秒 `proxy-reset` × 2 キャッシュ × 各 5 回 = 10/10 合格、最大 2,122ms） |
+| ステージングへの新ルール・複合索引適用 | 完了 | `conflux-test-23667` へ J3 制限入りの [`app/firestore.rules`](../app/firestore.rules) と [`app/firestore.indexes.json`](../app/firestore.indexes.json) を適用・確認済み（[7章](#7-ステージングへの新ルール索引の適用結果)）。G1 `full` 自動検証はエミュレータを基準とし、ステージングでの実 Google ログイン挙動確認は段階4の認証 UI 実装後に行う |
 
 ## 2. 主な設計変更・決定の反映内容
 
-- **J1（初回ログイン時のゲストデータ扱い）**: 空でないローカルスペースに対して「取り込む（`import`）／取り込まない（`skip`）／コピーとして残す（`keep_copy`）」の 3 択を実装し、同名のクラウド所有スペースがある候補の識別と、サーバー確認後の削除（4 条件）を組み込みました。
-- **J2（ごみ箱の保持期間）**: ソフト削除から 30 日（`TRASH_RETENTION_MS`）を経過したごみ箱パーツを、`listTrash` / `purgeExpiredTrash` のオンデマンド走査時に除外・権限付きで完全削除するようにしました。
-- **J3・J4（同時編集・改名権限）**: フィールドパス更新による欄単位の後勝ちと `rev` 指定での競合検知（自動再送を含む）、自分の操作だけを戻す Undo を実装しました。スペース改名およびスペース削除はオーナー限定としました。
-- **J7（配線チェックの共有・案 A）**: 保存先を `spaces/{sid}/data/checks` に配置し、スペース参加者間でリアルタイムに共有する構成としました。変更権限は `parts`・`memos` と同じくオーナーと編集者のみに許可し（`canWrite(sid)`）、閲覧者は読み取り専用（`canRead(sid)`）で統一しました。300ms / 最大 1 秒の間引きと項目単位更新、`createSpace`・`importGuestSpace` での初期化、`deleteSpace` での削除、退出時のデータ維持を含みます。
-- **J3（匿名ログインの範囲・#52）**: `spaces/{sid}` の作成を Google ログイン（`request.auth.token.firebase.sign_in_provider == 'google.com'`）に限定し、アプリ側（`canCreateCloudSpace` / `assertCanCreateCloudSpace`、`createSpace`、`importGuestSpace`、`executeLoginMigration`、`useSpaceStore.canCreateCloudSpace`）でも Firestore 書き込み前に遮断する構成としました。匿名ログインは招待での参加（閲覧・編集）・一覧・退出に限定し、匿名から Google へのアカウント紐付け直後は `getIdToken(true)` で ID トークンを更新して即座にスペースを作成できるようにしています。
-- **G0 引き継ぎ（`ReconnectWatcher`）**: `fromCache: true || hasPendingWrites: true` が 5 秒継続した場合（`navigator.onLine === true` 時）および `online` / `visibilitychange` 復帰時に `disableNetwork` → `enableNetwork` を実行する見張りを `SpaceSession` へ常時組み込みました。ステージング診断の結果を踏まえ、再試行間隔は `5 秒 → 10 秒 → 上限 12 秒`（`RECONNECT_BACKOFF_MS = [5_000, 10_000, 12_000]`）としています（[4.2節](#42-初回ステージング検証の時間切れ原因と対処)）。
+判断事項の番号（J1〜J4・J7）は [評価ドキュメント 9章](react-migration-evaluation.md#9-要判断の一覧) の体系に合わせています。
+
+- J1（初回ログイン時のゲストデータ扱い）: 空でないローカルスペースに対して「取り込む（`import`）／取り込まない（`skip`）／コピーとして残す（`keep_copy`）」の 3 択を実装し、同名のクラウド所有スペースがある候補の識別と、サーバー確認後の削除（4 条件）を組み込みました。
+- ごみ箱の保持期間（#44 で決定）: ソフト削除から 30 日（`TRASH_RETENTION_MS`）を経過したごみ箱パーツを、`listTrash` / `purgeExpiredTrash` のオンデマンド走査時に除外・権限付きで完全削除するようにしました。
+- 同時編集・競合の扱い（#44 で決定）と J4（権限の細部）: フィールドパス更新による欄単位の後勝ち（`versionCheck: 'none'` 既定）と、自分の操作だけを戻す Undo を実装しました（ルールとオプション上は `rev` 値指定による競合検知にも対応）。招待は J2 に従い役割ごとのリンク・既定 7 日・回数無制限・取消可とし、J4 に従いスペース改名およびスペース削除はオーナー限定としました。
+- J7（配線チェックの共有・案 A）: 保存先を `spaces/{sid}/data/checks` に配置し、スペース参加者間でリアルタイムに共有する構成としました。変更権限は `parts`・`memos` と同じくオーナーと編集者のみに許可し（`canWrite(sid)`）、閲覧者は読み取り専用（`canRead(sid)`）で統一しました。300ms / 最大 1 秒の間引きと項目単位更新、`createSpace`・`importGuestSpace` での初期化、`deleteSpace` での削除、退出時のデータ維持を含みます。
+- J3（匿名ログインの範囲・#52）: `spaces/{sid}` の作成を Google ログイン（`request.auth.token.firebase.sign_in_provider == 'google.com'`）に限定し、アプリ側（`canCreateCloudSpace` / `assertCanCreateCloudSpace`、`createSpace`、`importGuestSpace`、`executeLoginMigration`、`useSpaceStore.canCreateCloudSpace`）でも Firestore 書き込み前に遮断する構成としました。匿名ログインは招待での参加（閲覧・編集）・一覧・退出に限定し、匿名から Google へのアカウント紐付け直後は `getIdToken(true)` で ID トークンを更新して即座にスペースを作成できるようにしています。
+- G0 引き継ぎ（`ReconnectWatcher`）: `fromCache: true || hasPendingWrites: true` が 5 秒継続した場合（`navigator.onLine === true` 時）および `online` / `visibilitychange` 復帰時に `disableNetwork` → `enableNetwork` を実行する再接続の監視を `SpaceSession` へ常時組み込みました。ステージング診断の結果を踏まえ、再試行間隔は `5 秒 → 10 秒 → 上限 12 秒`（`RECONNECT_BACKOFF_MS = [5_000, 10_000, 12_000]`）としています（[4.2節](#42-初回ステージング検証の時間切れ原因と対処)）。
 
 ## 3. 検証環境と再現手順
 
@@ -62,11 +64,11 @@ node test/g1/run.ts --target staging --mode watcher-compat --trials 5 --cache me
 
 ### 4.2 初回ステージング検証の時間切れ原因と対処
 
-1. **現象**: ステージング（`watcher-compat`、60 秒 `proxy-reset`）の初回 5 回実行で、`memory` 5/5 回（4,026〜9,100ms）および `persistent` 1 回目（2,720ms）が合格した後、`persistent` 2 回目で変更受信後の完了確認（`settled` 待ち 10 秒）が時間切れとなりました。
-2. **原因特定**: 試行単位のリスナー状態と書き込み時刻を出力する診断実行（`staging-diag`、3/3 合格・各 4,040〜4,246ms）および前回ログ時刻を比較した結果、G0 報告 5.2 で確認されたとおり、復帰後に `Listen` 経路（相手の編集受信）と `Write` 経路（切断中オフライン書き込み `offlineWrite` の確定）が別々に再接続する場面があることを確認しました。`Listen` が先に復帰して変更受信を完了した時点で `offlineWrite` による `hasPendingWrites: true` が残っていた場合、従来のバックオフ（`[5, 10, 20, 30]` 秒）では直前の切り直しから次回の切り直しまで最大 30 秒待つため、10 秒の確認窓以内に再試行が回らないことが原因でした。
-3. **対処**: `ReconnectWatcher` の既定バックオフを `5 秒 → 10 秒 → 上限 12 秒`（`RECONNECT_BACKOFF_MS = [5_000, 10_000, 12_000]`）へ短縮し、最長でも 12 秒以内に再度の切り直しが走るようにしました。合わせて、G1 ハーネスの `settled` 待ちタイムアウトを G1 の 15 秒基準に揃えました。
+1. 現象: ステージング（`watcher-compat`、60 秒 `proxy-reset`）の初回 5 回実行で、`memory` 5/5 回（4,026〜9,100ms）および `persistent` 1 回目（2,720ms）が合格した後、`persistent` 2 回目で変更受信後の完了確認（`settled` 待ち 10 秒）が時間切れとなりました。
+2. 原因特定: 試行単位のリスナー状態と書き込み時刻を出力する診断実行（`staging-diag`、3/3 合格・各 4,040〜4,246ms）および前回ログ時刻を比較した結果、G0 報告 5.2 で確認されたとおり、復帰後に `Listen` 経路（相手の編集受信）と `Write` 経路（切断中オフライン書き込み `offlineWrite` の確定）が別々に再接続する場面があることを確認しました。`Listen` が先に復帰して変更受信を完了した時点で `offlineWrite` による `hasPendingWrites: true` が残っていた場合、従来のバックオフ（`[5, 10, 20, 30]` 秒）では直前の切り直しから次回の切り直しまで最大 30 秒待つため、10 秒の確認窓以内に再試行が回らないことが原因でした。
+3. 対処: `ReconnectWatcher` の既定バックオフを `5 秒 → 10 秒 → 上限 12 秒`（`RECONNECT_BACKOFF_MS = [5_000, 10_000, 12_000]`）へ短縮し、最長でも 12 秒以内に再度の切り直しが走るようにしました。合わせて、G1 ハーネスの `settled` 待ちタイムアウトを G1 の 15 秒基準に揃えました。
 
-### 4.3 再接続の見張り（`ReconnectWatcher`、60 秒 `proxy-reset` 切断）
+### 4.3 再接続の監視（`ReconnectWatcher`、60 秒 `proxy-reset` 切断）
 
 エミュレータ（[`emulator-g1.json`](../app/test/g1/results/emulator-g1.json)）では全 6 回＋永続キャッシュ残留未確定分（実 `page.reload()` 後に起動直後から自動復旧）が合格しました。ステージング（[`staging-watcher-60s.json`](../app/test/g1/results/staging-watcher-60s.json)）の 10 回すべてで 15 秒基準を満たし、切断中の相手書き込み（`duringDelivered`）とオフライン中の自分の書き込み（`offlineWriteAcked`）も欠落なく確定しました。
 
@@ -108,7 +110,7 @@ node test/g1/run.ts --target staging --mode watcher-compat --trials 5 --cache me
 
 ## 7. ステージングへの新ルール・索引の適用結果
 
-Issue #52 のフォローアップとして、[`app/firestore.rules`](../app/firestore.rules)（J3 制限を含む）と [`app/firestore.indexes.json`](../app/firestore.indexes.json) を検証用プロジェクト `conflux-test-23667` へ適用し、反映を確認しました。
+Issue #52 のフォローアップとして、[`app/firestore.rules`](../app/firestore.rules)（J3 制限を含む）と [`app/firestore.indexes.json`](../app/firestore.indexes.json) を検証用プロジェクト `conflux-test-23667` へ適用し、反映を確認しました。ルールの権限一覧と運用手順の正本は [docs/firestore-rules.md](firestore-rules.md) を参照してください。
 
 ```bash
 cd app
@@ -118,10 +120,10 @@ npx firebase firestore:indexes --project conflux-test-23667
 
 - `spaces` コレクションの複合索引（`ownerUid` ASC / `deletedAt` ASC / `__name__` ASC）および `members` の `uid` フィールドオーバーライド（`COLLECTION` / `COLLECTION_GROUP` ともに `ASCENDING`）が反映されています。
 - `npm run g1:staging`（`full` モード）は、[`app/test/g1/page.ts`](../app/test/g1/page.ts) の `user` 指定が Auth Emulator 専用の擬似資格情報を用いていること、および `conflux-test-23667` 側で Google プロバイダ設定が未構成（`auth/operation-not-allowed`）であり匿名ログインでは J3 制限によりスペース作成が拒否されることから、ステージング上での自動一括実行は対象外としました。
-- G1 の `full` 自動検証はエミュレータ（`npm run g1:emulator`・`npm run test:emu`）を正とし、ステージングは上記ルール・複合索引の適用をもって完了とします。ステージング環境での実 Google ログインの挙動確認は、段階 4 で認証 UI を実装した後に行います。
+- G1 の `full` 自動検証はエミュレータ（`npm run g1:emulator`・`npm run test:emu`）を基準とし、ステージングは上記ルール・複合索引の適用をもって完了とします。ステージング環境での実 Google ログインの挙動確認は、段階4で認証 UI を実装した後に行います。
 
 ## 8. 後段で確かめること
 
-- **ステージングでの実 Google ログイン挙動確認（J3 適用後）**: J3 制限の実装および `conflux-test-23667` へのルール・複合索引適用は #52 で完了済みです。ステージング環境での実 Google アカウントによるログイン・新規スペース作成・匿名から Google への紐付けは、段階 4 で認証 UI を実装した後に確認します。
-- **他ブラウザ・実環境での回線断**: Firefox・Safari・Android Chrome、OS レベルの Wi-Fi / 回線断、端末スリープ復帰、10 分以上のバックグラウンドからの復帰は、段階 4 以降の E2E（Playwright または実機）で確認します。
-- **本番配置ドメインでの認証挙動**: `ngs.reiun.com/connect` 配置における Google ログイン方式（ポップアップ／リダイレクト）および本番プロジェクトへのルール・複合索引・App Check の適用は公開前に実施します。
+- ステージングでの実 Google ログイン挙動確認（J3 適用後）: J3 制限の実装および `conflux-test-23667` へのルール・複合索引適用は #52 で完了済みです。ステージング環境での実 Google アカウントによるログイン・新規スペース作成・匿名から Google への紐付けは、段階4で認証 UI を実装した後に確認します。
+- 他ブラウザ・実環境での回線断: Firefox・Safari・Android Chrome、OS レベルの Wi-Fi / 回線断、端末スリープ復帰、10 分以上のバックグラウンドからの復帰は、段階4以降の E2E（Playwright または実機）で確認します。
+- 本番配置ドメインでの認証挙動: `ngs.reiun.com/connect` 配置における Google ログイン方式（ポップアップ／リダイレクト）および本番プロジェクトへのルール・複合索引・App Check の適用は公開前に実施します。

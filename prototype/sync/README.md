@@ -1,6 +1,6 @@
 # 試作B: 同期
 
-[Issue #27](https://github.com/ervha/Connect_App/issues/27) の検証用です。本体（Flutter）と[試作A](../README.md)から独立しています。画面はありません。結果は [REPORT-B.md](REPORT-B.md) にあります。
+[Issue #27](https://github.com/ervha/Conflux/issues/27) の完了済み試作記録です。本体（Flutter 版）と[試作A](../README.md)から独立しています。画面はありません。結果は [REPORT-B.md](REPORT-B.md) に、最新の同期設計は [docs/react-migration-evaluation.md](../../docs/react-migration-evaluation.md) に、本採用されたデータ層は [app/](../../app/README.md) にあります。
 
 **本番の Firebase には接続しません。** プロジェクト ID は `demo-connect-sync` に固定し、`127.0.0.1` のエミュレータだけに接続します。`demo-` で始まるプロジェクトには実体がないため、エミュレータが起動していなければ接続に失敗します。`lib/firebase_options.dart` は読みません。`firestore.rules` は試作用で、本番には適用していません。
 
@@ -17,7 +17,7 @@ npm test                    # エミュレータを起動して Vitest を実行
 
 使うポートは、認証 9099、Firestore 8089 です。
 
-## 計測
+## 計測コマンド
 
 エミュレータは1つずつ起動します。結果は `bench/results/` に上書きします。
 
@@ -40,7 +40,7 @@ npx firebase emulators:exec --project demo-connect-sync --only auth,firestore "n
 |---|---|
 | `src/model.ts`、`changes.ts`、`commands.ts` | モデル、「どの対象の、どの項目を変えたか」で表す変更、現行の編集操作から変更への変換 |
 | `src/layouts.ts` | データの持ち方3種と、書き込み方の違い |
-| `src/session.ts`、`undo.ts`、`writeQueue.ts` | 画面側の入口（役割、保存状態）、自分の操作だけの Undo、保存の間引き |
+| `src/session.ts`、`undo.ts`、`writeQueue.ts` | 画面側からの操作窓口（役割、保存状態）、自分の操作だけの Undo、保存の間引き |
 | `src/sharing.ts` | 招待、参加、退出、一覧 |
 | `src/guest/` | ゲストの端末内保存と、ログイン時の取り込み。端末内の保存先はメモリで代用している |
 | `src/scenarios.ts` | 同時編集の場面 |
