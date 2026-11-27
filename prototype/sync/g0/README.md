@@ -70,7 +70,7 @@ node g0/run.ts --target staging --trials 20 --cache memory,persistent --cut 6000
 | `run.ts` | 試行の手順、計測、集計 |
 | `chrome.ts` | Chrome の起動と DevTools Protocol の最小限の操作 |
 | `cutProxy.ts` | A の通信だけを切るプロキシ（HTTPS は CONNECT、エミュレータは TCP の転送） |
-| `results/` | 生データ |
+| `results/` | 生データ。`proxy` の値は組み合わせの中での累計 |
 
 ## 書き込みと読み取りの量（ステージング）
 
