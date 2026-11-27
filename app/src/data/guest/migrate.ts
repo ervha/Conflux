@@ -21,6 +21,7 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import type { Part } from '@/domain';
+import { assertCanCreateCloudSpace, type AuthState } from '../auth';
 import { encodePartForFirestore } from '../codec';
 import { DEFAULT_BATCH_CHUNK } from '../firestoreHandle';
 import {
@@ -72,10 +73,12 @@ export interface ImportResult {
 
 export async function importGuestSpace(
   db: Firestore,
-  uid: string,
+  auth: AuthState,
   space: GuestSpace,
   options: ImportOptions = {},
 ): Promise<ImportResult> {
+  assertCanCreateCloudSpace(auth);
+  const uid = auth.uid;
   const ref = spaceDocRef(db, space.id);
   const state = await runTransaction(db, async (tx) => {
     const snap = await tx.get(ref);
@@ -201,13 +204,14 @@ export interface MigrationResult {
 
 export async function executeLoginMigration(
   db: Firestore,
-  uid: string,
+  auth: AuthState,
   store: GuestStore,
   choices: MigrationChoice | ReadonlyMap<string, MigrationChoice>,
   options: ImportOptions = {},
 ): Promise<MigrationResult> {
+  assertCanCreateCloudSpace(auth);
   const guest = await store.load();
-  const plan = await planLogin(db, uid, guest);
+  const plan = await planLogin(db, auth.uid, guest);
   const imported: string[] = [];
   const alreadyImported: string[] = [];
   const removedLocal: string[] = [];
@@ -221,7 +225,7 @@ export async function executeLoginMigration(
       continue;
     }
 
-    const result = await importGuestSpace(db, uid, space, options);
+    const result = await importGuestSpace(db, auth, space, options);
     if (result.status === 'imported') imported.push(space.id);
     else alreadyImported.push(space.id);
 

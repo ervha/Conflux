@@ -17,6 +17,7 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import type { Part } from '@/domain';
+import { assertCanCreateCloudSpace, type AuthState } from './auth';
 import { encodePartForFirestore, toMillis } from './codec';
 import { DEFAULT_BATCH_CHUNK, commitOps } from './firestoreHandle';
 import {
@@ -51,13 +52,15 @@ export interface InitialSpaceSeed {
   readonly state?: SpaceState;
 }
 
-/** 新しいスペースを作成する。ルールの参照順序に従い、親文書を先に作成する。 */
+/** 新しいスペースを作成する（J3: Google ログインに限る）。ルールの参照順序に従い、親文書を先に作成する。 */
 export async function createSpace(
   db: Firestore,
-  uid: string,
+  auth: AuthState,
   name: string,
   initial: InitialSpaceSeed = {},
 ): Promise<string> {
+  assertCanCreateCloudSpace(auth);
+  const uid = auth.uid;
   const spaceId = initial.id ?? randomToken();
   const state = initial.state ?? 'ready';
   const memos = initial.memos ?? {};
