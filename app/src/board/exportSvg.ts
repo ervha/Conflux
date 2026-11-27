@@ -21,7 +21,7 @@ import {
   wirelessChannels,
 } from '@/layout';
 import { NODE } from '@/theme/dimensions';
-import { channelBadgeTextColor, channelColor } from './channelColors';
+import { channelBadgeBackgroundColor, channelBadgeTextColor, channelColor } from './channelColors';
 import { formatCubeParamBadges } from './cubeMeta';
 
 export interface RenderBoardSvgOptions {
@@ -241,7 +241,8 @@ export function renderBoardSvg(inputParts: readonly Part[], options: RenderBoard
         const send = isSendType(row.type);
         const unconnected = !(send ? usage.received : usage.sent).has(row.channel);
         const chColor = unconnected ? pal.dangerBg : channelColor(row.channel);
-        const chInk = unconnected ? '#ffffff' : channelBadgeTextColor(chColor);
+        const chipBg = channelBadgeBackgroundColor(chColor);
+        const chInk = channelBadgeTextColor(chipBg);
         const isWireless = wireless.has(row.channel);
         const rowY = y + idx * (NODE.rowHeight + NODE.rowMargin);
         const dotY = anchorY(idx);
@@ -258,7 +259,7 @@ export function renderBoardSvg(inputParts: readonly Part[], options: RenderBoard
         const chipText = `${send ? '↑' : '↓'} CH ${formatChannel(row.channel)}${isWireless ? ' 無線' : ''}`;
         const chipW = isWireless ? 84 : 62;
         out.push(
-          `<rect x="${chipX}" y="${rowY + 10}" width="${chipW}" height="22" rx="4" fill="${chColor}"/>`,
+          `<rect x="${chipX}" y="${rowY + 10}" width="${chipW}" height="22" rx="4" fill="${chipBg}"/>`,
           `<text x="${chipX + 6}" y="${rowY + 24.5}" fill="${chInk}" font-family="${fontMono}" font-size="10.5" font-weight="600">${escapeXml(chipText)}</text>`,
         );
 
