@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "staging": "conflux-test-23667",
+    "production": "conflux-ngs"
+  }
+}

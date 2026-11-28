@@ -1,7 +1,17 @@
-// Firebase 接続先の解決（環境変数、または確認用パラメータ ?backend=staging / emulator）。
-// 未指定時は null を返し、ローカルプレビュー（端末内保存）で起動する。
+// Firebase 接続先の解決（本番 conflux-ngs、環境変数、確認用パラメータ ?backend=production / staging / emulator / preview）。
+// 開発サーバー・テスト時は環境変数または ?backend= 指定がなければ null を返し、ローカルプレビューで起動する。
 import type { FirebaseOptions } from 'firebase/app';
 import type { EmulatorTarget } from './firebase';
+
+/** 本番プロジェクト（conflux-ngs）の公開 Web 設定。 */
+export const PRODUCTION_FIREBASE_CONFIG: FirebaseOptions = {
+  apiKey: 'AIzaSyBXOQuMhjEUpqLwOdl5jRiaoeMMecV7Yv8',
+  authDomain: 'conflux-ngs.firebaseapp.com',
+  projectId: 'conflux-ngs',
+  storageBucket: 'conflux-ngs.firebasestorage.app',
+  messagingSenderId: '603678482901',
+  appId: '1:603678482901:web:0836f1a093979053e05d5c',
+};
 
 /** ステージング検証用プロジェクト（conflux-test-23667）の公開 Web 設定。 */
 export const STAGING_FIREBASE_CONFIG: FirebaseOptions = {
@@ -31,6 +41,13 @@ export function resolveFirebaseConfig(
 ): ResolvedFirebaseTarget | null {
   if (backendParam === 'preview') return null;
 
+  if (backendParam === 'production') {
+    return {
+      config: PRODUCTION_FIREBASE_CONFIG,
+      targetLabel: 'Firebase (本番: conflux-ngs)',
+    };
+  }
+
   if (backendParam === 'staging') {
     return {
       config: STAGING_FIREBASE_CONFIG,
@@ -51,7 +68,15 @@ export function resolveFirebaseConfig(
   const authDomain = typeof env.VITE_FIREBASE_AUTH_DOMAIN === 'string' ? env.VITE_FIREBASE_AUTH_DOMAIN.trim() : '';
   const appId = typeof env.VITE_FIREBASE_APP_ID === 'string' ? env.VITE_FIREBASE_APP_ID.trim() : '';
 
-  if (!apiKey || !projectId || !authDomain || !appId) return null;
+  if (!apiKey || !projectId || !authDomain || !appId) {
+    if (env.PROD === true && env.MODE !== 'test') {
+      return {
+        config: PRODUCTION_FIREBASE_CONFIG,
+        targetLabel: 'Firebase (本番: conflux-ngs)',
+      };
+    }
+    return null;
+  }
 
   const storageBucket =
     typeof env.VITE_FIREBASE_STORAGE_BUCKET === 'string' ? env.VITE_FIREBASE_STORAGE_BUCKET.trim() : undefined;
