@@ -46,7 +46,9 @@ cd app
 JAVA_TOOL_OPTIONS="-Xmx768m" npm run test:emu
 ```
 
-検証用プロジェクト（`conflux-test-23667`）へは [app/firestore.rules](../app/firestore.rules) と [app/firestore.indexes.json](../app/firestore.indexes.json) を適用済みです（詳細は [docs/react-migration-g1-report.md](react-migration-g1-report.md#7-ステージングへの新ルール索引の適用結果) を参照）。同じ操作を実行するコマンドは次のとおりです。
+検証用プロジェクト（`conflux-test-23667`）および本番プロジェクト（`conflux-ngs`）へ、現行の [app/firestore.rules](../app/firestore.rules) と [app/firestore.indexes.json](../app/firestore.indexes.json) を適用済みです（ステージング適用記録は [docs/react-migration-g1-report.md](react-migration-g1-report.md#7-ステージングへの新ルール索引の適用結果)、本番環境への同時反映・再デプロイ・切り戻し手順の正本は [docs/deployment.md](deployment.md) を参照）。
+
+ルールと複合索引だけをステージングへ適用して確認するコマンドは次のとおりです。
 
 ```bash
 cd app
@@ -54,7 +56,7 @@ npx firebase deploy --only firestore:rules,firestore:indexes --project conflux-t
 npx firebase firestore:indexes --project conflux-test-23667
 ```
 
-本番環境へのルール・索引の適用は未実施であり、段階7の本番切り替え前に実施します。同じ Firebase プロジェクトに他用途のルールがある場合は、全体を置き換えず必要な `match` ブロックと関数を統合してください。
+本番環境（`conflux-ngs`）へ反映する場合は、ルール変更とクライアント実装の不整合を防ぐため、アプリ（Hosting）と必ずセットでデプロイします（詳細は [docs/deployment.md](deployment.md)）。同じ Firebase プロジェクトに他用途のルールがある場合は、全体を置き換えず必要な `match` ブロックと関数を統合してください。
 
 ---
 

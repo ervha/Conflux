@@ -13,7 +13,7 @@ import type { PresetId } from '@/preview/presets';
 export type StorageKind = 'memory' | 'guest';
 export type PreviewAuthKind = 'guest' | 'anonymous' | 'google';
 export type AppDialogKind = 'none' | 'share' | 'auth' | 'migration' | 'settings' | 'create-space';
-export type BackendOption = 'auto' | 'preview' | 'staging' | 'emulator';
+export type BackendOption = 'auto' | 'preview' | 'staging' | 'production' | 'emulator';
 
 export interface InviteParams {
   readonly spaceId: string;
@@ -40,7 +40,7 @@ const VALID_PANELS = new Set<BoardDrawer>(['none', 'checklist', 'timeline', 'dia
 const VALID_THEMES = new Set<ThemePreference>(['light', 'dark', 'system']);
 const VALID_AUTH_KINDS = new Set<PreviewAuthKind>(['guest', 'anonymous', 'google']);
 const VALID_DIALOGS = new Set<AppDialogKind>(['none', 'share', 'auth', 'migration', 'settings', 'create-space']);
-const VALID_BACKENDS = new Set<BackendOption>(['auto', 'preview', 'staging', 'emulator']);
+const VALID_BACKENDS = new Set<BackendOption>(['auto', 'preview', 'staging', 'production', 'emulator']);
 
 export function normalizeAppBasePath(baseUrl = '/connect'): string {
   const trimmed = baseUrl.replace(/\/+$/, '');
