@@ -112,6 +112,8 @@ function concatUint8Arrays(chunks: readonly Uint8Array[]): Uint8Array {
   return merged;
 }
 
+class ImportSizeError extends Error {}
+
 async function readStreamBytes(
   reader: ReadableStreamDefaultReader<Uint8Array>,
   maxBytes?: number,
@@ -124,8 +126,8 @@ async function readStreamBytes(
     if (!value || value.byteLength === 0) continue;
     total += value.byteLength;
     if (maxBytes !== undefined && total > maxBytes) {
-      await reader.cancel().catch(() => undefined);
-      throw new Error(`展開後のデータサイズが上限 (${Math.floor(maxBytes / (1024 * 1024))} MiB) を超えています。`);
+      void reader.cancel().catch(() => undefined);
+      throw new ImportSizeError(`展開後のデータサイズが上限 (${Math.floor(maxBytes / (1024 * 1024))} MiB) を超えています。`);
     }
     chunks.push(new Uint8Array(value));
   }
@@ -239,7 +241,7 @@ export function parseSpaceExport(input: unknown): ParseSpaceExportResult {
   const rawName = rawSpace.name;
   const nameParsed = spaceSchema.shape.name.safeParse(rawName);
   if (!nameParsed.success) {
-    errors.push(nameParsed.error.issues[0]?.message ?? 'スペース名が不正です。');
+    errors.push(typeof rawName === 'string' ? 'スペース名を入力してください。' : 'スペース名の形式が不正です。');
   } else if (nameParsed.data.length > 100) {
     errors.push('スペース名は 100 文字以内で指定してください。');
   }
@@ -296,7 +298,10 @@ export function parseSpaceExport(input: unknown): ParseSpaceExportResult {
       for (const issue of checked.issues) {
         totalErrors += 1;
         if (errors.length < MAX_IMPORT_ERRORS) {
-          errors.push(`${indexLabel}${nameHint}: ${issue.message}`);
+          const message = /[\u3040-\u30ff\u3400-\u9fff]/.test(issue.message)
+            ? issue.message
+            : `${issue.path.join('.')} の形式が不正です。`;
+          errors.push(`${indexLabel}${nameHint}: ${message}`);
         }
       }
       continue;
@@ -334,9 +339,6 @@ function isGzipBytes(bytes: Uint8Array): boolean {
 }
 
 async function gunzipBytes(bytes: Uint8Array): Promise<Uint8Array> {
-  if (typeof DecompressionStream === 'undefined') {
-    throw new Error('このブラウザ環境では .conflux の展開に対応していません。');
-  }
   const stream = new DecompressionStream('gzip');
   const writer = stream.writable.getWriter();
   const reader = stream.readable.getReader();
@@ -395,12 +397,17 @@ export async function decodeSpaceFile(input: Uint8Array | ArrayBuffer | string):
         ],
       };
     }
+    if (typeof DecompressionStream === 'undefined') {
+      return { ok: false, errors: ['このブラウザ環境では .conflux の展開に対応していません。'] };
+    }
     try {
       textBytes = await gunzipBytes(bytes);
     } catch (error) {
       return {
         ok: false,
-        errors: [error instanceof Error ? error.message : '圧縮ファイルの展開に失敗しました。'],
+        errors: [error instanceof ImportSizeError
+          ? error.message
+          : '圧縮ファイルの展開に失敗しました。ファイルが破損している可能性があります。'],
       };
     }
   } else {
@@ -425,19 +432,23 @@ export async function decodeSpaceFile(input: Uint8Array | ArrayBuffer | string):
   return parseJsonText(jsonText);
 }
 
-export function readFileBytes(file: File): Promise<Uint8Array> {
-  if (typeof file.arrayBuffer === 'function') {
-    return file.arrayBuffer().then((buf) => new Uint8Array(buf));
+export async function readFileBytes(file: File): Promise<Uint8Array> {
+  try {
+    if (typeof file.arrayBuffer === 'function') {
+      return new Uint8Array(await file.arrayBuffer());
+    }
+    return await new Promise<Uint8Array>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (reader.result instanceof ArrayBuffer) resolve(new Uint8Array(reader.result));
+        else reject(new Error('ファイルの読み込みに失敗しました。'));
+      };
+      reader.onerror = () => reject(new Error('ファイルの読み込みに失敗しました。'));
+      reader.readAsArrayBuffer(file);
+    });
+  } catch {
+    throw new Error('ファイルの読み込みに失敗しました。');
   }
-  return new Promise<Uint8Array>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (reader.result instanceof ArrayBuffer) resolve(new Uint8Array(reader.result));
-      else reject(new Error('ファイルの読み込みに失敗しました。'));
-    };
-    reader.onerror = () => reject(reader.error ?? new Error('ファイルの読み込みに失敗しました。'));
-    reader.readAsArrayBuffer(file);
-  });
 }
 
 export async function importSpaceToGuest(store: GuestStore, imported: ImportedSpace): Promise<string> {

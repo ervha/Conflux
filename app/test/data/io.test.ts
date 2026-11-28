@@ -15,6 +15,7 @@ import {
   openGuestSpace,
   orderedParts,
   parseSpaceExport,
+  readFileBytes,
   serializeSpaceExport,
   type SpaceContent,
 } from '@/data';
@@ -129,6 +130,45 @@ describe('io (P15 入出力)', () => {
     if (decoded.ok) {
       expect(decoded.space.parts).toHaveLength(300);
     }
+  });
+
+  it('末尾欠けや CRC 不一致の .conflux を日本語のエラーで拒否する', async () => {
+    const { content } = toSpaceContent('showcase');
+    const bytes = await encodeConfluxFile(content);
+    const truncated = bytes.slice(0, -8);
+    const invalidCrc = bytes.slice();
+    invalidCrc[invalidCrc.length - 8] = invalidCrc[invalidCrc.length - 8]! ^ 0xff;
+
+    for (const corrupted of [truncated, invalidCrc]) {
+      expect(await decodeSpaceFile(corrupted)).toEqual({
+        ok: false,
+        errors: ['圧縮ファイルの展開に失敗しました。ファイルが破損している可能性があります。'],
+      });
+    }
+  });
+
+  it('形式や版数、項目の型が不正な場合も日本語で理由を返す', () => {
+    const { content } = toSpaceContent('showcase');
+    const base = serializeSpaceExport(content);
+    expect(parseSpaceExport({ ...base, version: 2 })).toEqual({
+      ok: false,
+      errors: ['サポートされていないファイル形式またはバージョンです (format=conflux-space, version=2)。'],
+    });
+    const result = parseSpaceExport({
+      ...base,
+      space: { ...base.space, name: 123, parts: [{ ...base.space.parts[0], description: 123 }] },
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors).toContain('スペース名の形式が不正です。');
+      expect(result.errors.some((error) => error.includes('description の形式が不正です。'))).toBe(true);
+    }
+  });
+
+  it('ファイルの読み込み失敗時にブラウザの例外を表示しない', async () => {
+    const file = new File(['data'], 'test.conflux');
+    Object.defineProperty(file, 'arrayBuffer', { value: () => Promise.reject(new Error('read failed')) });
+    await expect(readFileBytes(file)).rejects.toThrow('ファイルの読み込みに失敗しました。');
   });
 
   it('読み込みは開いている既存スペースを置き換えず、常に新しいスペースとして追加する', async () => {
