@@ -1,0 +1,142 @@
+# デプロイと本番基盤の運用手順
+
+この文書は Conflux（React 版、`app/`）のデプロイおよび運用担当者を対象とした、本番基盤（`conflux-ngs`）とステージング（`conflux-test-23667`）へのビルド、Firebase 反映、再デプロイ、切り戻しの正本手順です。
+
+Firestore セキュリティルールと複合索引の権限仕様は [docs/firestore-rules.md](firestore-rules.md)、開発・検証コマンド一覧は [app/README.md](../app/README.md)、移行計画全体と判断事項は [docs/react-migration-evaluation.md](react-migration-evaluation.md) を参照してください。
+
+## 1. 環境と接続先の一覧
+
+| 環境 | Firebase プロジェクト ID | 主な用途 | 配信先・参照先 | 備考 |
+|---|---|---|---|---|
+| 本番 | `conflux-ngs` | 本番基盤（0.x 準備段階から 1.0.0 以降まで） | `https://conflux-ngs.web.app/connect/`（公開予定: `https://ngs.reiun.com/connect/`） | Web アプリ ID `1:603678482901:web:0836f1a093979053e05d5c`、Firestore リージョン `asia-northeast1` |
+| ステージング | `conflux-test-23667` | 検証用 | `https://conflux-test-23667.web.app` / `?backend=staging` | Firestore リージョン `asia-northeast1` |
+| ローカル開発・単体テスト | なし（または `demo-connect-app`） | 開発サーバー・Vitest・エミュレータ検証 | `http://localhost:5173/connect` / `?backend=emulator` | 既定は端末内保存のローカルプレビュー（`LocalPreviewBackend`） |
+
+### 接続先の解決順（`app/src/data/firebaseConfig.ts`）
+
+アプリ起動時は、`resolveFirebaseConfig` が次の順で接続先を決定します。
+
+1. URL パラメータ `?backend=preview` が指定されている場合はローカルプレビューを使う。
+2. `?backend=production`、`?backend=staging`、`?backend=emulator` が指定されている場合はそれぞれの設定を使う。
+3. 未指定または `?backend=auto` の場合、環境変数 `VITE_FIREBASE_API_KEY`、`VITE_FIREBASE_PROJECT_ID`、`VITE_FIREBASE_AUTH_DOMAIN`、`VITE_FIREBASE_APP_ID` の 4 項目がすべて指定されていればその接続先を優先する（任意で `VITE_FIREBASE_STORAGE_BUCKET` と `VITE_FIREBASE_MESSAGING_SENDER_ID` も渡せる）。
+4. 環境変数が未設定かつ本番ビルド（`PROD === true` かつ `MODE !== 'test'`）の場合は、本番プロジェクト `conflux-ngs` に接続する。
+5. 上記以外（`npm run dev` や Vitest 実行時）は `null` を返し、ローカルプレビューで起動する。
+
+### ビルド出力と Hosting 配信構成
+
+- 配信ベースパスは `/connect` です（[app/vite.config.ts](../app/vite.config.ts)）。
+- `npm run build` は `app/dist/connect/` に本番バンドルを出力します。`index.html` に加えてパーツ仕様一覧ページ（`parts/index.html`）も同じ配下に出力されます。
+- [app/firebase.json](../app/firebase.json) では `hosting.public` を `dist` に設定し、次のルールで配信します。
+  - `/` へのアクセスは `/connect/` へ 302 リダイレクトする。
+  - `/connect/**` は `/connect/index.html` へリライトし、招待 URL（`/connect/invite`）などのクライアント側ルートに対応する。実ファイルが存在する `/connect/parts/` や `/connect/assets/**` は静的ファイルがそのまま配信される。
+  - `/connect/assets/**` には `Cache-Control: public, max-age=31536000, immutable` を付与し、HTML および主要エントリパス（`/connect/`、`/connect/parts/`、`/connect/invite`）には `Cache-Control: no-cache` を付与する。
+- [app/.firebaserc](../app/.firebaserc) には誤操作を防ぐため `default` を設定せず、`production` と `staging` のエイリアスだけを定義しています。CLI 実行時は必ず `--project conflux-ngs` のように対象を明示してください。
+
+## 2. CLI 操作とコンソール操作の分担
+
+基盤構築と日常デプロイは原則として Firebase CLI で行い、CLI で完結できない認証設定やドメイン設定だけを Firebase Console 側で行います。
+
+| 作業 | 実施場所 | 備考 |
+|---|---|---|
+| Web アプリの登録・公開 SDK 設定取得 | CLI | `firebase apps:create WEB` / `firebase apps:sdkconfig WEB` |
+| Firestore API 有効化・データベース作成（`(default)`） | CLI | `app/firebase.json` の `firestore.location`（`asia-northeast1`）を参照して作成される |
+| セキュリティルール・複合索引・Hosting の反映 | CLI | `firebase deploy --only firestore,hosting --project conflux-ngs` |
+| Authentication プロバイダの有効化（Google・匿名） | Firebase Console | プロジェクトごとの対話設定が必要 |
+| Authentication の承認済みドメイン追加 | Firebase Console | 独自ドメイン接続時に `ngs.reiun.com` などを登録する |
+| カスタムドメイン接続・DNS 設定 | Firebase Console / ドメイン管理側 | `ngs.reiun.com` 向けの設定 |
+| Authentication ユーザーの個別削除 | Firebase Console | Firebase CLI には単体ユーザー削除コマンドがないため |
+
+## 3. 本番基盤への反映・再デプロイ手順
+
+### 原則
+
+1. 検証コマンド（`npm ci`、`typecheck`、`lint`、`test`、`test:emu`、`build`）と Firebase デプロイは同時に複数走らせず、直列に実行してください。
+2. Firestore のルール・複合索引と Hosting のアプリは必ずセットで反映してください。招待使用履歴（`inviteUsages`）など、クライアント実装とルールが対になっている変更が多いため、片方だけを先に反映すると不具合や権限エラーが起きます。
+3. デプロイ前に `app/package.json` の `version` が予定どおりか確認してください（0.x の準備・テスト段階では `0.1.0` などの 0.x 系を維持し、正式リリース切り替え時に `1.0.0` へ上げます）。
+
+### 手順
+
+まずローカルの依存導入、静的解析、テスト、エミュレータテスト、本番ビルドを順に実行します。メモリが限られる環境では `JAVA_TOOL_OPTIONS="-Xmx768m"` を指定してください。
+
+```bash
+cd app
+npm ci
+npm run typecheck
+npm run lint
+npm test
+JAVA_TOOL_OPTIONS="-Xmx768m" npm run test:emu
+npm run build
+```
+
+ビルドが通ったら、本番プロジェクト `conflux-ngs` へ Firestore（ルールと複合索引）および Hosting を同時にデプロイします。
+
+```bash
+firebase deploy --only firestore,hosting --project conflux-ngs
+```
+
+ステージングへ先行反映して確認する場合は、`--project conflux-test-23667` を指定してください。ルールと複合索引だけの適用や検証手順の詳細は [docs/firestore-rules.md](firestore-rules.md) も参照してください。
+
+### 反映後の確認
+
+1. Firestore のデータベース状態とリージョン（`asia-northeast1`）を確認します。
+
+```bash
+firebase firestore:databases:get --project conflux-ngs
+```
+
+2. 複合索引とフィールドオーバーライド（`spaces` の `ownerUid` + `deletedAt`、`members` の `uid`）を確認します。
+
+```bash
+firebase firestore:indexes --project conflux-ngs
+```
+
+3. Hosting の応答ヘッダとリダイレクト、HTML と配信アセットの整合を確認します。
+
+```bash
+curl -sI https://conflux-ngs.web.app/
+curl -sI https://conflux-ngs.web.app/connect/
+curl -sI https://conflux-ngs.web.app/connect/parts/
+curl -sI "https://conflux-ngs.web.app/connect/invite?space=sample&token=sampletoken&role=editor"
+curl -sI https://conflux-ngs.web.app/connect/favicon.svg
+```
+
+あわせて `/connect/` の HTML が参照する `/connect/assets/*.js` と `/connect/assets/*.css` に `curl -sI` でアクセスし、HTTP 200、`content-type` が JavaScript / CSS であること（リライトで `text/html` が返っていないこと）、および `cache-control: public, max-age=31536000, immutable` が付いていることを確認してください。
+
+4. Authentication のプロバイダ有効化後は、実ブラウザで以下を通しで確認してください。
+   - ゲスト状態でのスペース作成と端末内（IndexedDB）保存
+   - Google ログインと初回移行（J1）の選択
+   - Google ログイン後の新規クラウドスペース作成と再読み込み復元
+   - 招待リンク（`/connect/invite`）からの匿名参加、および匿名時の新規スペース作成制限（J3）
+   - 参加者の役割変更・削除に伴う `inviteUsages` の自動失効
+   - 匿名から Google アカウントへの紐付け
+   - ログアウト時のクラウドキャッシュ消去
+   - `/connect/parts/` との行き来
+
+## 4. 切り戻しの考え方
+
+本番環境で問題が起きた場合は、アプリと Firestore ルールの整合を崩さないことを最優先に判断します。
+
+### 4.1 推奨手順（Git 差し戻しと同時再デプロイ）
+
+1. 問題のある変更を `git revert` などで戻した状態を用意します。
+2. 3 章と同じ直列検証（`typecheck`、`lint`、`test`、`test:emu`、`build`）を通します。
+3. `firebase deploy --only firestore,hosting --project conflux-ngs` を実行し、ルール・複合索引と Hosting を同時に元の版へ揃えます。
+
+HTML（`/connect/`、`/connect/parts/`、`/connect/invite`）は `no-cache`、静的バンドル（`/connect/assets/**`）はハッシュ付きファイル名で配信しているため、再デプロイ後はブラウザの再読み込みで新しい HTML と対応アセットが取得されます。
+
+### 4.2 緊急時の Hosting ロールバック
+
+アプリの画面表示やクライアント側不具合だけを即時で止めたい場合は、Firebase Console の Hosting リリース履歴から直前の正常版へロールバックできます。
+
+ただし、直前の Hosting 版が現在の `app/firestore.rules` とデータ構造・必須フィールド・`inviteUsages` などの条件で食い違っていないかを必ず確認してください。食い違いがある場合は Hosting だけを戻さず、4.1 の同時再デプロイ（または Console 上でのルール履歴復元との併用）を行ってください。
+
+### 4.3 Firestore ルールの切り戻しと注意点
+
+- Firebase Console の Firestore ルール履歴から過去の版へ戻すこともできますが、リポジトリと本番状態の乖離を残さないよう、直後に `app/firestore.rules` も同じ状態へ戻して CLI から再デプロイしてください。
+- セキュリティを緩める方向への切り戻し（たとえば不正アクセス防止のために追加した制約を外す操作）は原則として避け、修正版を前進デプロイすることを検討してください。
+
+### 4.4 複合索引・データ・端末キャッシュの扱い
+
+- 複合索引は追加のみの構成であれば、古いアプリに戻しても既存索引が残ったまま動作します。切り戻し直後に索引を削除すると復旧が遅れたりクエリが失敗したりするため、不要になった索引の削除は旧版が完全に不要になってから行ってください。
+- Firestore に保存されたデータ自体は、デプロイやルールの切り戻しでは自動復元されません。コレクション構造や必須フィールドを破壊的に変更する場合は、切り戻し可能な移行方針を事前に用意してください。
+- ブラウザ側には Firestore の永続キャッシュ（IndexedDB）が残ります。切り戻し後に不整合が疑われる場合は、ハード再読み込みやログアウト（ログアウト時に端末内のクラウド由来キャッシュを削除する設計）で状態が収束するかを確認してください。

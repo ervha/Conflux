@@ -1,6 +1,6 @@
 # Conflux（React 版 / app）
 
-旧 Flutter 版（削除済み）からの移行先となる React 版の Web アプリ本体（v0.1.0）。対象は React 版の開発者。段階0〜4、段階5のスペース入出力（P15）・差分履歴（J6）・SVG 書き出し、および段階6（共有 UI、招待参加画面、認証・初回移行 UI、開発用チャンネル ID 一括変更、設定画面、計装図面型デザインの全体適用）まで実装済み。パーツ管理画面・チャンネルマトリクス独立画面は未実装。段階7は未着手。MCP の共通コアとローカル stdio（PR #68）は入り、#67 は継続。設計方針と実施計画は [docs/react-migration-evaluation.md](../docs/react-migration-evaluation.md)、Firestore セキュリティルールと複合索引は [docs/firestore-rules.md](../docs/firestore-rules.md)、段階3の同期検証結果は [docs/react-migration-g1-report.md](../docs/react-migration-g1-report.md) にまとめている。
+旧 Flutter 版（削除済み）からの移行先となる React 版の Web アプリ本体（v0.1.0）。対象は React 版の開発者。段階0〜4、段階5のスペース入出力（P15）・差分履歴（J6）・SVG 書き出し、段階6（共有 UI、招待参加画面、認証・初回移行 UI、開発用チャンネル ID 一括変更、設定画面、計装図面型デザインの全体適用）、および段階7の前段（本番基盤 `conflux-ngs` の初期設定・ルールと複合索引の反映・Firebase Hosting 配信設定）まで完了。パーツ管理画面・チャンネルマトリクス独立画面は未実装。クローズド α/β テスト（0.x）の開始はパーツ一覧ページ（#42）と実機調査（#40）の完了後、正式リリース（1.0.0）への切り替えは後段として継続。MCP の共通コアとローカル stdio（PR #68）は入り、#67 は継続。設計方針と実施計画は [docs/react-migration-evaluation.md](../docs/react-migration-evaluation.md)、Firestore セキュリティルールと複合索引は [docs/firestore-rules.md](../docs/firestore-rules.md)、デプロイと切り戻し手順は [docs/deployment.md](../docs/deployment.md)、段階3の同期検証結果は [docs/react-migration-g1-report.md](../docs/react-migration-g1-report.md) にまとめている。
 
 ## 構成
 
@@ -36,10 +36,10 @@
 | `src/theme/theme.css` | 配色トークン（Tailwind CSS の読み込み元を兼ねる） |
 | `src/theme/dimensions.ts` | 寸法の定数（盤面のノード寸法、外枠） |
 | `src/components/ui/` | shadcn/ui のコンポーネント（`npx shadcn@4.23.1 add <名前>` で追加） |
-| `firestore.rules` / `firestore.indexes.json` / `firebase.json` | Firestore セキュリティルール、複合索引、エミュレータ設定（Auth 9099、Firestore 8089） |
+| `firestore.rules` / `firestore.indexes.json` / `firebase.json` / `.firebaserc` | Firestore セキュリティルール、複合索引、Hosting・Firestore（`asia-northeast1`）・エミュレータ設定（Auth 9099、Firestore 8089）、プロジェクトエイリアス（`production` / `staging`） |
 | `test/` | 単体テスト、Dart 突き合わせ（[test/parity/README.md](test/parity/README.md)）、自動整列比較（[test/layout/fixtures/README.md](test/layout/fixtures/README.md)）、エミュレータテスト（`emu/`）、実ブラウザ G1 検証ハーネス（`g1/`） |
 
-公開パスは `/connect`（`vite.config.ts` の `base`）。
+公開パスは `/connect`（`vite.config.ts` の `base`）、ビルド出力先は `dist/connect/` です。`npm run build` の既定接続先は本番プロジェクト `conflux-ngs`（`VITE_FIREBASE_*` 環境変数で上書き可、`?backend=production / staging / emulator / preview` で切替可）で、デプロイ・再デプロイ・切り戻し手順の正本は [docs/deployment.md](../docs/deployment.md) にあります。
 
 ## 開発・テストコマンド
 
