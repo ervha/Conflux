@@ -6,29 +6,35 @@
 //   3. ゲストのスペース ID を引き継ぎ、何度実行しても同じ結果にする（完了済みなら何もしない）
 //   4. 「取り込む」でサーバーに内容を確認できた場合だけ端末内から消す
 import {
+  FieldPath,
   Timestamp,
   collection,
+  deleteField,
   getDocFromServer,
   getDocsFromServer,
   increment,
-  query,
   runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
-  where,
   writeBatch,
+  type DocumentSnapshot,
   type Firestore,
 } from 'firebase/firestore';
 import type { Part } from '@/domain';
 import { assertCanCreateCloudSpace, type AuthState } from '../auth';
-import { encodePartForFirestore } from '../codec';
+import { sanitizeChecks } from '../checks';
+import { OPTIONAL_CUBE_PARAM_KEYS, decodePartFromFirestore, encodePartForFirestore } from '../codec';
 import { DEFAULT_BATCH_CHUNK } from '../firestoreHandle';
 import {
   TRASH_RETENTION_MS,
+  canonical,
   isExpired,
+  type CheckMap,
+  type MemoMap,
   type SpaceListItem,
   type SpaceState,
+  type TrashedPart,
 } from '../model';
 import { checksDocRef, listMySpaces, memosDocRef, partDocRef, spaceDocRef } from '../sharing';
 import { isPristine, type GuestData, type GuestSpace, type GuestStore } from './localStore';
@@ -71,6 +77,305 @@ export interface ImportResult {
   readonly partsWritten: number;
 }
 
+/** スペースの内容・ごみ箱・チェックの完全一致比較に使うスナップショット。 */
+export interface SpaceSnapshot {
+  readonly name: string;
+  readonly parts: ReadonlyMap<string, Part>;
+  readonly trash: readonly TrashedPart[];
+  readonly memos: MemoMap;
+  readonly checks: CheckMap;
+}
+
+interface TargetEntry {
+  readonly part: Part;
+  readonly deletedAt: number | null;
+}
+
+type PartWriteOp =
+  | { readonly kind: 'create'; readonly entry: TargetEntry }
+  | { readonly kind: 'update'; readonly entry: TargetEntry };
+
+function partsContentEqual(a: Part, b: Part): boolean {
+  return canonical(encodePartForFirestore(a)) === canonical(encodePartForFirestore(b));
+}
+
+function collectActiveTrash(
+  trash: readonly TrashedPart[],
+  activeParts: ReadonlyMap<string, Part>,
+  now: number,
+): Map<string, Part> {
+  const result = new Map<string, Part>();
+  for (const item of trash) {
+    if (!isExpired(item.deletedAt, now) && !activeParts.has(item.part.id)) {
+      result.set(item.part.id, item.part);
+    }
+  }
+  return result;
+}
+
+function partMapsEqual(expected: ReadonlyMap<string, Part>, actual: ReadonlyMap<string, Part>): boolean {
+  if (expected.size !== actual.size) return false;
+  for (const [id, expectedPart] of expected) {
+    const actualPart = actual.get(id);
+    if (!actualPart || !partsContentEqual(expectedPart, actualPart)) return false;
+  }
+  return true;
+}
+
+/** スペース名・アクティブパーツ・ごみ箱・メモ・チェックがすべて一致するか判定する。 */
+export function matchesSpaceSnapshot(
+  expected: SpaceSnapshot,
+  actual: SpaceSnapshot,
+  now = Date.now(),
+): boolean {
+  if (expected.name !== actual.name) return false;
+  if (!partMapsEqual(expected.parts, actual.parts)) return false;
+  if (
+    !partMapsEqual(
+      collectActiveTrash(expected.trash, expected.parts, now),
+      collectActiveTrash(actual.trash, actual.parts, now),
+    )
+  ) {
+    return false;
+  }
+  if (canonical(expected.memos) !== canonical(actual.memos)) return false;
+  if (canonical(sanitizeChecks(expected.checks)) !== canonical(sanitizeChecks(actual.checks))) {
+    return false;
+  }
+  return true;
+}
+
+function parseFirestoreMemos(snap: DocumentSnapshot): MemoMap | null {
+  if (!snap.exists()) return {};
+  const raw = snap.data()?.memos;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const memos: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v !== 'string') return null;
+    memos[k] = v;
+  }
+  return memos;
+}
+
+function parseFirestoreChecks(snap: DocumentSnapshot): CheckMap | null {
+  if (!snap.exists()) return {};
+  const raw = snap.data()?.checked;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  return sanitizeChecks(raw);
+}
+
+function buildTargetEntries(space: GuestSpace, now: number): TargetEntry[] {
+  const entries: TargetEntry[] = [];
+  const seen = new Set<string>();
+  for (const part of space.parts.values()) {
+    seen.add(part.id);
+    entries.push({ part, deletedAt: null });
+  }
+  for (const item of space.trash) {
+    if (isExpired(item.deletedAt, now) || seen.has(item.part.id)) continue;
+    seen.add(item.part.id);
+    entries.push({ part: item.part, deletedAt: item.deletedAt });
+  }
+  return entries;
+}
+
+function buildPartCreatePayload(uid: string, entry: TargetEntry): Record<string, unknown> {
+  const encoded = encodePartForFirestore(entry.part);
+  const clean: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(encoded)) {
+    if (value !== undefined) clean[key] = value;
+  }
+  return {
+    ...clean,
+    deletedAt: entry.deletedAt === null ? null : serverTimestamp(),
+    expireAt: entry.deletedAt === null ? null : Timestamp.fromMillis(entry.deletedAt + TRASH_RETENTION_MS),
+    rev: 1,
+    updatedBy: uid,
+    updatedAt: serverTimestamp(),
+  };
+}
+
+function buildPartUpdatePairs(uid: string, entry: TargetEntry): [FieldPath, unknown, ...unknown[]] {
+  const encoded = encodePartForFirestore(entry.part);
+  const pairs: unknown[] = [];
+  for (const [key, value] of Object.entries(encoded)) {
+    if (value !== undefined) pairs.push(new FieldPath(key), value);
+  }
+  for (const optKey of OPTIONAL_CUBE_PARAM_KEYS) {
+    if (encoded[optKey] === undefined) pairs.push(new FieldPath(optKey), deleteField());
+  }
+  pairs.push(
+    new FieldPath('deletedAt'),
+    entry.deletedAt === null ? null : serverTimestamp(),
+    new FieldPath('expireAt'),
+    entry.deletedAt === null ? null : Timestamp.fromMillis(entry.deletedAt + TRASH_RETENTION_MS),
+    new FieldPath('rev'),
+    increment(1),
+    new FieldPath('updatedBy'),
+    uid,
+    new FieldPath('updatedAt'),
+    serverTimestamp(),
+  );
+  return pairs as [FieldPath, unknown, ...unknown[]];
+}
+
+async function withConflictRetry<T>(fn: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await fn();
+    } catch (error) {
+      // 別タブとの同時取り込みで作成が競合した場合は読み直して残りを書く。
+      if (attempt >= 3 || (error as { code?: string }).code !== 'permission-denied') throw error;
+    }
+  }
+}
+
+async function syncPartsCollection(
+  db: Firestore,
+  uid: string,
+  space: GuestSpace,
+  entries: readonly TargetEntry[],
+  now: number,
+  options: ImportOptions,
+): Promise<number> {
+  const entriesById = new Map(entries.map((e) => [e.part.id, e]));
+  const chunkSize = options.chunkSize ?? DEFAULT_BATCH_CHUNK;
+  let partsWritten = 0;
+
+  await withConflictRetry(async () => {
+    const existingSnap = await getDocsFromServer(collection(db, 'spaces', space.id, 'parts'));
+    const toDelete: string[] = [];
+    const toCreate: TargetEntry[] = [];
+    const toUpdate: TargetEntry[] = [];
+    const handledIds = new Set<string>();
+
+    for (const docSnap of existingSnap.docs) {
+      handledIds.add(docSnap.id);
+      const target = entriesById.get(docSnap.id);
+      if (!target) {
+        toDelete.push(docSnap.id);
+        continue;
+      }
+      const raw = docSnap.data();
+      const decoded = decodePartFromFirestore(space.id, docSnap.id, raw);
+      if (decoded.kind === 'malformed') {
+        toDelete.push(docSnap.id);
+        toCreate.push(target);
+        continue;
+      }
+      const remoteTrashed = raw.deletedAt != null;
+      const targetTrashed = target.deletedAt !== null;
+      if (remoteTrashed && (decoded.deletedAt === null || isExpired(decoded.deletedAt, now))) {
+        toDelete.push(docSnap.id);
+        toCreate.push(target);
+        continue;
+      }
+      if (remoteTrashed !== targetTrashed || !partsContentEqual(decoded.part, target.part)) {
+        if (remoteTrashed && targetTrashed) {
+          // firestore.rules の validPartDeletionTransition() はごみ箱状態同士の update を拒否するため削除後に再作成する。
+          toDelete.push(docSnap.id);
+          toCreate.push(target);
+        } else {
+          toUpdate.push(target);
+        }
+      }
+    }
+
+    for (const entry of entries) {
+      if (!handledIds.has(entry.part.id)) {
+        toCreate.push(entry);
+      }
+    }
+
+    let batchIndex = 0;
+    for (let i = 0; i < toDelete.length; i += chunkSize, batchIndex++) {
+      if (batchIndex === options.failAfterChunks) {
+        throw new Error('simulated crash');
+      }
+      const slice = toDelete.slice(i, i + chunkSize);
+      const batch = writeBatch(db);
+      for (const id of slice) {
+        batch.delete(partDocRef(db, space.id, id));
+      }
+      await batch.commit();
+    }
+
+    const writeOps: PartWriteOp[] = [
+      ...toCreate.map((entry) => ({ kind: 'create', entry }) as const),
+      ...toUpdate.map((entry) => ({ kind: 'update', entry }) as const),
+    ];
+    for (let i = 0; i < writeOps.length; i += chunkSize, batchIndex++) {
+      if (batchIndex === options.failAfterChunks) {
+        throw new Error('simulated crash');
+      }
+      const slice = writeOps.slice(i, i + chunkSize);
+      const batch = writeBatch(db);
+      for (const op of slice) {
+        const ref = partDocRef(db, space.id, op.entry.part.id);
+        if (op.kind === 'create') {
+          batch.set(ref, buildPartCreatePayload(uid, op.entry));
+        } else {
+          const [firstField, firstValue, ...rest] = buildPartUpdatePairs(uid, op.entry);
+          batch.update(ref, firstField, firstValue, ...rest);
+        }
+      }
+      await batch.commit();
+      partsWritten += slice.length;
+    }
+  });
+
+  return partsWritten;
+}
+
+async function syncMemosDoc(db: Firestore, uid: string, space: GuestSpace): Promise<void> {
+  const memosRef = memosDocRef(db, space.id);
+  await withConflictRetry(async () => {
+    const snap = await getDocFromServer(memosRef);
+    if (!snap.exists()) {
+      await setDoc(memosRef, {
+        memos: { ...space.memos },
+        rev: 1,
+        updatedBy: uid,
+        updatedAt: serverTimestamp(),
+      });
+      return;
+    }
+    const existing = parseFirestoreMemos(snap);
+    if (existing !== null && canonical(existing) === canonical(space.memos)) return;
+    await updateDoc(memosRef, {
+      memos: { ...space.memos },
+      rev: increment(1),
+      updatedBy: uid,
+      updatedAt: serverTimestamp(),
+    });
+  });
+}
+
+async function syncChecksDoc(db: Firestore, uid: string, space: GuestSpace): Promise<void> {
+  const checksRef = checksDocRef(db, space.id);
+  const localChecks = sanitizeChecks(space.checks);
+  await withConflictRetry(async () => {
+    const snap = await getDocFromServer(checksRef);
+    if (!snap.exists()) {
+      await setDoc(checksRef, {
+        checked: localChecks,
+        rev: 1,
+        updatedBy: uid,
+        updatedAt: serverTimestamp(),
+      });
+      return;
+    }
+    const existing = parseFirestoreChecks(snap);
+    if (existing !== null && canonical(existing) === canonical(localChecks)) return;
+    await updateDoc(checksRef, {
+      checked: localChecks,
+      rev: increment(1),
+      updatedBy: uid,
+      updatedAt: serverTimestamp(),
+    });
+  });
+}
+
 export async function importGuestSpace(
   db: Firestore,
   auth: AuthState,
@@ -105,71 +410,13 @@ export async function importGuestSpace(
   }
 
   const now = Date.now();
-  const entries: { readonly part: Part; readonly deletedAt: number | null }[] = [
-    ...[...space.parts.values()].map((part) => ({ part, deletedAt: null })),
-    ...space.trash
-      .filter((t) => !isExpired(t.deletedAt, now))
-      .map((t) => ({ part: t.part, deletedAt: t.deletedAt })),
-  ];
-
-  const chunkSize = options.chunkSize ?? DEFAULT_BATCH_CHUNK;
-  let partsWritten = 0;
-
-  for (let attempt = 1; ; attempt++) {
-    const existingSnap = await getDocsFromServer(collection(db, 'spaces', space.id, 'parts'));
-    const existing = new Set(existingSnap.docs.map((d) => d.id));
-    const missing = entries.filter((e) => !existing.has(e.part.id));
-
-    try {
-      for (let i = 0, batchIndex = 0; i < missing.length; i += chunkSize, batchIndex++) {
-        if (batchIndex === options.failAfterChunks) {
-          throw new Error('simulated crash');
-        }
-        const slice = missing.slice(i, i + chunkSize);
-        const batch = writeBatch(db);
-        for (const item of slice) {
-          batch.set(partDocRef(db, space.id, item.part.id), {
-            ...encodePartForFirestore(item.part),
-            deletedAt: item.deletedAt === null ? null : serverTimestamp(),
-            expireAt:
-              item.deletedAt === null ? null : Timestamp.fromMillis(item.deletedAt + TRASH_RETENTION_MS),
-            rev: 1,
-            updatedBy: uid,
-            updatedAt: serverTimestamp(),
-          });
-        }
-        await batch.commit();
-        partsWritten += slice.length;
-      }
-      break;
-    } catch (error) {
-      // 別タブとの同時取り込みで作成が競合した場合は読み直して残りを書く。
-      if (attempt >= 3 || (error as { code?: string }).code !== 'permission-denied') throw error;
-    }
-  }
-
-  const memosSnap = await getDocFromServer(memosDocRef(db, space.id));
-  if (!memosSnap.exists()) {
-    await setDoc(memosDocRef(db, space.id), {
-      memos: { ...space.memos },
-      rev: 1,
-      updatedBy: uid,
-      updatedAt: serverTimestamp(),
-    });
-  }
-
-  const checksRef = checksDocRef(db, space.id);
-  const checksSnap = await getDocFromServer(checksRef);
-  if (!checksSnap.exists()) {
-    await setDoc(checksRef, {
-      checked: { ...space.checks },
-      rev: 1,
-      updatedBy: uid,
-      updatedAt: serverTimestamp(),
-    });
-  }
+  const entries = buildTargetEntries(space, now);
+  const partsWritten = await syncPartsCollection(db, uid, space, entries, now, options);
+  await syncMemosDoc(db, uid, space);
+  await syncChecksDoc(db, uid, space);
 
   await updateDoc(ref, {
+    name: space.name,
     state: 'ready',
     rev: increment(1),
     updatedBy: uid,
@@ -179,18 +426,53 @@ export async function importGuestSpace(
   return { status: 'imported', partsWritten };
 }
 
-/** サーバーにスペースが ready 状態で、かつアクティブな全パーツがそろっていることを確認する。 */
-export async function verifyImported(db: Firestore, space: GuestSpace): Promise<boolean> {
+/** サーバーにスペースが ready 状態で、名前・パーツ・ごみ箱・メモ・チェックがすべて一致することを確認する。 */
+export async function verifyImported(
+  db: Firestore,
+  space: GuestSpace,
+  now = Date.now(),
+): Promise<boolean> {
   const spaceSnap = await getDocFromServer(spaceDocRef(db, space.id));
   if (!spaceSnap.exists()) return false;
   const data = spaceSnap.data();
-  if (data.state !== 'ready' || data.deletedAt != null) return false;
+  if (data.state !== 'ready' || data.deletedAt != null || typeof data.name !== 'string') return false;
+  if (data.name !== space.name) return false;
 
-  const partsSnap = await getDocsFromServer(
-    query(collection(db, 'spaces', space.id, 'parts'), where('deletedAt', '==', null)),
+  const [partsSnap, memosSnap, checksSnap] = await Promise.all([
+    getDocsFromServer(collection(db, 'spaces', space.id, 'parts')),
+    getDocFromServer(memosDocRef(db, space.id)),
+    getDocFromServer(checksDocRef(db, space.id)),
+  ]);
+
+  const remoteParts = new Map<string, Part>();
+  const remoteTrash: TrashedPart[] = [];
+  for (const d of partsSnap.docs) {
+    const raw = d.data();
+    const decoded = decodePartFromFirestore(space.id, d.id, raw);
+    if (decoded.kind === 'malformed') return false;
+    if (raw.deletedAt == null) {
+      remoteParts.set(d.id, decoded.part);
+    } else {
+      if (decoded.deletedAt === null) return false;
+      remoteTrash.push({ part: decoded.part, deletedAt: decoded.deletedAt });
+    }
+  }
+
+  const remoteMemos = parseFirestoreMemos(memosSnap);
+  const remoteChecks = parseFirestoreChecks(checksSnap);
+  if (!remoteMemos || !remoteChecks) return false;
+
+  return matchesSpaceSnapshot(
+    space,
+    {
+      name: data.name,
+      parts: remoteParts,
+      trash: remoteTrash,
+      memos: remoteMemos,
+      checks: remoteChecks,
+    },
+    now,
   );
-  const ids = new Set(partsSnap.docs.map((d) => d.id));
-  return [...space.parts.keys()].every((id) => ids.has(id));
 }
 
 export interface MigrationResult {

@@ -10,9 +10,12 @@ import {
   assertCanCreateCloudSpace,
   createGuestCheckStorage,
   importSpaceToGuest,
+  isExpired,
   isPristine,
+  matchesSpaceSnapshot,
   openGuestSpace,
   randomToken,
+  sanitizeChecks,
   type AuthState,
   type CheckStorage,
   type GuestSpace,
@@ -406,9 +409,9 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
     return auth.kind === 'google' ? 'owner' : 'editor';
   }
 
-  private async listSpacesInternal(): Promise<readonly SpaceListItem[]> {
+  private async listSpacesInternal(now = this.nowFn()): Promise<readonly SpaceListItem[]> {
     if (this.auth.kind === 'guest') {
-      const data = await this.getLocalStore().load();
+      const data = await this.getLocalStore().load(now);
       return data.spaces.map((s) => ({
         id: s.id,
         name: s.name,
@@ -416,7 +419,7 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
         state: 'ready' as const,
       }));
     }
-    const data = await this.getCloudStore().load();
+    const data = await this.getCloudStore().load(now);
     return data.spaces
       .filter((s) => !this.leftSpaces.has(s.id) && !this.deletedCloudSpaces.has(s.id))
       .map((s) => ({
@@ -673,13 +676,26 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
     });
   }
 
-  private async planLoginMigrationInternal(): Promise<LoginPlan> {
+  private async verifyImportedInCloudStore(
+    cloudStore: GuestStore,
+    space: GuestSpace,
+    now: number,
+  ): Promise<boolean> {
+    if (this.deletedCloudSpaces.has(space.id)) return false;
+    const reloaded = await cloudStore.load(now);
+    if (cloudStore.hasDamaged(space.id)) return false;
+    const cloudSpace = reloaded.spaces.find((s) => s.id === space.id);
+    if (!cloudSpace) return false;
+    return matchesSpaceSnapshot(space, cloudSpace, now);
+  }
+
+  private async planLoginMigrationInternal(now = this.nowFn()): Promise<LoginPlan> {
     assertCanCreateCloudSpace(this.auth);
     if (this.simulateOfflineMigration) {
       throw new Error('オフラインのためサーバーからスペース一覧を取得できません。');
     }
-    const guestData = await this.getLocalStore().load();
-    const cloud = await this.listSpacesInternal();
+    const guestData = await this.getLocalStore().load(now);
+    const cloud = await this.listSpacesInternal(now);
     const candidates = guestData.spaces.filter((s) => !isPristine(s));
     const cloudNames = new Set(
       cloud
@@ -699,11 +715,12 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
   ): Promise<MigrationResult> {
     return this.runKvTask(async () => {
       assertCanCreateCloudSpace(this.auth);
-      const plan = await this.planLoginMigrationInternal();
+      const now = this.nowFn();
+      const plan = await this.planLoginMigrationInternal(now);
       const localStore = this.getLocalStore();
-      await localStore.load();
+      await localStore.load(now);
       const cloudStore = this.getCloudStore();
-      const cloudExistingIds = new Set((await cloudStore.load()).spaces.map((s) => s.id));
+      const cloudExistingIds = new Set((await cloudStore.load(now)).spaces.map((s) => s.id));
 
       const imported: string[] = [];
       const alreadyImported: string[] = [];
@@ -725,10 +742,12 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
           const cloned: GuestSpace = {
             id: space.id,
             name: space.name,
-            parts: new Map(space.parts),
+            parts: new Map([...space.parts.entries()].map(([id, part]) => [id, structuredClone(part)])),
             memos: { ...space.memos },
-            trash: [...space.trash],
-            checks: { ...space.checks },
+            trash: space.trash
+              .filter((t) => !isExpired(t.deletedAt, now))
+              .map((t) => ({ part: structuredClone(t.part), deletedAt: t.deletedAt })),
+            checks: sanitizeChecks(space.checks),
           };
           await cloudStore.saveAll(cloned);
           this.ownersBySpace.set(space.id, this.auth.uid);
@@ -736,7 +755,8 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
         }
 
         if (choice === 'import') {
-          const removed = await localStore.removeSpace(space.id);
+          const verified = await this.verifyImportedInCloudStore(cloudStore, space, now);
+          const removed = verified && (await localStore.removeSpace(space.id));
           if (removed) removedLocal.push(space.id);
           else keptLocal.push(space.id);
         } else {
