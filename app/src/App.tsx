@@ -1,136 +1,147 @@
-// 盤面（P06）・配線チェック（P09）・入出力（P15）・差分履歴（J6）を統合したアプリ外枠。
-// 段階5（パーツ管理 UI・チャンネルマトリクス UI）および段階6（共有・設定画面）は含まない。
+// 段階0〜6を統合したアプリ外枠。
+// 共有（P14）・認証（P12・J1〜J4）・設定（P16）・CH一括変更（論点2）・盤面（P06）・配線チェック（P09）・入出力（P15）・差分履歴（J6）を結ぶ。
 import type { OnInit } from '@xyflow/react';
-import { Download, PanelLeft, RotateCcw, Upload } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { AuthDialog, LoginMigrationDialog } from '@/auth';
+import {
+  FirebaseAppBackend,
+  LocalPreviewBackend,
+  hasPreviewControls,
+  type AppBackend,
+} from '@/backend';
 import {
   BoardWorkspace,
-  type BoardDrawer,
   type PartFlowNode,
   type WireFlowEdge,
 } from '@/board';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Separator } from '@/components/ui/separator';
-import {
-  GuestStore,
-  IndexedDbStore,
-  LocalDiffHistoryStore,
-  MemoryStore,
-  createGuestCheckStorage,
   decodeSpaceFile,
   downloadConfluxFile,
-  importSpaceToGuest,
-  openGuestSpace,
+  loadLocalUserPreferences,
   readFileBytes,
-  type KeyValueStore,
+  resolveFirebaseConfig,
+  resolveThemeMode,
+  saveLocalUserPreferences,
+  type AuthState,
+  type LoginPlan,
+  type MigrationResult,
   type Role,
-  type SyncStatus,
+  type SpaceSource,
+  type ThemePreference,
 } from '@/data';
-import { PRESET_LABELS, buildPresetSeed, type PresetId } from '@/preview/presets';
-import { wrapHandleWithRole } from '@/preview/roleOverrideHandle';
+import { type PresetId } from '@/preview/presets';
+import {
+  clearInviteFromHistory,
+  parseInviteFromLocation,
+  readAppLaunchOptions,
+  type InviteParams,
+  type StorageKind,
+} from '@/routing';
+import { SettingsDialog } from '@/settings';
+import { InviteJoinView, ShareSpaceDialog } from '@/sharing';
+import { AppHeader, AppSidebar } from '@/shell';
+import { CreateSpaceDialog } from '@/spaces';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { useBoardStore } from '@/stores/useBoardStore';
 import { useChecklistStore } from '@/stores/useChecklistStore';
 import { useShellStore } from '@/stores/useShellStore';
 import { useSpaceStore } from '@/stores/useSpaceStore';
-import { SHELL } from '@/theme/dimensions';
-import pkg from '../package.json';
 
-type StorageKind = 'memory' | 'guest';
-type ThemeMode = 'light' | 'dark';
 type FlowInitInstance = Parameters<OnInit<PartFlowNode, WireFlowEdge>>[0];
 
-interface SpaceSummary {
-  readonly id: string;
-  readonly name: string;
+export interface AppProps {
+  /** テストや埋め込み用に差し替えるバックエンド。未指定時は設定から自動解決する。 */
+  readonly backend?: AppBackend;
 }
 
-interface InitialOptions {
-  readonly preset: PresetId;
-  readonly role: Role;
-  readonly theme: ThemeMode;
-  readonly panel: BoardDrawer;
-  readonly storage: StorageKind;
-  readonly bench: boolean;
+function resolveAppBaseUrl(): string {
+  return (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/connect';
 }
 
-const VALID_PRESETS = new Set<PresetId>(['showcase', 'dense-300', 'sparse-300', 'fanout-300', 'empty']);
-const VALID_ROLES = new Set<Role>(['owner', 'editor', 'viewer']);
-const VALID_PANELS = new Set<BoardDrawer>(['none', 'checklist', 'timeline', 'diagnostics', 'history']);
+export function App({ backend: injectedBackend }: AppProps = {}) {
+  const launch = useMemo(() => readAppLaunchOptions(), []);
+  const baseUrl = useMemo(() => resolveAppBaseUrl(), []);
 
-function readInitialOptions(): InitialOptions {
-  if (typeof window === 'undefined') {
-    return { preset: 'showcase', role: 'owner', theme: 'light', panel: 'none', storage: 'memory', bench: false };
-  }
-  const params = new URLSearchParams(window.location.search);
-  const presetParam = params.get('preset') as PresetId | null;
-  const roleParam = params.get('role') as Role | null;
-  const themeParam = params.get('theme');
-  const panelParam = params.get('panel') as BoardDrawer | null;
-  const storageParam = params.get('storage');
+  const [ownedBackend] = useState<AppBackend>(() => {
+    if (injectedBackend) return injectedBackend;
+    const resolved = resolveFirebaseConfig(launch.backend);
+    if (resolved) return new FirebaseAppBackend(resolved);
+    return new LocalPreviewBackend({
+      initialAuth: launch.auth ?? 'guest',
+      initialRole: launch.role,
+      initialStorage: launch.storage,
+    });
+  });
+  const backend = injectedBackend ?? ownedBackend;
 
-  return {
-    preset: presetParam && VALID_PRESETS.has(presetParam) ? presetParam : 'showcase',
-    role: roleParam && VALID_ROLES.has(roleParam) ? roleParam : 'owner',
-    theme: themeParam === 'dark' ? 'dark' : 'light',
-    panel: panelParam && VALID_PANELS.has(panelParam) ? panelParam : 'none',
-    storage: storageParam === 'guest' ? 'guest' : 'memory',
-    bench: params.has('bench'),
-  };
-}
-
-const SYNC_STATUS_LABEL: Readonly<Record<SyncStatus, string>> = {
-  saved: '保存済み',
-  saving: '保存中',
-  reconnecting: '再接続中',
-  offline: 'オフライン',
-  error: '保存エラー',
-};
-
-const ROLE_LABELS: Readonly<Record<Role, string>> = {
-  owner: 'オーナー (変更可)',
-  editor: '編集者 (変更可)',
-  viewer: '閲覧者 (読み取り専用)',
-};
-
-export function App() {
-  const initial = useMemo(() => readInitialOptions(), []);
-  const [preset, setPreset] = useState<PresetId>(initial.preset);
+  const [auth, setAuth] = useState<AuthState>(() => backend.getAuth());
+  const [preset, setPreset] = useState<PresetId>(launch.preset);
+  const [previewRole, setPreviewRole] = useState<Role>(
+    launch.role ?? (auth.kind === 'anonymous' ? 'editor' : 'owner'),
+  );
+  const [storageKind, setStorageKind] = useState<StorageKind>(launch.storage);
   const [selectedSpaceId, setSelectedSpaceId] = useState<string | null>(null);
-  const [availableSpaces, setAvailableSpaces] = useState<readonly SpaceSummary[]>([]);
-  const [role, setRole] = useState<Role>(initial.role);
-  const [theme, setTheme] = useState<ThemeMode>(initial.theme);
-  const [storageKind, setStorageKind] = useState<StorageKind>(initial.storage);
-  const [seedGeneration, setSeedGeneration] = useState(0);
+  const [activeSource, setActiveSource] = useState<SpaceSource | null>(null);
+  const [sessionNonce, setSessionNonce] = useState(0);
+  const [inviteParams, setInviteParams] = useState<InviteParams | null>(() =>
+    typeof window !== 'undefined' ? parseInviteFromLocation(window.location, baseUrl) : null,
+  );
+
   const [loadError, setLoadError] = useState<string | null>(null);
   const [ioError, setIoError] = useState<string | null>(null);
   const [editNotice, setEditNotice] = useState<string | null>(null);
   const [exportingConflux, setExportingConflux] = useState(false);
   const [importingFile, setImportingFile] = useState(false);
+  const [migrationPlan, setMigrationPlan] = useState<LoginPlan | null>(null);
 
   const sidebarOpen = useShellStore((s) => s.sidebarOpen);
-  const toggleSidebar = useShellStore((s) => s.toggleSidebar);
-  const saveStatus = useSpaceStore((s) => s.saveStatus);
-  const currentSpaceId = useSpaceStore((s) => s.spaceId);
-  const activeSpaceName = useSpaceStore((s) => s.content.name);
-  const partsCount = useSpaceStore((s) => s.content.parts.size);
-  const edgeCount = useBoardStore((s) => s.edges.length);
+  const themePreference = useShellStore((s) => s.themePreference);
+  const activeDialog = useShellStore((s) => s.activeDialog);
+  const setThemePreference = useShellStore((s) => s.setThemePreference);
+  const setActiveDialog = useShellStore((s) => s.setActiveDialog);
 
-  const memoryKvRef = useRef<MemoryStore | null>(null);
-  const idbKvRef = useRef<IndexedDbStore | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const spaces = useSpaceStore((s) => s.spaces);
+  const currentSpaceId = useSpaceStore((s) => s.spaceId);
+  const currentRole = useSpaceStore((s) => s.role);
+  const activeSpaceName = useSpaceStore((s) => s.content.name);
+  const syncError = useSpaceStore((s) => s.lastError);
+  const clearSyncError = useSpaceStore((s) => s.clearError);
+
   const benchInstanceRef = useRef<FlowInitInstance | null>(null);
+  const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>(() =>
+    resolveThemeMode(launch.theme ?? loadLocalUserPreferences().theme),
+  );
+
+  // 所有するバックエンドのみ終了時に破棄する。
+  useEffect(() => {
+    if (injectedBackend) return;
+    return () => {
+      void ownedBackend.dispose();
+    };
+  }, [injectedBackend, ownedBackend]);
+
+  // 起動オプション（?sidebar=0 / ?panel=... / ?theme=...）を初回ストアへ反映する。
+  useEffect(() => {
+    const localPrefs = loadLocalUserPreferences();
+    if (!launch.sidebarOpen) {
+      useShellStore.setState({ sidebarOpen: false });
+    }
+    if (launch.panel !== 'none') {
+      useBoardStore.getState().setActiveDrawer(launch.panel);
+    }
+    if (launch.theme) {
+      useShellStore.getState().setThemePreference(launch.theme);
+    } else {
+      useShellStore.getState().setThemePreference(localPrefs.theme);
+    }
+    if (launch.dialog === 'none') {
+      useShellStore.getState().setActiveDialog('none');
+    }
+  }, [launch.sidebarOpen, launch.panel, launch.theme, launch.dialog]);
 
   // ?bench 指定時は headless Chrome 計測用に操作口を公開し、終了時に片付ける。
   useEffect(() => {
-    if (!initial.bench || typeof window === 'undefined') return;
+    if (!launch.bench || typeof window === 'undefined') return;
     const api = {
       getInstance: () => benchInstanceRef.current,
       getBoardState: () => useBoardStore.getState(),
@@ -140,88 +151,187 @@ export function App() {
     return () => {
       delete (window as unknown as { __confluxBench?: typeof api }).__confluxBench;
     };
-  }, [initial.bench]);
+  }, [launch.bench]);
 
-  // URL ?sidebar=0 や ?panel=... を初回だけストアへ反映する。
+  // 外観テーマを解決して <html class="dark"> へ反映し、システム追従時は変更も監視する。
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('sidebar') === '0') {
-      useShellStore.setState({ sidebarOpen: false });
-    }
-    if (initial.panel !== 'none') {
-      useBoardStore.getState().setActiveDrawer(initial.panel);
-    }
-  }, [initial.panel]);
+    const apply = () => {
+      const nextMode = resolveThemeMode(themePreference);
+      setResolvedTheme(nextMode);
+      if (typeof document === 'undefined') return;
+      const root = document.documentElement;
+      root.classList.add('theme-switching');
+      root.classList.toggle('dark', nextMode === 'dark');
+      requestAnimationFrame(() => {
+        root.classList.remove('theme-switching');
+      });
+    };
 
-  // テーマ切り替え時にトランジションが滲まないよう一瞬だけ抑止する。
+    apply();
+
+    if (
+      themePreference !== 'system' ||
+      typeof window === 'undefined' ||
+      typeof window.matchMedia !== 'function'
+    ) {
+      return;
+    }
+    const mql = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = () => apply();
+    mql.addEventListener?.('change', onChange);
+    return () => {
+      mql.removeEventListener?.('change', onChange);
+    };
+  }, [themePreference]);
+
+  const checkMigrationAfterGoogleAuth = useCallback(
+    async (nextAuth: AuthState) => {
+      if (nextAuth.kind !== 'google') return;
+      try {
+        const plan = await backend.planLoginMigration();
+        if (plan.candidates.length > 0) {
+          setMigrationPlan(plan);
+          setActiveDialog('migration');
+        }
+      } catch (err) {
+        setLoadError(
+          err instanceof Error
+            ? err.message
+            : 'ローカルデータの取り込み確認に失敗しました（端末内データは保持されています）。',
+        );
+      }
+    },
+    [backend, setActiveDialog],
+  );
+
+  // 認証状態の購読とリダイレクトログイン結果の確認。
   useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const root = document.documentElement;
-    root.classList.add('theme-switching');
-    root.classList.toggle('dark', theme === 'dark');
-    const raf = requestAnimationFrame(() => {
-      root.classList.remove('theme-switching');
+    useSpaceStore.getState().setAuth(backend.getAuth());
+    const unsub = backend.subscribeAuth((next) => {
+      setAuth(next);
+      useSpaceStore.getState().setAuth(next);
+      if (next.kind === 'anonymous') {
+        setPreviewRole((cur) => (cur === 'owner' ? 'editor' : cur));
+      }
+      setSessionNonce((n) => n + 1);
+    });
+
+    void backend
+      .checkRedirectResult()
+      .then(async (redirected) => {
+        if (redirected) {
+          setAuth(redirected);
+          useSpaceStore.getState().setAuth(redirected);
+          await checkMigrationAfterGoogleAuth(redirected);
+        }
+      })
+      .catch((err) => {
+        setLoadError(err instanceof Error ? err.message : 'Google ログイン結果の取得に失敗しました。');
+      });
+
+    return unsub;
+  }, [backend, checkMigrationAfterGoogleAuth]);
+
+  const authUid = auth.kind === 'guest' ? '' : auth.uid;
+
+  // ログイン済みの場合、個人設定（users/{uid}）を反映する。
+  useEffect(() => {
+    if (authUid === '') return;
+    let cancelled = false;
+    void backend.loadUserPreferences().then((remote) => {
+      if (cancelled || !remote) return;
+      if (remote.theme && !launch.theme) {
+        setThemePreference(remote.theme);
+      }
+      if (remote.board) {
+        const boardStore = useBoardStore.getState();
+        boardStore.setPreference('snapToGrid', remote.board.snapToGrid);
+        boardStore.setPreference('orthogonal', remote.board.orthogonal);
+        boardStore.setPreference('showMinimap', remote.board.showMinimap);
+      }
     });
     return () => {
-      cancelAnimationFrame(raf);
-      root.classList.remove('theme-switching');
+      cancelled = true;
     };
-  }, [theme]);
+  }, [authUid, backend, launch.theme, setThemePreference]);
 
+  // 起動時 ?dialog=... の解決。
   useEffect(() => {
+    if (launch.dialog === 'none') return;
+    if (launch.dialog === 'migration') {
+      let cancelled = false;
+      const run = async () => {
+        if (hasPreviewControls(backend)) {
+          if (backend.getAuth().kind !== 'google') {
+            backend.setPreviewAuthKind('google');
+          }
+          await backend.seedMigrationPreviewSample();
+        }
+        if (backend.getAuth().kind === 'google') {
+          const plan = await backend.planLoginMigration();
+          if (!cancelled) {
+            setMigrationPlan(plan);
+            setActiveDialog('migration');
+          }
+        }
+      };
+      void run().catch((err) => {
+        if (!cancelled) setLoadError(err instanceof Error ? err.message : String(err));
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+    setActiveDialog(launch.dialog);
+  }, [backend, launch.dialog, setActiveDialog]);
+
+  // スペース一覧の取得とアクティブスペースのセッション開始。
+  useEffect(() => {
+    if (inviteParams) return;
     let cancelled = false;
 
     const open = async () => {
-      let kv: KeyValueStore;
-      if (storageKind === 'guest' && typeof indexedDB !== 'undefined') {
-        idbKvRef.current ??= new IndexedDbStore('conflux-phase4-preview');
-        kv = idbKvRef.current;
-      } else {
-        memoryKvRef.current ??= new MemoryStore();
-        kv = memoryKvRef.current;
-      }
-
-      const store = new GuestStore(kv);
-      const data = await store.load();
-      if (cancelled) return;
       setLoadError(null);
-      const seed = buildPresetSeed(preset);
-      const targetSpaceId = selectedSpaceId ?? seed.spaceId;
 
-      const exists = data.spaces.some((s) => s.id === targetSpaceId);
-      if (!exists && targetSpaceId === seed.spaceId) {
-        await store.saveAll({
-          id: seed.spaceId,
-          name: seed.name,
-          parts: new Map(seed.parts.map((p) => [p.id, p])),
-          memos: seed.memos,
-          trash: [],
-          checks: seed.checks,
-        });
+      let fallbackSeedId: string | null = null;
+      if (hasPreviewControls(backend)) {
+        fallbackSeedId = await backend.ensurePresetSeed(preset);
+        if (cancelled) return;
       }
 
-      const refreshed = await store.load();
+      const list = await backend.listSpaces();
       if (cancelled) return;
-      setAvailableSpaces(refreshed.spaces.map((s) => ({ id: s.id, name: s.name })));
+      useSpaceStore.getState().setSpaces(list);
 
-      const rawHandle = openGuestSpace(store, targetSpaceId, {
-        createIfMissing: targetSpaceId === seed.spaceId,
-        defaultName: targetSpaceId === seed.spaceId ? seed.name : undefined,
-      });
-      const handle = wrapHandleWithRole(rawHandle, role);
-      const historyStorage = new LocalDiffHistoryStore(kv);
+      const targetId =
+        selectedSpaceId && list.some((s) => s.id === selectedSpaceId)
+          ? selectedSpaceId
+          : (fallbackSeedId && list.some((s) => s.id === fallbackSeedId)
+              ? fallbackSeedId
+              : (list[0]?.id ?? null));
 
-      await useSpaceStore.getState().openSession(handle, {
-        queuePolicy: { delayMs: 0 },
-        historyStorage,
+      if (!targetId) {
+        useChecklistStore.getState().closeChecklist();
+        useSpaceStore.getState().closeSession();
+        setActiveSource(null);
+        return;
+      }
+
+      const ctx = await backend.openSpace(targetId, {
+        createIfMissing: targetId === fallbackSeedId,
       });
       if (cancelled) return;
 
-      const checkStorage = createGuestCheckStorage(store, targetSpaceId);
-      await useChecklistStore.getState().openChecklist(targetSpaceId, checkStorage, {
+      setActiveSource(ctx.source);
+      await useSpaceStore.getState().openSession(ctx.handle, {
+        ...(backend.kind === 'preview' ? { queuePolicy: { delayMs: 0 } } : {}),
+        historyStorage: ctx.historyStorage,
+      });
+      if (cancelled) return;
+
+      await useChecklistStore.getState().openChecklist(targetId, ctx.checkStorage, {
         canEdit: () => useSpaceStore.getState().canEdit,
-        policy: { delayMs: 300, maxWaitMs: 1000 },
+        policy: { delayMs: backend.kind === 'preview' ? 0 : 300, maxWaitMs: 1000 },
       });
     };
 
@@ -235,21 +345,53 @@ export function App() {
       useChecklistStore.getState().closeChecklist();
       useSpaceStore.getState().closeSession();
     };
-  }, [preset, role, storageKind, seedGeneration, selectedSpaceId]);
+  }, [backend, auth, preset, previewRole, storageKind, selectedSpaceId, sessionNonce, inviteParams]);
+
+  const handleChangeThemePreference = useCallback(
+    (pref: ThemePreference) => {
+      setThemePreference(pref);
+      const b = useBoardStore.getState();
+      const prefs = {
+        theme: pref,
+        board: {
+          snapToGrid: b.snapToGrid,
+          orthogonal: b.orthogonal,
+          showMinimap: b.showMinimap,
+        },
+      };
+      saveLocalUserPreferences(prefs);
+      if (auth.kind !== 'guest') {
+        void backend.saveUserPreferences(prefs);
+      }
+    },
+    [auth.kind, backend, setThemePreference],
+  );
+
+  const handleChangePreset = (nextPreset: PresetId) => {
+    setPreset(nextPreset);
+    setSelectedSpaceId(null);
+  };
+
+  const handleChangePreviewRole = (nextRole: Role) => {
+    if (hasPreviewControls(backend)) {
+      backend.setPreviewRoleOverride(nextRole);
+    }
+    setPreviewRole(nextRole);
+  };
+
+  const handleChangeStorageKind = (nextStorage: StorageKind) => {
+    if (hasPreviewControls(backend)) {
+      backend.setStorageKind(nextStorage);
+    }
+    setStorageKind(nextStorage);
+    setSelectedSpaceId(null);
+  };
 
   const handleResetPreset = async () => {
-    const seed = buildPresetSeed(preset);
-    const kv =
-      storageKind === 'guest' && typeof indexedDB !== 'undefined'
-        ? idbKvRef.current
-        : memoryKvRef.current;
-    if (kv) {
-      const store = new GuestStore(kv);
-      await store.load();
-      await store.removeSpace(seed.spaceId);
-    }
+    if (!hasPreviewControls(backend)) return;
+    await backend.resetPresetSeed(preset);
     setSelectedSpaceId(null);
-    setSeedGeneration((n) => n + 1);
+    setSessionNonce((n) => n + 1);
   };
 
   const handleExportConflux = async () => {
@@ -279,16 +421,13 @@ export function App() {
         return;
       }
 
-      const kv =
-        storageKind === 'guest' && typeof indexedDB !== 'undefined'
-          ? (idbKvRef.current ??= new IndexedDbStore('conflux-phase4-preview'))
-          : (memoryKvRef.current ??= new MemoryStore());
-      const store = new GuestStore(kv);
-      const newSpaceId = await importSpaceToGuest(store, parsed.space);
-      const reloaded = await store.load();
-      setAvailableSpaces(reloaded.spaces.map((s) => ({ id: s.id, name: s.name })));
+      const newSpaceId = await backend.importSpace(parsed.space);
+      const list = await backend.listSpaces();
+      useSpaceStore.getState().setSpaces(list);
       setSelectedSpaceId(newSpaceId);
-      setEditNotice(`新しいスペース「${parsed.space.name}」を追加しました（開いていたスペースは保持されています）`);
+      setEditNotice(
+        `新しいスペース「${parsed.space.name}」を追加しました（開いていたスペースは保持されています）`,
+      );
     } catch (err) {
       setIoError(err instanceof Error ? err.message : 'スペースの読み込みに失敗しました。');
     } finally {
@@ -296,226 +435,142 @@ export function App() {
     }
   };
 
-  const handleBoardInit: OnInit<PartFlowNode, WireFlowEdge> | undefined = initial.bench
+  const handleSpaceCreated = async (newSpaceId: string) => {
+    const list = await backend.listSpaces();
+    useSpaceStore.getState().setSpaces(list);
+    setSelectedSpaceId(newSpaceId);
+    setSessionNonce((n) => n + 1);
+  };
+
+  const handleSpaceRemovedOrLeft = async (removedId: string) => {
+    const list = await backend.listSpaces();
+    useSpaceStore.getState().setSpaces(list);
+    if (selectedSpaceId === removedId || currentSpaceId === removedId) {
+      setSelectedSpaceId(list[0]?.id ?? null);
+    }
+    setSessionNonce((n) => n + 1);
+  };
+
+  const handleMigrationCompleted = async (result: MigrationResult) => {
+    const list = await backend.listSpaces();
+    useSpaceStore.getState().setSpaces(list);
+    const firstImported = result.imported[0] ?? result.alreadyImported[0];
+    if (firstImported) {
+      setSelectedSpaceId(firstImported);
+    }
+    setSessionNonce((n) => n + 1);
+    setEditNotice(
+      `ローカルデータの整理を完了しました（取り込み: ${result.imported.length} 件 / コピー維持: ${result.keptLocal.length} 件 / 見送り: ${result.skippedLocal.length} 件）`,
+    );
+  };
+
+  const handlePreviewMigration = async () => {
+    if (!hasPreviewControls(backend)) return;
+    backend.setPreviewAuthKind('google');
+    await backend.seedMigrationPreviewSample();
+    const plan = await backend.planLoginMigration();
+    setMigrationPlan(plan);
+    setActiveDialog('migration');
+  };
+
+  const handlePreviewInvite = () => {
+    setInviteParams({
+      spaceId: currentSpaceId ?? 'preview-showcase',
+      token: 'demo-invite-editor',
+      role: 'editor',
+    });
+  };
+
+  const handleBoardInit: OnInit<PartFlowNode, WireFlowEdge> | undefined = launch.bench
     ? (instance) => {
         benchInstanceRef.current = instance;
       }
     : undefined;
 
-  const activeSelectSpaceId = selectedSpaceId ?? currentSpaceId ?? buildPresetSeed(preset).spaceId;
+  if (inviteParams) {
+    return (
+      <TooltipProvider delayDuration={350}>
+        <InviteJoinView
+          backend={backend}
+          auth={auth}
+          invite={inviteParams}
+          onJoined={async (joinedSpaceId) => {
+            clearInviteFromHistory(baseUrl);
+            setInviteParams(null);
+            setSelectedSpaceId(joinedSpaceId);
+            setSessionNonce((n) => n + 1);
+            if (backend.getAuth().kind === 'google') {
+              await checkMigrationAfterGoogleAuth(backend.getAuth());
+            }
+          }}
+          onCancel={() => {
+            clearInviteFromHistory(baseUrl);
+            setInviteParams(null);
+          }}
+        />
+      </TooltipProvider>
+    );
+  }
 
   return (
-    <div className="flex h-dvh flex-col">
-      <header
-        className="flex shrink-0 items-center justify-between gap-3 border-b bg-board-chrome px-4"
-        style={{ height: SHELL.headerHeight }}
-      >
-        <div className="flex min-w-0 items-center gap-2">
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={sidebarOpen ? 'サイドバーを閉じる' : 'サイドバーを開く'}
-            aria-expanded={sidebarOpen}
-            aria-controls="sidebar"
-            onClick={toggleSidebar}
-          >
-            <PanelLeft />
-          </Button>
-          <h1 className="text-base font-semibold tracking-tight">Conflux</h1>
-          <Badge variant="outline" className="rounded-[4px] font-mono text-[11px] tabular-nums">
-            v{pkg.version}
-          </Badge>
-          {activeSpaceName && (
-            <span className="hidden truncate text-xs text-muted-foreground sm:inline">
-              {activeSpaceName}
-            </span>
-          )}
-        </div>
+    <TooltipProvider delayDuration={350}>
+      <div className="flex h-dvh flex-col bg-background text-foreground">
+      <AppHeader
+        auth={auth}
+        source={activeSource}
+        supportsSharing={backend.supportsSharing}
+      />
 
-        <div className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">
-          <span className="hidden font-mono tabular-nums sm:inline">
-            {partsCount} パーツ / {edgeCount} 本
-          </span>
-          <Badge variant={saveStatus === 'error' ? 'danger' : 'secondary'}>
-            {SYNC_STATUS_LABEL[saveStatus]}
-          </Badge>
-        </div>
-      </header>
-
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1">
         {sidebarOpen && (
-          <aside
-            id="sidebar"
-            aria-label="サイドバー"
-            className="flex shrink-0 flex-col gap-4 overflow-y-auto overscroll-contain border-r bg-board-chrome/70 p-4"
-            style={{ width: SHELL.sidebarWidth }}
-          >
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="preview-preset" className="text-xs font-medium text-foreground">
-                確認用回路
-              </label>
-              <Select
-                value={preset}
-                onValueChange={(v) => {
-                  setPreset(v as PresetId);
-                  setSelectedSpaceId(null);
-                }}
-              >
-                <SelectTrigger id="preview-preset" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {(Object.keys(PRESET_LABELS) as PresetId[]).map((id) => (
-                    <SelectItem key={id} value={id}>
-                      {PRESET_LABELS[id]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {availableSpaces.length > 0 && (
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="space-switcher" className="text-xs font-medium text-foreground">
-                  スペース切替
-                </label>
-                <Select value={activeSelectSpaceId} onValueChange={(v) => setSelectedSpaceId(v)}>
-                  <SelectTrigger id="space-switcher" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {availableSpaces.map((sp) => (
-                      <SelectItem key={sp.id} value={sp.id}>
-                        {sp.id === currentSpaceId && activeSpaceName ? activeSpaceName : sp.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-
-            <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium text-foreground">スペース入出力</span>
-              <div className="flex flex-col gap-1.5">
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  className="w-full justify-start"
-                  disabled={exportingConflux || !currentSpaceId}
-                  onClick={() => void handleExportConflux()}
-                >
-                  <Download />
-                  {exportingConflux ? '書き出し中...' : '書き出し (.conflux)'}
-                </Button>
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  className="w-full justify-start"
-                  disabled={importingFile}
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <Upload />
-                  {importingFile ? '読み込み中...' : '読み込み (.conflux / .json)'}
-                </Button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".conflux,.json,application/json"
-                  aria-label="スペースファイルを選択"
-                  className="sr-only"
-                  onChange={(e) => void handleImportFile(e)}
-                />
-              </div>
-            </div>
-
-            <Separator />
-
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="preview-role" className="text-xs font-medium text-foreground">
-                権限
-              </label>
-              <Select value={role} onValueChange={(v) => setRole(v as Role)}>
-                <SelectTrigger id="preview-role" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {(Object.keys(ROLE_LABELS) as Role[]).map((r) => (
-                    <SelectItem key={r} value={r}>
-                      {ROLE_LABELS[r]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium text-foreground">外観テーマ</span>
-              <div className="grid grid-cols-2 gap-1.5">
-                <Button
-                  type="button"
-                  size="xs"
-                  variant={theme === 'light' ? 'default' : 'outline'}
-                  onClick={() => setTheme('light')}
-                >
-                  ライト
-                </Button>
-                <Button
-                  type="button"
-                  size="xs"
-                  variant={theme === 'dark' ? 'default' : 'outline'}
-                  onClick={() => setTheme('dark')}
-                >
-                  ダーク
-                </Button>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="preview-storage" className="text-xs font-medium text-foreground">
-                保存先
-              </label>
-              <Select
-                value={storageKind}
-                onValueChange={(v) => {
-                  setStorageKind(v as StorageKind);
-                  setSelectedSpaceId(null);
-                }}
-              >
-                <SelectTrigger id="preview-storage" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="memory">メモリ (都度初期化)</SelectItem>
-                  <SelectItem value="guest">IndexedDB (端末保存)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="mt-auto flex flex-col gap-3">
-              <Separator />
-              <Button
-                type="button"
-                size="xs"
-                variant="outline"
-                className="w-full"
-                onClick={() => void handleResetPreset()}
-              >
-                <RotateCcw />
-                回路を初期状態に戻す
-              </Button>
-            </div>
-          </aside>
+          <AppSidebar
+            backend={backend}
+            auth={auth}
+            source={activeSource}
+            spaces={spaces}
+            selectedSpaceId={selectedSpaceId}
+            onSelectSpace={(id) => setSelectedSpaceId(id)}
+            exportingConflux={exportingConflux}
+            importingFile={importingFile}
+            onExportConflux={() => void handleExportConflux()}
+            onImportFile={(e) => void handleImportFile(e)}
+            preset={preset}
+            onChangePreset={handleChangePreset}
+            previewRole={previewRole}
+            onChangePreviewRole={handleChangePreviewRole}
+            storageKind={storageKind}
+            onChangeStorageKind={handleChangeStorageKind}
+            themePreference={themePreference}
+            onChangeThemePreference={handleChangeThemePreference}
+            onResetPreset={() => void handleResetPreset()}
+            onPreviewMigration={() => void handlePreviewMigration()}
+            onPreviewInvite={handlePreviewInvite}
+          />
         )}
 
         <main className="relative flex min-w-0 flex-1 flex-col">
           {loadError && (
             <div
               role="alert"
-              className="border-b bg-board-danger-subtle px-4 py-2 text-xs text-board-danger-ink"
+              className="flex items-center justify-between gap-2 border-b bg-board-danger-subtle px-4 py-2 text-xs text-board-danger-ink"
             >
-              スペースの読み込みに失敗しました: {loadError}
+              <span>スペースの読み込みに失敗しました: {loadError}</span>
+              <button type="button" onClick={() => setLoadError(null)} className="shrink-0 underline">
+                閉じる
+              </button>
+            </div>
+          )}
+          {syncError !== null && (
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-2 border-b bg-board-danger-subtle px-4 py-2 text-xs text-board-danger-ink"
+            >
+              <span>
+                同期エラー: {syncError instanceof Error ? syncError.message : String(syncError)}
+              </span>
+              <button type="button" onClick={clearSyncError} className="shrink-0 underline">
+                閉じる
+              </button>
             </div>
           )}
           {ioError && (
@@ -541,17 +596,93 @@ export function App() {
             </div>
           )}
           <div className="min-h-0 flex-1">
-            <BoardWorkspace
-              theme={theme}
-              onInit={handleBoardInit}
-              onEditPart={(partId) => {
-                const name = useSpaceStore.getState().content.parts.get(partId)?.name ?? partId;
-                setEditNotice(`パーツ編集 UI は段階5別タスクで実装予定です（対象: ${name}）`);
-              }}
-            />
+            {currentSpaceId ? (
+              <BoardWorkspace
+                theme={resolvedTheme}
+                onInit={handleBoardInit}
+                onEditPart={(partId) => {
+                  const name = useSpaceStore.getState().content.parts.get(partId)?.name ?? partId;
+                  setEditNotice(`パーツ編集 UI は段階5別タスクで実装予定です（対象: ${name}）`);
+                }}
+              />
+            ) : (
+              <div className="flex h-full items-center justify-center bg-board-canvas p-6">
+                <div className="max-w-sm space-y-3 rounded-lg border bg-card p-5 text-center text-xs shadow-xs">
+                  <p className="text-sm font-semibold text-foreground">開くスペースがありません</p>
+                  <p className="leading-relaxed text-muted-foreground">
+                    新しいスペースを作成するか、`.conflux` / `.json` ファイルを読み込んで作業を開始できます。
+                  </p>
+                  {auth.kind !== 'anonymous' && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveDialog('create-space')}
+                      className="inline-flex h-8 items-center justify-center rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+                    >
+                      新しいスペースを作成
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         </main>
       </div>
-    </div>
+
+      <ShareSpaceDialog
+        open={activeDialog === 'share'}
+        onOpenChange={(o) => setActiveDialog(o ? 'share' : 'none')}
+        backend={backend}
+        auth={auth}
+        role={currentRole}
+        source={activeSource}
+        spaceId={currentSpaceId}
+        spaceName={activeSpaceName}
+        onOpenAuth={() => setActiveDialog('auth')}
+        onSpaceRenamed={() => {
+          void backend.listSpaces().then((list) => useSpaceStore.getState().setSpaces(list));
+        }}
+        onSpaceDeleted={handleSpaceRemovedOrLeft}
+        onSpaceLeft={handleSpaceRemovedOrLeft}
+      />
+
+      <AuthDialog
+        open={activeDialog === 'auth'}
+        onOpenChange={(o) => setActiveDialog(o ? 'auth' : 'none')}
+        backend={backend}
+        auth={auth}
+        onGoogleAuthenticated={checkMigrationAfterGoogleAuth}
+        onSignedOut={() => {
+          setSelectedSpaceId(null);
+          setSessionNonce((n) => n + 1);
+        }}
+      />
+
+      <LoginMigrationDialog
+        open={activeDialog === 'migration'}
+        onOpenChange={(o) => setActiveDialog(o ? 'migration' : 'none')}
+        backend={backend}
+        plan={migrationPlan}
+        onCompleted={handleMigrationCompleted}
+      />
+
+      <CreateSpaceDialog
+        open={activeDialog === 'create-space'}
+        onOpenChange={(o) => setActiveDialog(o ? 'create-space' : 'none')}
+        backend={backend}
+        auth={auth}
+        onCreated={handleSpaceCreated}
+        onOpenAuth={() => setActiveDialog('auth')}
+      />
+
+      <SettingsDialog
+        open={activeDialog === 'settings'}
+        onOpenChange={(o) => setActiveDialog(o ? 'settings' : 'none')}
+        backend={backend}
+        auth={auth}
+        themePreference={themePreference}
+        onChangeThemePreference={handleChangeThemePreference}
+      />
+      </div>
+    </TooltipProvider>
   );
 }
