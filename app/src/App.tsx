@@ -597,10 +597,6 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
               <BoardWorkspace
                 theme={resolvedTheme}
                 onInit={handleBoardInit}
-                onEditPart={(partId) => {
-                  const name = useSpaceStore.getState().content.parts.get(partId)?.name ?? partId;
-                  setEditNotice(`パーツ編集 UI は段階5別タスクで実装予定です（対象: ${name}）`);
-                }}
               />
             ) : (
               <div className="flex h-full items-center justify-center bg-board-canvas p-6">
