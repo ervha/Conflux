@@ -21,7 +21,7 @@ import {
   type MemoMap,
   type SpaceContent,
 } from './model';
-import { keysBetween } from './orderKey';
+import { isOrderKey, keysBetween } from './orderKey';
 
 export const SPACE_EXPORT_FORMAT = 'conflux-space' as const;
 export const SPACE_EXPORT_VERSION = 1 as const;
@@ -298,6 +298,14 @@ export function parseSpaceExport(input: unknown): ParseSpaceExportResult {
         if (errors.length < MAX_IMPORT_ERRORS) {
           errors.push(`${indexLabel}${nameHint}: ${issue.message}`);
         }
+      }
+      continue;
+    }
+
+    if (!isOrderKey(checked.part.order)) {
+      totalErrors += 1;
+      if (errors.length < MAX_IMPORT_ERRORS) {
+        errors.push(`${indexLabel}${nameHint}: 並び順のキー ${JSON.stringify(checked.part.order)} が正しくありません。`);
       }
       continue;
     }
