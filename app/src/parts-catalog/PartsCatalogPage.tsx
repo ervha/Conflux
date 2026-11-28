@@ -1,5 +1,12 @@
 import { Moon, RotateCcw, Sun } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import {
+  loadLocalUserPreferences,
+  resolveThemeMode,
+  saveLocalUserPreferences,
+  watchSystemTheme,
+  type ThemePreference,
+} from '@/data/localUserPreferences';
 import { CHANNEL_RANGE, CUBE_TYPES, type CubeTypeId, formatChannel } from '@/domain';
 import {
   buildCategoryGroups,
@@ -7,17 +14,12 @@ import {
   buildPartCatalog,
   countByVerificationStatus,
 } from './buildCatalog';
-import { CatalogSidebar } from './components/CatalogSidebar';
+import { CatalogSidebar, CompactCatalogContents } from './components/CatalogSidebar';
 import { ConnectTypesAppendix } from './components/ConnectTypesAppendix';
 import { FilterBar } from './components/FilterBar';
 import { PartSpecArticle } from './components/PartSpecArticle';
 import { DEFAULT_CATALOG_FILTER, filterParts, hasActiveFilter } from './filterCatalog';
 import type { CatalogFilter } from './types';
-
-function readInitialDark(): boolean {
-  if (typeof document === 'undefined') return false;
-  return document.documentElement.classList.contains('dark');
-}
 
 export function PartsCatalogPage() {
   const allParts = useMemo(() => buildPartCatalog(), []);
@@ -32,7 +34,12 @@ export function PartsCatalogPage() {
   );
 
   const [filter, setFilter] = useState<CatalogFilter>(DEFAULT_CATALOG_FILTER);
-  const [isDark, setIsDark] = useState<boolean>(readInitialDark);
+  const [theme, setTheme] = useState<ThemePreference>(() => loadLocalUserPreferences().theme);
+  const isDark = useSyncExternalStore(watchSystemTheme, () => resolveThemeMode(theme) === 'dark');
+
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle('dark', isDark);
+  }, [isDark]);
 
   const filteredParts = useMemo(() => filterParts(allParts, filter), [allParts, filter]);
   const filteredGroups = useMemo(() => buildCategoryGroups(filteredParts), [filteredParts]);
@@ -44,9 +51,13 @@ export function PartsCatalogPage() {
   const toggleTheme = () => {
     const root = document.documentElement;
     root.classList.add('catalog-theme-switching');
-    const nextDark = !isDark;
-    root.classList.toggle('dark', nextDark);
-    setIsDark(nextDark);
+    const nextTheme = isDark ? 'light' : 'dark';
+    saveLocalUserPreferences({
+      ...loadLocalUserPreferences(),
+      theme: nextTheme,
+      catalogThemeOverride: true,
+    });
+    setTheme(nextTheme);
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
         root.classList.remove('catalog-theme-switching');
@@ -66,17 +77,17 @@ export function PartsCatalogPage() {
         本文へ移動
       </a>
 
-      <header className="sticky top-0 z-40 border-b border-cat-border bg-cat-surface/95 backdrop-blur-xs">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <header className="catalog-header sticky top-0 z-40 border-b border-cat-border bg-cat-surface/95 backdrop-blur-xs">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 sm:gap-4 px-4 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-baseline gap-3">
             <span className="text-base font-semibold tracking-tight text-cat-fg">Conflux</span>
             <span className="truncate text-sm text-cat-fg-muted">パーツ仕様一覧</span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-3">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             <a
               href={baseHref}
-              className="inline-flex min-h-9 items-center rounded-md border border-cat-border px-3 py-1.5 text-sm font-medium text-cat-fg hover:bg-cat-surface-subtle transition-colors duration-150 ease-out"
+              className="inline-flex min-h-9 max-md:min-h-10 items-center rounded-md border border-cat-border px-3 py-1.5 text-sm font-medium text-cat-fg hover:bg-cat-surface-subtle transition-colors duration-150 ease-out"
             >
               エディタへ
             </a>
@@ -84,20 +95,20 @@ export function PartsCatalogPage() {
               type="button"
               onClick={toggleTheme}
               aria-label={isDark ? 'ライトテーマへ切り替え' : 'ダークテーマへ切り替え'}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-cat-border bg-cat-surface px-3 py-1.5 text-sm font-medium text-cat-fg hover:bg-cat-surface-subtle transition-colors duration-150 ease-out cursor-pointer"
+              className="inline-flex min-h-9 max-md:min-h-10 items-center gap-1.5 rounded-md border border-cat-border bg-cat-surface px-3 py-1.5 text-sm font-medium text-cat-fg hover:bg-cat-surface-subtle transition-colors duration-150 ease-out cursor-pointer"
             >
               {isDark ? (
                 <Sun className="size-4" aria-hidden="true" />
               ) : (
                 <Moon className="size-4" aria-hidden="true" />
               )}
-              <span>{isDark ? 'ライト' : 'ダーク'}</span>
+              <span className="hidden sm:inline">{isDark ? 'ライト' : 'ダーク'}</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main id="catalog-main" className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+      <main id="catalog-main" className="catalog-main mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
         <div className="mb-6">
           <h1 className="text-2xl font-bold tracking-tight text-cat-fg sm:text-3xl [text-wrap:balance]">
             クリエイティブスペース パーツ仕様一覧
@@ -147,6 +158,8 @@ export function PartsCatalogPage() {
           </dl>
         </div>
 
+        <CompactCatalogContents groups={filteredGroups} totalConnectTypes={connectTypes.length} />
+
         <FilterBar
           filter={filter}
           allParts={allParts}
@@ -189,7 +202,7 @@ export function PartsCatalogPage() {
                 <button
                   type="button"
                   onClick={resetFilter}
-                  className="mt-4 inline-flex min-h-9 items-center gap-1.5 rounded-md border border-cat-border-strong bg-cat-surface px-3 py-1.5 text-sm font-medium text-cat-fg hover:bg-cat-surface-subtle transition-colors duration-150 ease-out cursor-pointer"
+                  className="mt-4 inline-flex min-h-9 max-md:min-h-10 items-center gap-1.5 rounded-md border border-cat-border-strong bg-cat-surface px-3 py-1.5 text-sm font-medium text-cat-fg hover:bg-cat-surface-subtle transition-colors duration-150 ease-out cursor-pointer"
                 >
                   <RotateCcw className="size-3.5" aria-hidden="true" />
                   <span>絞り込みを解除</span>
@@ -238,7 +251,7 @@ export function PartsCatalogPage() {
         </div>
       </main>
 
-      <footer className="mt-14 border-t border-cat-border bg-cat-surface py-6">
+      <footer className="catalog-footer mt-14 border-t border-cat-border bg-cat-surface py-6">
         <div className="mx-auto max-w-7xl px-4 text-xs leading-relaxed text-cat-fg-muted sm:px-6 lg:px-8">
           <p>
             掲載データは app/src/domain/ の型・定数定義から自動生成しています。ゲーム実機での仕様確認状態は Issue #40 の調査結果を正本とし、確認完了後に順次更新します。

@@ -108,7 +108,7 @@ export function SimControlBar({ onAddPart }: SimControlBarProps = {}) {
     <div
       role="toolbar"
       aria-label="盤面操作"
-      className="flex flex-wrap items-center justify-between gap-2 border-b bg-board-chrome px-3 py-2"
+      className="board-toolbar flex flex-wrap items-center justify-between gap-2 border-b bg-board-chrome px-3 py-2"
     >
       <div className="flex flex-wrap items-center gap-1.5">
         <Button

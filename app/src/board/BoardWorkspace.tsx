@@ -2,6 +2,7 @@
 import { ReactFlowProvider, useReactFlow, type OnInit } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChannelBulkEditPanel } from '@/channels';
+import { useCompactLayout } from '@/shell/useCompactLayout';
 import { WiringChecklistPanel } from '@/checklist';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { orderedParts } from '@/data';
@@ -185,20 +186,22 @@ function BoardWorkspaceInner({
 
   const effectiveOnEditPart = onEditPart ?? handleInternalEditPart;
 
+  const compact = useCompactLayout();
   const handleJumpToPart = useCallback(
     (partId: string) => {
       const part = circuit.partById.get(partId);
       if (!part) return;
+      if (compact) setActiveDrawer('none');
       void setCenter(part.x + NODE.width / 2, part.y + nodeHeight(part) / 2, { zoom: 1 });
     },
-    [circuit, setCenter],
+    [circuit, compact, setActiveDrawer, setCenter],
   );
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <SimControlBar onAddPart={handleOpenAddPicker} />
       <div className="relative flex min-h-0 flex-1">
-        <div className="min-w-0 flex-1">
+        <div inert={compact && activeDrawer !== 'none'} className="min-w-0 flex-1">
           <BoardCanvas
             onEditPart={effectiveOnEditPart}
             onConnectParts={onConnectParts}
@@ -209,7 +212,7 @@ function BoardWorkspaceInner({
         {activeDrawer !== 'none' && (
           <aside
             aria-label="補助パネル"
-            className="absolute inset-y-0 right-0 z-20 w-full max-w-sm border-l bg-card shadow-lg md:static md:w-92 md:shrink-0 md:shadow-none"
+            className="board-sheet fixed inset-0 z-40 w-full bg-card md:static md:z-20 md:w-92 md:shrink-0 md:border-l"
           >
             {activeDrawer === 'checklist' && (
               <WiringChecklistPanel

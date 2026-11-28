@@ -871,8 +871,8 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
     return this.savedPrefs;
   }
 
-  async saveUserPreferences(prefs: UserPreferences): Promise<void> {
-    this.savedPrefs = prefs;
+  async saveUserPreferences(prefs: Partial<UserPreferences>): Promise<void> {
+    this.savedPrefs = { ...this.savedPrefs, ...prefs };
   }
 
   async dispose(): Promise<void> {

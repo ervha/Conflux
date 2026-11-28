@@ -62,9 +62,10 @@ function DialogContent({
         )}
         {...props}
       >
-        {children}
+        <div className="dialog-scroll-content">{children}</div>
         {showCloseButton && (
           <DialogPrimitive.Close
+            data-slot="dialog-close"
             aria-label="閉じる"
             className="absolute top-3 right-3 inline-flex size-7 items-center justify-center rounded-md border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-secondary hover:text-foreground focus-visible:border-ring focus-visible:ring-[2px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:pointer-events-none"
           >

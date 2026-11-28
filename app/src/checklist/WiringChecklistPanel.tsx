@@ -298,7 +298,7 @@ export function WiringChecklistPanel({
                               />
                               <label
                                 htmlFor={inputId}
-                                className={`flex min-w-0 flex-1 items-start gap-2 ${
+                                className={`mobile-touch-target flex min-w-0 flex-1 items-center gap-2 md:items-start ${
                                   canEdit ? 'cursor-pointer' : 'cursor-default'
                                 }`}
                               >
@@ -389,7 +389,7 @@ export function WiringChecklistPanel({
                             />
                             <label
                               htmlFor={inputId}
-                              className={`flex min-w-0 flex-1 items-center gap-2 ${
+                              className={`mobile-touch-target flex min-w-0 flex-1 items-center gap-2 ${
                                 canEdit ? 'cursor-pointer' : 'cursor-default'
                               }`}
                             >
