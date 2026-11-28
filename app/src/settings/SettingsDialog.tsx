@@ -13,10 +13,10 @@ import {
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import {
+  loadLocalUserPreferences,
   saveLocalUserPreferences,
   type AuthState,
   type ThemePreference,
-  type UserPreferences,
 } from '@/data';
 import { useBoardStore } from '@/stores/useBoardStore';
 import pkg from '../../package.json';
@@ -49,14 +49,6 @@ export function SettingsDialog({
   const showMinimap = useBoardStore((s) => s.showMinimap);
   const setPreference = useBoardStore((s) => s.setPreference);
 
-  const persistAll = (nextTheme: ThemePreference, nextBoard: UserPreferences['board']) => {
-    const prefs: UserPreferences = { theme: nextTheme, board: nextBoard };
-    saveLocalUserPreferences(prefs);
-    if (auth.kind !== 'guest') {
-      void backend.saveUserPreferences(prefs);
-    }
-  };
-
   const handleThemeSelect = (next: ThemePreference) => {
     onChangeThemePreference(next);
   };
@@ -68,7 +60,12 @@ export function SettingsDialog({
       orthogonal: key === 'orthogonal' ? value : orthogonal,
       showMinimap: key === 'showMinimap' ? value : showMinimap,
     };
-    persistAll(themePreference, nextBoard);
+    const local = loadLocalUserPreferences();
+    const prefs = { theme: themePreference, board: nextBoard };
+    saveLocalUserPreferences({ ...local, ...prefs });
+    if (auth.kind !== 'guest') {
+      void backend.saveUserPreferences(local.catalogThemeOverride ? { board: nextBoard } : prefs);
+    }
   };
 
   return (

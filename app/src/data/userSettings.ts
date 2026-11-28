@@ -2,88 +2,26 @@
 // 自動保存のオンオフ設定は設けない（P16 決定: ログイン中は常に同期、ゲストは常に端末へ保存）。
 import { doc, getDoc, serverTimestamp, setDoc, type Firestore } from 'firebase/firestore';
 
-export type ThemePreference = 'light' | 'dark' | 'system';
+import {
+  DEFAULT_USER_PREFERENCES,
+  isValidThemePreference,
+  sanitizeBoardPreferences,
+  type ThemePreference,
+  type UserBoardPreferences,
+  type UserPreferences,
+} from './localUserPreferences';
 
-export interface UserBoardPreferences {
-  readonly snapToGrid: boolean;
-  readonly orthogonal: boolean;
-  readonly showMinimap: boolean;
-}
-
-export interface UserPreferences {
-  readonly theme: ThemePreference;
-  readonly board: UserBoardPreferences;
-}
-
-export const USER_PREFS_STORAGE_KEY = 'conflux.user.prefs.v1';
-
-export const DEFAULT_USER_PREFERENCES: UserPreferences = {
-  theme: 'light',
-  board: {
-    snapToGrid: false,
-    orthogonal: false,
-    showMinimap: false,
-  },
-};
-
-function isValidThemePreference(value: unknown): value is ThemePreference {
-  return value === 'light' || value === 'dark' || value === 'system';
-}
-
-function sanitizeBoardPreferences(raw: unknown, fallback: UserBoardPreferences): UserBoardPreferences {
-  if (!raw || typeof raw !== 'object') return fallback;
-  const r = raw as Partial<Record<keyof UserBoardPreferences, unknown>>;
-  return {
-    snapToGrid: typeof r.snapToGrid === 'boolean' ? r.snapToGrid : fallback.snapToGrid,
-    orthogonal: typeof r.orthogonal === 'boolean' ? r.orthogonal : fallback.orthogonal,
-    showMinimap: typeof r.showMinimap === 'boolean' ? r.showMinimap : fallback.showMinimap,
-  };
-}
-
-export function resolveThemeMode(pref: ThemePreference): 'light' | 'dark' {
-  if (pref === 'light' || pref === 'dark') return pref;
-  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  }
-  return 'light';
-}
-
-function defaultStorage(): Storage | null {
-  try {
-    return typeof localStorage !== 'undefined' ? localStorage : null;
-  } catch {
-    return null;
-  }
-}
-
-export function loadLocalUserPreferences(
-  storage: Pick<Storage, 'getItem'> | null = defaultStorage(),
-): UserPreferences {
-  if (!storage) return DEFAULT_USER_PREFERENCES;
-  try {
-    const raw = storage.getItem(USER_PREFS_STORAGE_KEY);
-    if (!raw) return DEFAULT_USER_PREFERENCES;
-    const parsed = JSON.parse(raw) as Partial<{ theme: unknown; board: unknown }>;
-    return {
-      theme: isValidThemePreference(parsed?.theme) ? parsed.theme : DEFAULT_USER_PREFERENCES.theme,
-      board: sanitizeBoardPreferences(parsed?.board, DEFAULT_USER_PREFERENCES.board),
-    };
-  } catch {
-    return DEFAULT_USER_PREFERENCES;
-  }
-}
-
-export function saveLocalUserPreferences(
-  prefs: UserPreferences,
-  storage: Pick<Storage, 'setItem'> | null = defaultStorage(),
-): void {
-  if (!storage) return;
-  try {
-    storage.setItem(USER_PREFS_STORAGE_KEY, JSON.stringify(prefs));
-  } catch {
-    // ストレージ容量上限やプライベートモードでは設定保存失敗で画面を止めない。
-  }
-}
+export {
+  DEFAULT_USER_PREFERENCES,
+  USER_PREFS_STORAGE_KEY,
+  loadLocalUserPreferences,
+  resolveThemeMode,
+  saveLocalUserPreferences,
+  watchSystemTheme,
+  type ThemePreference,
+  type UserBoardPreferences,
+  type UserPreferences,
+} from './localUserPreferences';
 
 export async function loadUserPreferencesFromFirestore(
   db: Firestore,
@@ -107,14 +45,13 @@ export async function loadUserPreferencesFromFirestore(
 export async function saveUserPreferencesToFirestore(
   db: Firestore,
   uid: string,
-  prefs: UserPreferences,
+  prefs: Partial<UserPreferences>,
 ): Promise<void> {
   try {
     await setDoc(
       doc(db, 'users', uid),
       {
-        theme: prefs.theme,
-        board: prefs.board,
+        ...prefs,
         updatedAt: serverTimestamp(),
       },
       { merge: true },

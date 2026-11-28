@@ -22,6 +22,7 @@ import {
   resolveFirebaseConfig,
   resolveThemeMode,
   saveLocalUserPreferences,
+  watchSystemTheme,
   type AuthState,
   type LoginPlan,
   type MigrationResult,
@@ -41,6 +42,7 @@ import {
 import { SettingsDialog } from '@/settings';
 import { InviteJoinView, ShareSpaceDialog } from '@/sharing';
 import { AppHeader, AppSidebar } from '@/shell';
+import { useCompactLayout } from '@/shell/useCompactLayout';
 import { CreateSpaceDialog } from '@/spaces';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { useBoardStore } from '@/stores/useBoardStore';
@@ -91,7 +93,18 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
   const [importingFile, setImportingFile] = useState(false);
   const [migrationPlan, setMigrationPlan] = useState<LoginPlan | null>(null);
 
-  const sidebarOpen = useShellStore((s) => s.sidebarOpen);
+  const compact = useCompactLayout();
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const desktopSidebarOpen = useShellStore((s) => s.sidebarOpen);
+  const toggleDesktopSidebar = useShellStore((s) => s.toggleSidebar);
+  const sidebarOpen = compact ? mobileSidebarOpen : desktopSidebarOpen;
+  const sidebarToggleRef = useRef<HTMLButtonElement>(null);
+  const themeRevision = useRef(0);
+
+  const closeMobileSidebar = () => {
+    setMobileSidebarOpen(false);
+    sidebarToggleRef.current?.focus();
+  };
   const themePreference = useShellStore((s) => s.themePreference);
   const activeDialog = useShellStore((s) => s.activeDialog);
   const setThemePreference = useShellStore((s) => s.setThemePreference);
@@ -166,19 +179,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
 
     apply();
 
-    if (
-      themePreference !== 'system' ||
-      typeof window === 'undefined' ||
-      typeof window.matchMedia !== 'function'
-    ) {
-      return;
-    }
-    const mql = window.matchMedia('(prefers-color-scheme: dark)');
-    const onChange = () => apply();
-    mql.addEventListener?.('change', onChange);
-    return () => {
-      mql.removeEventListener?.('change', onChange);
-    };
+    if (themePreference === 'system') return watchSystemTheme(apply);
   }, [themePreference]);
 
   const checkMigrationAfterGoogleAuth = useCallback(
@@ -235,10 +236,13 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
   useEffect(() => {
     if (authUid === '') return;
     let cancelled = false;
+    const revision = themeRevision.current;
     void backend.loadUserPreferences().then((remote) => {
       if (cancelled || !remote) return;
-      if (remote.theme && !launch.theme) {
+      const local = loadLocalUserPreferences();
+      if (remote.theme && !launch.theme && !local.catalogThemeOverride && themeRevision.current === revision) {
         setThemePreference(remote.theme);
+        saveLocalUserPreferences({ ...local, theme: remote.theme });
       }
       if (remote.board) {
         const boardStore = useBoardStore.getState();
@@ -251,6 +255,17 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
       cancelled = true;
     };
   }, [authUid, backend, launch.theme, setThemePreference]);
+
+  useEffect(() => {
+    if (launch.theme) return;
+    const restoreCatalogTheme = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      const local = loadLocalUserPreferences();
+      if (local.catalogThemeOverride) setThemePreference(local.theme);
+    };
+    window.addEventListener('pageshow', restoreCatalogTheme);
+    return () => window.removeEventListener('pageshow', restoreCatalogTheme);
+  }, [launch.theme, setThemePreference]);
 
   // 起動時 ?dialog=... の解決。
   useEffect(() => {
@@ -346,6 +361,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
 
   const handleChangeThemePreference = useCallback(
     (pref: ThemePreference) => {
+      themeRevision.current += 1;
       setThemePreference(pref);
       const b = useBoardStore.getState();
       const prefs = {
@@ -511,14 +527,29 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
 
   return (
     <TooltipProvider delayDuration={350}>
-      <div className="flex h-dvh flex-col bg-background text-foreground">
+      <div
+        className="flex h-dvh flex-col bg-background text-foreground"
+        onKeyDown={(event) => {
+          if (compact && sidebarOpen && event.key === 'Escape' && !event.defaultPrevented) {
+            closeMobileSidebar();
+          }
+        }}
+      >
       <AppHeader
         auth={auth}
         source={activeSource}
         supportsSharing={backend.supportsSharing}
+        sidebarOpen={sidebarOpen}
+        sidebarToggleRef={sidebarToggleRef}
+        onToggleSidebar={compact
+          ? () => setMobileSidebarOpen((open) => !open)
+          : toggleDesktopSidebar}
       />
 
       <div className="relative flex min-h-0 flex-1">
+        {compact && sidebarOpen && (
+          <div aria-hidden="true" className="absolute inset-0 z-20 bg-black/45" onClick={closeMobileSidebar} />
+        )}
         {sidebarOpen && (
           <AppSidebar
             backend={backend}
@@ -526,7 +557,11 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
             source={activeSource}
             spaces={spaces}
             selectedSpaceId={selectedSpaceId}
-            onSelectSpace={(id) => setSelectedSpaceId(id)}
+            onSelectSpace={(id) => {
+              setSelectedSpaceId(id);
+              if (compact) closeMobileSidebar();
+            }}
+            onOpenChannels={compact ? closeMobileSidebar : undefined}
             exportingConflux={exportingConflux}
             importingFile={importingFile}
             onExportConflux={() => void handleExportConflux()}
@@ -545,7 +580,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
           />
         )}
 
-        <main className="relative flex min-w-0 flex-1 flex-col">
+        <main inert={compact && sidebarOpen} className="relative flex min-w-0 flex-1 flex-col">
           {loadError && (
             <div
               role="alert"

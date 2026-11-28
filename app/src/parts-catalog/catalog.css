@@ -128,3 +128,32 @@
     animation-duration: 0.01ms !important;
   }
 }
+
+@media (width < 768px) {
+  html {
+    scroll-padding-block-start: calc(4.5rem + env(safe-area-inset-top, 0px));
+  }
+
+  .catalog-header,
+  .catalog-main,
+  .catalog-footer {
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  }
+
+  .catalog-main {
+    padding-inline: max(1rem, env(safe-area-inset-left, 0px))
+      max(1rem, env(safe-area-inset-right, 0px));
+  }
+
+  .catalog-header {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  .catalog-footer {
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .catalog-main button {
+    min-height: 40px;
+  }
+}

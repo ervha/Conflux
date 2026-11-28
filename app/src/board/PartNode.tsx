@@ -397,7 +397,7 @@ function PartNodeComponent({ id, selected }: NodeProps<PartFlowNode>) {
           <button
             type="button"
             aria-label={`${part.name}の操作メニュー`}
-            className="inline-flex size-6 items-center justify-center rounded-[4px] border border-transparent text-muted-foreground transition-colors duration-150 hover:border-board-row-border hover:bg-secondary hover:text-foreground"
+            className="node-menu-trigger inline-flex size-6 items-center justify-center rounded-[4px] border border-transparent text-muted-foreground transition-colors duration-150 hover:border-board-row-border hover:bg-secondary hover:text-foreground"
             onClick={(e) => {
               e.stopPropagation();
               const rect = e.currentTarget.getBoundingClientRect();

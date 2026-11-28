@@ -1,10 +1,16 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  loadLocalUserPreferences,
+  saveLocalUserPreferences,
+  USER_PREFS_STORAGE_KEY,
+} from '@/data/localUserPreferences';
 import { ConnectType, CUBE_CATEGORIES, CUBE_CATEGORY_IDS, CUBE_TYPE_IDS, CUBE_TYPES } from '@/domain';
 import { PartsCatalogPage } from '@/parts-catalog/PartsCatalogPage';
 
 describe('PartsCatalogPage', () => {
   beforeEach(() => {
+    localStorage.removeItem(USER_PREFS_STORAGE_KEY);
     document.documentElement.classList.remove('dark', 'catalog-theme-switching');
   });
 
@@ -98,14 +104,19 @@ describe('PartsCatalogPage', () => {
     expect(within(appendix).getAllByRole('row')).toHaveLength(8);
   });
 
-  it('テーマ切替ボタンで dark クラスを切り替えられる', () => {
+  it('本体の保存テーマを表示し、切り替えを盤面設定と同じキーに保存する', () => {
+    const board = { snapToGrid: true, orthogonal: true, showMinimap: false };
+    saveLocalUserPreferences({ theme: 'dark', board });
+
     render(<PartsCatalogPage />);
 
-    const toggle = screen.getByRole('button', { name: 'ダークテーマへ切り替え' });
-    fireEvent.click(toggle);
     expect(document.documentElement).toHaveClass('dark');
-    expect(
-      screen.getByRole('button', { name: 'ライトテーマへ切り替え' }),
-    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'ライトテーマへ切り替え' }));
+    expect(document.documentElement).not.toHaveClass('dark');
+    expect(loadLocalUserPreferences()).toEqual({
+      theme: 'light',
+      board,
+      catalogThemeOverride: true,
+    });
   });
 });
