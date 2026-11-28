@@ -22,7 +22,7 @@
 |---|---|
 | 移行 | React へ移行する（2026-11-27 決定） |
 | スタック | React + TypeScript + Vite の SPA、shadcn/ui（Tailwind CSS v4）、React Flow（`@xyflow/react`）、Zustand、react-hook-form + Zod、Motion + Lucide、Firebase Auth / Firestore（JS SDK） |
-| 公開先と基盤 | Firebase Hosting（`ngs.reiun.com/connect`）で配信し、データ基盤は Firestore を継続する（[#4](https://github.com/ervha/Conflux/issues/4)） |
+| 公開先と基盤 | Firebase Hosting（専用ドメイン `conflux.reiun.com` のルート配信）で配信し、データ基盤は Firestore を継続する（[#4](https://github.com/ervha/Conflux/issues/4)、[#80](https://github.com/ervha/Conflux/issues/80) で旧前提 `ngs.reiun.com/connect` から変更） |
 | バージョン | React 版は Flutter 版（3.x、保守を行わない凍結状態）から切り離し、段階4開始時に `0.1.0` から始める。正式リリース（段階7）で `1.0.0` にする（[#49](https://github.com/ervha/Conflux/issues/49)） |
 | 規模 | 想定する最大は 300 パーツ程度。盤面は React Flow を前提にし、Canvas などの代替は必須にしない。1,000 パーツ級の滑らかさは要件にしない |
 | 進め方 | パーツ単位に分解し、個別に移す。リフト＆シフトとビッグバン移行はしない |
@@ -239,7 +239,7 @@ React Flow で作り直しました（段階4、[#50](https://github.com/ervha/C
 | ログイン状態を「ゲスト（未ログイン）」「匿名」「Google」の型で区別する | 現行は匿名も「ログイン中」として自動クラウド保存の対象になり、画面の表示と違う | なし |
 | 新規スペースの作成は Google ログインに限り、匿名ログインは招待リンクでの参加（閲覧・編集）、一覧取得、退出に限定する（J3・#52） | 匿名アカウントの喪失による所有スペースの放置を防ぐ | 匿名ログインでは新規スペースを作成できない |
 | 匿名から Google への移行は、アカウントの紐付け（`linkWithPopup` など）で UID を保ち、`getIdToken(true)` でトークンを更新する。紐付け先が既にある場合（`auth/credential-already-in-use`）は、その Google アカウントでログインし直し、匿名で作ったスペースは取り込みの候補にする | 現行は UID が変わり、所有するスペースに戻れない | 取り込みの画面は [3.6](#36-ゲストとログイン) と共用 |
-| ログイン方式（ポップアップかリダイレクトか）は、段階4以降の認証 UI 実装時に `ngs.reiun.com/connect` の配置で確かめてから決める | 配信ドメインと `authDomain` が異なり、リダイレクトはサードパーティストレージの制限で失敗しうる | 本番配置ドメインでの確認項目 |
+| ログイン方式（ポップアップかリダイレクトか）は、段階4以降の認証 UI 実装時に `conflux.reiun.com` の配置で確かめてから決める | 配信ドメインと `authDomain` が異なり、リダイレクトはサードパーティストレージの制限で失敗しうる | 本番配置ドメインでの確認項目 |
 | ログアウトでは Firestore の永続キャッシュを消す | 共有端末で前の人のデータが残る | 次回の表示はサーバーからの読み込みになる |
 
 #### P13 同期層
@@ -256,7 +256,7 @@ React Flow で作り直しました（段階4、[#50](https://github.com/ervha/C
 | 役割は `ownerUid` と `members/{uid}.role` だけで決め、Firestore ルールで強制する。合言葉は廃止し、推測できない招待 token にする | 役割がクライアント判定で、閲覧者が文書を読めば編集用の合言葉が分かる（#22、#31 の1） | [3.7](#37-役割ルールの方針22-への入力) |
 | 参加者の一覧、役割の変更、参加者の削除、招待の取り消しを画面に置く | 現行は参加者を管理できない | 画面が増える |
 | 7日の期限と、クライアントによる期限切れの削除はやめる。期限は招待にだけ付け、サーバーの時刻で判定する | 端末の時計に依存し、意図しない削除が起きる | スペースは自動では消えない |
-| 共有 URL の基底を、配置（`/connect`）から組み立てる | 現行は `https://ngs.reiun.com/` 固定（#21） | なし |
+| 共有 URL の基底を、配置のベースパス（ルート `/` 等）から組み立てる | 現行は `https://ngs.reiun.com/` 固定（#21） | なし |
 
 #### P15 インポート・エクスポート・共有
 
@@ -277,7 +277,7 @@ React Flow で作り直しました（段階4、[#50](https://github.com/ervha/C
 
 | 何をどう変えるか | 理由 | 影響 |
 |---|---|---|
-| URL のルートを持つ（スペース、盤面、招待など） | 現行は起動時のクエリ解釈だけで、再読み込みや共有で画面を復元できない | Vite の `base` を `/connect` にし、直接アクセスに対応する配信設定が必要 |
+| URL のルートを持つ（スペース、盤面、招待など） | 現行は起動時のクエリ解釈だけで、再読み込みや共有で画面を復元できない | Vite の `base` を `/`（ルート配信）にし、直接アクセスに対応する配信設定が必要 |
 | 自動保存の入切をやめる（ログイン中は常に同期、ゲストは常に端末へ保存） | 現行は入切が保存されず、起動のたびに有効に戻る。同期が基準になるため切る意味がない | 設定項目が減る |
 | 同期の状態（保存中・保存済み・再接続中・オフライン・失敗）を外枠に常に表示する | 現行は失敗が分からない | [3.3](#33-保存の間引き) |
 | バージョンを `app/package.json` の1か所にする | 現行は2か所。段階4開始時に `0.1.0` から始める（[#49](https://github.com/ervha/Conflux/issues/49)） | なし |
@@ -544,7 +544,7 @@ G0 の判定基準と結果は次のとおりです。詳細な測定条件・�
 
 | 段階 | 状態 | 対象パーツ | 成果物 | 確認方法 | 前提 |
 |---|---|---|---|---|---|
-| 0 | 完了（[#35](https://github.com/ervha/Conflux/issues/35) / PR #36） | - | 新しいアプリの土台（`app/`）、CI（型チェック、Lint、Vitest、ビルド）、配置の設定（`base` を `/connect`） | CI が通る | なし |
+| 0 | 完了（[#35](https://github.com/ervha/Conflux/issues/35) / PR #36） | - | 新しいアプリの土台（`app/`）、CI（型チェック、Lint、Vitest、ビルド）、配置の設定（`base` は当初 `/connect`、段階7で `/` へ変更） | CI が通る | なし |
 | 1 | 完了（[#37](https://github.com/ervha/Conflux/issues/37) / PR #38） | P01、P02 | 内部 ID と表示名を分けた定義、Zod スキーマ（入力範囲と検証規則を含む） | 現行の検証テストとスキーマのテスト | 段階0 |
 | 2 | 完了（[#41](https://github.com/ervha/Conflux/issues/41) / PR #43） | P03、P05、P04・P08 のロジック | 純粋なエンジン、自動整列、統合した診断、チャンネルの集計と一括操作の関数 | Dart との突き合わせ（40 回路）を CI 実行、#13 とタイマーA 修正、座標スナップショット、規則テスト | 段階1 |
 | G0 | 条件付き合格（[#45](https://github.com/ervha/Conflux/issues/45) / PR #48） | - | [G0 報告](react-migration-g0-report.md)、検証用ハーネス（`prototype/sync/g0/`） | 実ブラウザ＋ステージングでの切断・復帰検証 | 検証用プロジェクト（J13） |
@@ -576,7 +576,7 @@ G0 の判定基準と結果は次のとおりです。詳細な測定条件・�
 | データ | 共有しない。React 版は新しいコレクション（`spaces`、`users` の新しい構造）を使い、Flutter 版の `users/{uid}` と `rooms` には触れない |
 | データの持ち込み | Flutter 版の JSON・`.connect` を読み込む変換を、並行期間だけ用意する（P15）。取り込みは常に新しいスペースとして追加する |
 | 切り替えの条件（G2） | 棚卸しの各パーツの現行仕様のうち、残すと判定したものがすべて React 版にある。G1 および画面の E2E テストが通っている。実際の作業で一定期間試用し、問題がない |
-| 切り替えの後 | `/connect` を React 版（`1.0.0`）にする。Flutter 版は一定期間、別のパスで読み取り専用として残すか、すぐに止める（J10）。**`rooms` が誰でも読み書きできる旧 Flutter 版のルール（[docs/firestore-rules.md](firestore-rules.md)）が本番に適用されている場合は、切り替えと同時に閉じる** |
+| 切り替えの後 | `conflux.reiun.com` のルート（`/`）を React 版（`1.0.0`）にする。Flutter 版は一定期間、別のパスで読み取り専用として残すか、すぐに止める（J10）。**`rooms` が誰でも読み書きできる旧 Flutter 版のルール（[docs/firestore-rules.md](firestore-rules.md)）が本番に適用されている場合は、切り替えと同時に閉じる** |
 
 ### 8.4 関連 Issue の扱い
 
@@ -618,7 +618,7 @@ G0 の判定基準と結果は次のとおりです。詳細な測定条件・�
 G0・G1 までに完了した事項を除き、現時点で未確認の項目は次のとおりです。
 
 - ステージング（`conflux-test-23667`）での実 Google アカウントによるログイン・新規スペース作成・匿名からの紐付け（段階6（[#66](https://github.com/ervha/Conflux/issues/66) / PR #70）で認証・共有 UI を実装し、複合索引と `authorizedDomains` の設定済みまでは確認したが、Firebase Console 側で Google プロバイダが未有効化かつ対話ログインを伴うため未確認のまま）。
-- 本番環境（`conflux-ngs`）への Web アプリ登録、Firestore データベース作成（`asia-northeast1`）、現行ルール・複合索引・Firebase Hosting 配信の反映は実施済み。Firebase Console での認証プロバイダ（Google・匿名）有効化後の本番疎通確認、`ngs.reiun.com/connect` 配置での Google ログイン方式（ポップアップ／リダイレクト）確認、および App Check 適用は未実施（公開前に実施）。
+- 本番環境（`conflux-ngs`）への Web アプリ登録、Firestore データベース作成（`asia-northeast1`）、現行ルール・複合索引・Firebase Hosting 配信の反映は実施済み。Firebase Console での認証プロバイダ（Google・匿名）有効化後の本番疎通確認、`conflux.reiun.com` 配置での Google ログイン方式（ポップアップ／リダイレクト）確認、および App Check 適用は未実施（公開前に実施）。
 - Firefox、Safari、Android Chrome での動作、OS レベルの Wi-Fi / 回線断、端末スリープ復帰、10 分以上のバックグラウンド復帰、スマートフォンでのタッチ操作。
 - 本番環境における 300 パーツ規模の課金回数、500 件バッチ上限・ルール読み取り上限、クエリ購読の差分送信、権限変更が開いたままの購読へ反映されるタイミング。
 - ゲーム仕様（PSO2:NGS 実機）として、エンジンの規則・パラメータ・診断警告が正しいか（J9、[#40](https://github.com/ervha/Conflux/issues/40)）。

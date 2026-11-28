@@ -1,4 +1,4 @@
-// URL ルーティング（招待リンク /connect/invite と起動・確認用オプション）の解決（P14・P16）。
+// URL ルーティング（招待リンク /invite と起動・確認用オプション）の解決（P14・P16）。
 import type { BoardDrawer } from '@/board/types';
 import {
   buildInviteUrl,
@@ -42,16 +42,23 @@ const VALID_AUTH_KINDS = new Set<PreviewAuthKind>(['guest', 'anonymous', 'google
 const VALID_DIALOGS = new Set<AppDialogKind>(['none', 'share', 'auth', 'migration', 'settings', 'create-space']);
 const VALID_BACKENDS = new Set<BackendOption>(['auto', 'preview', 'staging', 'production', 'emulator']);
 
-export function normalizeAppBasePath(baseUrl = '/connect'): string {
+export const DEFAULT_APP_BASE_PATH = '/';
+const FALLBACK_APP_ORIGIN = 'https://conflux.reiun.com';
+
+export function resolveAppBaseUrl(): string {
+  return (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? DEFAULT_APP_BASE_PATH;
+}
+
+export function normalizeAppBasePath(baseUrl = DEFAULT_APP_BASE_PATH): string {
   const trimmed = baseUrl.replace(/\/+$/, '');
   if (trimmed === '' || trimmed === '/') return '/';
   return `${trimmed.startsWith('/') ? trimmed : `/${trimmed}`}/`;
 }
 
-/** 現在の URL から招待パラメータ（/connect/invite または ?view=invite）を解釈する。 */
+/** 現在の URL から招待パラメータ（/invite または ?view=invite）を解釈する。 */
 export function parseInviteFromLocation(
   loc: Pick<Location, 'href' | 'search'>,
-  baseUrl = '/connect',
+  baseUrl = DEFAULT_APP_BASE_PATH,
 ): InviteParams | null {
   const fromBase = parseInviteUrl(loc.href, baseUrl);
   if (fromBase) return fromBase;
@@ -73,14 +80,12 @@ export function parseInviteFromLocation(
 }
 
 export function buildAppInviteUrl(invite: Pick<InviteInfo, 'spaceId' | 'token' | 'role'>): string {
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://ngs.reiun.com';
-  const baseUrl =
-    (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/connect';
-  return buildInviteUrl(origin, baseUrl, invite);
+  const origin = typeof window !== 'undefined' ? window.location.origin : FALLBACK_APP_ORIGIN;
+  return buildInviteUrl(origin, resolveAppBaseUrl(), invite);
 }
 
 /** 招待参加完了・キャンセル後にブラウザの履歴 URL を通常ルートへ戻す。 */
-export function clearInviteFromHistory(baseUrl = '/connect'): void {
+export function clearInviteFromHistory(baseUrl = DEFAULT_APP_BASE_PATH): void {
   if (typeof window === 'undefined' || !window.history?.replaceState) return;
   const targetPath = normalizeAppBasePath(baseUrl);
   const currentParams = new URLSearchParams(window.location.search);
