@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { OrderKeyError } from '@/data/orderKey';
 import { readResource, resourceList, resourceTemplates } from './resources';
 import { getTool, tools, type Scope } from './tools';
 import { ToolError, type SpaceStore } from './storage';
@@ -59,7 +60,10 @@ export function createCore(store: SpaceStore) {
           return toolResult(await tool.call(call.arguments ?? {}, { store, uid: access.uid }));
         } catch (error) {
           if (error instanceof ToolError) return toolResult(error.details, true);
-          throw error;
+          if (error instanceof OrderKeyError) {
+            return toolResult({ code: 'invalid_order_key', message: error.message }, true);
+          }
+          return toolResult({ code: 'tool_execution_failed', message: `${call.name} の実行中にエラーが発生しました。` }, true);
         }
       }
       case 'resources/list':
