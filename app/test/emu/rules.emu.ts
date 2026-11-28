@@ -6,7 +6,9 @@ import {
   collection,
   collectionGroup,
   deleteDoc,
+  disableNetwork,
   doc,
+  enableNetwork,
   getDoc,
   getDocs,
   increment,
@@ -18,6 +20,7 @@ import {
 } from 'firebase/firestore';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  InviteRevocationError,
   SpaceSession,
   checksDocRef,
   createInvite,
@@ -26,8 +29,10 @@ import {
   encodePartForFirestore,
   fetchRole,
   inviteDocRef,
+  inviteUsageDocRef,
   joinWithInvite,
   leaveSpace,
+  listMembers,
   listMySpaces,
   memberDocRef,
   memosDocRef,
@@ -38,6 +43,7 @@ import {
   revokeInvite,
   spaceDocRef,
   trashExpireTimestamp,
+  updateMemberRole,
   type InviteInfo,
 } from '@/data';
 import { CubeType } from '@/domain';
@@ -221,6 +227,16 @@ describe('役割ごとの許可と拒否', () => {
     ],
     ['招待を読む', (c) => getDoc(inviteDocRef(c.db, sid, editInvite.token)), ['許可', '拒否', '拒否', '拒否', '拒否']],
     ['招待の一覧を取る', (c) => getDocs(collection(c.db, 'spaces', sid, 'invites')), ['許可', '拒否', '拒否', '拒否', '拒否']],
+    [
+      '招待使用履歴を読む',
+      (c) => getDoc(inviteUsageDocRef(c.db, sid, editor.uid, editInvite.token)),
+      ['許可', '拒否', '拒否', '拒否', '拒否'],
+    ],
+    [
+      '招待使用履歴の一覧を取る',
+      (c) => getDocs(collection(c.db, 'spaces', sid, 'inviteUsages')),
+      ['許可', '拒否', '拒否', '拒否', '拒否'],
+    ],
     ['参加者の一覧を取る', (c) => getDocs(collection(c.db, 'spaces', sid, 'members')), ['許可', '拒否', '拒否', '拒否', '拒否']],
     [
       '他人を参加させる',
@@ -272,6 +288,273 @@ describe('招待と権限昇格の禁止（#22）', () => {
     expect(await fetchRole(guest.db, guest.uid, sid)).toBeNull();
     expect(await attempt(() => joinWithInvite(guest.db, guest.uid, sid, invite.token, 'editor'))).toBe('拒否');
     await guest.dispose();
+  });
+});
+
+describe('参加者の削除・降格と使用済み招待の追跡・失効（#72・#73）', () => {
+  it('#72: 閲覧者に降格すると使用していた編集者招待が失効し、再参加で編集者に戻れない', async () => {
+    const targetSid = await createSpace(owner.db, owner.authState(), '#72検証スペース', makeEmuBoard(2, 1));
+    const guest = await createEmuClient('demoted-72', { user: 'rules-demoted-72' });
+    try {
+      const editInv = await createInvite(owner.db, owner.uid, targetSid, 'editor');
+      await joinWithInvite(guest.db, guest.uid, targetSid, editInv.token, 'editor');
+      expect(await fetchRole(guest.db, guest.uid, targetSid)).toBe('editor');
+      expect(
+        await attempt(() =>
+          updateDoc(partDocRef(guest.db, targetSid, 'part-0'), {
+            name: '降格前編集',
+            rev: increment(1),
+            updatedBy: guest.uid,
+            updatedAt: serverTimestamp(),
+          }),
+        ),
+      ).toBe('許可');
+
+      // オーナーが閲覧者へ降格すると、使った招待も同時に失効する
+      const res = await updateMemberRole(owner.db, targetSid, guest.uid, 'viewer');
+      expect(res.revokedInviteIds).toEqual([editInv.token]);
+      const invSnap = await getDoc(inviteDocRef(owner.db, targetSid, editInv.token));
+      expect(invSnap.data()?.revokedAt).not.toBeNull();
+      expect(await fetchRole(guest.db, guest.uid, targetSid)).toBe('viewer');
+      expect(
+        await attempt(() =>
+          updateDoc(partDocRef(guest.db, targetSid, 'part-0'), {
+            name: '降格後編集',
+            rev: increment(1),
+            updatedBy: guest.uid,
+            updatedAt: serverTimestamp(),
+          }),
+        ),
+      ).toBe('拒否');
+
+      // 元の招待リンクでの再参加も、members への直接書き込みも拒否される
+      expect(await attempt(() => joinWithInvite(guest.db, guest.uid, targetSid, editInv.token, 'editor'))).toBe('拒否');
+      expect(
+        await attempt(() =>
+          setDoc(memberDocRef(guest.db, targetSid, guest.uid), {
+            uid: guest.uid,
+            role: 'editor',
+            inviteId: editInv.token,
+            joinedAt: serverTimestamp(),
+          }),
+        ),
+      ).toBe('拒否');
+      expect(await fetchRole(guest.db, guest.uid, targetSid)).toBe('viewer');
+      expect(
+        await attempt(() =>
+          updateDoc(partDocRef(guest.db, targetSid, 'part-0'), {
+            name: '再参加後編集',
+            rev: increment(1),
+            updatedBy: guest.uid,
+            updatedAt: serverTimestamp(),
+          }),
+        ),
+      ).toBe('拒否');
+    } finally {
+      await guest.dispose();
+    }
+  });
+
+  it('#72: 複数招待を経てから降格した場合も、それまで使った招待がすべて失効する', async () => {
+    const targetSid = await createSpace(owner.db, owner.authState(), '#72複数招待スペース', makeEmuBoard(1, 0));
+    const guest = await createEmuClient('demoted-multi-72', { user: 'rules-demoted-multi-72' });
+    try {
+      const e1 = await createInvite(owner.db, owner.uid, targetSid, 'editor');
+      const v1 = await createInvite(owner.db, owner.uid, targetSid, 'viewer');
+      const e2 = await createInvite(owner.db, owner.uid, targetSid, 'editor');
+
+      await joinWithInvite(guest.db, guest.uid, targetSid, e1.token, 'editor');
+      await joinWithInvite(guest.db, guest.uid, targetSid, v1.token, 'viewer');
+      await joinWithInvite(guest.db, guest.uid, targetSid, e2.token, 'editor');
+
+      const res = await updateMemberRole(owner.db, targetSid, guest.uid, 'viewer');
+      expect(new Set(res.revokedInviteIds)).toEqual(new Set([e1.token, v1.token, e2.token]));
+
+      for (const inv of [e1, v1, e2]) {
+        const snap = await getDoc(inviteDocRef(owner.db, targetSid, inv.token));
+        expect(snap.data()?.revokedAt).not.toBeNull();
+        expect(await attempt(() => joinWithInvite(guest.db, guest.uid, targetSid, inv.token, inv.role))).toBe('拒否');
+      }
+      expect(await fetchRole(guest.db, guest.uid, targetSid)).toBe('viewer');
+    } finally {
+      await guest.dispose();
+    }
+  });
+
+  it('#72: 閲覧者から編集者へ上げる場合は招待を失効せず、その後の降格で失効する', async () => {
+    const targetSid = await createSpace(owner.db, owner.authState(), '#72昇格スペース', makeEmuBoard(1, 0));
+    const guest = await createEmuClient('promoted-72', { user: 'rules-promoted-72' });
+    const other = await createEmuClient('other-72', { user: 'rules-other-72' });
+    try {
+      const viewInv = await createInvite(owner.db, owner.uid, targetSid, 'viewer');
+      await joinWithInvite(guest.db, guest.uid, targetSid, viewInv.token, 'viewer');
+
+      // 昇格では招待を失効しない
+      const promoteRes = await updateMemberRole(owner.db, targetSid, guest.uid, 'editor');
+      expect(promoteRes.revokedInviteIds).toEqual([]);
+      expect((await getDoc(inviteDocRef(owner.db, targetSid, viewInv.token))).data()?.revokedAt).toBeNull();
+      expect(await fetchRole(guest.db, guest.uid, targetSid)).toBe('editor');
+      expect(await attempt(() => joinWithInvite(other.db, other.uid, targetSid, viewInv.token, 'viewer'))).toBe('許可');
+
+      // その後降格すると使用済み招待が失効する
+      const demoteRes = await updateMemberRole(owner.db, targetSid, guest.uid, 'viewer');
+      expect(demoteRes.revokedInviteIds).toEqual([viewInv.token]);
+      expect((await getDoc(inviteDocRef(owner.db, targetSid, viewInv.token))).data()?.revokedAt).not.toBeNull();
+      expect(await attempt(() => joinWithInvite(guest.db, guest.uid, targetSid, viewInv.token, 'viewer'))).toBe('拒否');
+      expect(await attempt(() => joinWithInvite(other.db, other.uid, targetSid, viewInv.token, 'viewer'))).toBe('拒否');
+    } finally {
+      await guest.dispose();
+      await other.dispose();
+    }
+  });
+
+  it('#73: 招待Aで参加後に招待Bで入り直した参加者を削除すると、A・B ともに失効して戻れない', async () => {
+    const targetSid = await createSpace(owner.db, owner.authState(), '#73検証スペース', makeEmuBoard(1, 0));
+    const guest = await createEmuClient('removed-multi-73', { user: 'rules-removed-multi-73' });
+    try {
+      const invA = await createInvite(owner.db, owner.uid, targetSid, 'editor');
+      const invB = await createInvite(owner.db, owner.uid, targetSid, 'viewer');
+      await joinWithInvite(guest.db, guest.uid, targetSid, invA.token, 'editor');
+      await joinWithInvite(guest.db, guest.uid, targetSid, invB.token, 'viewer');
+
+      const members = await listMembers(owner.db, targetSid);
+      const listed = members.find((m) => m.uid === guest.uid);
+      expect(listed?.inviteId).toBe(invB.token);
+      expect(new Set(listed?.inviteIds)).toEqual(new Set([invA.token, invB.token]));
+
+      const res = await removeMember(owner.db, targetSid, guest.uid);
+      expect(new Set(res.revokedInviteIds)).toEqual(new Set([invA.token, invB.token]));
+      expect(await fetchRole(guest.db, guest.uid, targetSid)).toBeNull();
+
+      expect((await getDoc(inviteDocRef(owner.db, targetSid, invA.token))).data()?.revokedAt).not.toBeNull();
+      expect((await getDoc(inviteDocRef(owner.db, targetSid, invB.token))).data()?.revokedAt).not.toBeNull();
+      expect(await attempt(() => joinWithInvite(guest.db, guest.uid, targetSid, invA.token, 'editor'))).toBe('拒否');
+      expect(await attempt(() => joinWithInvite(guest.db, guest.uid, targetSid, invB.token, 'viewer'))).toBe('拒否');
+    } finally {
+      await guest.dispose();
+    }
+  });
+
+  it('#73: 一度退出して別の招待で再参加した後に削除しても、過去の招待を含めすべて失効する', async () => {
+    const targetSid = await createSpace(owner.db, owner.authState(), '#73退出再参加スペース', makeEmuBoard(1, 0));
+    const guest = await createEmuClient('removed-leave-73', { user: 'rules-removed-leave-73' });
+    try {
+      const invA = await createInvite(owner.db, owner.uid, targetSid, 'editor');
+      const invB = await createInvite(owner.db, owner.uid, targetSid, 'viewer');
+      await joinWithInvite(guest.db, guest.uid, targetSid, invA.token, 'editor');
+      await leaveSpace(guest.db, guest.uid, targetSid);
+      await joinWithInvite(guest.db, guest.uid, targetSid, invB.token, 'viewer');
+
+      const res = await removeMember(owner.db, targetSid, guest.uid);
+      expect(new Set(res.revokedInviteIds)).toEqual(new Set([invA.token, invB.token]));
+      expect(await fetchRole(guest.db, guest.uid, targetSid)).toBeNull();
+      expect(await attempt(() => joinWithInvite(guest.db, guest.uid, targetSid, invA.token, 'editor'))).toBe('拒否');
+      expect(await attempt(() => joinWithInvite(guest.db, guest.uid, targetSid, invB.token, 'viewer'))).toBe('拒否');
+    } finally {
+      await guest.dispose();
+    }
+  });
+
+  it('inviteUsages のルール保護（未記録参加・本人読取/削除・偽造の拒否）とスペース削除時の一括削除', async () => {
+    const tempOwner = await createEmuClient('usage-owner', { user: 'rules-usage-owner' });
+    const guest = await createEmuClient('usage-guest', { user: 'rules-usage-guest' });
+    try {
+      const targetSid = await createSpace(tempOwner.db, tempOwner.authState(), '使用履歴ルール検証', makeEmuBoard(1, 0));
+      const inv = await createInvite(tempOwner.db, tempOwner.uid, targetSid, 'editor');
+
+      // inviteUsages を同時書き込みせず members だけ作ろうとすると拒否される
+      expect(
+        await attempt(() =>
+          setDoc(memberDocRef(guest.db, targetSid, guest.uid), {
+            uid: guest.uid,
+            role: 'editor',
+            inviteId: inv.token,
+            joinedAt: serverTimestamp(),
+          }),
+        ),
+      ).toBe('拒否');
+
+      // 他人名義や不正 ID での inviteUsages 書き込みは拒否される
+      expect(
+        await attempt(() =>
+          setDoc(inviteUsageDocRef(guest.db, targetSid, editor.uid, inv.token), {
+            uid: editor.uid,
+            inviteId: inv.token,
+            usedAt: serverTimestamp(),
+          }),
+        ),
+      ).toBe('拒否');
+      expect(
+        await attempt(() =>
+          setDoc(inviteUsageDocRef(guest.db, targetSid, guest.uid, randomToken()), {
+            uid: guest.uid,
+            inviteId: inv.token,
+            usedAt: serverTimestamp(),
+          }),
+        ),
+      ).toBe('拒否');
+
+      // 正規のバッチ参加は許可され、本人の inviteUsages 読取・一覧・削除は拒否される
+      await joinWithInvite(guest.db, guest.uid, targetSid, inv.token, 'editor');
+      expect(await attempt(() => getDoc(inviteUsageDocRef(guest.db, targetSid, guest.uid, inv.token)))).toBe('拒否');
+      expect(await attempt(() => getDocs(collection(guest.db, 'spaces', targetSid, 'inviteUsages')))).toBe('拒否');
+      expect(await attempt(() => deleteDoc(inviteUsageDocRef(guest.db, targetSid, guest.uid, inv.token)))).toBe('拒否');
+
+      // 既存の inviteUsages の inviteId 書き換えは拒否される
+      const inv2 = await createInvite(tempOwner.db, tempOwner.uid, targetSid, 'viewer');
+      expect(
+        await attempt(() =>
+          updateDoc(inviteUsageDocRef(guest.db, targetSid, guest.uid, inv.token), {
+            inviteId: inv2.token,
+            usedAt: serverTimestamp(),
+          }),
+        ),
+      ).toBe('拒否');
+
+      // スペース削除時に inviteUsages も削除される
+      expect((await getDocs(collection(tempOwner.db, 'spaces', targetSid, 'inviteUsages'))).size).toBe(1);
+      await deleteSpace(tempOwner.db, tempOwner.uid, targetSid);
+      expect((await getDocs(collection(tempOwner.db, 'spaces', targetSid, 'inviteUsages'))).size).toBe(0);
+    } finally {
+      await tempOwner.dispose();
+      await guest.dispose();
+    }
+  });
+
+  it('招待の読み取り・失効に失敗した場合はエラーを握りつぶさず中止し、参加状態や招待が中途半端に変わらない', async () => {
+    const offlineOwner = await createEmuClient('offline-owner', { user: 'rules-offline-owner' });
+    const guest = await createEmuClient('offline-guest', { user: 'rules-offline-guest' });
+    try {
+      const targetSid = await createSpace(offlineOwner.db, offlineOwner.authState(), '失効失敗検証', makeEmuBoard(1, 0));
+      const inv = await createInvite(offlineOwner.db, offlineOwner.uid, targetSid, 'editor');
+      await joinWithInvite(guest.db, guest.uid, targetSid, inv.token, 'editor');
+
+      // 非オーナーによる操作（permission-denied）は InviteRevocationError（code 付き）で失敗する
+      await expect(removeMember(guest.db, targetSid, guest.uid)).rejects.toSatisfy(
+        (err: unknown) => err instanceof InviteRevocationError && err.code === 'permission-denied',
+      );
+      await expect(updateMemberRole(guest.db, targetSid, guest.uid, 'viewer')).rejects.toSatisfy(
+        (err: unknown) => err instanceof InviteRevocationError && err.code === 'permission-denied',
+      );
+
+      // オーナーがオフライン時は読み取り・失効に失敗し、エラーを握りつぶさず InviteRevocationError を投げる
+      await disableNetwork(offlineOwner.db);
+      try {
+        await expect(removeMember(offlineOwner.db, targetSid, guest.uid)).rejects.toBeInstanceOf(InviteRevocationError);
+        await expect(updateMemberRole(offlineOwner.db, targetSid, guest.uid, 'viewer')).rejects.toBeInstanceOf(
+          InviteRevocationError,
+        );
+      } finally {
+        await enableNetwork(offlineOwner.db);
+      }
+
+      // 失敗後はメンバーも招待もそのまま残っている
+      expect(await fetchRole(guest.db, guest.uid, targetSid)).toBe('editor');
+      expect((await getDoc(inviteDocRef(offlineOwner.db, targetSid, inv.token))).data()?.revokedAt).toBeNull();
+    } finally {
+      await offlineOwner.dispose();
+      await guest.dispose();
+    }
   });
 });
 

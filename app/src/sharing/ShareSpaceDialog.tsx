@@ -34,6 +34,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   deriveSpaceCapabilities,
+  isRoleDemotion,
   type AuthState,
   type InviteInfo,
   type MemberInfo,
@@ -194,6 +195,7 @@ function ShareSpaceBody({
     setConfirmRevokeToken(null);
     setBusy(true);
     setErrorMsg(null);
+    setNoticeMsg(null);
     try {
       await backend.revokeInvite(spaceId, token);
       setNoticeMsg('招待リンクを失効しました。');
@@ -207,11 +209,27 @@ function ShareSpaceBody({
 
   const handleChangeMemberRole = async (memberUid: string, nextRole: MemberRole) => {
     if (!spaceId || !caps.canManageSharing) return;
+    const target = members.find((m) => m.uid === memberUid);
+    if (target && target.role === nextRole) return;
+    const demoted = target ? isRoleDemotion(target.role, nextRole) : nextRole === 'viewer';
     setBusy(true);
     setErrorMsg(null);
+    setNoticeMsg(null);
     try {
-      await backend.updateMemberRole(spaceId, memberUid, nextRole);
-      setNoticeMsg(`参加者の役割を「${ROLE_NAME[nextRole]}」へ変更しました。`);
+      const res = await backend.updateMemberRole(spaceId, memberUid, nextRole);
+      if (demoted) {
+        if (res.revokedInviteIds.length > 0) {
+          setNoticeMsg(
+            `参加者の役割を「${ROLE_NAME[nextRole]}」へ変更し、使用していた招待リンク（${res.revokedInviteIds.length} 件）を失効しました。`,
+          );
+        } else {
+          setNoticeMsg(
+            `参加者の役割を「${ROLE_NAME[nextRole]}」へ変更しました（未失効の招待リンクはありませんでした）。`,
+          );
+        }
+      } else {
+        setNoticeMsg(`参加者の役割を「${ROLE_NAME[nextRole]}」へ変更しました。`);
+      }
       await reloadSharingData();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : '役割の変更に失敗しました。');
@@ -226,9 +244,14 @@ function ShareSpaceBody({
     setConfirmRemoveUid(null);
     setBusy(true);
     setErrorMsg(null);
+    setNoticeMsg(null);
     try {
-      await backend.removeMember(spaceId, targetUid);
-      setNoticeMsg('参加者を外し、使用していた招待リンクを同時に取り消しました。');
+      const res = await backend.removeMember(spaceId, targetUid);
+      if (res.revokedInviteIds.length > 0) {
+        setNoticeMsg(`参加者を外し、使用していた招待リンク（${res.revokedInviteIds.length} 件）を取り消しました。`);
+      } else {
+        setNoticeMsg('参加者を外しました（未失効の招待リンクはありませんでした）。');
+      }
       await reloadSharingData();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : '参加者の削除に失敗しました。');
@@ -546,7 +569,12 @@ function ShareSpaceBody({
                 </div>
 
                 <div className="space-y-2">
-                  <h3 className="font-semibold text-foreground">招待参加メンバー</h3>
+                  <div className="space-y-0.5">
+                    <h3 className="font-semibold text-foreground">招待参加メンバー</h3>
+                    <p className="text-[11px] text-muted-foreground">
+                      役割を閲覧者へ下げた場合や参加者を削除した場合、その参加者が使用した未失効の招待リンクもすべて自動で失効されます。
+                    </p>
+                  </div>
                   {loading ? (
                     <p className="py-4 text-center text-muted-foreground">読み込み中...</p>
                   ) : members.length === 0 ? (
@@ -566,6 +594,7 @@ function ShareSpaceBody({
                             </p>
                             <p className="font-mono text-[10.5px] text-muted-foreground">
                               参加: {formatDate(m.joinedAt)} / 招待: {shortId(m.inviteId)}
+                              {m.inviteIds.length > 1 ? `（計 ${m.inviteIds.length} 件）` : ''}
                             </p>
                           </div>
                           <div className="flex shrink-0 items-center gap-1.5">
@@ -724,7 +753,7 @@ function ShareSpaceBody({
             <AlertDialogTitle>参加者をスペースから削除</AlertDialogTitle>
             <AlertDialogDescription>
               {confirmRemoveUid
-                ? `参加者 (${shortId(confirmRemoveUid)}) をスペースから外します。この参加者が使用した未失効の招待リンクも同時に取り消されます。`
+                ? `参加者 (${shortId(confirmRemoveUid)}) をスペースから外します。この参加者が使用した未失効の招待リンクもすべて同時に取り消されます。`
                 : ''}
             </AlertDialogDescription>
           </AlertDialogHeader>

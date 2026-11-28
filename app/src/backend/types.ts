@@ -8,6 +8,7 @@ import type {
   LinkResult,
   LoginPlan,
   MemberInfo,
+  MemberInviteRevocationResult,
   MemberRole,
   MigrationChoice,
   MigrationResult,
@@ -60,8 +61,8 @@ export interface AppBackend {
   createInvite(spaceId: string, role: MemberRole, ttlMs?: number): Promise<InviteInfo>;
   revokeInvite(spaceId: string, token: string): Promise<void>;
   listMembers(spaceId: string): Promise<readonly MemberInfo[]>;
-  updateMemberRole(spaceId: string, memberUid: string, role: MemberRole): Promise<void>;
-  removeMember(spaceId: string, memberUid: string): Promise<void>;
+  updateMemberRole(spaceId: string, memberUid: string, role: MemberRole): Promise<MemberInviteRevocationResult>;
+  removeMember(spaceId: string, memberUid: string): Promise<MemberInviteRevocationResult>;
   joinWithInvite(spaceId: string, token: string, role: MemberRole): Promise<void>;
 
   planLoginMigration(): Promise<LoginPlan>;
