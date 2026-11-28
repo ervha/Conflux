@@ -1,11 +1,14 @@
 // P12 認証の型と処理（ゲスト・匿名・Google を型で区別し、匿名→Google 紐付けとキャッシュ削除を行う）。
+import type { FirebaseError } from 'firebase/app';
 import {
   GoogleAuthProvider,
   getRedirectResult,
   linkWithCredential,
   linkWithPopup,
+  linkWithRedirect,
   onAuthStateChanged,
   signInAnonymously,
+  signInWithCredential,
   signInWithPopup,
   signInWithRedirect,
   signOut,
@@ -124,6 +127,38 @@ export async function linkAnonymousWithGooglePopup(auth: Auth): Promise<LinkResu
     }
     throw error;
   }
+}
+
+export function isPopupBlockedError(error: unknown): boolean {
+  return (error as { code?: string } | null)?.code === 'auth/popup-blocked';
+}
+
+export function isPopupCancelledError(error: unknown): boolean {
+  const code = (error as { code?: string } | null)?.code;
+  return code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request';
+}
+
+export async function linkAnonymousWithGoogleRedirect(auth: Auth): Promise<void> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('未ログインのまま紐付けはできません。');
+  if (!user.isAnonymous) return;
+  const provider = new GoogleAuthProvider();
+  await linkWithRedirect(user, provider);
+}
+
+/**
+ * 匿名→Google 紐付けで auth/credential-already-in-use が起きたとき、
+ * 可能な限りエラー内の資格情報を使って既存の Google アカウントへログインし直す（P12）。
+ */
+export async function signInWithAlreadyInUseError(auth: Auth, error: unknown): Promise<AuthState> {
+  if (error && typeof error === 'object' && 'code' in error) {
+    const credential = GoogleAuthProvider.credentialFromError(error as FirebaseError);
+    if (credential) {
+      const signed = await signInWithCredential(auth, credential);
+      return toAuthState(signed.user);
+    }
+  }
+  return signInWithGooglePopup(auth);
 }
 
 /** ログアウト時に Firestore の永続キャッシュとクラウド由来差分履歴を消す（共有端末で前の人のデータを残さない、P12）。 */

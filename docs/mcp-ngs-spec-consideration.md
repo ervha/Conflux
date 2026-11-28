@@ -39,7 +39,7 @@ React への移行作業のうち、MCP 対応の前提となるドメイン・�
 | 段階 3・G1（データ層・ルール） | 確認済み（実装・報告） | [app/src/data/](../app/src/data/index.ts) と [app/firestore.rules](../app/firestore.rules) を実装済み。[G1 報告](react-migration-g1-report.md) で単体・エミュレータ・実ブラウザ検証を完了（J3 の Google ログイン限定スペース作成、J7 の共有配線チェックを含む） |
 | 段階 4（盤面 UI・配線チェック UI） | 確認済み（実装・報告） | [#50](https://github.com/ervha/Conflux/issues/50) / PR #59。盤面（React Flow）と配線チェック画面、PNG 書き出し |
 | 段階 5（P15・差分履歴・SVG） | 確認済み（実装・報告） | [#64](https://github.com/ervha/Conflux/issues/64) / PR #65。版数付き JSON（`.conflux`）の入出力、差分履歴、SVG 書き出し。パーツ管理 UI（P07）、チャンネルマトリクス画面（P08）、Flutter 版形式の変換は未実装 |
-| 段階 6（共有画面・設定・デザイン全体） | 未実装（[#66](https://github.com/ervha/Conflux/issues/66) は実装中。main には未マージ） | 共有画面、設定、デザイン全体 |
+| 段階 6（共有画面・設定・デザイン全体） | 確認済み（実装・報告） | [#66](https://github.com/ervha/Conflux/issues/66) / PR #70。共有・参加者管理 UI、招待参加画面、ログイン・初回移行 UI、開発用 CH 一括変更、設定画面、デザイン全体の統一（ステージングでの実 Google ログイン確認のみ未実施） |
 | 段階 7（本番切り替え） | 未実装 | 評価ドキュメント 8.1 |
 | MCP（共通コア・ローカル stdio） | 確認済み（実装・報告） | PR #68 で第1弾が main に入っている。[#67](https://github.com/ervha/Conflux/issues/67) は継続（ホスティング型、`export_space` / `import_space` などは未実装） |
 | 実機ゲーム仕様調査（#40） | 未確認（実機調査待ち） | タイマー A や自己ループなど既知の食い違いを含む実機確認は未完了 |
@@ -421,13 +421,13 @@ Issue #39 の検討事項である買い切り・有料プラン・Google AdSens
 
 ### 6.2 React 移行計画および関連 Issue との関係
 
-React 版の段階 0〜5 は `main` に入っています。段階5（[#64](https://github.com/ervha/Conflux/issues/64) / PR #65）で P15 の版数付き JSON を実装し、段階6（[#66](https://github.com/ervha/Conflux/issues/66)）は実装中、段階7は未着手です。MCP の共通コアとローカル stdio は PR #68 で `main` に入っており、[#67](https://github.com/ervha/Conflux/issues/67) は継続しています。移行工程との関係は次のとおりです。
+React 版の段階 0〜6 は完了しています。段階5（[#64](https://github.com/ervha/Conflux/issues/64) / PR #65）で P15 の版数付き JSON を実装し、段階6（[#66](https://github.com/ervha/Conflux/issues/66) / PR #70）で共有画面・ログイン仕上げ・開発用 CH 一括変更・設定画面・デザイン全体の統一を完了しました（ステージングでの実 Google ログイン確認のみ未実施）。パーツ管理画面（P07）とチャンネルマトリクス独立画面（P08）は未実装、段階7は未着手です。MCP の共通コアとローカル stdio は PR #68 で `main` に入っており、[#67](https://github.com/ervha/Conflux/issues/67) は継続しています。移行工程との関係は次のとおりです。
 
 | 作業グループ | 対象と依存関係 | 進め方 |
 |---|---|---|
 | 今すぐ並行着手できる作業 | [Issue #40](https://github.com/ervha/Conflux/issues/40)（実機調査リストと動画読み取り）、[Issue #42](https://github.com/ervha/Conflux/issues/42)（パーツ一覧ページの基礎実装）、仕様メタデータ形式の定義 | `app/src/domain/` は完成済みで、段階4の盤面 UI は PR #59 で完了している。#40 は未完了。#42 はクローズ済み |
 | 段階 5（P15）に依存する作業 | 版数付き JSON の入出力仕様確定、`export_space` / `import_space` ツール、ローカル型（stdio）のファイル連携形式 | アプリ側の P15 は段階5（PR #65）で [io.ts](../app/src/data/io.ts) に実装済み。MCP の `export_space` / `import_space` は PR #68 の範囲外で、形式を揃えるかは [M6](#7-未決定事項要判断の一覧) のまま |
-| 段階 4〜6 と合わせて検証する作業 | Web 版の Google ログイン UI、共有スペースでの Web＋MCP 同時編集、Firestore 読み書き負荷の計測 | 段階4では実 Google ログインの確認は未実施。ステージングでの確認は段階6（[#66](https://github.com/ervha/Conflux/issues/66)）の範囲。同時編集の検証は、その共有 UI が main に入った後 |
+| 段階 4〜6 と合わせて検証する作業 | Web 版の Google ログイン UI、共有スペースでの Web＋MCP 同時編集、Firestore 読み書き負荷の計測 | 段階6（[#66](https://github.com/ervha/Conflux/issues/66) / PR #70）で共有・認証 UI は完了済み。ステージングでの実 Google ログイン確認は未実施（Firebase Console で Google プロバイダ有効化後に実施可能）。共有 UI が揃うため Web＋MCP 同時編集の検証に進める段階にある |
 
 ---
 

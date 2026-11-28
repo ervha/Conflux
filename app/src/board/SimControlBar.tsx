@@ -1,6 +1,7 @@
 // 盤面の上部操作バー（P06）。シミュレーション操作・チャンネルフォーカス・整列・Undo/Redo・補助パネル切替をまとめる。
 import { useReactFlow } from '@xyflow/react';
 import {
+  ArrowLeftRight,
   Clock,
   History,
   LayoutGrid,
@@ -305,6 +306,17 @@ export function SimControlBar() {
               {historyCount}
             </Badge>
           )}
+        </Button>
+
+        <Button
+          type="button"
+          size="sm"
+          variant={activeDrawer === 'channels' ? 'secondary' : 'outline'}
+          aria-pressed={activeDrawer === 'channels'}
+          onClick={() => toggleDrawer('channels')}
+        >
+          <ArrowLeftRight />
+          <span>CH一括変更</span>
         </Button>
 
         <Button

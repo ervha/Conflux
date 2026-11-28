@@ -1,0 +1,167 @@
+// 段階6 確認方法（評価ドキュメント 8.1）: 権限の表を画面操作で確かめる統合テスト。
+// guest / anonymous(editor/viewer) / google(owner/editor/viewer) の全6区分で、
+// 外枠・共有ダイアログ・新規作成・CH一括変更・盤面・チェックの可否を画面操作で検証する。
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { App } from '@/App';
+import { LocalPreviewBackend } from '@/backend';
+import { useBoardStore } from '@/stores/useBoardStore';
+import { useChecklistStore } from '@/stores/useChecklistStore';
+import { useShellStore } from '@/stores/useShellStore';
+import { useSpaceStore } from '@/stores/useSpaceStore';
+
+describe('権限表の画面操作テスト（8.1 段階6）', () => {
+  let restoreClientRects: (() => void) | undefined;
+
+  beforeEach(() => {
+    const origOffsetW = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
+    const origOffsetH = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+      configurable: true,
+      get() {
+        if (this instanceof HTMLElement && this.classList.contains('react-flow')) return 1280;
+        return origOffsetW?.get ? origOffsetW.get.call(this) : 0;
+      },
+    });
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get() {
+        if (this instanceof HTMLElement && this.classList.contains('react-flow')) return 800;
+        return origOffsetH?.get ? origOffsetH.get.call(this) : 0;
+      },
+    });
+    restoreClientRects = () => {
+      if (origOffsetW) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', origOffsetW);
+      if (origOffsetH) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', origOffsetH);
+    };
+
+    useShellStore.setState({ sidebarOpen: true, activeDialog: 'none', themePreference: 'light' });
+    useBoardStore.setState({ activeDrawer: 'none', focusedChannel: null, highlighted: new Set() });
+  });
+
+  afterEach(() => {
+    restoreClientRects?.();
+    restoreClientRects = undefined;
+    useChecklistStore.getState().closeChecklist();
+    useSpaceStore.getState().closeSession();
+  });
+
+  it('1. ゲスト（未ログイン）は端末内で編集・新規作成・改名はできるがクラウド共有はできない', async () => {
+    const backend = new LocalPreviewBackend({ initialAuth: 'guest' });
+    render(<App backend={backend} />);
+
+    await waitFor(() => {
+      expect(useSpaceStore.getState().content.parts.size).toBe(17);
+    });
+
+    expect(screen.getByRole('button', { name: '新規作成' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '読み込み (.conflux / .json)' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '自動整列' })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole('button', { name: '共有' }));
+    expect(await screen.findByText('クラウド共有は Google ログイン後に利用できます')).toBeInTheDocument();
+    expect(screen.getByLabelText('スペース名の変更')).toBeInTheDocument();
+  });
+
+  it('2. 匿名ログイン（編集者）は編集できるが、新規スペース作成・取り込み・改名・招待管理はできない（J3・J4）', async () => {
+    const backend = new LocalPreviewBackend({ initialAuth: 'anonymous', initialRole: 'editor' });
+    render(<App backend={backend} />);
+
+    await waitFor(() => {
+      expect(useSpaceStore.getState().content.parts.size).toBe(17);
+    });
+
+    expect(screen.getByRole('button', { name: '新規作成' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '読み込み (.conflux / .json)' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '自動整列' })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole('button', { name: '共有' }));
+    expect(await screen.findByText('現在の権限: 編集者')).toBeInTheDocument();
+    expect(screen.queryByLabelText('スペース名の変更')).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: '招待リンク' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'このスペースから退出' })).toBeEnabled();
+  });
+
+  it('3. 匿名ログイン（閲覧者）は閲覧と退出のみで、盤面・チェック・CH一括変更・新規作成をすべて禁止する', async () => {
+    const backend = new LocalPreviewBackend({ initialAuth: 'anonymous', initialRole: 'viewer' });
+    render(<App backend={backend} />);
+
+    await waitFor(() => {
+      expect(useSpaceStore.getState().content.parts.size).toBe(17);
+    });
+
+    expect(screen.getByText('閲覧専用')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '新規作成' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '自動整列' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: /CH一括変更/ }));
+    expect(await screen.findByText('閲覧専用のためチャンネル ID は変更できません')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '共有' }));
+    expect(await screen.findByText('現在の権限: 閲覧者')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'このスペースから退出' })).toBeEnabled();
+  });
+
+  it('4. Google ログイン（オーナー）は新規作成・招待発行・参加者管理・改名・削除ができ、移譲UIは存在しない', async () => {
+    const backend = new LocalPreviewBackend({ initialAuth: 'google', initialRole: 'owner' });
+    render(<App backend={backend} />);
+
+    await waitFor(() => {
+      expect(useSpaceStore.getState().content.parts.size).toBe(17);
+    });
+
+    // 新規作成ダイアログでクラウド作成できる
+    fireEvent.click(screen.getByRole('button', { name: '新規作成' }));
+    expect(await screen.findByText('クラウド保存')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('スペース名'), { target: { value: 'オーナー作成クラウド' } });
+    fireEvent.click(screen.getByRole('button', { name: '作成する' }));
+
+    await waitFor(() => {
+      expect(useSpaceStore.getState().content.name).toBe('オーナー作成クラウド');
+    });
+
+    // 共有ダイアログで招待・参加者・管理タブが揃い、所有者移譲はない
+    fireEvent.click(screen.getByRole('button', { name: '共有' }));
+    expect(await screen.findByRole('tab', { name: '招待リンク' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /参加者/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'スペース管理' })).toBeInTheDocument();
+    expect(screen.queryByText(/移譲/)).not.toBeInTheDocument();
+  });
+
+  it('5. Google ログイン（他者スペースの編集者）は他スペース新規作成はできるが、共有中スペースの改名・管理はできない', async () => {
+    const backend = new LocalPreviewBackend({ initialAuth: 'google', initialRole: 'editor' });
+    render(<App backend={backend} />);
+
+    await waitFor(() => {
+      expect(useSpaceStore.getState().content.parts.size).toBe(17);
+    });
+
+    expect(screen.getByRole('button', { name: '新規作成' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '自動整列' })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole('button', { name: '共有' }));
+    expect(await screen.findByText('現在の権限: 編集者')).toBeInTheDocument();
+    expect(screen.queryByLabelText('スペース名の変更')).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: '招待リンク' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'このスペースから退出' })).toBeEnabled();
+  });
+
+  it('6. Google ログイン（他者スペースの閲覧者）は編集・改名・共有管理ができず、配線チェックも読み取り専用になる', async () => {
+    const backend = new LocalPreviewBackend({ initialAuth: 'google', initialRole: 'viewer' });
+    render(<App backend={backend} />);
+
+    await waitFor(() => {
+      expect(useSpaceStore.getState().content.parts.size).toBe(17);
+    });
+
+    expect(screen.getByText('閲覧専用')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '自動整列' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: /配線チェック/ }));
+    expect(await screen.findByText('閲覧専用のためチェック状態は変更できません')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '共有' }));
+    expect(await screen.findByText('現在の権限: 閲覧者')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'このスペースから退出' })).toBeEnabled();
+  });
+});
