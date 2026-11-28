@@ -3,13 +3,18 @@ import { getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   ChecklistController,
+  LocalDiffHistoryStore,
+  MemoryStore,
   SpaceSession,
   TRASH_RETENTION_MS,
   canonicalContent,
   createFirestoreCheckStorage,
   createInvite,
   createSpace,
+  decodeSpaceFile,
+  encodeConfluxFile,
   encodePartForFirestore,
+  importSpaceToCloud,
   joinWithInvite,
   leaveSpace,
   openFirestoreSpace,
@@ -272,5 +277,105 @@ describe('同期・全操作・最適化', () => {
     viewerChecks.close();
     a.close();
     await viewerClient.dispose();
+  });
+
+  it('P15: importSpaceToCloud は新スペースとして追加し既存スペースを置き換えず、匿名ログインは拒否する', async () => {
+    const existingBoard = makeEmuBoard(2, 1);
+    const existingSid = await createSpace(owner.db, owner.authState(), '既存のクラウドスペース', existingBoard);
+
+    const bytes = await encodeConfluxFile({
+      name: 'インポート検証スペース',
+      parts: new Map(
+        makeEmuBoard(3, 2).parts.map((p, idx) => [
+          p.id,
+          idx === 0 ? { ...p, tags: { '重要': true } } : p,
+        ]),
+      ),
+      memos: { '1': 'メモA', '12': 'メモB' },
+    });
+    const decoded = await decodeSpaceFile(bytes);
+    expect(decoded.ok).toBe(true);
+    if (!decoded.ok) return;
+
+    // 匿名ログインは新規クラウドスペース作成が拒否される（J3）
+    const anonClient = await createEmuClient('io-anon');
+    await expect(importSpaceToCloud(anonClient.db, anonClient.authState(), decoded.space)).rejects.toThrow(
+      'Google ログインが必要',
+    );
+    await anonClient.dispose();
+
+    const importedSid = await importSpaceToCloud(owner.db, owner.authState(), decoded.space);
+    expect(importedSid).toBe(decoded.space.id);
+    expect(importedSid).not.toBe(existingSid);
+
+    const existingSession = await SpaceSession.open(openFirestoreSpace(owner.db, owner.uid, existingSid));
+    const importedSession = await SpaceSession.open(openFirestoreSpace(owner.db, owner.uid, importedSid));
+
+    expect(existingSession.view().name).toBe('既存のクラウドスペース');
+    expect(existingSession.view().parts.size).toBe(2);
+
+    expect(importedSession.view().name).toBe('インポート検証スペース');
+    expect(importedSession.view().parts.size).toBe(3);
+    expect(importedSession.view().memos).toEqual({ '1': 'メモA', '12': 'メモB' });
+    expect(orderedParts(importedSession.view())[0]!.tags).toEqual({ '重要': true });
+
+    existingSession.close();
+    importedSession.close();
+  });
+
+  it('J6: クラウド SpaceSession の差分履歴記録と巻き戻し（ごみ箱復元・完全削除パーツ再作成）が同期する', async () => {
+    const board = makeEmuBoard(3, 1);
+    const sid = await createSpace(owner.db, owner.authState(), 'クラウド履歴スペース', board);
+    const invite = await createInvite(owner.db, owner.uid, sid, 'editor');
+    await joinWithInvite(editor.db, editor.uid, sid, invite.token, 'editor');
+
+    const historyStorage = new LocalDiffHistoryStore(new MemoryStore());
+    const a = await SpaceSession.open(openFirestoreSpace(owner.db, owner.uid, sid), {
+      queuePolicy: { delayMs: 0 },
+      historyStorage,
+    });
+    const b = await SpaceSession.open(openFirestoreSpace(editor.db, editor.uid, sid), {
+      queuePolicy: { delayMs: 0 },
+    });
+
+    const converged = () =>
+      expect
+        .poll(
+          () =>
+            !a.handle.meta().hasPendingWrites &&
+            !b.handle.meta().hasPendingWrites &&
+            canonicalContent(a.view()) === canonicalContent(b.view()),
+          { timeout: 10_000, interval: 25 },
+        )
+        .toBe(true);
+
+    const initialSnapshot = a.view();
+    const ids = orderedParts(initialSnapshot).map((p) => p.id);
+
+    // 編集・ごみ箱削除・完全削除・メモ・改名を実行
+    await a.dispatch({ type: 'changeCubeType', id: ids[0]!, cubeType: CubeType.delay }).done;
+    await a.dispatch({ type: 'deletePart', id: ids[1]! }).done;
+    await a.dispatch({ type: 'deletePart', id: ids[2]! }).done;
+    await a.dispatch({ type: 'purgePart', id: ids[2]! }).done;
+    await a.dispatch({ type: 'setMemo', ch: 1, text: '書き換えたメモ', debounced: false }).done;
+    await a.dispatch({ type: 'renameSpace', name: '巻き戻し前スペース' }).done;
+    await a.settle();
+    await converged();
+
+    expect(b.view().parts.size).toBe(1);
+    expect(a.history().length).toBe(5);
+
+    // 記録開始前へ巻き戻し（ごみ箱の ids[1] は restore、完全削除済みの ids[2] は create で戻る）
+    const rewindRes = await a.rewindTo({ kind: 'before-oldest' });
+    expect(rewindRes.skipped).toEqual([]);
+    await rewindRes.done;
+    await a.settle();
+    await converged();
+
+    expect(canonicalContent(a.view())).toBe(canonicalContent(initialSnapshot));
+    expect(canonicalContent(b.view())).toBe(canonicalContent(initialSnapshot));
+
+    a.close();
+    b.close();
   });
 });

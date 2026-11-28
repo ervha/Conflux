@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BoardWorkspace } from '@/board';
 import {
   GuestStore,
+  LocalDiffHistoryStore,
   MemoryStore,
   createGuestCheckStorage,
   openGuestSpace,
@@ -15,25 +16,32 @@ import { useBoardStore } from '@/stores/useBoardStore';
 import { useChecklistStore } from '@/stores/useChecklistStore';
 import { useSpaceStore } from '@/stores/useSpaceStore';
 
-async function openPreviewSession(preset: PresetId, role: Role) {
-  const kv = new MemoryStore();
+async function openPreviewSession(preset: PresetId, role: Role, existingKv?: MemoryStore) {
+  const kv = existingKv ?? new MemoryStore();
   const store = new GuestStore(kv);
   await store.load();
   const seed = buildPresetSeed(preset);
-  await store.saveAll({
-    id: seed.spaceId,
-    name: seed.name,
-    parts: new Map(seed.parts.map((p) => [p.id, p])),
-    memos: seed.memos,
-    trash: [],
-    checks: seed.checks,
-  });
+  if (!existingKv) {
+    await store.saveAll({
+      id: seed.spaceId,
+      name: seed.name,
+      parts: new Map(seed.parts.map((p) => [p.id, p])),
+      memos: seed.memos,
+      trash: [],
+      checks: seed.checks,
+    });
+  }
   const handle = wrapHandleWithRole(openGuestSpace(store, seed.spaceId), role);
-  await useSpaceStore.getState().openSession(handle, { queuePolicy: { delayMs: 0 } });
+  const historyStorage = new LocalDiffHistoryStore(kv);
+  await useSpaceStore.getState().openSession(handle, {
+    queuePolicy: { delayMs: 0 },
+    historyStorage,
+  });
   await useChecklistStore.getState().openChecklist(seed.spaceId, createGuestCheckStorage(store, seed.spaceId), {
     canEdit: () => useSpaceStore.getState().canEdit,
     policy: { delayMs: 0 },
   });
+  return kv;
 }
 
 describe('BoardWorkspace (P06)', () => {
@@ -207,5 +215,93 @@ describe('BoardWorkspace (P06)', () => {
     await waitFor(() => {
       expect(document.querySelectorAll('.part-row-handle').length).toBeGreaterThan(0);
     });
+  });
+
+  it('左下ドックに PNG保存・SVG保存 が並び、空スペースでは無効化、SVG保存 で SVG をダウンロードする', async () => {
+    await openPreviewSession('showcase', 'owner');
+    render(<BoardWorkspace />);
+
+    await waitFor(() => {
+      expect(useBoardStore.getState().nodes.length).toBe(17);
+    });
+
+    const pngBtn = screen.getByRole('button', { name: 'PNG保存' });
+    const svgBtn = screen.getByRole('button', { name: 'SVG保存' });
+    expect(pngBtn).toBeEnabled();
+    expect(svgBtn).toBeEnabled();
+
+    let capturedDownload = '';
+    let capturedBlob: Blob | null = null;
+    const createUrlSpy = vi.spyOn(URL, 'createObjectURL').mockImplementation((obj) => {
+      capturedBlob = obj as Blob;
+      return 'blob:svg-btn-test';
+    });
+    const revokeUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    const origAppend = document.body.appendChild.bind(document.body);
+    const appendSpy = vi.spyOn(document.body, 'appendChild').mockImplementation((node) => {
+      if (node instanceof HTMLAnchorElement) capturedDownload = node.download;
+      return origAppend(node);
+    });
+
+    try {
+      fireEvent.click(svgBtn);
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+      expect(capturedDownload).toMatch(/^Conflux_Diagram_\d{4}-\d{2}-\d{2}\.svg$/);
+      const svgText = await capturedBlob!.text();
+      expect(svgText).toContain('<svg ');
+      expect(svgText).toContain('開始スイッチ');
+    } finally {
+      appendSpy.mockRestore();
+      clickSpy.mockRestore();
+      revokeUrlSpy.mockRestore();
+      createUrlSpy.mockRestore();
+    }
+
+    // 空スペースでは PNG保存・SVG保存 ともに無効
+    await openPreviewSession('empty', 'owner');
+    await waitFor(() => {
+      expect(useBoardStore.getState().nodes.length).toBe(0);
+    });
+    expect(screen.getByRole('button', { name: 'PNG保存' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'SVG保存' })).toBeDisabled();
+  });
+
+  it('編集履歴パネルから過去の版へ巻き戻せ、閲覧者では巻き戻し操作を無効化する', async () => {
+    const kv = await openPreviewSession('showcase', 'owner');
+    render(<BoardWorkspace />);
+
+    await waitFor(() => {
+      expect(useBoardStore.getState().nodes.length).toBe(17);
+    });
+
+    const origX = useSpaceStore.getState().content.parts.get('p-btn')!.x;
+    const origName = useSpaceStore.getState().content.name;
+
+    await useSpaceStore.getState().dispatch({ type: 'movePart', id: 'p-btn', x: origX + 200, y: 40 }).done;
+    await useSpaceStore.getState().dispatch({ type: 'renameSpace', name: '履歴テスト改名' }).done;
+    await useSpaceStore.getState().session!.settle();
+
+    fireEvent.click(screen.getByRole('button', { name: /編集履歴/ }));
+    expect(screen.getByRole('heading', { name: '編集履歴' })).toBeInTheDocument();
+    expect(screen.getByText('現在の版')).toBeInTheDocument();
+
+    // 1つ前の履歴（movePart 直後）へ巻き戻す
+    const rewindBtns = screen.getAllByRole('button', { name: 'この時点へ戻す' });
+    expect(rewindBtns.length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(rewindBtns[0]!);
+
+    expect(await screen.findByText('過去の版へ巻き戻し')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '巻き戻す' }));
+
+    await waitFor(() => {
+      expect(useSpaceStore.getState().content.name).toBe(origName);
+      expect(useSpaceStore.getState().content.parts.get('p-btn')!.x).toBe(origX + 200);
+    });
+
+    // 閲覧者セッションへ切り替えると編集履歴は読めるが巻き戻しボタンが無効
+    await openPreviewSession('showcase', 'viewer', kv);
+    expect(await screen.findByText('閲覧専用のため履歴へ巻き戻せません')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '記録開始前へ戻す' })).toBeDisabled();
   });
 });

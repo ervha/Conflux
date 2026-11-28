@@ -1,6 +1,6 @@
 // renderBoardSvg が組み立てた SVG を PNG に変換してダウンロードする（評価ドキュメント P06）。
 import type { Part } from '@/domain';
-import { renderBoardSvg, type RenderBoardSvgOptions } from './exportSvg';
+import { defaultDiagramFilename, renderBoardSvg, type RenderBoardSvgOptions } from './exportSvg';
 
 export interface ExportBoardPngOptions extends RenderBoardSvgOptions {
   readonly filename?: string;
@@ -46,8 +46,7 @@ export async function exportBoardPng(parts: readonly Part[], options: ExportBoar
   }
   const svg = renderBoardSvg(parts, options);
   const pngBlob = await svgToPngBlob(svg);
-  const dateStr = new Date().toISOString().slice(0, 10);
-  const filename = options.filename ?? `Connect_Diagram_${dateStr}.png`;
+  const filename = options.filename ?? defaultDiagramFilename('png');
 
   const pngUrl = URL.createObjectURL(pngBlob);
   try {
