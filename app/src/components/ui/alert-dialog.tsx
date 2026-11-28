@@ -111,6 +111,7 @@ function AlertDialogAction({
 }) {
   return (
     <AlertDialogPrimitive.Action
+      data-slot="alert-dialog-action"
       className={cn(buttonVariants({ variant, size: "sm" }), className)}
       {...props}
     />
@@ -123,6 +124,7 @@ function AlertDialogCancel({
 }: React.ComponentProps<typeof AlertDialogPrimitive.Cancel>) {
   return (
     <AlertDialogPrimitive.Cancel
+      data-slot="alert-dialog-cancel"
       className={cn(buttonVariants({ variant: "outline", size: "sm" }), className)}
       {...props}
     />

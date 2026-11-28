@@ -244,7 +244,7 @@ function PartEditFormBody({
 
   return (
     <form noValidate onSubmit={(e) => void handleSubmit(onValid)(e)} className="flex min-h-0 flex-col">
-      <div className="max-h-[68dvh] space-y-4 overflow-y-auto overscroll-contain p-5 text-xs">
+      <div className="space-y-4 p-5 md:max-h-[68dvh] md:overflow-y-auto md:overscroll-contain text-xs">
         {!canEdit && (
           <div
             role="status"

@@ -1,7 +1,15 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
-import { encodeConfluxFile, exportSpaceJson, type SpaceContent } from '@/data';
+import { LocalPreviewBackend } from '@/backend';
+import {
+  encodeConfluxFile,
+  exportSpaceJson,
+  loadLocalUserPreferences,
+  saveLocalUserPreferences,
+  USER_PREFS_STORAGE_KEY,
+  type SpaceContent,
+} from '@/data';
 import { CubeType, createPart, type Part } from '@/domain';
 import { useBoardStore } from '@/stores/useBoardStore';
 import { useChecklistStore } from '@/stores/useChecklistStore';
@@ -33,6 +41,47 @@ describe('App（スモークテスト・入出力統合）', () => {
     fireEvent.click(screen.getByRole('button', { name: 'サイドバーを閉じる' }));
     expect(screen.queryByRole('complementary', { name: 'サイドバー' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'サイドバーを開く' })).toBeInTheDocument();
+  });
+
+  it('アカウントのテーマを端末に写し、一覧で選んだテーマは再起動後も適用する', async () => {
+    const backend = new LocalPreviewBackend({ initialAuth: 'google' });
+    const board = { snapToGrid: false, orthogonal: true, showMinimap: false };
+    await backend.saveUserPreferences({ theme: 'dark', board });
+
+    try {
+      const first = render(<App backend={backend} />);
+      await waitFor(() => {
+        expect(loadLocalUserPreferences().theme).toBe('dark');
+        expect(document.documentElement).toHaveClass('dark');
+      });
+      first.unmount();
+
+      saveLocalUserPreferences({ theme: 'light', board, catalogThemeOverride: true });
+      useBoardStore.getState().setPreference('orthogonal', false);
+      const reopened = render(<App backend={backend} />);
+      try {
+        await waitFor(() => {
+          expect(useBoardStore.getState().orthogonal).toBe(true);
+          expect(document.documentElement).not.toHaveClass('dark');
+        });
+        fireEvent.click(screen.getByRole('button', { name: '設定' }));
+        fireEvent.click(await screen.findByRole('switch', { name: '40px 格子吸着' }));
+        expect(loadLocalUserPreferences()).toMatchObject({
+          theme: 'light',
+          catalogThemeOverride: true,
+          board: { snapToGrid: true },
+        });
+        expect(await backend.loadUserPreferences()).toMatchObject({
+          theme: 'dark',
+          board: { snapToGrid: true },
+        });
+      } finally {
+        reopened.unmount();
+      }
+    } finally {
+      localStorage.removeItem(USER_PREFS_STORAGE_KEY);
+      await backend.dispose();
+    }
   });
 
   it('スペース入出力で .conflux 書き出し・.conflux と素の JSON の読み込みができ、不正ファイルでは既存スペースを置き換えない', async () => {

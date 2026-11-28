@@ -49,6 +49,7 @@ export interface AppSidebarProps {
   readonly spaces: readonly SpaceListItem[];
   readonly selectedSpaceId: string | null;
   readonly onSelectSpace: (spaceId: string) => void;
+  readonly onOpenChannels?: () => void;
   readonly exportingConflux: boolean;
   readonly importingFile: boolean;
   readonly onExportConflux: () => void;
@@ -90,6 +91,7 @@ export function AppSidebar({
   spaces,
   selectedSpaceId,
   onSelectSpace,
+  onOpenChannels,
   exportingConflux,
   importingFile,
   onExportConflux,
@@ -136,7 +138,7 @@ export function AppSidebar({
     <aside
       id="sidebar"
       aria-label="サイドバー"
-      className="absolute inset-y-0 left-0 z-30 flex shrink-0 flex-col gap-4 overflow-y-auto overscroll-contain border-r bg-surface-chrome p-3.5 shadow-md md:static md:z-auto md:shadow-none"
+      className="app-sidebar absolute inset-y-0 left-0 z-30 flex shrink-0 flex-col gap-4 overflow-y-auto overscroll-contain border-r bg-surface-chrome p-3.5 shadow-md md:static md:z-auto md:shadow-none"
       style={{ width: SHELL.sidebarWidth }}
     >
       {/* スペース管理 */}
@@ -267,7 +269,10 @@ export function AppSidebar({
             variant="outline"
             className="w-full justify-start"
             disabled={!currentSpaceId}
-            onClick={() => toggleDrawer('channels')}
+            onClick={() => {
+              toggleDrawer('channels');
+              onOpenChannels?.();
+            }}
           >
             <ArrowLeftRight />
             CH 一括変更

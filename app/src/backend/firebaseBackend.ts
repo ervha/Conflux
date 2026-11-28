@@ -311,7 +311,7 @@ export class FirebaseAppBackend implements AppBackend {
     return loadUserPreferencesFromFirestore(this.clients.db, this.currentAuth.uid);
   }
 
-  async saveUserPreferences(prefs: UserPreferences): Promise<void> {
+  async saveUserPreferences(prefs: Partial<UserPreferences>): Promise<void> {
     if (this.currentAuth.kind === 'guest') return;
     await saveUserPreferencesToFirestore(this.clients.db, this.currentAuth.uid, prefs);
   }
