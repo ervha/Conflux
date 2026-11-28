@@ -20,6 +20,7 @@ export interface StepResult {
   readonly state: SimulationState;
   /** このコマンドで出た全イベント（state.logs と違い、件数を切り詰めない）。 */
   readonly events: readonly SignalEvent[];
+  readonly isTruncated: boolean;
   /** 起点になった、または受信を処理したパーツ。画面の強調表示に使う。 */
   readonly activatedPartIds: ReadonlySet<string>;
   /** このコマンドで表示した演出メッセージ。消すのは呼び出し側（clearDisplayMessage）。 */
@@ -27,6 +28,7 @@ export interface StepResult {
 }
 
 export class Transaction {
+  isTruncated = false;
   private readonly source: SimulationState;
   private nodes: ReadonlyMap<string, NodeState>;
   private ownedNodes: Map<string, NodeState> | null = null;
@@ -125,6 +127,6 @@ export class Transaction {
           lastPropagationId: this.lastPropagationId,
         }
       : this.source;
-    return { state, events: this.events, activatedPartIds: this.activated, messages: this.messages };
+    return { state, events: this.events, isTruncated: this.isTruncated, activatedPartIds: this.activated, messages: this.messages };
   }
 }
