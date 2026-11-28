@@ -55,6 +55,7 @@ describe('ShareSpaceDialog（P14・J2・J4）', () => {
     fireEvent.click(screen.getByRole('button', { name: '招待リンクを発行' }));
     const urlInput = (await screen.findByLabelText('発行された招待 URL')) as HTMLInputElement;
     expect(urlInput.value).toContain('/invite?space=preview-showcase');
+    expect(urlInput.value).not.toContain('/connect/');
     expect(urlInput.value).toContain('role=editor');
 
     fireEvent.click(screen.getAllByRole('button', { name: 'コピー' })[0]!);

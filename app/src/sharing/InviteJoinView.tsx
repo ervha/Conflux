@@ -1,4 +1,4 @@
-// 招待リンク（/connect/invite または ?view=invite）から共有スペースへ参加する専用画面（P12・P14・J3）。
+// 招待リンク（/invite または ?view=invite）から共有スペースへ参加する専用画面（P12・P14・J3）。
 import { AlertCircle, AlertTriangle, ArrowLeft, Link2, LogIn, UserCheck } from 'lucide-react';
 import { useState } from 'react';
 import type { AppBackend } from '@/backend';

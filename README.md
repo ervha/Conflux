@@ -63,9 +63,9 @@ React 版は Node.js 24 以上で動作します。ディレクトリ構成と�
 ```bash
 cd app
 npm ci
-npm run dev        # 開発サーバー（http://localhost:5173/connect）
+npm run dev        # 開発サーバー（http://localhost:5173/）
 npm test           # 単体・ロジック・UI テスト（Vitest）
-npm run build      # 本番向けビルド（conflux-ngs 接続先、dist/connect/ へ出力）
+npm run build      # 本番向けビルド（conflux-ngs 接続先、dist/ へ出力）
 ```
 
 本番基盤（`conflux-ngs`）への反映、認証プロバイダ設定との分担、および切り戻し手順の正本は [docs/deployment.md](docs/deployment.md) を参照してください。

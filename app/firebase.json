@@ -12,22 +12,15 @@
       "**/.*",
       "**/node_modules/**"
     ],
-    "redirects": [
-      {
-        "source": "/",
-        "destination": "/connect/",
-        "type": 302
-      }
-    ],
     "rewrites": [
       {
-        "source": "/connect/**",
-        "destination": "/connect/index.html"
+        "source": "**",
+        "destination": "/index.html"
       }
     ],
     "headers": [
       {
-        "source": "/connect/assets/**",
+        "source": "/assets/**",
         "headers": [
           {
             "key": "Cache-Control",
@@ -36,7 +29,7 @@
         ]
       },
       {
-        "source": "/connect/**/*.html",
+        "source": "**/*.html",
         "headers": [
           {
             "key": "Cache-Control",
@@ -45,7 +38,7 @@
         ]
       },
       {
-        "source": "/connect/",
+        "source": "/",
         "headers": [
           {
             "key": "Cache-Control",
@@ -54,7 +47,7 @@
         ]
       },
       {
-        "source": "/connect/parts/",
+        "source": "/parts/",
         "headers": [
           {
             "key": "Cache-Control",
@@ -63,7 +56,7 @@
         ]
       },
       {
-        "source": "/connect/invite",
+        "source": "/invite",
         "headers": [
           {
             "key": "Cache-Control",

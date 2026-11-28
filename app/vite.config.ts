@@ -3,14 +3,14 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
-// 公開先のパス。配信先（#4）が決まっても、/connect の下に置く前提は変えない。
-const BASE_PATH = '/connect';
+// 公開先のベースパス。専用ドメイン（conflux.reiun.com）のルートから配信する。
+const BASE_PATH = '/';
 
 export default defineConfig({
   base: BASE_PATH,
   plugins: [react(), tailwindcss()],
   build: {
-    outDir: 'dist/connect',
+    outDir: 'dist',
     emptyOutDir: true,
     rollupOptions: {
       input: {
