@@ -47,6 +47,7 @@ import {
   type LinkResult,
   type LoginPlan,
   type MemberInfo,
+  type MemberInviteRevocationResult,
   type MemberRole,
   type MigrationChoice,
   type MigrationResult,
@@ -273,11 +274,15 @@ export class FirebaseAppBackend implements AppBackend {
     return listMembers(this.clients.db, spaceId);
   }
 
-  updateMemberRole(spaceId: string, memberUid: string, role: MemberRole): Promise<void> {
+  updateMemberRole(
+    spaceId: string,
+    memberUid: string,
+    role: MemberRole,
+  ): Promise<MemberInviteRevocationResult> {
     return updateMemberRole(this.clients.db, spaceId, memberUid, role);
   }
 
-  removeMember(spaceId: string, memberUid: string): Promise<void> {
+  removeMember(spaceId: string, memberUid: string): Promise<MemberInviteRevocationResult> {
     return removeMember(this.clients.db, spaceId, memberUid);
   }
 

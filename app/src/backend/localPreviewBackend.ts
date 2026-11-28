@@ -5,6 +5,7 @@ import {
   DEFAULT_SPACE_NAME,
   GuestStore,
   IndexedDbStore,
+  InviteRevocationError,
   LocalDiffHistoryStore,
   MemoryStore,
   assertCanCreateCloudSpace,
@@ -12,6 +13,7 @@ import {
   importSpaceToGuest,
   isExpired,
   isPristine,
+  isRoleDemotion,
   matchesSpaceSnapshot,
   openGuestSpace,
   randomToken,
@@ -25,6 +27,7 @@ import {
   type LinkResult,
   type LoginPlan,
   type MemberInfo,
+  type MemberInviteRevocationResult,
   type MemberRole,
   type MigrationChoice,
   type MigrationResult,
@@ -53,6 +56,7 @@ export interface LocalPreviewBackendOptions {
   readonly simulatePopupBlocked?: boolean;
   readonly simulateAlreadyInUse?: boolean;
   readonly simulateOfflineMigration?: boolean;
+  readonly simulateInviteRevokeError?: boolean;
   readonly now?: () => number;
 }
 
@@ -112,6 +116,7 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
   private readonly authListeners = new Set<(auth: AuthState) => void>();
 
   private readonly invitesBySpace = new Map<string, InviteInfo[]>();
+  private readonly inviteUsagesBySpace = new Map<string, Map<string, Set<string>>>();
   private readonly membersBySpace = new Map<string, MemberInfo[]>();
   private readonly ownersBySpace = new Map<string, string>();
   private readonly leftSpaces = new Set<string>();
@@ -121,6 +126,7 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
   simulatePopupBlocked: boolean;
   simulateAlreadyInUse: boolean;
   simulateOfflineMigration: boolean;
+  simulateInviteRevokeError: boolean;
 
   constructor(options: LocalPreviewBackendOptions = {}) {
     this.storageKind = options.initialStorage ?? 'memory';
@@ -128,6 +134,7 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
     this.simulatePopupBlocked = options.simulatePopupBlocked ?? false;
     this.simulateAlreadyInUse = options.simulateAlreadyInUse ?? false;
     this.simulateOfflineMigration = options.simulateOfflineMigration ?? false;
+    this.simulateInviteRevokeError = options.simulateInviteRevokeError ?? false;
 
     const kind = options.initialAuth ?? 'guest';
     this.auth =
@@ -178,15 +185,24 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
         uid: 'member-editor-sample-01',
         role: 'editor',
         inviteId: editorToken,
+        inviteIds: [editorToken],
         joinedAt: now - 3_600_000,
       },
       {
         uid: 'member-viewer-sample-02',
         role: 'viewer',
         inviteId: viewerToken,
+        inviteIds: [viewerToken],
         joinedAt: now - 1_800_000,
       },
     ]);
+    this.inviteUsagesBySpace.set(
+      spaceId,
+      new Map([
+        ['member-editor-sample-01', new Set([editorToken])],
+        ['member-viewer-sample-02', new Set([viewerToken])],
+      ]),
+    );
   }
 
   private getLocalKv(): KeyValueStore {
@@ -465,6 +481,7 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
       });
       this.ownersBySpace.set(id, this.auth.uid);
       this.invitesBySpace.set(id, []);
+      this.inviteUsagesBySpace.set(id, new Map());
       this.membersBySpace.set(id, []);
       return id;
     });
@@ -489,6 +506,7 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
       await this.cloudHistory.removeSpace(spaceId);
       this.deletedCloudSpaces.add(spaceId);
       this.invitesBySpace.delete(spaceId);
+      this.inviteUsagesBySpace.delete(spaceId);
       this.membersBySpace.delete(spaceId);
     });
   }
@@ -554,6 +572,7 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
       const id = await importSpaceToGuest(this.getCloudStore(), imported);
       this.ownersBySpace.set(id, this.auth.uid);
       this.invitesBySpace.set(id, []);
+      this.inviteUsagesBySpace.set(id, new Map());
       this.membersBySpace.set(id, []);
       return id;
     });
@@ -599,32 +618,110 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
     );
   }
 
-  async listMembers(spaceId: string): Promise<readonly MemberInfo[]> {
-    this.assertOwnerForSharing(spaceId);
-    return [...(this.membersBySpace.get(spaceId) ?? [])];
+  private recordInviteUsage(spaceId: string, uid: string, token: string): void {
+    let byUid = this.inviteUsagesBySpace.get(spaceId);
+    if (!byUid) {
+      byUid = new Map<string, Set<string>>();
+      this.inviteUsagesBySpace.set(spaceId, byUid);
+    }
+    let tokens = byUid.get(uid);
+    if (!tokens) {
+      tokens = new Set<string>();
+      byUid.set(uid, tokens);
+    }
+    tokens.add(token);
   }
 
-  async updateMemberRole(spaceId: string, memberUid: string, role: MemberRole): Promise<void> {
+  private collectUsedInviteIds(spaceId: string, memberUid: string, fallbackInviteId?: string): string[] {
+    const tokens = new Set<string>(this.inviteUsagesBySpace.get(spaceId)?.get(memberUid));
+    if (fallbackInviteId) tokens.add(fallbackInviteId);
+    return [...tokens];
+  }
+
+  private findRevocableInviteIds(spaceId: string, tokens: readonly string[]): string[] {
+    const invites = this.invitesBySpace.get(spaceId) ?? [];
+    const activeSet = new Set(invites.filter((inv) => inv.revokedAt === null).map((inv) => inv.token));
+    return tokens.filter((t) => activeSet.has(t));
+  }
+
+  private revokeInvitesByIds(spaceId: string, tokens: readonly string[]): void {
+    if (tokens.length === 0) return;
+    const targetSet = new Set(tokens);
+    const now = this.nowFn();
+    const existing = this.invitesBySpace.get(spaceId) ?? [];
+    this.invitesBySpace.set(
+      spaceId,
+      existing.map((inv) => (targetSet.has(inv.token) && inv.revokedAt === null ? { ...inv, revokedAt: now } : inv)),
+    );
+  }
+
+  async listMembers(spaceId: string): Promise<readonly MemberInfo[]> {
+    this.assertOwnerForSharing(spaceId);
+    return (this.membersBySpace.get(spaceId) ?? []).map((m) => ({
+      ...m,
+      inviteIds: this.collectUsedInviteIds(spaceId, m.uid, m.inviteId),
+    }));
+  }
+
+  async updateMemberRole(
+    spaceId: string,
+    memberUid: string,
+    role: MemberRole,
+  ): Promise<MemberInviteRevocationResult> {
     this.assertOwnerForSharing(spaceId);
     const existing = this.membersBySpace.get(spaceId) ?? [];
+    const target = existing.find((m) => m.uid === memberUid);
+    if (!target) {
+      throw new Error('対象の参加者が見つかりませんでした。');
+    }
+    if (!isRoleDemotion(target.role, role)) {
+      if (target.role !== role) {
+        this.membersBySpace.set(
+          spaceId,
+          existing.map((m) => (m.uid === memberUid ? { ...m, role } : m)),
+        );
+      }
+      return { revokedInviteIds: [] };
+    }
+
+    const usedTokens = this.collectUsedInviteIds(spaceId, memberUid, target.inviteId);
+    const activeTokens = this.findRevocableInviteIds(spaceId, usedTokens);
+    if (this.simulateInviteRevokeError) {
+      throw new InviteRevocationError(
+        '参加者が使用した招待リンクの失効に失敗したため、役割の変更を完了できませんでした。時間をおいて再試行するか、招待リンク一覧から手動で失効してください。',
+        { phase: 'revoke', targetInviteIds: activeTokens },
+      );
+    }
+
+    this.revokeInvitesByIds(spaceId, activeTokens);
     this.membersBySpace.set(
       spaceId,
       existing.map((m) => (m.uid === memberUid ? { ...m, role } : m)),
     );
+    return { revokedInviteIds: activeTokens };
   }
 
-  /** 段階3 sharing.ts と同様に、参加者を外すと使用していた未失効招待も同時に取り消す。 */
-  async removeMember(spaceId: string, memberUid: string): Promise<void> {
+  /** 段階3 sharing.ts と同様に、参加者を外すと使用していた未失効招待もすべて同時に取り消す。 */
+  async removeMember(spaceId: string, memberUid: string): Promise<MemberInviteRevocationResult> {
     this.assertOwnerForSharing(spaceId);
     const existing = this.membersBySpace.get(spaceId) ?? [];
     const target = existing.find((m) => m.uid === memberUid);
+    const usedTokens = this.collectUsedInviteIds(spaceId, memberUid, target?.inviteId);
+    const activeTokens = this.findRevocableInviteIds(spaceId, usedTokens);
+
+    if (this.simulateInviteRevokeError) {
+      throw new InviteRevocationError(
+        '参加者が使用した招待リンクの失効に失敗したため、参加者の削除を完了できませんでした。時間をおいて再試行するか、招待リンク一覧から手動で失効してください。',
+        { phase: 'revoke', targetInviteIds: activeTokens },
+      );
+    }
+
+    this.revokeInvitesByIds(spaceId, activeTokens);
     this.membersBySpace.set(
       spaceId,
       existing.filter((m) => m.uid !== memberUid),
     );
-    if (target?.inviteId) {
-      await this.revokeInvite(spaceId, target.inviteId);
-    }
+    return { revokedInviteIds: activeTokens };
   }
 
   joinWithInvite(spaceId: string, token: string, role: MemberRole): Promise<void> {
@@ -663,10 +760,12 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
 
       const uid = this.auth.uid;
       const members = this.membersBySpace.get(spaceId) ?? [];
+      this.recordInviteUsage(spaceId, uid, matched.token);
       const nextMember: MemberInfo = {
         uid,
         role: matched.role,
         inviteId: matched.token,
+        inviteIds: this.collectUsedInviteIds(spaceId, uid, matched.token),
         joinedAt: now,
       };
       const rest = members.filter((m) => m.uid !== uid);
