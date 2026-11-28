@@ -19,7 +19,8 @@ React 版（`app/`）の実装コードにおける正本は [app/firestore.rule
 | パス | 読み取り（`get` / `list`） | 作成・更新・削除（`create` / `update` / `delete`） | 主な制約（`app/firestore.rules`） |
 |---|---|---|---|
 | `spaces/{sid}` | `get`: オーナーまたはメンバー（未作成 `resource == null` または `deletedAt == null`）。`list`: 自分がオーナーかつ未削除のもの | `create`: Google ログイン本人のみ。`update`: オーナーのみ（名前・状態・削除マーク）。`delete`: 禁止（`false`） | クライアント削除を禁止し、配下削除後に親へ `deletedAt` を設定して同 ID 再作成による乗っ取りを防ぐ。`ownerUid`・`createdAt` 不変、`rev` は 1 ずつ増加 |
-| `spaces/{sid}/members/{memberId}` | `get`: 本人またはオーナー（有効なスペース）。`list`: オーナーのみ | `create`: 本人のみ、有効な招待（`joinsWithInvite`）と同一役割で参加。`update`: オーナーによる役割変更、または本人による有効な招待での再参加。`delete`: 本人（退出）またはオーナー（削除） | 参加者は他人の役割変更や一覧取得ができない。招待は未取消（`revokedAt == null`）かつ期限内（`request.time < expiresAt`）のみ有効 |
+| `spaces/{sid}/members/{memberId}` | `get`: 本人またはオーナー（有効なスペース）。`list`: オーナーのみ | `create`: 本人のみ、有効な招待（`joinsWithInvite`）と同一役割で参加。`update`: オーナーによる役割変更、または本人による有効な招待での再参加。`delete`: 本人（退出）またはオーナー（削除） | 参加者は他人の役割変更や一覧取得ができない。`joinsWithInvite` では `inviteUsages` への同時記録（`existsAfter`）を必須とし、役割の降格や参加者削除時には使用済み招待をすべて失効する。招待は未取消（`revokedAt == null`）かつ期限内（`request.time < expiresAt`）のみ有効 |
+| `spaces/{sid}/inviteUsages/{usageId}` | `get` / `list`: オーナーのみ | `create` / `update`: 本人のみ有効な招待（`uid`・`inviteId`・`usedAt` と文書 ID `${uid}_${inviteId}`）で記録可。`delete`: オーナーのみ | 招待トークンを含むため本人を含めオーナー以外は読み取り・一覧・削除ができない。退出しても使用履歴は残り、削除や降格時の全件失効に使う |
 | `spaces/{sid}/invites/{token}` | `get` / `list`: オーナーのみ | `create` / `delete`: オーナーのみ。`update`: オーナーによる取消（`revokedAt` を `request.time` に変更）のみ | `token.size() >= 32`、`role` は `editor` または `viewer`、作成時は `revokedAt == null` かつ `createdAt == request.time` |
 | `spaces/{sid}/parts/{partId}` | `read`: 有効なスペースのオーナーまたはメンバー（`canRead`） | `create` / `update`: オーナーまたは編集者（`canWrite`）。`delete`: 編集者はごみ箱内パーツ（`deletedAt is timestamp`）の完全削除のみ、オーナーは常時可 | `validPart` で 16 種の `cubeType` と固有パラメータの範囲・型を検証。`update` は `rev == resource.data.rev + 1` と `updatedBy == uid` を強制。ごみ箱内のパーツへの通常編集は不可（ソフト削除と復元のみ可） |
 | `spaces/{sid}/data/memos` | `read`: `canRead` | `create` / `update`: `canWrite`。`delete`: オーナーのみ | `memos` はマップ型、`rev` 増加と `updatedBy == uid`、`updatedAt == request.time` を検証 |
@@ -33,6 +34,8 @@ React 版（`app/`）の実装コードにおける正本は [app/firestore.rule
 
 - `spaces` コレクション（`COLLECTION` スコープ）: `ownerUid` 昇順 + `deletedAt` 昇順の複合索引（自分がオーナーの未削除スペース一覧用）
 - `members` の `uid` フィールドオーバーライド: `COLLECTION` および `COLLECTION_GROUP` スコープで `ASCENDING`（参加中スペースの横断一覧用）
+
+`spaces/{sid}/inviteUsages` に対する `uid` の等価検索（`where('uid', '==', memberUid)`）は単一フィールド索引で動作するため、複合索引の追加は不要です。
 
 ### テストと環境への適用
 

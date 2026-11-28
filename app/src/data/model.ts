@@ -57,7 +57,13 @@ export interface MemberInfo {
   readonly uid: string;
   readonly role: MemberRole;
   readonly inviteId: string;
+  readonly inviteIds: readonly string[];
   readonly joinedAt: number | null;
+}
+
+/** 参加者の削除や役割変更に伴い自動失効した招待の一覧。 */
+export interface MemberInviteRevocationResult {
+  readonly revokedInviteIds: readonly string[];
 }
 
 /** ごみ箱のパーツ。deletedAt はミリ秒。 */

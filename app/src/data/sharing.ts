@@ -1,6 +1,7 @@
 // P14 の基盤: スペースの作成・削除、招待トークン、参加者管理、一覧（評価ドキュメント 3.7）。
 // 合言葉は廃止し、推測できない token（48 桁 16 進数）とサーバー時刻で権限を守る。
 import {
+  FieldPath,
   Timestamp,
   collection,
   collectionGroup,
@@ -14,6 +15,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
   type Firestore,
 } from 'firebase/firestore';
 import type { Part } from '@/domain';
@@ -25,6 +27,7 @@ import {
   type CheckMap,
   type InviteInfo,
   type MemberInfo,
+  type MemberInviteRevocationResult,
   type MemberRole,
   type MemoMap,
   type Role,
@@ -43,6 +46,47 @@ export const memberDocRef = (db: Firestore, spaceId: string, uid: string) =>
   doc(db, 'spaces', spaceId, 'members', uid);
 export const inviteDocRef = (db: Firestore, spaceId: string, token: string) =>
   doc(db, 'spaces', spaceId, 'invites', token);
+export const inviteUsageDocId = (uid: string, token: string) => `${uid}_${token}`;
+export const inviteUsageDocRef = (db: Firestore, spaceId: string, uid: string, token: string) =>
+  doc(db, 'spaces', spaceId, 'inviteUsages', inviteUsageDocId(uid, token));
+
+const MEMBER_ROLE_RANK: Readonly<Record<MemberRole, number>> = {
+  viewer: 0,
+  editor: 1,
+};
+
+export function isRoleDemotion(prevRole: MemberRole, nextRole: MemberRole): boolean {
+  return MEMBER_ROLE_RANK[nextRole] < MEMBER_ROLE_RANK[prevRole];
+}
+
+/** 参加者の削除・降格に伴う招待リンクの読み取りまたは失効が失敗した際のエラー。 */
+export class InviteRevocationError extends Error {
+  readonly code?: string;
+  readonly phase: 'read' | 'revoke';
+  readonly targetInviteIds: readonly string[];
+
+  constructor(
+    message: string,
+    options: {
+      readonly phase: 'read' | 'revoke';
+      readonly targetInviteIds?: readonly string[];
+      readonly cause?: unknown;
+    },
+  ) {
+    super(message, { cause: options.cause });
+    this.name = 'InviteRevocationError';
+    this.phase = options.phase;
+    this.targetInviteIds = options.targetInviteIds ?? [];
+    if (
+      options.cause &&
+      typeof options.cause === 'object' &&
+      'code' in options.cause &&
+      typeof (options.cause as { code: unknown }).code === 'string'
+    ) {
+      this.code = (options.cause as { code: string }).code;
+    }
+  }
+}
 
 export interface InitialSpaceSeed {
   readonly id?: string;
@@ -111,9 +155,10 @@ export async function createSpace(
  * 配下の文書を消した後に親文書へ deletedAt の印を残し、同 ID の作り直しによる乗っ取りを防ぐ。
  */
 export async function deleteSpace(db: Firestore, uid: string, spaceId: string): Promise<void> {
-  const [partsSnap, invitesSnap, membersSnap, memosSnap, checksSnap] = await Promise.all([
+  const [partsSnap, invitesSnap, inviteUsagesSnap, membersSnap, memosSnap, checksSnap] = await Promise.all([
     getDocsFromServer(collection(db, 'spaces', spaceId, 'parts')),
     getDocsFromServer(collection(db, 'spaces', spaceId, 'invites')),
+    getDocsFromServer(collection(db, 'spaces', spaceId, 'inviteUsages')),
     getDocsFromServer(collection(db, 'spaces', spaceId, 'members')),
     getDocFromServer(memosDocRef(db, spaceId)),
     getDocFromServer(checksDocRef(db, spaceId)),
@@ -122,6 +167,7 @@ export async function deleteSpace(db: Firestore, uid: string, spaceId: string): 
   const ops = [
     ...partsSnap.docs.map((d) => ({ kind: 'delete' as const, ref: d.ref })),
     ...invitesSnap.docs.map((d) => ({ kind: 'delete' as const, ref: d.ref })),
+    ...inviteUsagesSnap.docs.map((d) => ({ kind: 'delete' as const, ref: d.ref })),
     ...membersSnap.docs.map((d) => ({ kind: 'delete' as const, ref: d.ref })),
     ...(memosSnap.exists() ? [{ kind: 'delete' as const, ref: memosSnap.ref }] : []),
     ...(checksSnap.exists() ? [{ kind: 'delete' as const, ref: checksSnap.ref }] : []),
@@ -190,12 +236,19 @@ export async function joinWithInvite(
   token: string,
   role: MemberRole,
 ): Promise<void> {
-  await setDoc(memberDocRef(db, spaceId, uid), {
+  const batch = writeBatch(db);
+  batch.set(memberDocRef(db, spaceId, uid), {
     uid,
     role,
     inviteId: token,
     joinedAt: serverTimestamp(),
   });
+  batch.set(inviteUsageDocRef(db, spaceId, uid, token), {
+    uid,
+    inviteId: token,
+    usedAt: serverTimestamp(),
+  });
+  await batch.commit();
 }
 
 /** 退出は自分の参加情報を消すだけ。端末内のデータや自分のスペースには触れない。 */
@@ -204,47 +257,226 @@ export async function leaveSpace(db: Firestore, uid: string, spaceId: string): P
 }
 
 export async function listMembers(db: Firestore, spaceId: string): Promise<MemberInfo[]> {
-  const snap = await getDocsFromServer(collection(db, 'spaces', spaceId, 'members'));
-  return snap.docs.map((d) => {
+  const [membersSnap, usagesSnap] = await Promise.all([
+    getDocsFromServer(collection(db, 'spaces', spaceId, 'members')),
+    getDocsFromServer(collection(db, 'spaces', spaceId, 'inviteUsages')),
+  ]);
+  const usedByUid = new Map<string, Set<string>>();
+  for (const d of usagesSnap.docs) {
     const data = d.data();
+    const memberUid = typeof data.uid === 'string' ? data.uid : '';
+    const inviteId = typeof data.inviteId === 'string' ? data.inviteId : '';
+    if (!memberUid || !inviteId) continue;
+    let set = usedByUid.get(memberUid);
+    if (!set) {
+      set = new Set<string>();
+      usedByUid.set(memberUid, set);
+    }
+    set.add(inviteId);
+  }
+
+  return membersSnap.docs.map((d) => {
+    const data = d.data();
+    const uid = typeof data.uid === 'string' ? data.uid : d.id;
+    const inviteId = typeof data.inviteId === 'string' ? data.inviteId : '';
+    const inviteIds = new Set<string>(usedByUid.get(uid));
+    if (inviteId) inviteIds.add(inviteId);
     return {
-      uid: typeof data.uid === 'string' ? data.uid : d.id,
+      uid,
       role: data.role as MemberRole,
-      inviteId: typeof data.inviteId === 'string' ? data.inviteId : '',
+      inviteId,
+      inviteIds: [...inviteIds],
       joinedAt: toMillis(data.joinedAt),
     };
   });
 }
 
+async function collectMemberUsedInviteIds(
+  db: Firestore,
+  spaceId: string,
+  memberUid: string,
+  fallbackInviteId?: string,
+): Promise<string[]> {
+  const snap = await getDocsFromServer(
+    query(collection(db, 'spaces', spaceId, 'inviteUsages'), where('uid', '==', memberUid)),
+  );
+  const tokens = new Set<string>();
+  for (const d of snap.docs) {
+    const inviteId = d.data().inviteId;
+    if (typeof inviteId === 'string' && inviteId.length > 0) {
+      tokens.add(inviteId);
+    }
+  }
+  if (typeof fallbackInviteId === 'string' && fallbackInviteId.length > 0) {
+    tokens.add(fallbackInviteId);
+  }
+  return [...tokens];
+}
+
+async function findRevocableInviteTokens(
+  db: Firestore,
+  spaceId: string,
+  tokens: readonly string[],
+): Promise<string[]> {
+  if (tokens.length === 0) return [];
+  const snaps = await Promise.all(tokens.map((t) => getDocFromServer(inviteDocRef(db, spaceId, t))));
+  const revocable: string[] = [];
+  for (let i = 0; i < tokens.length; i += 1) {
+    const snap = snaps[i]!;
+    if (snap.exists() && snap.data().revokedAt == null) {
+      revocable.push(tokens[i]!);
+    }
+  }
+  return revocable;
+}
+
+function makeRevokeInviteOp(db: Firestore, spaceId: string, token: string) {
+  return {
+    kind: 'update' as const,
+    ref: inviteDocRef(db, spaceId, token),
+    pairs: [new FieldPath('revokedAt'), serverTimestamp()] as const,
+  };
+}
+
+async function prepareRevokeOps(
+  db: Firestore,
+  spaceId: string,
+  memberUid: string,
+  fallbackInviteId: string | undefined,
+  actionLabel: string,
+): Promise<{
+  readonly activeTokens: string[];
+  readonly revokeOps: readonly ReturnType<typeof makeRevokeInviteOp>[];
+}> {
+  let activeTokens: string[];
+  try {
+    const usedTokens = await collectMemberUsedInviteIds(db, spaceId, memberUid, fallbackInviteId);
+    activeTokens = await findRevocableInviteTokens(db, spaceId, usedTokens);
+  } catch (err) {
+    throw new InviteRevocationError(
+      `参加者が使用した招待リンクの確認に失敗したため、${actionLabel}を中止しました。時間をおいて再試行するか、招待リンク一覧を確認してください。`,
+      { phase: 'read', cause: err },
+    );
+  }
+  const revokeOps = activeTokens.map((token) => makeRevokeInviteOp(db, spaceId, token));
+  return { activeTokens, revokeOps };
+}
+
+type MemberOp =
+  | { readonly kind: 'update'; readonly ref: ReturnType<typeof memberDocRef>; readonly pairs: readonly unknown[] }
+  | { readonly kind: 'delete'; readonly ref: ReturnType<typeof memberDocRef> };
+
+async function commitWithInviteRevocations(
+  revokeOps: readonly ReturnType<typeof makeRevokeInviteOp>[],
+  activeTokens: readonly string[],
+  memberOp: MemberOp,
+  actionLabel: string,
+): Promise<void> {
+  try {
+    await commitOps([...revokeOps, memberOp], DEFAULT_BATCH_CHUNK).done;
+  } catch (err) {
+    if (revokeOps.length > 0) {
+      throw new InviteRevocationError(
+        `参加者が使用した招待リンクの失効に失敗したため、${actionLabel}を完了できませんでした。時間をおいて再試行するか、招待リンク一覧から手動で失効してください。`,
+        { phase: 'revoke', targetInviteIds: activeTokens, cause: err },
+      );
+    }
+    throw err;
+  }
+}
+
+/**
+ * 参加者の役割を変更する。
+ * 役割を下げる（editor → viewer）場合は、その参加者が使用した未取消の招待をすべて同時に失効する（#72）。
+ * 役割を上げる場合は失効しない。
+ */
 export async function updateMemberRole(
   db: Firestore,
   spaceId: string,
   memberUid: string,
   role: MemberRole,
-): Promise<void> {
-  await updateDoc(memberDocRef(db, spaceId, memberUid), { role });
+): Promise<MemberInviteRevocationResult> {
+  const memberRef = memberDocRef(db, spaceId, memberUid);
+  let memberSnap;
+  try {
+    memberSnap = await getDocFromServer(memberRef);
+  } catch (err) {
+    throw new InviteRevocationError(
+      '参加者情報の確認に失敗したため、役割の変更を中止しました。時間をおいて再試行してください。',
+      { phase: 'read', cause: err },
+    );
+  }
+  if (!memberSnap.exists()) {
+    throw new Error('対象の参加者が見つかりませんでした。');
+  }
+  const data = memberSnap.data();
+  const prevRole = data.role as MemberRole;
+  if (!isRoleDemotion(prevRole, role)) {
+    if (prevRole !== role) {
+      await updateDoc(memberRef, { role });
+    }
+    return { revokedInviteIds: [] };
+  }
+
+  const fallbackInviteId = typeof data.inviteId === 'string' ? data.inviteId : undefined;
+  const { activeTokens, revokeOps } = await prepareRevokeOps(
+    db,
+    spaceId,
+    memberUid,
+    fallbackInviteId,
+    '役割の変更',
+  );
+  await commitWithInviteRevocations(
+    revokeOps,
+    activeTokens,
+    { kind: 'update', ref: memberRef, pairs: [new FieldPath('role'), role] },
+    '役割の変更',
+  );
+  return { revokedInviteIds: activeTokens };
 }
 
-/** 参加者を外す。既定では、その人が使った未取消の招待も同時に取り消す（評価ドキュメント 3.7）。 */
+/** 参加者を外す。既定では、その人が使った未取消の招待もすべて同時に取り消す（評価ドキュメント 3.7・#73）。 */
 export async function removeMember(
   db: Firestore,
   spaceId: string,
   memberUid: string,
   options: { readonly revokeInvite?: boolean } = {},
-): Promise<void> {
+): Promise<MemberInviteRevocationResult> {
+  const memberRef = memberDocRef(db, spaceId, memberUid);
   const shouldRevoke = options.revokeInvite !== false;
-  let inviteId: string | undefined;
-  if (shouldRevoke) {
-    const snap = await getDocFromServer(memberDocRef(db, spaceId, memberUid));
-    if (snap.exists()) inviteId = snap.data().inviteId as string | undefined;
+  if (!shouldRevoke) {
+    await deleteDoc(memberRef);
+    return { revokedInviteIds: [] };
   }
-  await deleteDoc(memberDocRef(db, spaceId, memberUid));
-  if (shouldRevoke && inviteId) {
-    const invSnap = await getDocFromServer(inviteDocRef(db, spaceId, inviteId)).catch(() => null);
-    if (invSnap?.exists() && invSnap.data().revokedAt == null) {
-      await revokeInvite(db, spaceId, inviteId);
+
+  let fallbackInviteId: string | undefined;
+  try {
+    const snap = await getDocFromServer(memberRef);
+    if (snap.exists()) {
+      const raw = snap.data().inviteId;
+      fallbackInviteId = typeof raw === 'string' ? raw : undefined;
     }
+  } catch (err) {
+    throw new InviteRevocationError(
+      '参加者が使用した招待リンクの確認に失敗したため、参加者の削除を中止しました。時間をおいて再試行するか、招待リンク一覧を確認してください。',
+      { phase: 'read', cause: err },
+    );
   }
+
+  const { activeTokens, revokeOps } = await prepareRevokeOps(
+    db,
+    spaceId,
+    memberUid,
+    fallbackInviteId,
+    '参加者の削除',
+  );
+  await commitWithInviteRevocations(
+    revokeOps,
+    activeTokens,
+    { kind: 'delete', ref: memberRef },
+    '参加者の削除',
+  );
+  return { revokedInviteIds: activeTokens };
 }
 
 /** 役割は毎回サーバーの文書だけから求める（#31-1）。 */
