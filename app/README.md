@@ -1,6 +1,6 @@
 # Conflux（React 版 / app）
 
-旧 Flutter 版（削除済み）からの移行先となる React 版の Web アプリ本体（v0.1.0）。対象は React 版の開発者。段階0〜4（基盤、定義、エンジン、同期データ層、盤面 UI・配線チェック UI）および段階5のスペース入出力（P15）・差分履歴（J6）・SVG 書き出しまで実装済みで、パーツ管理画面・チャンネルマトリクス画面と段階6・7は今後実施予定。設計方針と実施計画は [docs/react-migration-evaluation.md](../docs/react-migration-evaluation.md)、Firestore セキュリティルールと複合索引は [docs/firestore-rules.md](../docs/firestore-rules.md)、段階3の同期検証結果は [docs/react-migration-g1-report.md](../docs/react-migration-g1-report.md) にまとめている。
+旧 Flutter 版（削除済み）からの移行先となる React 版の Web アプリ本体（v0.1.0）。対象は React 版の開発者。段階0〜4（基盤、定義、エンジン、同期データ層、盤面 UI・配線チェック UI）および段階5のスペース入出力（P15）・差分履歴（J6）・SVG 書き出しまで実装済み。パーツ管理画面・チャンネルマトリクス画面は未実装。段階6（#66）は実装中、段階7は未着手。MCP の共通コアとローカル stdio（PR #68）は入り、#67 は継続。設計方針と実施計画は [docs/react-migration-evaluation.md](../docs/react-migration-evaluation.md)、Firestore セキュリティルールと複合索引は [docs/firestore-rules.md](../docs/firestore-rules.md)、段階3の同期検証結果は [docs/react-migration-g1-report.md](../docs/react-migration-g1-report.md) にまとめている。
 
 ## 構成
 
