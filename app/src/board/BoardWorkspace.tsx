@@ -1,11 +1,18 @@
-// 盤面（P06）と配線チェック（P09）・タイムライン・診断を統合するワークスペース。
+// 盤面（P06）と配線チェック（P09）・パーツ管理（P07）・タイムライン・診断を統合するワークスペース。
 import { ReactFlowProvider, useReactFlow, type OnInit } from '@xyflow/react';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChannelBulkEditPanel } from '@/channels';
 import { WiringChecklistPanel } from '@/checklist';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { orderedParts } from '@/data';
+import type { CubeTypeId } from '@/domain';
 import { nodeHeight } from '@/layout';
+import {
+  CubeTypePickerDialog,
+  PartEditDialog,
+  buildNewPartMeta,
+  type PartEditorSession,
+} from '@/parts';
 import { useBoardStore } from '@/stores/useBoardStore';
 import { useChecklistStore } from '@/stores/useChecklistStore';
 import { useSpaceStore } from '@/stores/useSpaceStore';
@@ -51,6 +58,17 @@ function BoardWorkspaceInner({
   const setManyChecks = useChecklistStore((s) => s.setMany);
 
   const prevSpaceIdRef = useRef<string | null>(null);
+  const sessionNonceRef = useRef(0);
+  const [pickerState, setPickerState] = useState<{
+    readonly spaceId: string | null;
+    readonly open: boolean;
+  }>({ spaceId: null, open: false });
+  const [editorState, setEditorState] = useState<PartEditorSession | null>(null);
+
+  const pickerOpen = pickerState.open && pickerState.spaceId === spaceId;
+  const activeEditor = editorState && editorState.spaceId === spaceId ? editorState : null;
+  const partDialogOpen = pickerOpen || activeEditor !== null;
+
   const parts = useMemo(() => orderedParts(content), [content]);
 
   // スペース切り替え時はシミュレーション状態をリセットし、同一スペース内の編集時は状態を保って同期する。
@@ -77,7 +95,7 @@ function BoardWorkspaceInner({
   // 評価ドキュメント P06: Ctrl+Z / Ctrl+Y は編集の Undo/Redo、シミュレーション履歴は [ / ] キーに分ける。
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isTextEditingTarget(e.target)) return;
+      if (partDialogOpen || isTextEditingTarget(e.target)) return;
       const mod = e.ctrlKey || e.metaKey;
       const lower = e.key.toLowerCase();
 
@@ -122,7 +140,50 @@ function BoardWorkspaceInner({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [fitView, zoomIn, zoomOut]);
+  }, [fitView, zoomIn, zoomOut, partDialogOpen]);
+
+  const handleOpenAddPicker = useCallback(() => {
+    const store = useSpaceStore.getState();
+    if (!store.canEdit || !store.spaceId) return;
+    setPickerState({ spaceId: store.spaceId, open: true });
+  }, []);
+
+  const handleSelectCubeType = useCallback((cubeType: CubeTypeId) => {
+    const store = useSpaceStore.getState();
+    setPickerState({ spaceId: null, open: false });
+    if (!store.canEdit || !store.spaceId) return;
+    sessionNonceRef.current += 1;
+    setEditorState({
+      spaceId: store.spaceId,
+      nonce: sessionNonceRef.current,
+      target: { mode: 'create', cubeType },
+      initialMeta: buildNewPartMeta(store.spaceId, orderedParts(store.content)),
+      basePart: null,
+    });
+  }, []);
+
+  const handleInternalEditPart = useCallback((partId: string) => {
+    const store = useSpaceStore.getState();
+    if (!store.canEdit || !store.spaceId) return;
+    const part = store.content.parts.get(partId);
+    if (!part) return;
+    sessionNonceRef.current += 1;
+    setEditorState({
+      spaceId: store.spaceId,
+      nonce: sessionNonceRef.current,
+      target: { mode: 'edit', partId },
+      initialMeta: {
+        id: part.id,
+        spaceId: part.spaceId,
+        order: part.order,
+        x: part.x,
+        y: part.y,
+      },
+      basePart: structuredClone(part),
+    });
+  }, []);
+
+  const effectiveOnEditPart = onEditPart ?? handleInternalEditPart;
 
   const handleJumpToPart = useCallback(
     (partId: string) => {
@@ -135,11 +196,11 @@ function BoardWorkspaceInner({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <SimControlBar />
+      <SimControlBar onAddPart={handleOpenAddPicker} />
       <div className="relative flex min-h-0 flex-1">
         <div className="min-w-0 flex-1">
           <BoardCanvas
-            onEditPart={onEditPart}
+            onEditPart={effectiveOnEditPart}
             onConnectParts={onConnectParts}
             theme={theme}
             onInit={onInit}
@@ -178,6 +239,13 @@ function BoardWorkspaceInner({
           </aside>
         )}
       </div>
+
+      <CubeTypePickerDialog
+        open={pickerOpen}
+        onOpenChange={(open) => setPickerState({ spaceId: open ? spaceId : null, open })}
+        onSelectCubeType={handleSelectCubeType}
+      />
+      <PartEditDialog session={activeEditor} onClose={() => setEditorState(null)} />
     </div>
   );
 }
