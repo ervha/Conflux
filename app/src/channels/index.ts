@@ -1,0 +1,1 @@
+export { ChannelBulkEditPanel } from './ChannelBulkEditPanel';

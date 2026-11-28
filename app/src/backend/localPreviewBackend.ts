@@ -1,0 +1,764 @@
+// ローカルプレビューおよび UI / 権限マトリクステスト用のインメモリ・IndexedDB バックエンド実装。
+// 招待期限・取消・参加者削除時の同時取消・J1/J2/J3/J4 権限規則をデータ層と同じ基準で再現する。
+import {
+  DEFAULT_INVITE_TTL_MS,
+  DEFAULT_SPACE_NAME,
+  GuestStore,
+  IndexedDbStore,
+  LocalDiffHistoryStore,
+  MemoryStore,
+  assertCanCreateCloudSpace,
+  createGuestCheckStorage,
+  importSpaceToGuest,
+  isPristine,
+  openGuestSpace,
+  randomToken,
+  type AuthState,
+  type CheckStorage,
+  type GuestSpace,
+  type ImportedSpace,
+  type InviteInfo,
+  type KeyValueStore,
+  type LinkResult,
+  type LoginPlan,
+  type MemberInfo,
+  type MemberRole,
+  type MigrationChoice,
+  type MigrationResult,
+  type Role,
+  type SpaceHandle,
+  type SpaceListItem,
+  type SpaceSource,
+  type UserPreferences,
+} from '@/data';
+import { buildPresetSeed, type PresetId } from '@/preview/presets';
+import { wrapHandleWithRole } from '@/preview/roleOverrideHandle';
+import type { PreviewAuthKind, StorageKind } from '@/routing';
+import type {
+  AppBackend,
+  GoogleAuthMethod,
+  OpenSpaceOptions,
+  OpenedSpaceContext,
+  PreviewBackendControls,
+} from './types';
+
+export interface LocalPreviewBackendOptions {
+  readonly initialAuth?: PreviewAuthKind;
+  readonly initialRole?: Role | null;
+  readonly initialStorage?: StorageKind;
+  readonly seedDemoSharing?: boolean;
+  readonly simulatePopupBlocked?: boolean;
+  readonly simulateAlreadyInUse?: boolean;
+  readonly simulateOfflineMigration?: boolean;
+  readonly now?: () => number;
+}
+
+const PREVIEW_ANON_AUTH = {
+  kind: 'anonymous',
+  uid: 'preview-anon-uid-001',
+} as const satisfies AuthState;
+
+const PREVIEW_GOOGLE_AUTH = {
+  kind: 'google',
+  uid: 'preview-google-uid-001',
+  email: null,
+  displayName: 'プレビュー利用者',
+} as const satisfies AuthState;
+
+const PREVIEW_EXISTING_GOOGLE_AUTH = {
+  kind: 'google',
+  uid: 'preview-google-uid-002',
+  email: null,
+  displayName: '既存アカウント',
+} as const satisfies AuthState;
+
+function wrapPreviewHandle(inner: SpaceHandle, role: Role, source: SpaceSource): SpaceHandle {
+  const withRole = wrapHandleWithRole(inner, role);
+  if (withRole.source === source) return withRole;
+  return { ...withRole, source };
+}
+
+function wrapReadyCheckStorage(ready: Promise<void>, raw: CheckStorage): CheckStorage {
+  return {
+    load: async () => {
+      await ready;
+      return raw.load();
+    },
+    save: async (next, changedKeys) => {
+      await ready;
+      return raw.save(next, changedKeys);
+    },
+  };
+}
+
+export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
+  readonly kind = 'preview' as const;
+  readonly label = 'ローカルプレビュー';
+  readonly supportsSharing = true;
+
+  private readonly memoryLocalKv = new MemoryStore();
+  private idbLocalKv: IndexedDbStore | null = null;
+  private readonly cloudKv = new MemoryStore();
+  private readonly cloudHistory = new LocalDiffHistoryStore(this.cloudKv);
+  private kvChain: Promise<void> = Promise.resolve();
+
+  private storageKind: StorageKind;
+  private auth: AuthState;
+  private roleOverride: Role | null;
+  private readonly nowFn: () => number;
+  private readonly authListeners = new Set<(auth: AuthState) => void>();
+
+  private readonly invitesBySpace = new Map<string, InviteInfo[]>();
+  private readonly membersBySpace = new Map<string, MemberInfo[]>();
+  private readonly ownersBySpace = new Map<string, string>();
+  private readonly leftSpaces = new Set<string>();
+  private readonly deletedCloudSpaces = new Set<string>();
+  private savedPrefs: Partial<UserPreferences> | null = null;
+
+  simulatePopupBlocked: boolean;
+  simulateAlreadyInUse: boolean;
+  simulateOfflineMigration: boolean;
+
+  constructor(options: LocalPreviewBackendOptions = {}) {
+    this.storageKind = options.initialStorage ?? 'memory';
+    this.nowFn = options.now ?? (() => Date.now());
+    this.simulatePopupBlocked = options.simulatePopupBlocked ?? false;
+    this.simulateAlreadyInUse = options.simulateAlreadyInUse ?? false;
+    this.simulateOfflineMigration = options.simulateOfflineMigration ?? false;
+
+    const kind = options.initialAuth ?? 'guest';
+    this.auth =
+      kind === 'google'
+        ? PREVIEW_GOOGLE_AUTH
+        : kind === 'anonymous'
+          ? PREVIEW_ANON_AUTH
+          : { kind: 'guest' };
+
+    if (kind === 'anonymous' && options.initialRole === null) {
+      this.roleOverride = 'editor';
+    } else if (kind === 'anonymous' && options.initialRole === 'owner') {
+      this.roleOverride = 'editor';
+    } else {
+      this.roleOverride = options.initialRole ?? null;
+    }
+
+    if (options.seedDemoSharing !== false) {
+      this.seedDemoSharingData('preview-showcase');
+    }
+  }
+
+  private seedDemoSharingData(spaceId: string): void {
+    const now = this.nowFn();
+    const editorToken = 'demo-invite-editor-0000000000000000000000000000';
+    const viewerToken = 'demo-invite-viewer-0000000000000000000000000000';
+    this.ownersBySpace.set(spaceId, PREVIEW_GOOGLE_AUTH.uid);
+    this.invitesBySpace.set(spaceId, [
+      {
+        spaceId,
+        token: editorToken,
+        role: 'editor',
+        expiresAt: now + DEFAULT_INVITE_TTL_MS,
+        revokedAt: null,
+        createdBy: PREVIEW_GOOGLE_AUTH.uid,
+      },
+      {
+        spaceId,
+        token: viewerToken,
+        role: 'viewer',
+        expiresAt: now + DEFAULT_INVITE_TTL_MS,
+        revokedAt: null,
+        createdBy: PREVIEW_GOOGLE_AUTH.uid,
+      },
+    ]);
+    this.membersBySpace.set(spaceId, [
+      {
+        uid: 'member-editor-sample-01',
+        role: 'editor',
+        inviteId: editorToken,
+        joinedAt: now - 3_600_000,
+      },
+      {
+        uid: 'member-viewer-sample-02',
+        role: 'viewer',
+        inviteId: viewerToken,
+        joinedAt: now - 1_800_000,
+      },
+    ]);
+  }
+
+  private getLocalKv(): KeyValueStore {
+    if (this.storageKind === 'guest' && typeof indexedDB !== 'undefined') {
+      this.idbLocalKv ??= new IndexedDbStore('conflux-phase4-preview');
+      return this.idbLocalKv;
+    }
+    return this.memoryLocalKv;
+  }
+
+  private getLocalStore(): GuestStore {
+    return new GuestStore(this.getLocalKv());
+  }
+
+  private getCloudStore(): GuestStore {
+    return new GuestStore(this.cloudKv);
+  }
+
+  private runKvTask<T>(task: () => Promise<T>): Promise<T> {
+    const next = this.kvChain.then(task, task);
+    this.kvChain = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
+  }
+
+  private getLocalHistory(): LocalDiffHistoryStore {
+    return new LocalDiffHistoryStore(this.getLocalKv());
+  }
+
+  private setAuthState(next: AuthState): void {
+    this.auth = next;
+    for (const listener of this.authListeners) listener(next);
+  }
+
+  subscribeAuth(listener: (auth: AuthState) => void): () => void {
+    this.authListeners.add(listener);
+    return () => {
+      this.authListeners.delete(listener);
+    };
+  }
+
+  getAuth(): AuthState {
+    return this.auth;
+  }
+
+  setPreviewAuthKind(kind: PreviewAuthKind): void {
+    if (kind === 'guest') {
+      this.setAuthState({ kind: 'guest' });
+      return;
+    }
+    if (kind === 'anonymous') {
+      if (this.roleOverride === 'owner' || this.roleOverride === null) {
+        this.roleOverride = 'editor';
+      }
+      this.setAuthState(PREVIEW_ANON_AUTH);
+      return;
+    }
+    this.setAuthState(PREVIEW_GOOGLE_AUTH);
+  }
+
+  setPreviewRoleOverride(role: Role | null): void {
+    this.roleOverride = role;
+  }
+
+  getPreviewRoleOverride(): Role | null {
+    return this.roleOverride;
+  }
+
+  setStorageKind(storage: StorageKind): void {
+    this.storageKind = storage;
+  }
+
+  getStorageKind(): StorageKind {
+    return this.storageKind;
+  }
+
+  private async ensurePresetSeedInternal(preset: PresetId): Promise<string> {
+    const seed = buildPresetSeed(preset);
+    const store = this.auth.kind === 'guest' ? this.getLocalStore() : this.getCloudStore();
+    const data = await store.load();
+    if (!data.spaces.some((s) => s.id === seed.spaceId)) {
+      await store.saveAll({
+        id: seed.spaceId,
+        name: seed.name,
+        parts: new Map(seed.parts.map((p) => [p.id, p])),
+        memos: seed.memos,
+        trash: [],
+        checks: seed.checks,
+      });
+      if (this.auth.kind !== 'guest' && !this.ownersBySpace.has(seed.spaceId)) {
+        this.ownersBySpace.set(seed.spaceId, PREVIEW_GOOGLE_AUTH.uid);
+        if (!this.invitesBySpace.has(seed.spaceId)) {
+          this.seedDemoSharingData(seed.spaceId);
+        }
+      }
+    }
+    return seed.spaceId;
+  }
+
+  ensurePresetSeed(preset: PresetId): Promise<string> {
+    return this.runKvTask(() => this.ensurePresetSeedInternal(preset));
+  }
+
+  resetPresetSeed(preset: PresetId): Promise<string> {
+    return this.runKvTask(async () => {
+      const seed = buildPresetSeed(preset);
+      const store = this.auth.kind === 'guest' ? this.getLocalStore() : this.getCloudStore();
+      await store.load();
+      await store.removeSpace(seed.spaceId);
+      return this.ensurePresetSeedInternal(preset);
+    });
+  }
+
+  /** 初回ログイン移行（J1）の確認用：クラウドとローカルにサンプルデータを準備する。 */
+  seedMigrationPreviewSample(): Promise<void> {
+    return this.runKvTask(async () => {
+      const localStore = this.getLocalStore();
+      const localData = await localStore.load();
+      const showcase = buildPresetSeed('showcase', 'preview-local-draft');
+      if (localData.spaces.every((s) => isPristine(s))) {
+        await localStore.saveAll({
+          id: showcase.spaceId,
+          name: 'サンプル回路 (全16種)',
+          parts: new Map(showcase.parts.map((p) => [p.id, p])),
+          memos: showcase.memos,
+          trash: [],
+          checks: showcase.checks,
+        });
+      }
+      const cloudStore = this.getCloudStore();
+      await cloudStore.load();
+      const cloudSeed = buildPresetSeed('showcase');
+      await cloudStore.saveAll({
+        id: cloudSeed.spaceId,
+        name: 'サンプル回路 (全16種)',
+        parts: new Map(cloudSeed.parts.map((p) => [p.id, p])),
+        memos: cloudSeed.memos,
+        trash: [],
+        checks: cloudSeed.checks,
+      });
+      this.ownersBySpace.set(cloudSeed.spaceId, PREVIEW_GOOGLE_AUTH.uid);
+    });
+  }
+
+  async checkRedirectResult(): Promise<AuthState | null> {
+    return null;
+  }
+
+  async signInWithGoogle(method: GoogleAuthMethod = 'popup'): Promise<AuthState | null> {
+    if (method === 'popup' && this.simulatePopupBlocked) {
+      const err = new Error('ポップアップがブロックされました。') as Error & { code: string };
+      err.code = 'auth/popup-blocked';
+      throw err;
+    }
+    this.setAuthState(PREVIEW_GOOGLE_AUTH);
+    return this.auth;
+  }
+
+  async signInAnonymously(): Promise<AuthState> {
+    if (this.roleOverride === 'owner' || this.roleOverride === null) {
+      this.roleOverride = 'editor';
+    }
+    this.setAuthState(PREVIEW_ANON_AUTH);
+    return this.auth;
+  }
+
+  async linkAnonymousWithGoogle(method: GoogleAuthMethod = 'popup'): Promise<LinkResult | null> {
+    if (this.auth.kind === 'guest') {
+      throw new Error('未ログインのまま紐付けはできません。');
+    }
+    if (method === 'popup' && this.simulatePopupBlocked) {
+      const err = new Error('ポップアップがブロックされました。') as Error & { code: string };
+      err.code = 'auth/popup-blocked';
+      throw err;
+    }
+    if (this.auth.kind === 'anonymous' && this.simulateAlreadyInUse) {
+      return {
+        status: 'already-in-use',
+        anonymousUid: this.auth.uid,
+        error: new Error('auth/credential-already-in-use'),
+      };
+    }
+    if (this.auth.kind === 'anonymous') {
+      this.setAuthState({
+        kind: 'google',
+        uid: this.auth.uid,
+        email: null,
+        displayName: '紐付け済みアカウント',
+      });
+    }
+    return { status: 'linked', auth: this.auth };
+  }
+
+  async completeAlreadyInUseSignIn(): Promise<AuthState> {
+    this.setAuthState(PREVIEW_EXISTING_GOOGLE_AUTH);
+    return this.auth;
+  }
+
+  async signOut(): Promise<void> {
+    await this.cloudHistory.clearBySource('cloud');
+    this.setAuthState({ kind: 'guest' });
+  }
+
+  private resolveEffectiveRole(spaceId: string): Role | null {
+    const auth = this.auth;
+    if (auth.kind === 'guest') {
+      return this.roleOverride ?? 'owner';
+    }
+    if (this.roleOverride !== null) {
+      if (auth.kind === 'anonymous' && this.roleOverride === 'owner') {
+        return 'editor';
+      }
+      return this.roleOverride;
+    }
+    if (this.ownersBySpace.get(spaceId) === auth.uid) return 'owner';
+    const member = (this.membersBySpace.get(spaceId) ?? []).find((m) => m.uid === auth.uid);
+    if (member) return member.role;
+    return auth.kind === 'google' ? 'owner' : 'editor';
+  }
+
+  private async listSpacesInternal(): Promise<readonly SpaceListItem[]> {
+    if (this.auth.kind === 'guest') {
+      const data = await this.getLocalStore().load();
+      return data.spaces.map((s) => ({
+        id: s.id,
+        name: s.name,
+        role: this.roleOverride ?? ('owner' as const),
+        state: 'ready' as const,
+      }));
+    }
+    const data = await this.getCloudStore().load();
+    return data.spaces
+      .filter((s) => !this.leftSpaces.has(s.id) && !this.deletedCloudSpaces.has(s.id))
+      .map((s) => ({
+        id: s.id,
+        name: s.name,
+        role: this.resolveEffectiveRole(s.id) ?? 'viewer',
+        state: 'ready' as const,
+      }));
+  }
+
+  listSpaces(): Promise<readonly SpaceListItem[]> {
+    return this.runKvTask(() => this.listSpacesInternal());
+  }
+
+  createSpace(name: string): Promise<string> {
+    return this.runKvTask(async () => {
+      const trimmed = name.trim() || DEFAULT_SPACE_NAME;
+      if (this.auth.kind === 'guest') {
+        const store = this.getLocalStore();
+        await store.load();
+        const id = randomToken();
+        await store.saveAll({
+          id,
+          name: trimmed,
+          parts: new Map(),
+          memos: {},
+          trash: [],
+          checks: {},
+        });
+        return id;
+      }
+      assertCanCreateCloudSpace(this.auth);
+      const cloudStore = this.getCloudStore();
+      await cloudStore.load();
+      const id = randomToken();
+      await cloudStore.saveAll({
+        id,
+        name: trimmed,
+        parts: new Map(),
+        memos: {},
+        trash: [],
+        checks: {},
+      });
+      this.ownersBySpace.set(id, this.auth.uid);
+      this.invitesBySpace.set(id, []);
+      this.membersBySpace.set(id, []);
+      return id;
+    });
+  }
+
+  deleteSpace(spaceId: string): Promise<void> {
+    return this.runKvTask(async () => {
+      if (this.auth.kind === 'guest') {
+        const store = this.getLocalStore();
+        await store.load();
+        await store.removeSpace(spaceId);
+        await this.getLocalHistory().removeSpace(spaceId);
+        return;
+      }
+      const role = this.resolveEffectiveRole(spaceId);
+      if (role !== 'owner') {
+        throw new Error('スペースの削除はオーナーのみ可能です。');
+      }
+      const cloudStore = this.getCloudStore();
+      await cloudStore.load();
+      await cloudStore.removeSpace(spaceId);
+      await this.cloudHistory.removeSpace(spaceId);
+      this.deletedCloudSpaces.add(spaceId);
+      this.invitesBySpace.delete(spaceId);
+      this.membersBySpace.delete(spaceId);
+    });
+  }
+
+  async leaveSpace(spaceId: string): Promise<void> {
+    const auth = this.auth;
+    if (auth.kind === 'guest') {
+      throw new Error('ゲストのスペースからは退出できません。');
+    }
+    const role = this.resolveEffectiveRole(spaceId);
+    if (role === 'owner') {
+      throw new Error('オーナーは自分のスペースから退出できません。');
+    }
+    const list = this.membersBySpace.get(spaceId) ?? [];
+    this.membersBySpace.set(
+      spaceId,
+      list.filter((m) => m.uid !== auth.uid),
+    );
+    this.leftSpaces.add(spaceId);
+    await this.cloudHistory.removeSpace(spaceId);
+  }
+
+  openSpace(spaceId: string, options: OpenSpaceOptions = {}): Promise<OpenedSpaceContext> {
+    return this.runKvTask(async () => {
+      if (this.auth.kind === 'guest') {
+        const store = this.getLocalStore();
+        const rawHandle = openGuestSpace(store, spaceId, options);
+        const effectiveRole = this.roleOverride ?? 'owner';
+        const source: SpaceSource = effectiveRole === 'owner' ? 'guest' : 'cloud';
+        const handle = wrapPreviewHandle(rawHandle, effectiveRole, source);
+        return {
+          handle,
+          checkStorage: wrapReadyCheckStorage(
+            rawHandle.ready,
+            createGuestCheckStorage(store, spaceId),
+          ),
+          historyStorage: this.getLocalHistory(),
+          source,
+        };
+      }
+      const cloudStore = this.getCloudStore();
+      const rawHandle = openGuestSpace(cloudStore, spaceId, options);
+      const effectiveRole = this.resolveEffectiveRole(spaceId) ?? 'viewer';
+      const handle = wrapPreviewHandle(rawHandle, effectiveRole, 'cloud');
+      return {
+        handle,
+        checkStorage: wrapReadyCheckStorage(
+          rawHandle.ready,
+          createGuestCheckStorage(cloudStore, spaceId),
+        ),
+        historyStorage: this.cloudHistory,
+        source: 'cloud',
+      };
+    });
+  }
+
+  importSpace(imported: ImportedSpace): Promise<string> {
+    return this.runKvTask(async () => {
+      if (this.auth.kind === 'guest') {
+        return importSpaceToGuest(this.getLocalStore(), imported);
+      }
+      assertCanCreateCloudSpace(this.auth);
+      const id = await importSpaceToGuest(this.getCloudStore(), imported);
+      this.ownersBySpace.set(id, this.auth.uid);
+      this.invitesBySpace.set(id, []);
+      this.membersBySpace.set(id, []);
+      return id;
+    });
+  }
+
+  private assertOwnerForSharing(spaceId: string): void {
+    if (this.auth.kind !== 'google' || this.resolveEffectiveRole(spaceId) !== 'owner') {
+      throw new Error('招待および参加者の管理はオーナーのみ実行できます。');
+    }
+  }
+
+  async listInvites(spaceId: string): Promise<readonly InviteInfo[]> {
+    this.assertOwnerForSharing(spaceId);
+    return [...(this.invitesBySpace.get(spaceId) ?? [])];
+  }
+
+  async createInvite(
+    spaceId: string,
+    role: MemberRole,
+    ttlMs = DEFAULT_INVITE_TTL_MS,
+  ): Promise<InviteInfo> {
+    this.assertOwnerForSharing(spaceId);
+    const invite: InviteInfo = {
+      spaceId,
+      token: randomToken(),
+      role,
+      expiresAt: this.nowFn() + ttlMs,
+      revokedAt: null,
+      createdBy: this.auth.kind === 'guest' ? '' : this.auth.uid,
+    };
+    const existing = this.invitesBySpace.get(spaceId) ?? [];
+    this.invitesBySpace.set(spaceId, [invite, ...existing]);
+    return invite;
+  }
+
+  async revokeInvite(spaceId: string, token: string): Promise<void> {
+    this.assertOwnerForSharing(spaceId);
+    const now = this.nowFn();
+    const existing = this.invitesBySpace.get(spaceId) ?? [];
+    this.invitesBySpace.set(
+      spaceId,
+      existing.map((inv) => (inv.token === token && inv.revokedAt === null ? { ...inv, revokedAt: now } : inv)),
+    );
+  }
+
+  async listMembers(spaceId: string): Promise<readonly MemberInfo[]> {
+    this.assertOwnerForSharing(spaceId);
+    return [...(this.membersBySpace.get(spaceId) ?? [])];
+  }
+
+  async updateMemberRole(spaceId: string, memberUid: string, role: MemberRole): Promise<void> {
+    this.assertOwnerForSharing(spaceId);
+    const existing = this.membersBySpace.get(spaceId) ?? [];
+    this.membersBySpace.set(
+      spaceId,
+      existing.map((m) => (m.uid === memberUid ? { ...m, role } : m)),
+    );
+  }
+
+  /** 段階3 sharing.ts と同様に、参加者を外すと使用していた未失効招待も同時に取り消す。 */
+  async removeMember(spaceId: string, memberUid: string): Promise<void> {
+    this.assertOwnerForSharing(spaceId);
+    const existing = this.membersBySpace.get(spaceId) ?? [];
+    const target = existing.find((m) => m.uid === memberUid);
+    this.membersBySpace.set(
+      spaceId,
+      existing.filter((m) => m.uid !== memberUid),
+    );
+    if (target?.inviteId) {
+      await this.revokeInvite(spaceId, target.inviteId);
+    }
+  }
+
+  joinWithInvite(spaceId: string, token: string, role: MemberRole): Promise<void> {
+    return this.runKvTask(async () => {
+      if (this.auth.kind === 'guest') {
+        throw new Error('スペースに参加するにはログインが必要です。');
+      }
+      if (this.deletedCloudSpaces.has(spaceId)) {
+        throw new Error('permission-denied: スペースが見つかりません。');
+      }
+      const invites = this.invitesBySpace.get(spaceId) ?? [];
+      const matched = invites.find(
+        (inv) =>
+          inv.token === token ||
+          (token === 'demo-invite-editor' && inv.token.startsWith('demo-invite-editor-')) ||
+          (token === 'demo-invite-viewer' && inv.token.startsWith('demo-invite-viewer-')),
+      );
+      const now = this.nowFn();
+      if (!matched || matched.revokedAt !== null || matched.expiresAt <= now || matched.role !== role) {
+        throw new Error('permission-denied: 招待リンクが無効または期限切れです。');
+      }
+
+      const cloudStore = this.getCloudStore();
+      const cloudData = await cloudStore.load();
+      if (!cloudData.spaces.some((s) => s.id === spaceId)) {
+        const seed = buildPresetSeed('showcase', spaceId);
+        await cloudStore.saveAll({
+          id: seed.spaceId,
+          name: seed.name,
+          parts: new Map(seed.parts.map((p) => [p.id, p])),
+          memos: seed.memos,
+          trash: [],
+          checks: seed.checks,
+        });
+      }
+
+      const uid = this.auth.uid;
+      const members = this.membersBySpace.get(spaceId) ?? [];
+      const nextMember: MemberInfo = {
+        uid,
+        role: matched.role,
+        inviteId: matched.token,
+        joinedAt: now,
+      };
+      const rest = members.filter((m) => m.uid !== uid);
+      this.membersBySpace.set(spaceId, [...rest, nextMember]);
+      this.leftSpaces.delete(spaceId);
+      this.roleOverride = matched.role;
+    });
+  }
+
+  private async planLoginMigrationInternal(): Promise<LoginPlan> {
+    assertCanCreateCloudSpace(this.auth);
+    if (this.simulateOfflineMigration) {
+      throw new Error('オフラインのためサーバーからスペース一覧を取得できません。');
+    }
+    const guestData = await this.getLocalStore().load();
+    const cloud = await this.listSpacesInternal();
+    const candidates = guestData.spaces.filter((s) => !isPristine(s));
+    const cloudNames = new Set(
+      cloud
+        .filter((c) => c.role === 'owner' && !guestData.spaces.some((g) => g.id === c.id))
+        .map((c) => c.name),
+    );
+    const sameName = candidates.filter((s) => cloudNames.has(s.name)).map((s) => s.id);
+    return { cloud, candidates, sameName };
+  }
+
+  planLoginMigration(): Promise<LoginPlan> {
+    return this.runKvTask(() => this.planLoginMigrationInternal());
+  }
+
+  executeLoginMigration(
+    choices: MigrationChoice | ReadonlyMap<string, MigrationChoice>,
+  ): Promise<MigrationResult> {
+    return this.runKvTask(async () => {
+      assertCanCreateCloudSpace(this.auth);
+      const plan = await this.planLoginMigrationInternal();
+      const localStore = this.getLocalStore();
+      await localStore.load();
+      const cloudStore = this.getCloudStore();
+      const cloudExistingIds = new Set((await cloudStore.load()).spaces.map((s) => s.id));
+
+      const imported: string[] = [];
+      const alreadyImported: string[] = [];
+      const removedLocal: string[] = [];
+      const keptLocal: string[] = [];
+      const skippedLocal: string[] = [];
+
+      for (const space of plan.candidates) {
+        const choice: MigrationChoice =
+          typeof choices === 'string' ? choices : (choices.get(space.id) ?? 'skip');
+        if (choice === 'skip') {
+          skippedLocal.push(space.id);
+          continue;
+        }
+
+        if (cloudExistingIds.has(space.id)) {
+          alreadyImported.push(space.id);
+        } else {
+          const cloned: GuestSpace = {
+            id: space.id,
+            name: space.name,
+            parts: new Map(space.parts),
+            memos: { ...space.memos },
+            trash: [...space.trash],
+            checks: { ...space.checks },
+          };
+          await cloudStore.saveAll(cloned);
+          this.ownersBySpace.set(space.id, this.auth.uid);
+          imported.push(space.id);
+        }
+
+        if (choice === 'import') {
+          const removed = await localStore.removeSpace(space.id);
+          if (removed) removedLocal.push(space.id);
+          else keptLocal.push(space.id);
+        } else {
+          keptLocal.push(space.id);
+        }
+      }
+
+      return { plan, imported, alreadyImported, removedLocal, keptLocal, skippedLocal };
+    });
+  }
+
+  async loadUserPreferences(): Promise<Partial<UserPreferences> | null> {
+    return this.savedPrefs;
+  }
+
+  async saveUserPreferences(prefs: UserPreferences): Promise<void> {
+    this.savedPrefs = prefs;
+  }
+
+  async dispose(): Promise<void> {
+    this.authListeners.clear();
+    await this.idbLocalKv?.close();
+    this.idbLocalKv = null;
+  }
+}

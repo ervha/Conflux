@@ -1,6 +1,7 @@
 // 盤面（P06）と配線チェック（P09）・タイムライン・診断を統合するワークスペース。
 import { ReactFlowProvider, useReactFlow, type OnInit } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { ChannelBulkEditPanel } from '@/channels';
 import { WiringChecklistPanel } from '@/checklist';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { orderedParts } from '@/data';
@@ -147,7 +148,7 @@ function BoardWorkspaceInner({
         {activeDrawer !== 'none' && (
           <aside
             aria-label="補助パネル"
-            className="absolute inset-y-0 right-0 z-20 w-full max-w-sm border-l bg-card shadow-lg md:static md:w-88 md:shrink-0 md:shadow-none"
+            className="absolute inset-y-0 right-0 z-20 w-full max-w-sm border-l bg-card shadow-lg md:static md:w-92 md:shrink-0 md:shadow-none"
           >
             {activeDrawer === 'checklist' && (
               <WiringChecklistPanel
@@ -170,6 +171,9 @@ function BoardWorkspaceInner({
             )}
             {activeDrawer === 'history' && (
               <EditHistoryPanel onClose={() => setActiveDrawer('none')} />
+            )}
+            {activeDrawer === 'channels' && (
+              <ChannelBulkEditPanel onClose={() => setActiveDrawer('none')} />
             )}
           </aside>
         )}
