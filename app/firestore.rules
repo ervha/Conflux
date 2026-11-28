@@ -118,6 +118,23 @@ service cloud.firestore {
         allow delete: if signedIn() && (memberId == uid() || isOwner(sid));
       }
 
+      match /inviteUsages/{usageId} {
+        // 招待トークンを含むため、使用履歴の読み取り・一覧・削除はオーナーのみ。
+        allow get, list, delete: if isOwner(sid);
+
+        // 参加・再参加時に有効な招待の使用履歴を自分の UID・招待 ID で記録する。
+        allow create: if signedIn()
+          && isActiveSpace(sid)
+          && validInviteUsage(sid, usageId);
+
+        // 同じ招待で入り直す場合は日時更新のみ許可する（UID や inviteId の書き換えは禁止）。
+        allow update: if signedIn()
+          && isActiveSpace(sid)
+          && resource.data.uid == uid()
+          && resource.data.inviteId == request.resource.data.inviteId
+          && validInviteUsage(sid, usageId);
+      }
+
       match /invites/{token} {
         // 招待は秘密のためオーナーだけが読める。
         allow get, list, delete: if isOwner(sid);
@@ -213,24 +230,58 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
-    function inviteMatches(invitePath, role) {
-      let inv = get(invitePath).data;
+    function invitePath(sid, token) {
+      return /databases/$(database)/documents/spaces/$(sid)/invites/$(token);
+    }
+
+    function inviteUsagePath(sid, userId, token) {
+      return /databases/$(database)/documents/spaces/$(sid)/inviteUsages/$(userId + '_' + token);
+    }
+
+    function inviteActive(path) {
+      let inv = get(path).data;
+      return inv.revokedAt == null
+        && request.time < inv.expiresAt;
+    }
+
+    function inviteMatches(path, role) {
+      let inv = get(path).data;
       return inv.revokedAt == null
         && inv.role == role
         && request.time < inv.expiresAt;
     }
 
+    function inviteExistsAndActive(sid, token) {
+      let path = invitePath(sid, token);
+      return exists(path) && inviteActive(path);
+    }
+
+    function inviteExistsAndMatches(sid, token, role) {
+      let path = invitePath(sid, token);
+      return exists(path) && inviteMatches(path, role);
+    }
+
+    function validInviteUsage(sid, usageId) {
+      let data = request.resource.data;
+      return data.keys().hasAll(['uid', 'inviteId', 'usedAt'])
+        && data.keys().hasOnly(['uid', 'inviteId', 'usedAt'])
+        && data.uid == uid()
+        && data.inviteId is string && data.inviteId.size() >= 32
+        && usageId == uid() + '_' + data.inviteId
+        && data.usedAt == request.time
+        && inviteExistsAndActive(sid, data.inviteId);
+    }
+
     function joinsWithInvite(sid) {
       let data = request.resource.data;
-      let invitePath = /databases/$(database)/documents/spaces/$(sid)/invites/$(data.inviteId);
       return data.keys().hasAll(['uid', 'role', 'inviteId', 'joinedAt'])
         && data.keys().hasOnly(['uid', 'role', 'inviteId', 'joinedAt'])
         && data.uid == uid()
         && data.role in ['editor', 'viewer']
         && data.inviteId is string && data.inviteId.size() >= 32
         && data.joinedAt == request.time
-        && exists(invitePath)
-        && inviteMatches(invitePath, data.role);
+        && inviteExistsAndMatches(sid, data.inviteId, data.role)
+        && existsAfter(inviteUsagePath(sid, uid(), data.inviteId));
     }
 
     function validMemos(data) {

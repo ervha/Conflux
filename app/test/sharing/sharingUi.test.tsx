@@ -127,6 +127,194 @@ describe('ShareSpaceDialog（P14・J2・J4）', () => {
     expect(screen.queryByRole('button', { name: 'スペースを削除' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'このスペースから退出' })).toBeInTheDocument();
   });
+
+  it('複数の招待を使った参加者を削除するとすべて失効済みになり、件数付きの通知が出る（#73）', async () => {
+    const backend = new LocalPreviewBackend({
+      initialAuth: 'google',
+      initialRole: null,
+      seedDemoSharing: false,
+    });
+    const spaceId = await backend.createSpace('複数招待削除テスト');
+    const invA = await backend.createInvite(spaceId, 'editor');
+    const invB = await backend.createInvite(spaceId, 'viewer');
+
+    await backend.signInAnonymously();
+    await backend.joinWithInvite(spaceId, invA.token, 'editor');
+    await backend.joinWithInvite(spaceId, invB.token, 'viewer');
+
+    await backend.signInWithGoogle();
+    backend.setPreviewRoleOverride('owner');
+
+    render(
+      <ShareSpaceDialog
+        open={true}
+        onOpenChange={vi.fn()}
+        backend={backend}
+        auth={backend.getAuth()}
+        role="owner"
+        source="cloud"
+        spaceId={spaceId}
+        spaceName="複数招待削除テスト"
+        onOpenAuth={vi.fn()}
+        onSpaceDeleted={vi.fn()}
+        onSpaceLeft={vi.fn()}
+      />,
+    );
+
+    const membersTab = screen.getByRole('tab', { name: /参加者/ });
+    fireEvent.mouseDown(membersTab, { button: 0, ctrlKey: false });
+    fireEvent.click(membersTab);
+
+    expect(await screen.findByTitle('preview-anon-uid-001')).toBeInTheDocument();
+    expect(screen.getByText(/計 2 件/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /preview-.*を削除/ }));
+    expect(
+      await screen.findByText(/使用した未失効の招待リンクもすべて同時に取り消されます/),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '削除する' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      '参加者を外し、使用していた招待リンク（2 件）を取り消しました。',
+    );
+    await waitFor(() => {
+      expect(screen.queryByTitle('preview-anon-uid-001')).not.toBeInTheDocument();
+    });
+
+    const invitesTab = screen.getByRole('tab', { name: '招待リンク' });
+    fireEvent.mouseDown(invitesTab, { button: 0, ctrlKey: false });
+    fireEvent.click(invitesTab);
+
+    await waitFor(() => {
+      expect(screen.getAllByText('失効済み')).toHaveLength(2);
+    });
+  });
+
+  it('閲覧者へ降格すると使用済み招待がすべて失効し、昇格時は失効しない（#72）', async () => {
+    const backend = new LocalPreviewBackend({
+      initialAuth: 'google',
+      initialRole: null,
+      seedDemoSharing: false,
+    });
+    const spaceId = await backend.createSpace('役割変更テスト');
+    const viewInv = await backend.createInvite(spaceId, 'viewer');
+
+    await backend.signInAnonymously();
+    await backend.joinWithInvite(spaceId, viewInv.token, 'viewer');
+
+    await backend.signInWithGoogle();
+    backend.setPreviewRoleOverride('owner');
+
+    render(
+      <ShareSpaceDialog
+        open={true}
+        onOpenChange={vi.fn()}
+        backend={backend}
+        auth={backend.getAuth()}
+        role="owner"
+        source="cloud"
+        spaceId={spaceId}
+        spaceName="役割変更テスト"
+        onOpenAuth={vi.fn()}
+        onSpaceDeleted={vi.fn()}
+        onSpaceLeft={vi.fn()}
+      />,
+    );
+
+    const membersTab = screen.getByRole('tab', { name: /参加者/ });
+    fireEvent.mouseDown(membersTab, { button: 0, ctrlKey: false });
+    fireEvent.click(membersTab);
+
+    const roleTrigger = await screen.findByRole('combobox', { name: /preview-.*の役割/ });
+    // 閲覧者 → 編集者へ昇格しても招待は失効しない
+    fireEvent.click(roleTrigger);
+    fireEvent.click(await screen.findByRole('option', { name: '編集者' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('参加者の役割を「編集者」へ変更しました。');
+    expect(screen.getByRole('status')).not.toHaveTextContent('失効');
+
+    const invitesTab = screen.getByRole('tab', { name: '招待リンク' });
+    fireEvent.mouseDown(invitesTab, { button: 0, ctrlKey: false });
+    fireEvent.click(invitesTab);
+    expect(await screen.findByText('有効')).toBeInTheDocument();
+    expect(screen.queryByText('失効済み')).not.toBeInTheDocument();
+
+    // 編集者 → 閲覧者へ降格すると使用済み招待が失効する
+    fireEvent.mouseDown(membersTab, { button: 0, ctrlKey: false });
+    fireEvent.click(membersTab);
+
+    const roleTriggerAfter = await screen.findByRole('combobox', { name: /preview-.*の役割/ });
+    fireEvent.click(roleTriggerAfter);
+    fireEvent.click(await screen.findByRole('option', { name: '閲覧者' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      '参加者の役割を「閲覧者」へ変更し、使用していた招待リンク（1 件）を失効しました。',
+    );
+
+    fireEvent.mouseDown(invitesTab, { button: 0, ctrlKey: false });
+    fireEvent.click(invitesTab);
+    expect(await screen.findByText('失効済み')).toBeInTheDocument();
+  });
+
+  it('失効失敗時はエラーを表示し、古い通知を出さず、参加者を削除・降格しない（昇格は可能）', async () => {
+    const backend = new LocalPreviewBackend({
+      initialAuth: 'google',
+      initialRole: 'owner',
+    });
+    await backend.ensurePresetSeed('showcase');
+
+    render(
+      <ShareSpaceDialog
+        open={true}
+        onOpenChange={vi.fn()}
+        backend={backend}
+        auth={backend.getAuth()}
+        role="owner"
+        source="cloud"
+        spaceId="preview-showcase"
+        spaceName="サンプル回路 (全16種)"
+        onOpenAuth={vi.fn()}
+        onSpaceDeleted={vi.fn()}
+        onSpaceLeft={vi.fn()}
+      />,
+    );
+
+    const membersTab = screen.getByRole('tab', { name: /参加者/ });
+    fireEvent.mouseDown(membersTab, { button: 0, ctrlKey: false });
+    fireEvent.click(membersTab);
+
+    expect(await screen.findByTitle('member-editor-sample-01')).toBeInTheDocument();
+
+    // 一度別の通知を出した状態でも、失敗時に「取り消しました」が残らないこと
+    backend.simulateInviteRevokeError = true;
+
+    // 削除失敗
+    fireEvent.click(screen.getByRole('button', { name: /member-e.*を削除/ }));
+    fireEvent.click(await screen.findByRole('button', { name: '削除する' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('招待リンクの失効に失敗したため');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByTitle('member-editor-sample-01')).toBeInTheDocument();
+
+    // 降格失敗
+    const editorTrigger = screen.getByRole('combobox', { name: /member-e.*の役割/ });
+    fireEvent.click(editorTrigger);
+    fireEvent.click(await screen.findByRole('option', { name: '閲覧者' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('招待リンクの失効に失敗したため');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: /member-e.*の役割/ })).toHaveTextContent('編集者');
+
+    // 閲覧者 → 編集者の昇格は失効処理を伴わないため成功する
+    const viewerTrigger = screen.getByRole('combobox', { name: /member-v.*の役割/ });
+    fireEvent.click(viewerTrigger);
+    fireEvent.click(await screen.findByRole('option', { name: '編集者' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('参加者の役割を「編集者」へ変更しました。');
+    await waitFor(() => {
+      expect(screen.getByRole('combobox', { name: /member-v.*の役割/ })).toHaveTextContent('編集者');
+    });
+  });
 });
 
 describe('InviteJoinView（招待リンクからの参加・P12・P14）', () => {
