@@ -541,7 +541,7 @@ function normalizeBasePath(basePath: string): string {
   return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
 }
 
-/** 配置先（/connect 等）から招待 URL を組み立てる（評価ドキュメント P14・#21）。 */
+/** 配置先（ルート '/' または任意のサブパス）から招待 URL を組み立てる（評価ドキュメント P14・#21）。 */
 export function buildInviteUrl(
   origin: string,
   basePath: string,
@@ -557,7 +557,7 @@ export function buildInviteUrl(
 
 export function parseInviteUrl(
   rawUrl: string,
-  basePath = '/connect',
+  basePath = '/',
 ): Pick<InviteInfo, 'spaceId' | 'token' | 'role'> | null {
   try {
     const url = new URL(rawUrl, 'http://localhost');

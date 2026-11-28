@@ -19,7 +19,7 @@
 | `src/analysis/` | 統合した診断（P04）と、チャンネルの集計・一括操作（P08）の純粋な関数 |
 | `src/data/` | 同期層、ローカル永続化（IndexedDB）、認証（ゲスト・匿名・Google）、権限導出（`permissions.ts`）、個人設定（`userSettings.ts`）、招待とスペース共有、再接続の監視（`ReconnectWatcher`）、間引き書き込み（`WriteQueue`）、自分の操作だけの Undo、共有配線チェック、`.conflux` / JSON スペース入出力（P15）、30 日保持の差分履歴と巻き戻し（J6） |
 | `src/backend/` | 認証・スペース・共有・移行・設定を扱うバックエンド境界（Firebase 版とローカルプレビュー版） |
-| `src/routing/` | 招待ルート（`/connect/invite`・`?view=invite`）と起動オプションの解釈 |
+| `src/routing/` | 招待ルート（`/invite`・`?view=invite`）と起動オプションの解釈 |
 | `src/shell/` | 計装図面型の外枠（ヘッダーの 5 状態同期表示・サイドバーのスペース管理とプレビュー切替） |
 | `src/sharing/` | スペース共有・参加者管理ダイアログ、招待リンクからの参加画面（P14） |
 | `src/auth/` | ログイン・匿名→Google 紐付けダイアログ、初回ログイン移行（J1）選択画面（P12） |
@@ -39,7 +39,7 @@
 | `firestore.rules` / `firestore.indexes.json` / `firebase.json` / `.firebaserc` | Firestore セキュリティルール、複合索引、Hosting・Firestore（`asia-northeast1`）・エミュレータ設定（Auth 9099、Firestore 8089）、プロジェクトエイリアス（`production` / `staging`） |
 | `test/` | 単体テスト、Dart 突き合わせ（[test/parity/README.md](test/parity/README.md)）、自動整列比較（[test/layout/fixtures/README.md](test/layout/fixtures/README.md)）、エミュレータテスト（`emu/`）、実ブラウザ G1 検証ハーネス（`g1/`） |
 
-公開パスは `/connect`（`vite.config.ts` の `base`）、ビルド出力先は `dist/connect/` です。`npm run build` の既定接続先は本番プロジェクト `conflux-ngs`（`VITE_FIREBASE_*` 環境変数で上書き可、`?backend=production / staging / emulator / preview` で切替可）で、デプロイ・再デプロイ・切り戻し手順の正本は [docs/deployment.md](../docs/deployment.md) にあります。
+公開パスは `/`（`vite.config.ts` の `base`、専用ドメイン `conflux.reiun.com` のルート配信）、ビルド出力先は `dist/` です。`npm run build` の既定接続先は本番プロジェクト `conflux-ngs`（`VITE_FIREBASE_*` 環境変数で上書き可、`?backend=production / staging / emulator / preview` で切替可）で、デプロイ・再デプロイ・切り戻し手順の正本は [docs/deployment.md](../docs/deployment.md) にあります。
 
 ## 開発・テストコマンド
 
@@ -47,7 +47,7 @@ Node.js 24 以上で動作する。エミュレータを使うテスト（`test:
 
 ```sh
 npm ci
-npm run dev           # 開発サーバー（http://localhost:5173/connect）
+npm run dev           # 開発サーバー（http://localhost:5173/）
 npm run typecheck     # TypeScript 型チェック
 npm run lint          # ESLint
 npm test              # 単体・ロジック・UI・突き合わせテスト（Vitest）
@@ -57,7 +57,7 @@ npm run g1:build      # G1 検証用ページのビルド
 npm run g1:emulator   # エミュレータ上の実ブラウザ G1 フル検証
 npm run g1:staging    # ステージング用 G1 検証（前提は docs/react-migration-g1-report.md 7章）
 npm run build         # 本番ビルド
-npm run preview       # ビルド結果のプレビュー（http://localhost:4173/connect）
+npm run preview       # ビルド結果のプレビュー（http://localhost:4173/）
 ```
 
 ## ローカル MCP サーバー

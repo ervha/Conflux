@@ -31,7 +31,12 @@ import {
   type ThemePreference,
 } from '@/data';
 import { PRESET_LABELS, type PresetId } from '@/preview/presets';
-import { normalizeAppBasePath, type PreviewAuthKind, type StorageKind } from '@/routing';
+import {
+  normalizeAppBasePath,
+  resolveAppBaseUrl,
+  type PreviewAuthKind,
+  type StorageKind,
+} from '@/routing';
 import { useBoardStore } from '@/stores/useBoardStore';
 import { useShellStore } from '@/stores/useShellStore';
 import { useSpaceStore } from '@/stores/useSpaceStore';
@@ -122,9 +127,7 @@ export function AppSidebar({
     nameCounts.set(n, (nameCounts.get(n) ?? 0) + 1);
   }
 
-  const baseHref = normalizeAppBasePath(
-    (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/connect',
-  );
+  const baseHref = normalizeAppBasePath(resolveAppBaseUrl());
   const partsCatalogHref = `${baseHref}parts/`;
 
   const activeSelectSpaceId = selectedSpaceId ?? currentSpaceId ?? spaces[0]?.id ?? '';
