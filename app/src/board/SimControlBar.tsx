@@ -9,6 +9,7 @@ import {
   Lock,
   Pause,
   Play,
+  Plus,
   Redo2,
   RotateCcw,
   SkipForward,
@@ -39,9 +40,13 @@ import { useSpaceStore } from '@/stores/useSpaceStore';
 import { channelColor } from './channelColors';
 import { SIM_SPEEDS, type SimSpeed } from './types';
 
+export interface SimControlBarProps {
+  readonly onAddPart?: () => void;
+}
+
 const ALL_CHANNELS_VALUE = '__all__';
 
-export function SimControlBar() {
+export function SimControlBar({ onAddPart }: SimControlBarProps = {}) {
   const { fitView } = useReactFlow();
   const content = useSpaceStore((s) => s.content);
   const canEdit = useSpaceStore((s) => s.canEdit);
@@ -203,6 +208,23 @@ export function SimControlBar() {
         <Separator orientation="vertical" className="mx-1 hidden h-5 sm:block" />
 
         <div className="flex items-center gap-1">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!canEdit}
+                onClick={onAddPart}
+              >
+                <Plus />
+                パーツを追加
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              {canEdit ? 'キューブ種別を選んで新規パーツを追加' : '閲覧専用のため操作できません'}
+            </TooltipContent>
+          </Tooltip>
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
