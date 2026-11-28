@@ -71,7 +71,7 @@ export interface AppBackend {
   ): Promise<MigrationResult>;
 
   loadUserPreferences(): Promise<Partial<UserPreferences> | null>;
-  saveUserPreferences(prefs: UserPreferences): Promise<void>;
+  saveUserPreferences(prefs: Partial<UserPreferences>): Promise<void>;
 
   dispose(): Promise<void>;
 }

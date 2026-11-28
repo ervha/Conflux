@@ -106,7 +106,7 @@ const ZoomHud = memo(function ZoomHud() {
   const simplified = useViewportStore(selectSimplified);
 
   return (
-    <div className="absolute right-3 bottom-14 z-10 flex items-center gap-1 rounded-lg border bg-board-hud p-1 shadow-xs backdrop-blur-xs sm:bottom-10">
+    <div className="board-zoom-controls absolute right-3 bottom-14 z-10 flex items-center gap-1 rounded-lg border bg-board-hud p-1 shadow-xs backdrop-blur-xs sm:bottom-10">
       {simplified && (
         <Badge variant="secondary" className="rounded-[4px] px-1.5 py-0 text-[10px]">
           簡略表示
@@ -342,6 +342,9 @@ export function BoardCanvas({
         <div className="relative min-h-0 flex-1">
           <ReactFlow<PartFlowNode, WireFlowEdge>
             key={spaceId ?? 'empty'}
+            className="board-flow"
+            zoomOnPinch
+            panOnDrag
             onInit={onInit}
             nodes={nodes}
             edges={edges}
@@ -390,7 +393,7 @@ export function BoardCanvas({
           )}
 
           {/* 左下ドック: 配線形・吸着・ミニマップ・PNG 書き出し */}
-          <div className="absolute bottom-3 left-3 z-10 flex flex-wrap items-center gap-1 rounded-lg border bg-board-hud p-1 shadow-xs backdrop-blur-xs">
+          <div className="board-dock absolute bottom-3 left-3 z-10 flex flex-wrap items-center gap-1 rounded-lg border bg-board-hud p-1 shadow-xs backdrop-blur-xs">
             <Tooltip>
               <TooltipTrigger asChild>
                 <Toggle

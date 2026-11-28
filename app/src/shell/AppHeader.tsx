@@ -1,5 +1,6 @@
 // 計装図面型（Technical Schematic）のヘッダー外枠（P16）。
 // バージョン、現在のスペースと役割、5種類の同期状態（保存済み/保存中/再接続中/オフライン/失敗）、主要ダイアログ導線を集約する。
+import type { Ref } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -29,6 +30,9 @@ import { SHELL } from '@/theme/dimensions';
 import pkg from '../../package.json';
 
 export interface AppHeaderProps {
+  readonly sidebarOpen: boolean;
+  readonly sidebarToggleRef: Ref<HTMLButtonElement>;
+  readonly onToggleSidebar: () => void;
   readonly auth: AuthState;
   readonly source: SpaceSource | null;
   readonly supportsSharing: boolean;
@@ -98,9 +102,9 @@ function SyncStatusIcon({ status }: { readonly status: SyncStatus }) {
   }
 }
 
-export function AppHeader({ auth, source, supportsSharing }: AppHeaderProps) {
-  const sidebarOpen = useShellStore((s) => s.sidebarOpen);
-  const toggleSidebar = useShellStore((s) => s.toggleSidebar);
+export function AppHeader({
+  auth, source, supportsSharing, sidebarOpen, sidebarToggleRef, onToggleSidebar,
+}: AppHeaderProps) {
   const setActiveDialog = useShellStore((s) => s.setActiveDialog);
 
   const spaceId = useSpaceStore((s) => s.spaceId);
@@ -123,8 +127,8 @@ export function AppHeader({ auth, source, supportsSharing }: AppHeaderProps) {
 
   return (
     <header
-      className="flex shrink-0 items-center justify-between gap-2 border-b bg-surface-chrome px-3 sm:px-4"
-      style={{ height: SHELL.headerHeight }}
+      className="app-header flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-surface-chrome px-3 sm:px-4 md:flex-nowrap"
+      style={{ minHeight: `calc(${SHELL.headerHeight}px + var(--safe-top, 0px))` }}
     >
       <div className="flex min-w-0 items-center gap-2">
         <Button
@@ -133,7 +137,8 @@ export function AppHeader({ auth, source, supportsSharing }: AppHeaderProps) {
           aria-label={sidebarOpen ? 'サイドバーを閉じる' : 'サイドバーを開く'}
           aria-expanded={sidebarOpen}
           aria-controls="sidebar"
-          onClick={toggleSidebar}
+          ref={sidebarToggleRef}
+          onClick={onToggleSidebar}
         >
           <PanelLeft />
         </Button>
@@ -161,7 +166,7 @@ export function AppHeader({ auth, source, supportsSharing }: AppHeaderProps) {
           <h1 className="text-sm font-semibold tracking-tight sm:text-base">Conflux</h1>
         </div>
 
-        <Badge variant="outline" className="rounded-[4px] font-mono text-[10.5px] tabular-nums">
+        <Badge variant="outline" className="hidden rounded-[4px] font-mono text-[10.5px] sm:inline-flex tabular-nums">
           v{pkg.version}
         </Badge>
 
@@ -204,11 +209,11 @@ export function AppHeader({ auth, source, supportsSharing }: AppHeaderProps) {
               onClick={() => {
                 if (saveStatus === 'error') clearError();
               }}
-              className="inline-flex h-7 items-center gap-1.5 rounded-md border bg-surface-subtle px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-accent"
+              className="mobile-touch-target inline-flex h-7 items-center gap-1.5 rounded-md border bg-surface-subtle px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-accent"
             >
               <span className={`size-1.5 shrink-0 rounded-full ${syncInfo.dotClass}`} aria-hidden="true" />
               <SyncStatusIcon status={saveStatus} />
-              <span>{syncInfo.label}</span>
+              <span className="hidden min-[420px]:inline">{syncInfo.label}</span>
             </button>
           </TooltipTrigger>
           <TooltipContent>{syncInfo.detail}</TooltipContent>
@@ -218,6 +223,7 @@ export function AppHeader({ auth, source, supportsSharing }: AppHeaderProps) {
           type="button"
           size="xs"
           variant="outline"
+          aria-label="共有"
           disabled={!spaceId}
           onClick={() => setActiveDialog('share')}
         >
@@ -228,11 +234,12 @@ export function AppHeader({ auth, source, supportsSharing }: AppHeaderProps) {
         <Button
           type="button"
           size="xs"
+          aria-label={authButtonLabel}
           variant={auth.kind === 'google' ? 'secondary' : 'outline'}
           onClick={() => setActiveDialog('auth')}
         >
           <User />
-          <span className="max-w-[96px] truncate">{authButtonLabel}</span>
+          <span className="hidden max-w-[96px] truncate sm:inline">{authButtonLabel}</span>
         </Button>
 
         <Tooltip>

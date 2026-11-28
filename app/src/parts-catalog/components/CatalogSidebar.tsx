@@ -43,18 +43,56 @@ export function CatalogSidebar({ groups, totalConnectTypes }: CatalogSidebarProp
           </ul>
         )}
 
-        <div className="mt-4 border-t border-cat-border pt-3">
-          <a
-            href="#connect-types-appendix"
-            className="flex items-center justify-between py-1 text-xs font-medium text-cat-fg hover:text-cat-accent transition-colors duration-150 ease-out"
-          >
-            <span>コネクト種別一覧</span>
-            <span className="font-mono tabular-nums text-cat-fg-muted">
-              {totalConnectTypes}
-            </span>
-          </a>
-        </div>
+        <ConnectTypesLink count={totalConnectTypes} />
       </nav>
     </aside>
+  );
+}
+
+
+function ConnectTypesLink({ count }: { readonly count: number }) {
+  return (
+    <div className="mt-4 border-t border-cat-border pt-3">
+      <a
+        href="#connect-types-appendix"
+        className="flex items-center justify-between py-1 text-xs font-medium text-cat-fg hover:text-cat-accent transition-colors duration-150 ease-out max-lg:min-h-10"
+      >
+        <span>コネクト種別一覧</span>
+        <span className="font-mono tabular-nums text-cat-fg-muted">{count}</span>
+      </a>
+    </div>
+  );
+}
+
+export function CompactCatalogContents({ groups, totalConnectTypes }: CatalogSidebarProps) {
+  return (
+    <nav aria-label="ページの目次" className="mb-4 rounded-lg border border-cat-border bg-cat-surface p-4 lg:hidden">
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        <h2 className="text-sm font-semibold">目次</h2>
+        <a href="#catalog-search" className="inline-flex min-h-10 items-center text-sm text-cat-accent underline">
+          絞り込みへ
+        </a>
+      </div>
+      {groups.map((group) => (
+        <details key={group.category} className="border-t border-cat-border">
+          <summary className="cursor-pointer py-3 text-sm font-medium">{group.label}</summary>
+          <ul className="mb-2 border-s border-cat-border ps-3">
+            <li>
+              <a href={`#category-${group.category}`} className="flex min-h-10 items-center text-sm text-cat-accent">
+                分類の先頭へ
+              </a>
+            </li>
+            {group.parts.map((part) => (
+              <li key={part.id}>
+                <a href={`#part-${part.id}`} className="flex min-h-10 items-center text-sm text-cat-fg-muted">
+                  {part.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ))}
+      <ConnectTypesLink count={totalConnectTypes} />
+    </nav>
   );
 }
