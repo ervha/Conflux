@@ -10,6 +10,8 @@ export default defineConfig({
   base: BASE_PATH,
   plugins: [react(), tailwindcss()],
   build: {
+    outDir: 'dist/connect',
+    emptyOutDir: true,
     rollupOptions: {
       input: {
         main: path.resolve(import.meta.dirname, 'index.html'),

@@ -185,11 +185,37 @@ describe('routing & firebaseConfig', () => {
       dialog: 'auth',
       backend: 'staging',
     });
+
+    expect(readAppLaunchOptions('?backend=production').backend).toBe('production');
   });
 
-  it('resolveFirebaseConfig が preview/staging/emulator を解決する', () => {
+  it('resolveFirebaseConfig が preview/production/staging/emulator と本番ビルド既定を解決する', () => {
     expect(resolveFirebaseConfig('preview', {})).toBeNull();
+    expect(resolveFirebaseConfig('preview', { PROD: true, MODE: 'production' })).toBeNull();
+
+    const prod = resolveFirebaseConfig('production', {});
+    expect(prod?.config.projectId).toBe('conflux-ngs');
+    expect(prod?.targetLabel).toBe('Firebase (本番: conflux-ngs)');
+
     expect(resolveFirebaseConfig('staging', {})?.config.projectId).toBe('conflux-test-23667');
     expect(resolveFirebaseConfig('emulator', {})?.emulator?.firestorePort).toBe(8089);
+
+    expect(resolveFirebaseConfig('auto', { PROD: true, MODE: 'production' })?.config.projectId).toBe(
+      'conflux-ngs',
+    );
+    expect(resolveFirebaseConfig('auto', { PROD: false, MODE: 'development' })).toBeNull();
+    expect(resolveFirebaseConfig('auto', { PROD: false, MODE: 'test' })).toBeNull();
+    expect(resolveFirebaseConfig('auto', { PROD: true, MODE: 'test' })).toBeNull();
+
+    const custom = resolveFirebaseConfig('auto', {
+      PROD: true,
+      MODE: 'production',
+      VITE_FIREBASE_API_KEY: 'custom-key',
+      VITE_FIREBASE_PROJECT_ID: 'custom-proj',
+      VITE_FIREBASE_AUTH_DOMAIN: 'custom.firebaseapp.com',
+      VITE_FIREBASE_APP_ID: '1:123:web:abc',
+    });
+    expect(custom?.config.projectId).toBe('custom-proj');
+    expect(custom?.targetLabel).toBe('Firebase (custom-proj)');
   });
 });

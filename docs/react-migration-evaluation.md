@@ -4,7 +4,7 @@
 
 [Issue #27](https://github.com/ervha/Conflux/issues/27) の最終段階として、[棚卸し](react-migration-inventory.md)、[試作A「盤面とエンジン」](../prototype/REPORT-A.md)、[試作B「同期」](../prototype/sync/REPORT-B.md) の結果をもとに作成し、その後のゲート検証と実装の確定事項（[#4](https://github.com/ervha/Conflux/issues/4)、[#44](https://github.com/ervha/Conflux/issues/44)、[#45](https://github.com/ervha/Conflux/issues/45)、[#49](https://github.com/ervha/Conflux/issues/49)、[#50](https://github.com/ervha/Conflux/issues/50)、[#52](https://github.com/ervha/Conflux/issues/52)）を反映しています。文書全体の索引と用語ルールは [docs/README.md](README.md) を参照してください。
 
-現在の到達点は段階0〜6の完了、およびゲート G0（条件付き合格）・ゲート G1（合格）です。React 版のバージョンは 0.1.0 で、Flutter 版のソースはリポジトリから削除済みです。段階4（盤面・配線チェック UI）は [#50](https://github.com/ervha/Conflux/issues/50) / PR #59、段階5のうちスペース入出力（P15）・編集の差分履歴（J6）・盤面の SVG 書き出しは [#64](https://github.com/ervha/Conflux/issues/64) / PR #65、段階6（共有 UI・ログイン仕上げ・開発用 CH 一括変更・設定画面・計装図面型デザインの全体統一）は [#66](https://github.com/ervha/Conflux/issues/66) / PR #70 で完了しています（ステージングでの実 Google ログイン確認のみ未実施）。パーツ管理画面（P07）とチャンネルマトリクス独立画面（P08）は未実装、段階7は未着手です。
+現在の到達点は段階0〜6の完了、ゲート G0（条件付き合格）・ゲート G1（合格）、および段階7の前段完了です。React 版のバージョンは 0.1.0 で、Flutter 版のソースはリポジトリから削除済みです。段階4（盤面・配線チェック UI）は [#50](https://github.com/ervha/Conflux/issues/50) / PR #59、段階5のうちスペース入出力（P15）・編集の差分履歴（J6）・盤面の SVG 書き出しは [#64](https://github.com/ervha/Conflux/issues/64) / PR #65、段階6（共有 UI・ログイン仕上げ・開発用 CH 一括変更・設定画面・計装図面型デザインの全体統一）は [#66](https://github.com/ervha/Conflux/issues/66) / PR #70 で完了しています。段階7（[#80](https://github.com/ervha/Conflux/issues/80)）は前段（本番基盤 `conflux-ngs` への初期設定、現行ルールと複合索引の反映、Firebase Hosting 配信設定）まで完了しており、クローズド α/β テスト（0.x）の開始はパーツ一覧ページ（[#42](https://github.com/ervha/Conflux/issues/42)）と実機調査（[#40](https://github.com/ervha/Conflux/issues/40)）の完了後、正式リリース（1.0.0）への切り替えは後段として継続中です。パーツ管理画面（P07）とチャンネルマトリクス独立画面（P08）は未実装です。
 
 ## 0. この文書の読み方
 
@@ -553,7 +553,7 @@ G0 の判定基準と結果は次のとおりです。詳細な測定条件・�
 | 4 | 完了（[#50](https://github.com/ervha/Conflux/issues/50) / PR #59） | P06、P09 の画面 | `0.1.0` 化（[#49](https://github.com/ervha/Conflux/issues/49)）、盤面（React Flow、簡略表示、PNG 書き出し）、シミュレーション操作、配線チェックリスト画面 | 盤面の操作仕様テスト、実ブラウザ画面確認、300 パーツのフレーム間隔確認 | G1 |
 | 5 | 完了（[#64](https://github.com/ervha/Conflux/issues/64) / PR #65）。実施したのは入出力（P15）・差分履歴（J6）・SVG 書き出し。対象列の P07・P08 の画面と、成果物列の Flutter 版形式の変換は実施範囲に含まれていない | P07、P08 の画面、P15 | パーツ管理、チャンネルマトリクス、取り込みと書き出し、Flutter 版の形式の変換 | 入力補助の仕様テスト、書き出しと取り込みの往復テスト | G1 |
 | 6 | 完了（[#66](https://github.com/ervha/Conflux/issues/66) / PR #70）。ステージングでの実 Google ログイン確認のみ未実施 | P14 の画面、P16 | スペースの共有（招待、参加者の管理）、設定、外枠、同期状態の表示、デザイン全体 | 権限の表を画面操作で確かめるテスト、ステージングでの実 Google ログイン挙動確認 | 段階4・5 |
-| 7 | 未着手 | P17 | 並行期間の公開、切り替え、本番ルール・索引・App Check 適用、旧 Flutter 版の整理 | 8.3 の切り替えの条件 | 段階6 |
+| 7 | 前段完了（[#80](https://github.com/ervha/Conflux/issues/80)、本番基盤 `conflux-ngs` 整備・ルールと複合索引および Hosting の反映完了。クローズド α/β テスト開始は [#42](https://github.com/ervha/Conflux/issues/42)・[#40](https://github.com/ervha/Conflux/issues/40) 完了後、1.0.0 切り替え・App Check・旧版整理は後段） | P17 | 本番基盤の構築・公開、切り替え、本番ルール・索引・App Check 適用、旧 Flutter 版の整理 | 8.3 の切り替えの条件 | 段階6 |
 
 - 画面（段階4〜6）は段階4開始前に盤面とノードの見た目の方向だけを先に決め、デザイン全体の作り直しは段階6と並行します。寸法の定数（`app/src/theme/dimensions.ts`）と配色のトークン（`app/src/theme/theme.css`）を1か所に置き、差し替えられる形にします。
 - 各パーツの境界（インターフェース）は型として定義し、パーツ間は型と `Change` だけでつなぎます。
@@ -618,7 +618,7 @@ G0 の判定基準と結果は次のとおりです。詳細な測定条件・�
 G0・G1 までに完了した事項を除き、現時点で未確認の項目は次のとおりです。
 
 - ステージング（`conflux-test-23667`）での実 Google アカウントによるログイン・新規スペース作成・匿名からの紐付け（段階6（[#66](https://github.com/ervha/Conflux/issues/66) / PR #70）で認証・共有 UI を実装し、複合索引と `authorizedDomains` の設定済みまでは確認したが、Firebase Console 側で Google プロバイダが未有効化かつ対話ログインを伴うため未確認のまま）。
-- 本番ドメイン（`ngs.reiun.com/connect`）配置での Google ログイン方式（ポップアップ／リダイレクト）と、本番プロジェクトへのルール・複合索引・App Check の適用（段階7公開前に実施）。
+- 本番環境（`conflux-ngs`）への Web アプリ登録、Firestore データベース作成（`asia-northeast1`）、現行ルール・複合索引・Firebase Hosting 配信の反映は実施済み。Firebase Console での認証プロバイダ（Google・匿名）有効化後の本番疎通確認、`ngs.reiun.com/connect` 配置での Google ログイン方式（ポップアップ／リダイレクト）確認、および App Check 適用は未実施（公開前に実施）。
 - Firefox、Safari、Android Chrome での動作、OS レベルの Wi-Fi / 回線断、端末スリープ復帰、10 分以上のバックグラウンド復帰、スマートフォンでのタッチ操作。
 - 本番環境における 300 パーツ規模の課金回数、500 件バッチ上限・ルール読み取り上限、クエリ購読の差分送信、権限変更が開いたままの購読へ反映されるタイミング。
 - ゲーム仕様（PSO2:NGS 実機）として、エンジンの規則・パラメータ・診断警告が正しいか（J9、[#40](https://github.com/ervha/Conflux/issues/40)）。
