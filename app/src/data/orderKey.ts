@@ -10,6 +10,8 @@ const DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 const BASE = DIGITS.length;
 const MID = DIGITS[Math.floor(BASE / 2)]!;
 
+export class OrderKeyError extends RangeError {}
+
 const value = (ch: string) => {
   const v = DIGITS.indexOf(ch);
   if (v < 0) throw new RangeError(`並び順のキーに使えない文字です: ${ch}`);
@@ -57,9 +59,9 @@ function before(b: string): string {
  * a < b でなければ例外を投げる（同じキーの間には入れられない。呼び出し側で詰め直す）。
  */
 export function keyBetween(a: string | null, b: string | null): string {
-  if (a !== null && !isOrderKey(a)) throw new RangeError(`並び順のキーが正しくありません: ${a}`);
-  if (b !== null && !isOrderKey(b)) throw new RangeError(`並び順のキーが正しくありません: ${b}`);
-  if (a !== null && b !== null && a >= b) throw new RangeError(`並び順のキーの順序が逆です: ${a} >= ${b}`);
+  if (a !== null && !isOrderKey(a)) throw new OrderKeyError(`並び順のキーが正しくありません: ${a}`);
+  if (b !== null && !isOrderKey(b)) throw new OrderKeyError(`並び順のキーが正しくありません: ${b}`);
+  if (a !== null && b !== null && a >= b) throw new OrderKeyError(`並び順のキーの順序が逆です: ${a} >= ${b}`);
   if (a === null && b === null) return MID;
   if (a === null) return before(b!);
   if (b === null) return after(a);

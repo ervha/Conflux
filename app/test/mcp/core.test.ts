@@ -1,11 +1,13 @@
 // @vitest-environment node
 
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { z } from 'zod';
 import { openJsonStore } from '../../mcp/jsonStore';
+import { encodeConfluxFile } from '@/data/io';
+import { createPart } from '@/domain';
 import { createCore, type Access } from '@/mcp/core';
 
 const access: Access = {
@@ -42,6 +44,43 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await rm(directory, { recursive: true, force: true });
+});
+
+it('rejects an invalid order key in a .conflux seed without creating the store', async () => {
+  const part = createPart({ id: spaceId, spaceId, cubeType: 'button_or_switch', name: 'スイッチ', order: 'a0' });
+  const seed = join(directory, 'seed.conflux');
+  const destination = join(directory, 'seeded.json');
+  await writeFile(seed, await encodeConfluxFile({ name: 'テスト', memos: {}, parts: new Map([[part.id, part]]) }));
+
+  await expect(openJsonStore(destination, seed)).rejects.toThrow('パーツ #1 (スイッチ): 並び順のキー "a0" が正しくありません。');
+  await expect(readFile(destination)).rejects.toMatchObject({ code: 'ENOENT' });
+});
+
+it('returns a tool error when adding to a store seeded with an invalid key by an older server', async () => {
+  const partId = await addPart();
+  const store = await openJsonStore(path);
+  const { content } = await store.read(access.uid, spaceId);
+  const part = content.parts.get(partId);
+  if (!part) throw new Error('パーツが見つかりません。');
+
+  const legacy = JSON.stringify({
+    version: 1,
+    spaces: [{
+      id: spaceId,
+      name: content.name,
+      memos: content.memos,
+      parts: [{ part: { ...part, order: 'a0' }, rev: 1, deletedAt: null }],
+    }],
+  });
+  await writeFile(path, legacy);
+
+  expect(await call('tools/call', {
+    name: 'add_part', arguments: { spaceId, cubeType: 'button_or_switch', name: '追加' },
+  }, access)).toMatchObject({
+    isError: true,
+    structuredContent: { error: { code: 'invalid_order_key', message: expect.stringContaining('a0') } },
+  });
+  expect(await readFile(path, 'utf8')).toBe(legacy);
 });
 
 it('compares revisions and preserves the winning update across independent adapters', async () => {
