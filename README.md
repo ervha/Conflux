@@ -6,7 +6,7 @@
 
 | ディレクトリ | 位置づけ | 現在の状況 | 詳しい案内 |
 |---|---|---|---|
-| `app/` | React 版（Web SPA、v0.1.0） | 段階0〜4（定義、エンジン、同期データ層、Firestore ルール、盤面 UI、配線チェック、PNG 書き出し）および段階5のスペース入出力（P15）・差分履歴（J6）・SVG 書き出しが完了。段階5の残余画面（パーツ管理・チャンネルマトリクス）および段階6〜7は今後実施予定 | [app/README.md](app/README.md) |
+| `app/` | React 版（Web SPA、v0.1.0） | 段階0〜4（定義、エンジン、同期データ層、Firestore ルール、盤面 UI、配線チェック、PNG 書き出し）および段階5のスペース入出力（P15）・差分履歴（J6）・SVG 書き出しが完了。段階5の残余画面（パーツ管理・チャンネルマトリクス）は未実装。段階6（#66）は実装中。段階7は未着手。MCP の共通コアとローカル stdio（PR #68）は main にあり、#67 は継続 | [app/README.md](app/README.md) |
 | `docs/` | 設計、棚卸し、検証報告、運用資料 | 正本マップ、移行評価、G0・G1 報告、Firestore ルールを管理 | [docs/README.md](docs/README.md) |
 | `prototype/` | 移行評価用の試作・検証ハーネス | 試作A（盤面とエンジン）、試作B（同期）、ゲート G0 検証の完了済み記録 | [prototype/README.md](prototype/README.md)、[prototype/sync/README.md](prototype/sync/README.md) |
 
