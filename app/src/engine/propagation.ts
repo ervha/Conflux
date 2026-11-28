@@ -102,6 +102,7 @@ export class Propagator {
 
     if (propagation.receiveCount >= MAX_EVENTS_PER_PROPAGATION) {
       propagation.isTruncated = true;
+      this.tx.isTruncated = true;
       this.tx.log({
         channelNumber: recvRow.channel,
         fromPartId: sender.id,

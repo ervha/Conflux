@@ -23,5 +23,5 @@
   },
   "include": ["src", "test"],
   // ファイルを読むテストは Node の型を使う（tsconfig.fixtures.json）
-  "exclude": ["test/parity", "test/layout", "test/emu", "test/g1"]
+  "exclude": ["test/parity", "test/layout", "test/emu", "test/g1", "test/mcp"]
 }

@@ -1,6 +1,6 @@
 # Conflux（React 版 / app）
 
-旧 Flutter 版（削除済み）からの移行先となる React 版の Web アプリ本体（v0.1.0）。対象は React 版の開発者。段階0〜4、段階5のスペース入出力（P15）・差分履歴（J6）・SVG 書き出し、および段階6（共有 UI、招待参加画面、認証・初回移行 UI、開発用チャンネル ID 一括変更、設定画面、計装図面型デザインの全体適用）まで実装済みで、パーツ管理画面・チャンネルマトリクス独立画面と段階7は今後実施予定。設計方針と実施計画は [docs/react-migration-evaluation.md](../docs/react-migration-evaluation.md)、Firestore セキュリティルールと複合索引は [docs/firestore-rules.md](../docs/firestore-rules.md)、段階3の同期検証結果は [docs/react-migration-g1-report.md](../docs/react-migration-g1-report.md) にまとめている。
+旧 Flutter 版（削除済み）からの移行先となる React 版の Web アプリ本体（v0.1.0）。対象は React 版の開発者。段階0〜4、段階5のスペース入出力（P15）・差分履歴（J6）・SVG 書き出し、および段階6（共有 UI、招待参加画面、認証・初回移行 UI、開発用チャンネル ID 一括変更、設定画面、計装図面型デザインの全体適用）まで実装済み。パーツ管理画面・チャンネルマトリクス独立画面は未実装。段階7は未着手。MCP の共通コアとローカル stdio（PR #68）は入り、#67 は継続。設計方針と実施計画は [docs/react-migration-evaluation.md](../docs/react-migration-evaluation.md)、Firestore セキュリティルールと複合索引は [docs/firestore-rules.md](../docs/firestore-rules.md)、段階3の同期検証結果は [docs/react-migration-g1-report.md](../docs/react-migration-g1-report.md) にまとめている。
 
 ## 構成
 
@@ -26,6 +26,8 @@
 | `src/spaces/` | 新規スペース作成ダイアログ（J3 制限対応） |
 | `src/settings/` | 外観テーマ・盤面操作設定・保存同期方針の設定ダイアログ（P16） |
 | `src/channels/` | 開発用のチャンネル ID 一括変更（範囲シフト・番号置換）ドロワー |
+| `src/mcp/` | MCP の共通コア、ツール、仕様リソース、シミュレーション、ストレージ境界 |
+| `mcp/` | ローカル型 MCP サーバー本体（stdio トランスポート・ロック付き JSON ストア） |
 | `src/board/` | 盤面キャンバス（React Flow）、ノード・配線描画、診断・シミュレーションタイムライン・編集履歴パネル、データからの SVG／PNG 書き出し（P06） |
 | `src/checklist/` | 共有配線チェックリスト UI と要約テキスト出力（P09） |
 | `src/parts-catalog/` | パーツ仕様一覧ページ（`parts/index.html`） |
@@ -57,3 +59,24 @@ npm run g1:staging    # ステージング用 G1 検証（前提は docs/react-m
 npm run build         # 本番ビルド
 npm run preview       # ビルド結果のプレビュー（http://localhost:4173/connect）
 ```
+
+## ローカル MCP サーバー
+
+`app/` で依存関係をインストールし、`npm run build:mcp` を実行します。MCP クライアントに stdio サーバーとして登録します。クライアントから作業ディレクトリに依存せず起動できるよう、引数には絶対パスを指定します。
+
+```json
+{
+  "mcpServers": {
+    "conflux": {
+      "command": "node",
+      "args": ["/path/to/app/mcp/dist/stdio.js", "/path/to/local-store.json"]
+    }
+  }
+}
+```
+
+保存先の親ディレクトリはあらかじめ作成してください。初回起動時に空のスペースを作ります。Web 版から書き出した回路で始める場合は、保存先のファイルがない状態で、2つ目の引数に P15 の JSON または `.conflux` ファイルを指定して初期化できます。初期化後は、登録した引数からこの入力ファイルを外してください。作成された保存用 JSON はサーバーが管理します。
+
+`list_spaces` でスペース ID を調べます。`list_parts` では `summaryOnly` を指定し、`get_part` が返す `rev` を編集やごみ箱移動の `expectedRev` に渡します。競合した場合は、返された最新の版と内容を確認してください。NGS の仕様リソースは `conflux://spec/overview` から参照できます。
+
+保存中に別のプロセスが編集すると `store_busy` を返します。異常終了後に保存先と同名の `.lock` ディレクトリが残った場合は、その保存先を扱うプロセスが停止していることを確認してから、空のロックディレクトリを取り除いてください。
