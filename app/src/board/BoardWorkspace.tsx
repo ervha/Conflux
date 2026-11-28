@@ -11,6 +11,7 @@ import { useSpaceStore } from '@/stores/useSpaceStore';
 import { NODE } from '@/theme/dimensions';
 import { BoardCanvas } from './BoardCanvas';
 import { DiagnosticsPanel } from './DiagnosticsPanel';
+import { EditHistoryPanel } from './EditHistoryPanel';
 import { SimControlBar } from './SimControlBar';
 import { SimTimelinePanel } from './SimTimelinePanel';
 import type { BoardWorkspaceProps, PartFlowNode, WireFlowEdge } from './types';
@@ -166,6 +167,9 @@ function BoardWorkspaceInner({
             {activeDrawer === 'timeline' && <SimTimelinePanel onClose={() => setActiveDrawer('none')} />}
             {activeDrawer === 'diagnostics' && (
               <DiagnosticsPanel onJumpToPart={handleJumpToPart} onClose={() => setActiveDrawer('none')} />
+            )}
+            {activeDrawer === 'history' && (
+              <EditHistoryPanel onClose={() => setActiveDrawer('none')} />
             )}
           </aside>
         )}

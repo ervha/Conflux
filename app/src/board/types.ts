@@ -10,7 +10,7 @@ export const SIM_SPEEDS = [0.5, 1, 2, 5] as const;
 export type SimSpeed = (typeof SIM_SPEEDS)[number];
 
 /** 盤面の右側に開く補助ドロワーの種類。 */
-export type BoardDrawer = 'none' | 'checklist' | 'timeline' | 'diagnostics';
+export type BoardDrawer = 'none' | 'checklist' | 'timeline' | 'diagnostics' | 'history';
 
 /** 端末内に保存する盤面の操作設定（評価ドキュメント P06）。 */
 export interface BoardPreferences {

@@ -15,6 +15,7 @@ import {
   type User,
 } from 'firebase/auth';
 import { clearIndexedDbPersistence, terminate, type Firestore } from 'firebase/firestore';
+import type { DiffHistoryStorage } from './diffHistory';
 
 export type AuthState =
   | { readonly kind: 'guest' }
@@ -125,9 +126,16 @@ export async function linkAnonymousWithGooglePopup(auth: Auth): Promise<LinkResu
   }
 }
 
-/** ログアウト時に Firestore の永続キャッシュを消す（共有端末で前の人のデータを残さない、P12）。 */
-export async function signOutAndClearCache(auth: Auth, db: Firestore): Promise<void> {
+/** ログアウト時に Firestore の永続キャッシュとクラウド由来差分履歴を消す（共有端末で前の人のデータを残さない、P12）。 */
+export async function signOutAndClearCache(
+  auth: Auth,
+  db: Firestore,
+  historyStorage?: DiffHistoryStorage,
+): Promise<void> {
   await signOut(auth);
+  if (historyStorage) {
+    await historyStorage.clearBySource('cloud');
+  }
   await terminate(db);
   try {
     await clearIndexedDbPersistence(db);

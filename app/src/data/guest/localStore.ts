@@ -264,7 +264,12 @@ export class GuestStore {
     if (!this.loaded) throw new Error('ゲスト保存先が読み込まれていません。');
     if (this.hasDamaged(sid)) return false;
     for (const key of await this.kv.keys()) {
-      if (key === spaceKey(sid) || key === checksKey(sid) || key.startsWith(`part/${sid}/`)) {
+      if (
+        key === spaceKey(sid) ||
+        key === checksKey(sid) ||
+        key.startsWith(`part/${sid}/`) ||
+        key.startsWith(`history/${sid}/`)
+      ) {
         await this.write(key, undefined);
       }
     }

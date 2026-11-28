@@ -1,9 +1,29 @@
-// 同期・間引き・Undo・再接続の見張りを1つにまとめた SpaceSession（評価ドキュメント P10・P13・G0 引き継ぎ）。
+// 同期・間引き・Undo・差分履歴・再接続の見張りを1つにまとめた SpaceSession（評価ドキュメント P10・P13・J6・G0 引き継ぎ）。
 // 1つのセッションは開いた1つのスペース ID に固定し、切り替え時に他スペースへ書き込まない（#31-3）。
 import type { PartIssue } from '@/domain';
+import type { Change } from './changes';
 import { isDebouncedCommand, toChanges, type Command } from './commands';
+import {
+  cloneChanges,
+  computeInverseChanges,
+  diffSpaceContent,
+  isHistoryExpired,
+  reconstructContentAt,
+  summarizeChanges,
+  type DiffEntryOrigin,
+  type DiffHistoryEntry,
+  type DiffHistoryStorage,
+  type RewindTarget,
+} from './diffHistory';
 import type { SpaceHandle } from './handle';
-import { canEditWith, type Role, type SpaceContent, type SyncStatus, type TrashedPart } from './model';
+import {
+  canEditWith,
+  randomId,
+  type Role,
+  type SpaceContent,
+  type SyncStatus,
+  type TrashedPart,
+} from './model';
 import { ReconnectWatcher, type WatcherEvents, type WatcherState } from './reconnect';
 import { DEFAULT_UNDO_LIMIT, UndoStack } from './undo';
 import {
@@ -20,6 +40,8 @@ export interface SpaceSessionOptions {
   readonly undoLimit?: number;
   /** true（既定）ならサーバー同期まで待つ。オフライン表示を優先するときは false にできる。 */
   readonly waitForReady?: boolean;
+  readonly historyStorage?: DiffHistoryStorage;
+  readonly now?: () => number;
   readonly toggleNetwork?: () => Promise<void>;
   readonly backoffMs?: readonly number[];
   readonly isOnline?: () => boolean;
@@ -37,16 +59,26 @@ export interface UndoResult extends DispatchResult {
   readonly skipped: string[];
 }
 
+export interface RewindResult extends DispatchResult {
+  readonly skipped: string[];
+  readonly rewoundCount: number;
+}
+
 export class SpaceSession {
   readonly spaceId: string;
   readonly handle: SpaceHandle;
 
   private readonly queue: WriteQueue;
   private readonly undoStack: UndoStack;
+  private readonly historyStorage: DiffHistoryStorage | null;
+  private readonly nowFn: () => number;
   private readonly watcher: ReconnectWatcher | null;
   private readonly stopLifecycle: () => void;
   private readonly stopHandleSub: () => void;
   private readonly listeners = new Set<() => void>();
+  private historyEntries: DiffHistoryEntry[] = [];
+  private nextHistorySeq = 1;
+  private historyChain: Promise<void> = Promise.resolve();
   private lastWriteError: unknown | null = null;
   private watcherState: WatcherState = 'idle';
   private closed = false;
@@ -55,6 +87,8 @@ export class SpaceSession {
     this.spaceId = handle.spaceId;
     this.handle = handle;
     this.undoStack = new UndoStack(options.undoLimit ?? DEFAULT_UNDO_LIMIT);
+    this.historyStorage = options.historyStorage ?? null;
+    this.nowFn = options.now ?? (() => Date.now());
 
     this.queue = new WriteQueue(handle, options.queuePolicy ?? DEFAULT_WRITE_POLICY, {
       onError: (error) => {
@@ -115,6 +149,7 @@ export class SpaceSession {
       } else {
         await handle.localReady;
       }
+      await session.refreshHistory();
       return session;
     } catch (error) {
       session.close();
@@ -152,6 +187,35 @@ export class SpaceSession {
     return this.queue.view();
   }
 
+  /** 保持期間（30日）内の差分履歴を古い順で返す。 */
+  history(now = this.nowFn()): readonly DiffHistoryEntry[] {
+    return this.historyEntries.filter((e) => !isHistoryExpired(e.timestamp, now));
+  }
+
+  async refreshHistory(now = this.nowFn()): Promise<readonly DiffHistoryEntry[]> {
+    if (!this.historyStorage) {
+      this.historyEntries = this.historyEntries.filter((e) => !isHistoryExpired(e.timestamp, now));
+      return this.historyEntries;
+    }
+    const storage = this.historyStorage;
+    const run = this.historyChain.then(async () => {
+      const loaded = await storage.list(this.spaceId, now);
+      if (this.closed) return loaded;
+      this.historyEntries = loaded;
+      const maxSeq = loaded.reduce((max, e) => (e.seq > max ? e.seq : max), 0);
+      if (maxSeq >= this.nextHistorySeq) {
+        this.nextHistorySeq = maxSeq + 1;
+      }
+      this.notify();
+      return loaded;
+    });
+    this.historyChain = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
+
   partIssues(): ReadonlyMap<string, readonly PartIssue[]> {
     return this.handle.partIssues();
   }
@@ -177,6 +241,45 @@ export class SpaceSession {
     this.notify();
   }
 
+  private recordHistory(
+    before: SpaceContent,
+    forward: readonly Change[],
+    origin: DiffEntryOrigin,
+    summary: string,
+  ): void {
+    const inverse = computeInverseChanges(before, forward);
+    if (inverse.length === 0) return;
+
+    const now = this.nowFn();
+    const entry: DiffHistoryEntry = {
+      id: randomId(),
+      spaceId: this.spaceId,
+      source: this.handle.source,
+      timestamp: now,
+      seq: this.nextHistorySeq++,
+      origin,
+      summary,
+      changes: cloneChanges(forward),
+      inverse,
+    };
+
+    this.historyEntries = [
+      ...this.historyEntries.filter((e) => !isHistoryExpired(e.timestamp, now)),
+      entry,
+    ];
+
+    if (this.historyStorage) {
+      const storage = this.historyStorage;
+      const run = this.historyChain.then(() => storage.append(entry, now));
+      this.historyChain = run.catch((error: unknown) => {
+        if (!this.closed) {
+          this.lastWriteError = error;
+          this.notify();
+        }
+      });
+    }
+  }
+
   dispatch(command: Command): DispatchResult {
     if (this.closed) throw new Error('セッションはすでに閉じています。');
     const role = this.role;
@@ -194,6 +297,7 @@ export class SpaceSession {
     }
 
     this.undoStack.push({ forward, before });
+    this.recordHistory(before, forward, 'edit', summarizeChanges(before, forward, command));
     const immediate = !isDebouncedCommand(command);
     const result = this.queue.push(forward, { immediate });
     this.notify();
@@ -233,9 +337,69 @@ export class SpaceSession {
       return { stats: { docWrites: 0, commits: 0 }, done: Promise.resolve(), skipped };
     }
 
+    this.recordHistory(
+      current,
+      allowedChanges,
+      kind,
+      kind === 'undo' ? '元に戻す (Undo)' : 'やり直す (Redo)',
+    );
     const result = this.queue.push(allowedChanges, { immediate: true });
     this.notify();
     return { ...result, skipped };
+  }
+
+  /** 指定された履歴の時点へ現在のスペースを書き換えて巻き戻す（J6）。 */
+  async rewindTo(target: RewindTarget): Promise<RewindResult> {
+    if (this.closed) throw new Error('セッションはすでに閉じています。');
+    const role = this.role;
+    if (!role || !canEditWith(role)) {
+      throw new Error('閲覧専用のため履歴を巻き戻せません。');
+    }
+
+    const now = this.nowFn();
+    const validEntries = await this.refreshHistory(now);
+    const trashList = await this.handle.listTrash(now);
+
+    if (this.closed) throw new Error('セッションはすでに閉じています。');
+    const currentRole = this.role;
+    if (!currentRole || !canEditWith(currentRole)) {
+      throw new Error('閲覧専用のため履歴を巻き戻せません。');
+    }
+
+    const current = this.view();
+    const reconstructed = reconstructContentAt(current, validEntries, target);
+    const trashedIds = new Set(trashList.map((item) => item.part.id));
+    const diffed = diffSpaceContent(current, reconstructed.content, {
+      trashedIds,
+      canRename: currentRole === 'owner',
+    });
+    const skipped = [...reconstructed.skipped, ...diffed.skipped];
+
+    if (diffed.changes.length === 0) {
+      return {
+        stats: { docWrites: 0, commits: 0 },
+        done: Promise.resolve(),
+        skipped,
+        rewoundCount: reconstructed.rewoundCount,
+      };
+    }
+
+    const targetEntry =
+      target.kind === 'after' ? validEntries.find((e) => e.id === target.entryId) : undefined;
+    const summary =
+      target.kind === 'before-oldest'
+        ? '記録開始前の状態へ巻き戻し'
+        : `過去の版へ巻き戻し (${targetEntry?.summary ?? target.entryId})`;
+
+    this.undoStack.push({ forward: diffed.changes, before: current });
+    this.recordHistory(current, diffed.changes, 'rewind', summary);
+    const result = this.queue.push(diffed.changes, { immediate: true });
+    this.notify();
+    return {
+      ...result,
+      skipped,
+      rewoundCount: reconstructed.rewoundCount,
+    };
   }
 
   listTrash(now?: number): Promise<TrashedPart[]> {
@@ -250,8 +414,9 @@ export class SpaceSession {
     return this.queue.flush();
   }
 
-  settle(): Promise<void> {
-    return this.queue.settle();
+  async settle(): Promise<void> {
+    await this.queue.settle();
+    await this.historyChain;
   }
 
   subscribe(listener: () => void): () => void {

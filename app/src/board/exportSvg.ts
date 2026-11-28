@@ -29,6 +29,15 @@ export interface RenderBoardSvgOptions {
   readonly theme?: 'light' | 'dark';
 }
 
+export interface ExportBoardSvgOptions extends RenderBoardSvgOptions {
+  readonly filename?: string;
+}
+
+export function defaultDiagramFilename(ext: 'svg' | 'png', date = new Date()): string {
+  const dateStr = date.toISOString().slice(0, 10);
+  return `Conflux_Diagram_${dateStr}.${ext}`;
+}
+
 function escapeXml(text: string): string {
   return text
     .replaceAll('&', '&amp;')
@@ -286,4 +295,25 @@ export function renderBoardSvg(inputParts: readonly Part[], options: RenderBoard
 
   out.push('</g></svg>');
   return out.join('');
+}
+
+/** パーツ一覧から SVG を組み立ててブラウザでダウンロードする。 */
+export function exportBoardSvg(parts: readonly Part[], options: ExportBoardSvgOptions = {}): void {
+  if (parts.length === 0) {
+    throw new Error('エクスポートするパーツがありません。');
+  }
+  const svg = renderBoardSvg(parts, options);
+  const filename = options.filename ?? defaultDiagramFilename('svg');
+  const svgBlob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+  const svgUrl = URL.createObjectURL(svgBlob);
+  try {
+    const anchor = document.createElement('a');
+    anchor.href = svgUrl;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+  } finally {
+    URL.revokeObjectURL(svgUrl);
+  }
 }

@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import type { PartIssue } from '@/domain';
 import { canCreateCloudSpace, type AuthState } from '@/data/auth';
 import type { Command } from '@/data/commands';
+import type { DiffHistoryEntry, RewindTarget } from '@/data/diffHistory';
 import type { SpaceHandle } from '@/data/handle';
 import {
   EMPTY_CONTENT,
@@ -15,6 +16,7 @@ import {
 import {
   SpaceSession,
   type DispatchResult,
+  type RewindResult,
   type SpaceSessionOptions,
   type UndoResult,
 } from '@/data/session';
@@ -28,6 +30,7 @@ export interface SpaceStoreState {
   role: Role | null;
   canEdit: boolean;
   content: SpaceContent;
+  history: readonly DiffHistoryEntry[];
   partIssues: ReadonlyMap<string, readonly PartIssue[]>;
   malformedParts: ReadonlyMap<string, readonly PartIssue[]>;
   saveStatus: SyncStatus;
@@ -43,6 +46,8 @@ export interface SpaceStoreState {
   dispatch: (command: Command) => DispatchResult;
   undo: () => UndoResult | null;
   redo: () => UndoResult | null;
+  rewindTo: (target: RewindTarget) => Promise<RewindResult | null>;
+  refreshHistory: () => Promise<void>;
   flush: () => void;
   clearError: () => void;
 }
@@ -57,6 +62,7 @@ function projectSession(session: SpaceSession) {
     role: session.role,
     canEdit: session.canEdit,
     content: session.view(),
+    history: session.history(),
     partIssues: session.partIssues(),
     malformedParts: session.malformedParts(),
     saveStatus: session.saveStatus(),
@@ -72,6 +78,7 @@ const RESET_SESSION_FIELDS = {
   role: null,
   canEdit: false,
   content: EMPTY_CONTENT,
+  history: [] as readonly DiffHistoryEntry[],
   partIssues: new Map<string, readonly PartIssue[]>(),
   malformedParts: new Map<string, readonly PartIssue[]>(),
   saveStatus: 'saved' as SyncStatus,
@@ -139,6 +146,20 @@ export const useSpaceStore = create<SpaceStoreState>()((set, get) => ({
     const res = session.redo();
     if (res) set({ lastUndoSkipped: res.skipped });
     return res;
+  },
+
+  rewindTo: async (target) => {
+    const session = get().session;
+    if (!session) return null;
+    const res = await session.rewindTo(target);
+    set({ lastUndoSkipped: res.skipped });
+    return res;
+  },
+
+  refreshHistory: async () => {
+    const session = get().session;
+    if (!session) return;
+    await session.refreshHistory();
   },
 
   flush: () => {
