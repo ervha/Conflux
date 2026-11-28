@@ -1,7 +1,7 @@
 // 編集の差分履歴（J6）。
 // Change ごとの正方向・逆方向の差分を保持し、30 日以内の任意のポイントインタイムへ巻き戻せるようにする。
 // UndoStack（メモリ上の自分の操作取り消し）およびシミュレーションタイムラインとは独立して管理する。
-import { formatChannel, partShapeSchema, type ConnectRow, type Part } from '@/domain';
+import { OPTIONAL_CUBE_PARAM_KEYS, formatChannel, partShapeSchema, type ConnectRow, type Part } from '@/domain';
 import {
   REMOVE,
   applyChanges,
@@ -12,7 +12,6 @@ import {
   type FieldEdit,
   type Removable,
 } from './changes';
-import { OPTIONAL_CUBE_PARAM_KEYS } from './codec';
 import type { Command } from './commands';
 import { quarantineKey, type KeyValueStore } from './guest/localStore';
 import type { SpaceContent } from './model';
