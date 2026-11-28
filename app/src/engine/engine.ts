@@ -14,7 +14,7 @@ export const defaultEnvironment: Environment = {
 };
 
 function unchanged(state: SimulationState): StepResult {
-  return { state, events: [], activatedPartIds: new Set(), messages: [] };
+  return { state, events: [], isTruncated: false, activatedPartIds: new Set(), messages: [] };
 }
 
 function findRow(circuit: Circuit, partId: string, rowId: string) {

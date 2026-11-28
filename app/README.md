@@ -49,3 +49,24 @@ npm run g1:staging    # ステージング用 G1 検証（前提は docs/react-m
 npm run build         # 本番ビルド
 npm run preview       # ビルド結果のプレビュー（http://localhost:4173/connect）
 ```
+
+## ローカル MCP サーバー
+
+`app/` で依存関係をインストールし、`npm run build:mcp` を実行します。MCP クライアントに stdio サーバーとして登録します。クライアントから作業ディレクトリに依存せず起動できるよう、引数には絶対パスを指定します。
+
+```json
+{
+  "mcpServers": {
+    "conflux": {
+      "command": "node",
+      "args": ["/path/to/app/mcp/dist/stdio.js", "/path/to/local-store.json"]
+    }
+  }
+}
+```
+
+保存先の親ディレクトリはあらかじめ作成してください。初回起動時に空のスペースを作ります。Web 版から書き出した回路で始める場合は、保存先のファイルがない状態で、2つ目の引数に P15 の JSON または `.conflux` ファイルを指定して初期化できます。初期化後は、登録した引数からこの入力ファイルを外してください。作成された保存用 JSON はサーバーが管理します。
+
+`list_spaces` でスペース ID を調べます。`list_parts` では `summaryOnly` を指定し、`get_part` が返す `rev` を編集やごみ箱移動の `expectedRev` に渡します。競合した場合は、返された最新の版と内容を確認してください。NGS の仕様リソースは `conflux://spec/overview` から参照できます。
+
+保存中に別のプロセスが編集すると `store_busy` を返します。異常終了後に保存先と同名の `.lock` ディレクトリが残った場合は、その保存先を扱うプロセスが停止していることを確認してから、空のロックディレクトリを取り除いてください。

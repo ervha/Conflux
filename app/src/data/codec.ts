@@ -5,19 +5,7 @@ import { TRASH_RETENTION_MS, type PartMeta } from './model';
 
 const META_KEYS = new Set(['rev', 'updatedBy', 'updatedAt', 'deletedAt', 'expireAt']);
 
-export const OPTIONAL_CUBE_PARAM_KEYS = [
-  'delaySeconds',
-  'targetCount',
-  'timerSeconds',
-  'timerSendSeconds',
-  'textEffect',
-  'soundEffect',
-  'teleportNum',
-  'mineDirection',
-  'mineReturnTime',
-  'mineDistance',
-  'actionType',
-] as const;
+export { OPTIONAL_CUBE_PARAM_KEYS } from '@/domain';
 
 export function encodePartForFirestore(part: Part): Record<string, unknown> {
   const raw = structuredClone(part) as Record<string, unknown>;

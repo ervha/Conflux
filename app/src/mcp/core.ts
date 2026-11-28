@@ -1,0 +1,80 @@
+import { z } from 'zod';
+import { readResource, resourceList, resourceTemplates } from './resources';
+import { getTool, tools, type Scope } from './tools';
+import { ToolError, type SpaceStore } from './storage';
+
+export interface Access {
+  readonly uid: string;
+  readonly scopes: ReadonlySet<Scope>;
+  // The usage-control layer owns quota accounting and supplies the decision for this request.
+  readonly usage: { readonly available: boolean; readonly dailyLimit: number | null };
+}
+
+export class RequestError extends Error {
+  readonly code: number;
+  readonly data: unknown;
+
+  constructor(code: number, message: string, data?: unknown) {
+    super(message);
+    this.code = code;
+    this.data = data;
+  }
+}
+
+const toolCall = z.object({ name: z.string(), arguments: z.record(z.string(), z.unknown()).optional() });
+const resourceRead = z.object({ uri: z.string() });
+
+function parse<S extends z.ZodType>(schema: S, input: unknown): z.infer<S> {
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) throw new RequestError(-32602, 'Invalid params', parsed.error.issues);
+  return parsed.data;
+}
+
+function allowed(access: Access, scope: Scope) {
+  return access.usage.available && access.scopes.has(scope);
+}
+
+function toolResult(data: unknown, isError = false) {
+  const structuredContent = isError ? { error: data } : { result: data };
+  return { content: [{ type: 'text', text: JSON.stringify(structuredContent) }], structuredContent, isError };
+}
+
+export const capabilities = { tools: {}, resources: {} };
+
+export function createCore(store: SpaceStore) {
+  return async (method: string, params: unknown, access: Access): Promise<unknown> => {
+    switch (method) {
+      case 'tools/list':
+        return { tools: Object.entries(tools)
+          .filter(([, tool]) => allowed(access, tool.scope))
+          .map(([name, { description, inputSchema, annotations }]) => ({ name, description, inputSchema, annotations })) };
+      case 'tools/call': {
+        const call = parse(toolCall, params);
+        const tool = getTool(call.name);
+        if (!tool) throw new RequestError(-32602, 'Unknown tool');
+        if (!allowed(access, tool.scope)) {
+          return toolResult({ code: 'access_denied', message: 'このツールを利用できません。' }, true);
+        }
+        try {
+          return toolResult(await tool.call(call.arguments ?? {}, { store, uid: access.uid }));
+        } catch (error) {
+          if (error instanceof ToolError) return toolResult(error.details, true);
+          throw error;
+        }
+      }
+      case 'resources/list':
+        return { resources: allowed(access, 'read') ? resourceList : [] };
+      case 'resources/templates/list':
+        return { resourceTemplates: allowed(access, 'read') ? resourceTemplates : [] };
+      case 'resources/read': {
+        if (!allowed(access, 'read')) throw new RequestError(-32000, 'Access denied');
+        const { uri } = parse(resourceRead, params);
+        const resource = readResource(uri);
+        if (!resource) throw new RequestError(-32002, 'Resource not found', { uri });
+        return { contents: [resource] };
+      }
+      default:
+        throw new RequestError(-32601, 'Method not found');
+    }
+  };
+}
