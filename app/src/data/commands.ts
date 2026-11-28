@@ -64,7 +64,7 @@ function lastOrder(content: SpaceContent): string | null {
   return orderedParts(content).at(-1)?.order ?? null;
 }
 
-function toChannelMemos(memos: MemoMap): ChannelMemos {
+export function toChannelMemos(memos: MemoMap): ChannelMemos {
   const map = new Map<number, string>();
   for (const [key, text] of Object.entries(memos)) {
     const ch = Number(key);
