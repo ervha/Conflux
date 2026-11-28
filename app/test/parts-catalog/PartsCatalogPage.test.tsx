@@ -14,6 +14,7 @@ describe('PartsCatalogPage', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'クリエイティブスペース パーツ仕様一覧' }),
     ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'エディタへ' })).toHaveAttribute('href', '/');
 
     for (const catId of CUBE_CATEGORY_IDS) {
       expect(

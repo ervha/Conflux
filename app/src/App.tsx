@@ -34,6 +34,7 @@ import {
   clearInviteFromHistory,
   parseInviteFromLocation,
   readAppLaunchOptions,
+  resolveAppBaseUrl,
   type InviteParams,
   type StorageKind,
 } from '@/routing';
@@ -52,10 +53,6 @@ type FlowInitInstance = Parameters<OnInit<PartFlowNode, WireFlowEdge>>[0];
 export interface AppProps {
   /** テストや埋め込み用に差し替えるバックエンド。未指定時は設定から自動解決する。 */
   readonly backend?: AppBackend;
-}
-
-function resolveAppBaseUrl(): string {
-  return (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/connect';
 }
 
 export function App({ backend: injectedBackend }: AppProps = {}) {

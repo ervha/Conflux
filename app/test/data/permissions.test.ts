@@ -1,14 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_USER_PREFERENCES,
+  buildInviteUrl,
   deriveSpaceCapabilities,
   loadLocalUserPreferences,
+  parseInviteUrl,
   resolveFirebaseConfig,
   resolveThemeMode,
   saveLocalUserPreferences,
   type AuthState,
 } from '@/data';
-import { parseInviteFromLocation, readAppLaunchOptions } from '@/routing';
+import {
+  clearInviteFromHistory,
+  normalizeAppBasePath,
+  parseInviteFromLocation,
+  readAppLaunchOptions,
+} from '@/routing';
 
 const GUEST: AuthState = { kind: 'guest' };
 const ANON: AuthState = { kind: 'anonymous', uid: 'anon-1' };
@@ -138,36 +145,72 @@ describe('userSettings（P16）', () => {
 });
 
 describe('routing & firebaseConfig', () => {
-  it('招待 URL と ?view=invite を解釈し、不正な役割は拒否する', () => {
+  it('招待 URL と ?view=invite をルート基準で解釈し、不正な役割は拒否する', () => {
     expect(
-      parseInviteFromLocation(
-        {
-          href: 'https://ngs.reiun.com/connect/invite?space=sp-1&token=tok-123&role=editor',
-          search: '?space=sp-1&token=tok-123&role=editor',
-        },
-        '/connect',
-      ),
+      parseInviteFromLocation({
+        href: 'https://conflux.reiun.com/invite?space=sp-1&token=tok-123&role=editor',
+        search: '?space=sp-1&token=tok-123&role=editor',
+      }),
     ).toEqual({ spaceId: 'sp-1', token: 'tok-123', role: 'editor' });
 
     expect(
-      parseInviteFromLocation(
-        {
-          href: 'http://127.0.0.1:4173/connect/?view=invite&space=sp-2&token=tok-456&role=viewer',
-          search: '?view=invite&space=sp-2&token=tok-456&role=viewer',
-        },
-        '/connect',
-      ),
+      parseInviteFromLocation({
+        href: 'http://127.0.0.1:4173/?view=invite&space=sp-2&token=tok-456&role=viewer',
+        search: '?view=invite&space=sp-2&token=tok-456&role=viewer',
+      }),
     ).toEqual({ spaceId: 'sp-2', token: 'tok-456', role: 'viewer' });
 
     expect(
-      parseInviteFromLocation(
-        {
-          href: 'https://ngs.reiun.com/connect/invite?space=sp-1&token=tok-123&role=owner',
-          search: '?space=sp-1&token=tok-123&role=owner',
-        },
-        '/connect',
-      ),
+      parseInviteFromLocation({
+        href: 'https://conflux.reiun.com/invite?space=sp-1&token=tok-123&role=owner',
+        search: '?space=sp-1&token=tok-123&role=owner',
+      }),
     ).toBeNull();
+  });
+
+  it('normalizeAppBasePath・buildInviteUrl・parseInviteUrl がルートおよびサブパスを正しく扱う', () => {
+    expect(normalizeAppBasePath()).toBe('/');
+    expect(normalizeAppBasePath('/')).toBe('/');
+    expect(normalizeAppBasePath('/sub')).toBe('/sub/');
+    expect(normalizeAppBasePath('sub/')).toBe('/sub/');
+
+    const rootInviteUrl = buildInviteUrl('https://conflux.reiun.com', '/', {
+      spaceId: 'sp-1',
+      token: 'tok-123',
+      role: 'editor',
+    });
+    expect(rootInviteUrl).toBe('https://conflux.reiun.com/invite?space=sp-1&token=tok-123&role=editor');
+    expect(parseInviteUrl(rootInviteUrl)).toEqual({
+      spaceId: 'sp-1',
+      token: 'tok-123',
+      role: 'editor',
+    });
+
+    const subInviteUrl = buildInviteUrl('https://example.com', '/sub', {
+      spaceId: 'sp-2',
+      token: 'tok-456',
+      role: 'viewer',
+    });
+    expect(subInviteUrl).toBe('https://example.com/sub/invite?space=sp-2&token=tok-456&role=viewer');
+    expect(parseInviteUrl(subInviteUrl, '/sub')).toEqual({
+      spaceId: 'sp-2',
+      token: 'tok-456',
+      role: 'viewer',
+    });
+  });
+
+  it('clearInviteFromHistory が招待パラメータだけを除いて backend=staging 等を維持する', () => {
+    const prevUrl = `${window.location.pathname}${window.location.search}`;
+    window.history.replaceState(null, '', '/invite?space=sp-1&token=tok-123&role=editor&backend=staging');
+    const spy = vi.spyOn(window.history, 'replaceState');
+    try {
+      clearInviteFromHistory();
+      expect(spy).toHaveBeenCalledWith(null, '', '/?backend=staging');
+      expect(`${window.location.pathname}${window.location.search}`).toBe('/?backend=staging');
+    } finally {
+      spy.mockRestore();
+      window.history.replaceState(null, '', prevUrl || '/');
+    }
   });
 
   it('readAppLaunchOptions が段階6の起動パラメータを読む', () => {

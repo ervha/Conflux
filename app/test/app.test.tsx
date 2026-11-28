@@ -24,6 +24,7 @@ describe('App（スモークテスト・入出力統合）', () => {
     expect(screen.getByRole('heading', { name: 'Conflux' })).toBeInTheDocument();
     expect(screen.getByText('v0.1.0')).toBeInTheDocument();
     expect(screen.getByRole('main')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'パーツ仕様一覧' })).toHaveAttribute('href', '/parts/');
   });
 
   it('サイドバーをボタンで開閉できる（ストアの配線）', () => {

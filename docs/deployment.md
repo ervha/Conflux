@@ -8,9 +8,9 @@ Firestore セキュリティルールと複合索引の権限仕様は [docs/fir
 
 | 環境 | Firebase プロジェクト ID | 主な用途 | 配信先・参照先 | 備考 |
 |---|---|---|---|---|
-| 本番 | `conflux-ngs` | 本番基盤（0.x 準備段階から 1.0.0 以降まで） | `https://conflux-ngs.web.app/connect/`（公開予定: `https://ngs.reiun.com/connect/`） | Web アプリ ID `1:603678482901:web:0836f1a093979053e05d5c`、Firestore リージョン `asia-northeast1` |
+| 本番 | `conflux-ngs` | 本番基盤（0.x 準備段階から 1.0.0 以降まで） | `https://conflux.reiun.com/`（既定 URL: `https://conflux-ngs.web.app/`） | Web アプリ ID `1:603678482901:web:0836f1a093979053e05d5c`、Firestore リージョン `asia-northeast1` |
 | ステージング | `conflux-test-23667` | 検証用 | `https://conflux-test-23667.web.app` / `?backend=staging` | Firestore リージョン `asia-northeast1` |
-| ローカル開発・単体テスト | なし（または `demo-connect-app`） | 開発サーバー・Vitest・エミュレータ検証 | `http://localhost:5173/connect` / `?backend=emulator` | 既定は端末内保存のローカルプレビュー（`LocalPreviewBackend`） |
+| ローカル開発・単体テスト | なし（または `demo-connect-app`） | 開発サーバー・Vitest・エミュレータ検証 | `http://localhost:5173/` / `?backend=emulator` | 既定は端末内保存のローカルプレビュー（`LocalPreviewBackend`） |
 
 ### 接続先の解決順（`app/src/data/firebaseConfig.ts`）
 
@@ -24,12 +24,12 @@ Firestore セキュリティルールと複合索引の権限仕様は [docs/fir
 
 ### ビルド出力と Hosting 配信構成
 
-- 配信ベースパスは `/connect` です（[app/vite.config.ts](../app/vite.config.ts)）。
-- `npm run build` は `app/dist/connect/` に本番バンドルを出力します。`index.html` に加えてパーツ仕様一覧ページ（`parts/index.html`）も同じ配下に出力されます。
+- 配信ベースパスは `/` です（[app/vite.config.ts](../app/vite.config.ts)、専用ドメイン `conflux.reiun.com` のルート配信）。
+- `npm run build` は `app/dist/` に本番バンドルを出力します。`index.html` に加えてパーツ仕様一覧ページ（`parts/index.html`）も同じ配下に出力されます。
 - [app/firebase.json](../app/firebase.json) では `hosting.public` を `dist` に設定し、次のルールで配信します。
-  - `/` へのアクセスは `/connect/` へ 302 リダイレクトする。
-  - `/connect/**` は `/connect/index.html` へリライトし、招待 URL（`/connect/invite`）などのクライアント側ルートに対応する。実ファイルが存在する `/connect/parts/` や `/connect/assets/**` は静的ファイルがそのまま配信される。
-  - `/connect/assets/**` には `Cache-Control: public, max-age=31536000, immutable` を付与し、HTML および主要エントリパス（`/connect/`、`/connect/parts/`、`/connect/invite`）には `Cache-Control: no-cache` を付与する。
+  - `/` へのアクセスはリダイレクトなしで `dist/index.html` を直接配信する。
+  - `**` は `/index.html` へリライトし、招待 URL（`/invite`）などのクライアント側ルートに対応する。実ファイルが存在する `/parts/` や `/assets/**`、`/favicon.svg` は静的ファイルがそのまま配信される。
+  - `/assets/**` には `Cache-Control: public, max-age=31536000, immutable` を付与し、HTML（`**/*.html`）および主要エントリパス（`/`、`/parts/`、`/invite`）には `Cache-Control: no-cache` を付与する。
 - [app/.firebaserc](../app/.firebaserc) には誤操作を防ぐため `default` を設定せず、`production` と `staging` のエイリアスだけを定義しています。CLI 実行時は必ず `--project conflux-ngs` のように対象を明示してください。
 
 ## 2. CLI 操作とコンソール操作の分担
@@ -42,8 +42,8 @@ Firestore セキュリティルールと複合索引の権限仕様は [docs/fir
 | Firestore API 有効化・データベース作成（`(default)`） | CLI | `app/firebase.json` の `firestore.location`（`asia-northeast1`）を参照して作成される |
 | セキュリティルール・複合索引・Hosting の反映 | CLI | `firebase deploy --only firestore,hosting --project conflux-ngs` |
 | Authentication プロバイダの有効化（Google・匿名） | Firebase Console | プロジェクトごとの対話設定が必要 |
-| Authentication の承認済みドメイン追加 | Firebase Console | 独自ドメイン接続時に `ngs.reiun.com` などを登録する |
-| カスタムドメイン接続・DNS 設定 | Firebase Console / ドメイン管理側 | `ngs.reiun.com` 向けの設定 |
+| Authentication の承認済みドメイン追加 | Firebase Console | 独自ドメイン接続時に `conflux.reiun.com` などを登録する |
+| カスタムドメイン接続・DNS 設定 | Firebase Console / ドメイン管理側 | `conflux.reiun.com` 向けの設定 |
 | Authentication ユーザーの個別削除 | Firebase Console | Firebase CLI には単体ユーザー削除コマンドがないため |
 
 ## 3. 本番基盤への反映・再デプロイ手順
@@ -90,27 +90,26 @@ firebase firestore:databases:get --project conflux-ngs
 firebase firestore:indexes --project conflux-ngs
 ```
 
-3. Hosting の応答ヘッダとリダイレクト、HTML と配信アセットの整合を確認します。
+3. Hosting の応答ヘッダと HTML・配信アセットの整合を確認し、`/` がリダイレクトなしで HTTP 200 を返すことを確かめます。
 
 ```bash
-curl -sI https://conflux-ngs.web.app/
-curl -sI https://conflux-ngs.web.app/connect/
-curl -sI https://conflux-ngs.web.app/connect/parts/
-curl -sI "https://conflux-ngs.web.app/connect/invite?space=sample&token=sampletoken&role=editor"
-curl -sI https://conflux-ngs.web.app/connect/favicon.svg
+curl -sI https://conflux.reiun.com/
+curl -sI https://conflux.reiun.com/parts/
+curl -sI "https://conflux.reiun.com/invite?space=sample&token=sampletoken&role=editor"
+curl -sI https://conflux.reiun.com/favicon.svg
 ```
 
-あわせて `/connect/` の HTML が参照する `/connect/assets/*.js` と `/connect/assets/*.css` に `curl -sI` でアクセスし、HTTP 200、`content-type` が JavaScript / CSS であること（リライトで `text/html` が返っていないこと）、および `cache-control: public, max-age=31536000, immutable` が付いていることを確認してください。
+あわせて `/` の HTML が参照する `/assets/*.js` と `/assets/*.css` に `curl -sI` でアクセスし、HTTP 200、`content-type` が JavaScript / CSS であること（リライトで `text/html` が返っていないこと）、および `cache-control: public, max-age=31536000, immutable` が付いていることを確認してください。
 
 4. Authentication のプロバイダ有効化後は、実ブラウザで以下を通しで確認してください。
    - ゲスト状態でのスペース作成と端末内（IndexedDB）保存
    - Google ログインと初回移行（J1）の選択
    - Google ログイン後の新規クラウドスペース作成と再読み込み復元
-   - 招待リンク（`/connect/invite`）からの匿名参加、および匿名時の新規スペース作成制限（J3）
+   - 招待リンク（`/invite`）からの匿名参加、および匿名時の新規スペース作成制限（J3）
    - 参加者の役割変更・削除に伴う `inviteUsages` の自動失効
    - 匿名から Google アカウントへの紐付け
    - ログアウト時のクラウドキャッシュ消去
-   - `/connect/parts/` との行き来
+   - `/parts/` との行き来
 
 ## 4. 切り戻しの考え方
 
@@ -122,7 +121,7 @@ curl -sI https://conflux-ngs.web.app/connect/favicon.svg
 2. 3 章と同じ直列検証（`typecheck`、`lint`、`test`、`test:emu`、`build`）を通します。
 3. `firebase deploy --only firestore,hosting --project conflux-ngs` を実行し、ルール・複合索引と Hosting を同時に元の版へ揃えます。
 
-HTML（`/connect/`、`/connect/parts/`、`/connect/invite`）は `no-cache`、静的バンドル（`/connect/assets/**`）はハッシュ付きファイル名で配信しているため、再デプロイ後はブラウザの再読み込みで新しい HTML と対応アセットが取得されます。
+HTML（`/`、`/parts/`、`/invite`）は `no-cache`、静的バンドル（`/assets/**`）はハッシュ付きファイル名で配信しているため、再デプロイ後はブラウザの再読み込みで新しい HTML と対応アセットが取得されます。
 
 ### 4.2 緊急時の Hosting ロールバック
 
