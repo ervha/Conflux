@@ -108,5 +108,7 @@ export const CHOICE_PARAMS = {
   actionType: { label: '送信条件になるアクション', affectsSimulation: false },
 } as const satisfies Record<string, ChoiceParamDef>;
 
+export const OPTIONAL_CUBE_PARAM_KEYS = Object.keys({ ...NUMBER_PARAMS, ...CHOICE_PARAMS });
+
 /** チャンネル番号の範囲。保存は数値で、表示するときに3桁へ整形する。 */
 export const CHANNEL_RANGE = { min: 1, max: 999 } as const;
