@@ -7,18 +7,18 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --cat-bg: oklch(0.982 0.004 85);
-  --cat-surface: oklch(0.998 0.002 85);
-  --cat-surface-subtle: oklch(0.955 0.006 85);
-  --cat-fg: oklch(0.205 0.012 255);
-  --cat-fg-muted: oklch(0.455 0.012 255);
-  --cat-border: oklch(0.875 0.008 85);
-  --cat-border-strong: oklch(0.62 0.012 255);
-  --cat-accent: oklch(0.43 0.115 245);
-  --cat-accent-surface: oklch(0.945 0.022 245);
-  --cat-accent-fg: oklch(0.32 0.105 245);
+  --cat-bg: oklch(0.975 0.004 248);
+  --cat-surface: oklch(0.996 0.002 248);
+  --cat-surface-subtle: oklch(0.955 0.005 248);
+  --cat-fg: oklch(0.18 0.012 250);
+  --cat-fg-muted: oklch(0.46 0.01 250);
+  --cat-border: oklch(0.885 0.006 248);
+  --cat-border-strong: oklch(0.65 0.012 250);
+  --cat-accent: oklch(0.45 0.125 248);
+  --cat-accent-surface: oklch(0.948 0.024 248);
+  --cat-accent-fg: oklch(0.35 0.115 248);
   --cat-on-accent: oklch(0.99 0 0);
-  --cat-ring: oklch(0.43 0.115 245);
+  --cat-ring: oklch(0.47 0.12 248);
 
   --cat-status-verified-fg: oklch(0.35 0.105 152);
   --cat-status-verified-bg: oklch(0.95 0.026 152);

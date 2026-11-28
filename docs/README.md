@@ -24,7 +24,7 @@
 
 ## 移行の現在地
 
-Conflux は旧 Flutter 版（v3.0.24、コードはリポジトリから削除済み）から React 版（`app/`、v0.1.0）へ移行しています。段階0〜5は完了しています。段階4は盤面・配線チェック UI（[#50](https://github.com/ervha/Conflux/issues/50) / PR #59）、段階5の実施範囲はスペース入出力（P15）・編集の差分履歴（J6）・盤面 SVG 書き出し（[#64](https://github.com/ervha/Conflux/issues/64) / PR #65）です。パーツ管理画面（P07）とチャンネルマトリクス画面（P08）は段階5の実施範囲に含まれておらず、未実装です。段階6（共有・設定 UI とデザイン仕上げ、[#66](https://github.com/ervha/Conflux/issues/66)）は実装中で、main には未マージです。段階7（本番公開切り替え）は未着手です。MCP は共通コアとローカル stdio の第1弾（PR #68）が main に入っており、[#67](https://github.com/ervha/Conflux/issues/67) は継続しています。設計と判断状況の詳細は [docs/react-migration-evaluation.md](react-migration-evaluation.md) を参照してください。
+Conflux は旧 Flutter 版（v3.0.24、コードはリポジトリから削除済み）から React 版（`app/`、v0.1.0）へ移行しています。React 版は段階0〜3、ゲート G0（条件付き合格）・ゲート G1（合格）、段階4（盤面・配線チェック UI、[#50](https://github.com/ervha/Conflux/issues/50) / PR #59）、段階5のスペース入出力（P15）・編集の差分履歴（J6）・盤面 SVG 書き出し（[#64](https://github.com/ervha/Conflux/issues/64) / PR #65）、および段階6（共有・参加者管理 UI、招待参加画面、ログイン・初回移行 UI、開発用 CH 一括変更、設定画面、デザイン全体の統一、[#66](https://github.com/ervha/Conflux/issues/66) / PR #70）まで完了しています（ステージングでの実 Google ログイン確認のみ未実施）。パーツ管理画面（P07）とチャンネルマトリクス独立画面（P08）は未実装、段階7（本番公開切り替え）は未着手です。MCP は共通コアとローカル stdio の第1弾（PR #68）が main に入っており、[#67](https://github.com/ervha/Conflux/issues/67) は継続しています。設計と判断状況の詳細は [docs/react-migration-evaluation.md](react-migration-evaluation.md) を参照してください。
 
 ## 用語と表記の統一
 

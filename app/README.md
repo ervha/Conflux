@@ -1,6 +1,6 @@
 # Conflux（React 版 / app）
 
-旧 Flutter 版（削除済み）からの移行先となる React 版の Web アプリ本体（v0.1.0）。対象は React 版の開発者。段階0〜4（基盤、定義、エンジン、同期データ層、盤面 UI・配線チェック UI）および段階5のスペース入出力（P15）・差分履歴（J6）・SVG 書き出しまで実装済み。パーツ管理画面・チャンネルマトリクス画面は未実装。段階6（#66）は実装中、段階7は未着手。MCP の共通コアとローカル stdio（PR #68）は入り、#67 は継続。設計方針と実施計画は [docs/react-migration-evaluation.md](../docs/react-migration-evaluation.md)、Firestore セキュリティルールと複合索引は [docs/firestore-rules.md](../docs/firestore-rules.md)、段階3の同期検証結果は [docs/react-migration-g1-report.md](../docs/react-migration-g1-report.md) にまとめている。
+旧 Flutter 版（削除済み）からの移行先となる React 版の Web アプリ本体（v0.1.0）。対象は React 版の開発者。段階0〜4、段階5のスペース入出力（P15）・差分履歴（J6）・SVG 書き出し、および段階6（共有 UI、招待参加画面、認証・初回移行 UI、開発用チャンネル ID 一括変更、設定画面、計装図面型デザインの全体適用）まで実装済み。パーツ管理画面・チャンネルマトリクス独立画面は未実装。段階7は未着手。MCP の共通コアとローカル stdio（PR #68）は入り、#67 は継続。設計方針と実施計画は [docs/react-migration-evaluation.md](../docs/react-migration-evaluation.md)、Firestore セキュリティルールと複合索引は [docs/firestore-rules.md](../docs/firestore-rules.md)、段階3の同期検証結果は [docs/react-migration-g1-report.md](../docs/react-migration-g1-report.md) にまとめている。
 
 ## 構成
 
@@ -17,7 +17,17 @@
 | `src/engine/` | シミュレーションエンジン（P03）。状態と入力を受けて新しい状態とイベントを返す純粋な関数。時間の規則は `time.ts` |
 | `src/layout/` | 自動整列、配線幾何計算、ノード寸法（P05）。整列は座標だけを返し、パーツの順序を変えない |
 | `src/analysis/` | 統合した診断（P04）と、チャンネルの集計・一括操作（P08）の純粋な関数 |
-| `src/data/` | 同期層、ローカル永続化（IndexedDB）、認証（ゲスト・匿名・Google）、招待とスペース共有、再接続の監視（`ReconnectWatcher`）、間引き書き込み（`WriteQueue`）、自分の操作だけの Undo、共有配線チェック、`.conflux` / JSON スペース入出力（P15）、30 日保持の差分履歴と巻き戻し（J6） |
+| `src/data/` | 同期層、ローカル永続化（IndexedDB）、認証（ゲスト・匿名・Google）、権限導出（`permissions.ts`）、個人設定（`userSettings.ts`）、招待とスペース共有、再接続の監視（`ReconnectWatcher`）、間引き書き込み（`WriteQueue`）、自分の操作だけの Undo、共有配線チェック、`.conflux` / JSON スペース入出力（P15）、30 日保持の差分履歴と巻き戻し（J6） |
+| `src/backend/` | 認証・スペース・共有・移行・設定を扱うバックエンド境界（Firebase 版とローカルプレビュー版） |
+| `src/routing/` | 招待ルート（`/connect/invite`・`?view=invite`）と起動オプションの解釈 |
+| `src/shell/` | 計装図面型の外枠（ヘッダーの 5 状態同期表示・サイドバーのスペース管理とプレビュー切替） |
+| `src/sharing/` | スペース共有・参加者管理ダイアログ、招待リンクからの参加画面（P14） |
+| `src/auth/` | ログイン・匿名→Google 紐付けダイアログ、初回ログイン移行（J1）選択画面（P12） |
+| `src/spaces/` | 新規スペース作成ダイアログ（J3 制限対応） |
+| `src/settings/` | 外観テーマ・盤面操作設定・保存同期方針の設定ダイアログ（P16） |
+| `src/channels/` | 開発用のチャンネル ID 一括変更（範囲シフト・番号置換）ドロワー |
+| `src/mcp/` | MCP の共通コア、ツール、仕様リソース、シミュレーション、ストレージ境界 |
+| `mcp/` | ローカル型 MCP サーバー本体（stdio トランスポート・ロック付き JSON ストア） |
 | `src/board/` | 盤面キャンバス（React Flow）、ノード・配線描画、診断・シミュレーションタイムライン・編集履歴パネル、データからの SVG／PNG 書き出し（P06） |
 | `src/checklist/` | 共有配線チェックリスト UI と要約テキスト出力（P09） |
 | `src/parts-catalog/` | パーツ仕様一覧ページ（`parts/index.html`） |
