@@ -25,7 +25,7 @@ function makeXmlSpecialPart(): Part {
 }
 
 describe('exportSvg', () => {
-  it('全 19 種キューブの盤面から有効な SVG を生成し、自己ループは描画してワイヤレスは省略する', () => {
+  it('全 19 種キューブの盤面から有効な SVG を生成し、自己ループとワイヤレスは省略する', () => {
     const seed = buildPresetSeed('showcase');
     const svg = renderBoardSvg(seed.parts, { orthogonal: false, theme: 'light' });
     expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
@@ -48,9 +48,9 @@ describe('exportSvg', () => {
     const svg = renderBoardSvg([makeXmlSpecialPart()], { orthogonal: false, theme: 'light' });
     expect(svg).toContain('&lt;Test &amp; &quot;Quoted&quot;&gt;');
     expect(svg).toContain('&apos;quote&apos;');
-    // 配線 <path> は class="svg-wires" 内の 1 本だけ（パターン <defs> の <path> を除く）
+    // 自己ループの配線は描画しない（パターン <defs> の <path> を除く）
     const wiresBlock = svg.split('<g class="svg-wires">')[1]?.split('</g>')[0] ?? '';
-    expect((wiresBlock.match(/<path /g) ?? [])).toHaveLength(1);
+    expect((wiresBlock.match(/<path /g) ?? [])).toHaveLength(0);
   });
 
   it('defaultDiagramFilename と exportBoardSvg / exportBoardPng が Conflux_Diagram_日付 で保存する', async () => {

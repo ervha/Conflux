@@ -6,6 +6,7 @@ app/ だけで CI を回せるように、ここに置く。
 | ファイル | 中身 | 作り方 |
 |---|---|---|
 | `cases.json` | 40 回路と、それぞれ 30 個の操作列 | `prototype/` で `npm run parity:cases`（シード 27） |
+| `spec-traces.json.gz` | Issue #99 で変更した22回路の新仕様の期待値 | [../README.md](../README.md) に切り分けと理由を記録 |
 | `dart-traces.json.gz` | 現行の Dart エンジン（`lib/providers/simulation_controller.dart`）で上を実行した、全ステップの状態・ログ・履歴 | リポジトリ直下で `flutter test prototype/parity/export_dart_traces_test.dart` |
 
 ```

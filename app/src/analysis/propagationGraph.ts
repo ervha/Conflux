@@ -9,7 +9,6 @@
 // 実際に送信まで届くか（カウンターの目標回数、混合キューブの条件、無効状態）は、静的には決めず、届きうるものとして扱う。
 import { ConnectType, type ConnectTypeId, CubeType, isSendType, type OrderedConnectRow, type Part } from '@/domain';
 import { type Circuit, rowsOf } from '@/engine';
-import { isLabelReset } from '@/engine/labelRules';
 
 /** 状態を変えるだけの受信（エンジンの applyStateChange が処理する種別）。 */
 const STATE_ONLY: ReadonlySet<ConnectTypeId> = new Set([
@@ -36,10 +35,10 @@ export function receivePropagates(part: Part, row: OrderedConnectRow): boolean {
     case CubeType.messagePack:
       return false;
     case CubeType.counter:
-      return row.type !== ConnectType.resetCount && !isLabelReset(row.label);
+      return row.type !== ConnectType.resetCount;
     case CubeType.logicAnd:
       return (
-        (row.type === ConnectType.receiveCond1 || row.type === ConnectType.receiveCond2) && !isLabelReset(row.label)
+        (row.type === ConnectType.receiveCond1 || row.type === ConnectType.receiveCond2)
       );
     default:
       return true;
