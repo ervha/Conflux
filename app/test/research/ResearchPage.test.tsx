@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import legacyIds from '../../research/legacy-ids.json';
 import roster from '../../research/roster.json';
@@ -55,7 +55,7 @@ it('重複したパーツ ID を拒否する', () => {
   expect(() => buildResearchItems([sample[0], sample[0]])).toThrow('調査項目 ID が重複しています');
 });
 
-it('パーツごとに1行を表示し、区分を切り替えて結果を読み、状態と入手元で絞り込む', () => {
+it('パーツごとに1行を表示し、区分を切り替えて結果を読み、状態と入手元で絞り込む', async () => {
   render(<ResearchPage items={buildResearchItems(sample, {
     'R-0001': {
       assignee: '協力者A', verifier: '協力者B', evidence: '画面記録',
@@ -67,8 +67,10 @@ it('パーツごとに1行を表示し、区分を切り替えて結果を読み
     'C-0002': { state: '検証済み' },
   })} />);
 
-  expect(screen.getByText('検証済みのパーツ 1 / 2 件')).toBeInTheDocument();
-  expect(screen.getByText('詳細確認 検証済み 2 / 2 件')).toBeInTheDocument();
+  expect(screen.getByRole('progressbar', { name: '検証済みのパーツ' })).toHaveAttribute('aria-valuetext', '1 / 2 件');
+  expect(screen.getByRole('progressbar', { name: '詳細確認の検証済み' })).toHaveAttribute('aria-valuenow', '100');
+  expect(screen.getByRole('progressbar', { name: '説明文の追加調査' })).toHaveAttribute('aria-valuetext', '1 / 1 件');
+  expect(screen.getByRole('progressbar', { name: '回転・スケール・カラー' })).toHaveAttribute('aria-valuetext', '0 / 2 件');
   const summary = within(screen.getByRole('region', { name: '協力者別の集計' }));
   expect(summary.getByRole('row', { name: '協力者A 1 1 0' })).toBeInTheDocument();
   expect(summary.getByRole('row', { name: '協力者B 1 0 1' })).toBeInTheDocument();
@@ -86,8 +88,11 @@ it('パーツごとに1行を表示し、区分を切り替えて結果を読み
   }
   fireEvent.click(dialog.getByRole('button', { name: 'コネクト対応チェック' }));
   expect(dialog.getByRole('button', { name: 'コネクト対応チェック', pressed: true })).toBeInTheDocument();
-  expect(dialog.getByText('R-0001 · 検証待ち')).toBeInTheDocument();
+  expect(dialog.getByRole('button', { name: 'コネクト対応チェック' })).toHaveAccessibleDescription('検証待ち');
+  expect(dialog.getByRole('button', { name: 'カテゴリー確認' })).toHaveAccessibleDescription('未着手');
   fireEvent.click(dialog.getByRole('button', { name: '閉じる' }));
+
+  await waitFor(() => expect(firstRow.getByRole('button')).toHaveFocus());
 
   const source = screen.getByLabelText('入手元カテゴリ');
   expect(within(source).getAllByRole('option').map((option) => option.textContent)).toEqual([
@@ -100,7 +105,10 @@ it('パーツごとに1行を表示し、区分を切り替えて結果を読み
   expect(table.getAllByRole('rowheader').map((header) => header.textContent)).toEqual(['R-0001']);
   fireEvent.change(screen.getByLabelText('状態'), { target: { value: '未着手' } });
   expect(screen.getByRole('status')).toHaveTextContent('条件に一致する調査項目がありません。');
-  expect(screen.getByText('検証済みのパーツ 1 / 2 件')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: '絞り込みを解除' }));
+  expect(screen.getByLabelText('キーワード')).toHaveValue('');
+  expect(screen.getByRole('status')).toHaveTextContent('2 件中 1〜2 件を表示');
+  expect(screen.getByRole('progressbar', { name: '検証済みのパーツ' })).toHaveAttribute('aria-valuetext', '1 / 2 件');
 });
 
 it('台帳がないときは準備中と表示する', () => {
