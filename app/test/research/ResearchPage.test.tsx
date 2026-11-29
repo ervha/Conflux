@@ -5,9 +5,25 @@ import { ResearchPage } from '@/research/ResearchPage';
 import { buildResearchItems } from '@/research/researchItems';
 
 const sample = [
-  { name: 'テストパーツ A', src: ['カテゴリ甲', '文献'], price: 0, rarity: 1, detailConfirmed: false, wikiOnly: true },
-  { name: 'テストパーツ B', src: ['カテゴリ乙', '文献'], price: null, rarity: null, detailConfirmed: true, wikiOnly: false },
+  { ids: { 詳細確認: 'R-0001', コネクト対応チェック: 'R-0002', カテゴリー確認: 'C-0001' }, name: 'テストパーツ A', src: ['カテゴリ甲', '文献'], price: 0, rarity: 1, detailConfirmed: false, wikiOnly: true },
+  { ids: { 詳細確認: 'R-0003', コネクト対応チェック: 'R-0004', カテゴリー確認: 'C-0002' }, name: 'テストパーツ B', src: ['カテゴリ乙', '文献'], price: null, rarity: null, detailConfirmed: true, wikiOnly: false },
 ];
+
+it('台帳の並べ替えや削除後も記録が元のパーツに対応する', () => {
+  const rows = [
+    { name: 'A', src: ['文献'], detailConfirmed: false, ids: { 詳細確認: 'R-0001', コネクト対応チェック: 'R-0002', カテゴリー確認: 'C-0001' } },
+    { name: 'B', src: ['文献'], detailConfirmed: false, ids: { 詳細確認: 'R-0003', コネクト対応チェック: 'R-0004', カテゴリー確認: 'C-0002' } },
+  ];
+  const record = { 'R-0003': { state: '検証済み', assignee: '調査者' } };
+  const original = buildResearchItems(rows, record).filter(({ name }) => name === 'B');
+  expect(buildResearchItems([rows[1], rows[0]], record).filter(({ name }) => name === 'B')).toEqual(original);
+  expect(buildResearchItems([rows[1]], record)).toEqual(original);
+  expect(original.find(({ id }) => id === 'R-0003')?.assignee).toBe('調査者');
+});
+
+it('重複した調査項目 ID を拒否する', () => {
+  expect(() => buildResearchItems([sample[0], sample[0]])).toThrow('調査項目 ID が重複しています');
+});
 
 describe('実機調査一覧', () => {
   it('既存のIDで、詳細確認済みのパーツにも新しい属性の調査行を作る', () => {
@@ -23,7 +39,7 @@ describe('実機調査一覧', () => {
 
     expect(items.find(({ id }) => id === 'R-0003')?.content).toBe('回転、スケール、カラー');
     const updated = sample.map((part) => ({ ...part, detailConfirmed: false }));
-    expect(buildResearchItems([...updated, { ...sample[0], name: 'テストパーツ C' }])
+    expect(buildResearchItems([...updated, { ...sample[0], name: 'テストパーツ C', ids: { 詳細確認: 'R-0005', コネクト対応チェック: 'R-0006', カテゴリー確認: 'C-0003' } }])
       .map(({ id }) => id).filter((id) => id.startsWith('R-')))
       .toEqual(['R-0001', 'R-0002', 'R-0003', 'R-0004', 'R-0005', 'R-0006']);
     expect(buildResearchItems(sample)).toEqual(items);

@@ -9,7 +9,7 @@ import {
 import type { ResearchStore } from '@/research/researchStore';
 
 const items = buildResearchItems([
-  { name: 'テストパーツ', src: ['GPショップ'], detailConfirmed: true },
+  { ids: { 詳細確認: 'R-0001', コネクト対応チェック: 'R-0002', カテゴリー確認: 'C-0001' }, name: 'テストパーツ', src: ['GPショップ'], detailConfirmed: true },
 ]);
 let records: Map<string, ResearchRecord>;
 let master: MasterItem[];
