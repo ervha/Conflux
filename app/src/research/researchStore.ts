@@ -5,6 +5,7 @@ import {
   masterSchema,
   RESEARCH_ID,
   researchRecordSchema,
+  retiredConnectItemIds,
   type MasterItem,
   type ResearchAction,
   type ResearchRecord,
@@ -43,7 +44,9 @@ export function createResearchStore(db: Firestore, uid: string): ResearchStore {
         const next = new Map(defaults);
         for (const entry of snapshot.docs) {
           const item = masterSchema.safeParse({ ...entry.data(), id: entry.id });
-          if (item.success) next.set(entry.id, item.data);
+          if (item.success && !(item.data.kind === 'connect' && retiredConnectItemIds.has(entry.id))) {
+            next.set(entry.id, item.data);
+          }
         }
         read([...next.values()]);
       }, fail);
