@@ -12,11 +12,15 @@ const fixture = (name: string) => path.join(import.meta.dirname, 'fixtures', nam
 
 const cases = JSON.parse(readFileSync(fixture('cases.json'), 'utf8')) as LegacyCase[];
 const traces = JSON.parse(gunzipSync(readFileSync(fixture('dart-traces.json.gz'))).toString('utf8')) as Trace[];
+const specTraces = JSON.parse(gunzipSync(readFileSync(fixture('spec-traces.json.gz'))).toString('utf8')) as Trace[];
+const specByName = new Map(specTraces.map((trace) => [trace.name, trace]));
 
 describe('現行 Dart エンジンとの突き合わせ（40 回路）', () => {
   it('回路と期待値の件数がそろっている', () => {
     expect(cases).toHaveLength(40);
     expect(traces).toHaveLength(cases.length);
+    expect(specByName.size).toBe(22);
+    expect(specTraces.every((trace) => cases.some((c) => c.name === trace.name))).toBe(true);
   });
 
   it.each(cases.map((c, i) => [c.name, i] as const))('%s: 全ステップの状態・ログ・履歴が一致する', (_, i) => {
@@ -24,7 +28,7 @@ describe('現行 Dart エンジンとの突き合わせ（40 回路）', () => {
     const run = runCase(testCase);
     // Map の順序や undefined の扱いを JSON と同じにそろえる
     const actual = normalize(JSON.parse(JSON.stringify(run.trace)) as Trace, run);
-    const expected = normalize(traces[i]!, run);
+    const expected = normalize(specByName.get(testCase.name) ?? traces[i]!, run);
     expect(actual.steps).toHaveLength(expected.steps.length);
     actual.steps.forEach((step, j) => {
       expect(step, `step ${j} ${testCase.ops[j]!.op}`).toEqual(expected.steps[j]);

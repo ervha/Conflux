@@ -28,10 +28,10 @@ describe('ゼロ遅延ループの打ち切り', () => {
     expect(sim.receivedCount('a')).toBe(1);
   });
 
-  it('自分の送信を自分で受ける自己ループでも伝播が終了する', () => {
+  it('自分の送信は自分に届かない', () => {
     const sim = new Sim([relay('self', 1, 1)]);
     sim.send('self', 1);
-    expect(sim.receivedCount('self')).toBe(1);
+    expect(sim.receivedCount('self')).toBe(0);
   });
 
   it('演出終了送信を挟むループでも伝播が終了する', () => {

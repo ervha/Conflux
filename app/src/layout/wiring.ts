@@ -1,6 +1,6 @@
 // 配線は保存せず、チャンネル番号から導出する（sim_canvas.dart の移植・評価ドキュメント P06）。
 // ワイヤレス判定・自己ループ規則・端点計算・40px 吸着を 1 か所にまとめる。React に依存しない。
-import { ConnectType, CubeType, isSendType, sortConnectRows, type OrderedConnectRow, type Part } from '@/domain';
+import { ConnectType, isSendType, sortConnectRows, type OrderedConnectRow, type Part } from '@/domain';
 import { compileCircuit, rowsOf, type Circuit } from '@/engine';
 import { NODE } from '@/theme/dimensions';
 import { anchorY, LEFT_ANCHOR_X, nodeHeight, RIGHT_ANCHOR_X, type Point } from './nodeMetrics';
@@ -71,8 +71,7 @@ export function deriveWires(parts: readonly Part[], focusedChannel: number | nul
       if (wireless.has(channel) && focusedChannel !== channel) return;
 
       for (const r of circuit.receiversByChannel.get(channel) ?? []) {
-        // 評価ドキュメント P06・5.1 #7: 自己ループの線は、エンジンが自己受信を届ける「共通/その他」だけに描く。
-        if (r.part.id === sender.id && sender.cubeType !== CubeType.commonOther) continue;
+        if (r.part.id === sender.id) continue;
         const recvIndex = recvIndexMap.get(r.part.id)?.get(r.row.id);
         if (recvIndex === undefined) continue;
         wires.push({

@@ -118,13 +118,13 @@ describe('zero_delay_loop: ディレイなしの循環（P03 の伝播規則に�
     expect(zeroDelayCycles(compileCircuit(parts))).toEqual([]);
   });
 
-  it('カウンターのリセット行と、メモに「リセット」とある行は伝播しない', () => {
+  it('カウンターのリセット行は伝播せず、メモは伝播に影響しない', () => {
     const counter = (rows: Parameters<typeof p>[1]) =>
       p('c', rows, { cubeType: 'counter', targetCount: 1 });
     const loopVia = (rows: Parameters<typeof p>[1]) => [p('a', [['receive', 1], ['send', 2]]), counter(rows)];
     expect(rulesOf(loopVia([['increment_count', 2], ['send_count_reached', 1]]))).toContain('zero_delay_loop');
     expect(rulesOf(loopVia([['reset_count', 2], ['send_count_reached', 1]]))).not.toContain('zero_delay_loop');
-    expect(rulesOf(loopVia([['receive', 2, 'リセット信号'], ['send_count_reached', 1]]))).not.toContain('zero_delay_loop');
+    expect(rulesOf(loopVia([['receive', 2, 'リセット信号'], ['send_count_reached', 1]]))).toContain('zero_delay_loop');
   });
 
   it('自己ループは「共通/その他」だけを数える（エンジンが自分の送信を届けるのはそれだけ）', () => {
