@@ -11,6 +11,69 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function isResearchParticipant() {
+      return signedIn() && request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+
+    function researchText(value, maxSize) {
+      return value is string && value.size() > 0 && value.size() <= maxSize
+        && value.matches('.*[^\\s　].*');
+    }
+
+    function validResearchResult(id, result) {
+      return result is map && (
+        (id.matches('R-[0-9]{3,}[13579]') && result.kind == '詳細確認'
+          && result.keys().hasOnly(['kind', 'description', 'rotation', 'scale', 'color'])
+          && result.description is string && result.description.size() <= 4000
+          && result.rotation in ['対応', '非対応'] && result.scale in ['対応', '非対応']
+          && result.color in ['両方に対応', '片方のみ', '変更できない'])
+        || (id.matches('R-[0-9]{3,}[02468]') && result.kind == 'コネクト対応チェック'
+          && result.keys().hasOnly(['kind', 'partType', 'operation', 'options'])
+          && researchText(result.partType, 100) && result.operation in ['接触のみ', 'アクセスのみ', 'その他・対象外']
+          && result.options is list && result.options.size() > 0 && result.options.size() <= 300)
+        || (id.matches('C-[0-9]{4,}') && result.kind == 'カテゴリー確認'
+          && result.keys().hasOnly(['kind', 'categories'])
+          && result.categories is list && result.categories.size() <= 300)
+      );
+    }
+
+    match /researchRecords/{id} {
+      allow read: if isResearchParticipant();
+      allow create: if isResearchParticipant() && id.matches('(R|C)-[0-9]{4,}')
+        && request.resource.data.keys().hasOnly(['state', 'assignee', 'assigneeUid'])
+        && request.resource.data.state == '調査中'
+        && researchText(request.resource.data.assignee, 80)
+        && request.resource.data.assigneeUid == uid();
+      allow update: if isResearchParticipant() && (canSubmit() || canVerify());
+
+      function canSubmit() {
+        let data = request.resource.data;
+        return resource.data.state == '調査中' && data.state == '検証待ち'
+          && resource.data.assigneeUid == uid()
+          && data.diff(resource.data).affectedKeys().hasOnly(['state', 'result', 'evidence', 'date'])
+          && validResearchResult(id, data.result)
+          && data.evidence is string && data.evidence.size() <= 1000
+          && data.date is string && data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}');
+      }
+
+      function canVerify() {
+        let data = request.resource.data;
+        return resource.data.state == '検証待ち' && data.state == '検証済み'
+          && data.diff(resource.data).affectedKeys().hasOnly(['state', 'verifier', 'verifierUid'])
+          && data.verifierUid == uid() && resource.data.assigneeUid != uid()
+          && researchText(data.verifier, 80) && data.verifier != resource.data.assignee;
+      }
+    }
+
+    match /researchMaster/{id} {
+      allow read: if isResearchParticipant();
+      allow create, update: if isResearchParticipant() && id.matches('[a-zA-Z0-9-]{1,50}')
+        && request.resource.data.keys().hasOnly(['kind', 'label'])
+        && request.resource.data.kind in ['connect', 'category']
+        && researchText(request.resource.data.label, 100)
+        && (resource == null || resource.data.kind == request.resource.data.kind);
+    }
+
     function isGoogleSignedIn() {
       return signedIn()
         && 'firebase' in request.auth.token

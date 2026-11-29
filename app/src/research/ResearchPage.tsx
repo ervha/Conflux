@@ -1,7 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { countContributions } from './contributions';
 import { ResearchIdentity } from './ResearchIdentity';
+import { ResearchDialog } from './ResearchDialog';
+import { ResearchMaster } from './ResearchMaster';
+import { loadResearchName } from './researchName';
+import { initialConnectItems, type MasterItem, type ResearchRecords } from './researchRecords';
+import type { ResearchStore } from './researchStore';
 import {
+  applyResearchRecords,
   filterResearchItems,
   RESEARCH_KINDS,
   RESEARCH_STATES,
@@ -13,7 +19,7 @@ const PAGE_SIZE = 50;
 const INITIAL_FILTERS: ResearchFilters = { kind: '', state: '', source: '', query: '' };
 const COLUMNS = [
   'ID', 'パーツ名', '入手元', '確認の種類', '確認内容', '方法',
-  '担当者', '状態', '証跡', '検証者', '日付', 'GP', 'SG',
+  '回転', 'スケール', 'カラー', 'カテゴリー', '担当者', '状態', '証跡', '検証者', '日付', 'GP', 'SG',
 ];
 const CELL = 'border-b border-cat-border px-3 py-2.5 align-top';
 const CONTROL = 'min-h-10 w-full rounded border border-cat-border-strong bg-cat-surface px-3';
@@ -37,18 +43,34 @@ function ResearchFilter<T extends string>({ label, options, value, onChange }: {
   );
 }
 
-function ResearchRow({ item }: { item: ResearchItem }) {
+function ResearchRow({ item, onOpen }: { item: ResearchItem; onOpen: (id: string) => void }) {
+  const result = item.record && 'result' in item.record ? item.record.result : undefined;
+  const detail = result?.kind === '詳細確認' ? result : undefined;
+  const categories = result?.kind === 'カテゴリー確認' ? result.categories : undefined;
   return (
-    <tr className="even:bg-cat-surface-subtle">
+    <tr className="cursor-pointer even:bg-cat-surface-subtle hover:bg-cat-surface-subtle"
+      onClick={() => onOpen(item.id)}>
       <th scope="row" className={`${CELL} whitespace-nowrap text-start font-mono`}>{item.id}</th>
-      <td className={`${CELL} min-w-36 font-medium`}>{item.name}</td>
+      <td className={`${CELL} min-w-36 font-medium`}>
+        <button id={`research-row-${item.id}`} type="button" aria-haspopup="dialog"
+          className="text-start text-cat-accent underline underline-offset-2">
+          {item.name}
+        </button>
+      </td>
       <td className={`${CELL} min-w-24`}>
-        {item.source}
-        {item.wikiOnly && <span className="block font-medium text-cat-status-documented-fg">文献</span>}
+        <ul aria-label="入手元" className="flex flex-wrap gap-1">
+          {item.sources.map((tag) => (
+            <li key={tag} className="whitespace-nowrap rounded-md border border-cat-border bg-cat-surface-subtle px-2 py-0.5">{tag}</li>
+          ))}
+        </ul>
       </td>
       <td className={`${CELL} whitespace-nowrap`}>{item.kind}</td>
       <td className={`${CELL} min-w-36`}>{item.content}</td>
       <td className={`${CELL} min-w-64`}>{item.method}</td>
+      <td className={`${CELL} whitespace-nowrap`}>{detail?.rotation ?? '—'}</td>
+      <td className={`${CELL} whitespace-nowrap`}>{detail?.scale ?? '—'}</td>
+      <td className={`${CELL} whitespace-nowrap`}>{detail?.color ?? '—'}</td>
+      <td className={CELL}>{categories ? categories.map(({ label }) => label).join('、') || '該当なし' : '—'}</td>
       <td className={CELL}>{item.assignee ?? '—'}</td>
       <td className={`${CELL} whitespace-nowrap`}>
         <span className={item.state === '検証済み' ? 'font-medium text-cat-status-verified-fg' : ''}>
@@ -64,16 +86,44 @@ function ResearchRow({ item }: { item: ResearchItem }) {
   );
 }
 
-export function ResearchPage({ items }: { items: readonly ResearchItem[] }) {
+export function ResearchPage({ items: base, store, connectionError }: {
+  items: readonly ResearchItem[];
+  store?: ResearchStore;
+  connectionError?: boolean;
+}) {
+  const [name, setName] = useState(loadResearchName);
+  const [records, setRecords] = useState<ResearchRecords>();
+  const [master, setMaster] = useState<readonly MasterItem[]>();
+  const [readFailed, setReadFailed] = useState(false);
   const [filters, setFilters] = useState(INITIAL_FILTERS);
-  const [page, setPage] = useState(1);
-  const sources = Array.from(new Set(items.map((item) => item.source)))
-    .sort((left, right) => left.localeCompare(right, 'ja'));
-  const filtered = filterResearchItems(items, filters);
-  const contributions = countContributions(items);
+  const [requestedPage, setPage] = useState(1);
+  const [selection, setSelection] = useState<{ id: string }>();
+  const items = useMemo(() => records ? applyResearchRecords(base, records) : base, [base, records]);
+  const sources = useMemo(() => Array.from(new Set(base.flatMap((item) => item.sources)))
+    .sort((left, right) => left.localeCompare(right, 'ja')), [base]);
+  const filtered = useMemo(() => filterResearchItems(items, filters), [items, filters]);
+  const contributions = useMemo(() => countContributions(items), [items]);
   const verified = items.filter((item) => item.state === '検証済み').length;
+  const details = items.filter((item) => item.kind === '詳細確認');
+  const descriptions = details.filter((item) => !item.detailConfirmed);
+  const checkedDescriptions = descriptions.filter((item) => item.state === '検証済み').length;
+  const checkedAttributes = details.filter((item) => item.record?.state === '検証済み').length;
   const pageCount = Math.ceil(filtered.length / PAGE_SIZE);
+  const page = Math.min(requestedPage, pageCount || 1);
   const start = (page - 1) * PAGE_SIZE;
+  const selectedItem = selection && items.find((item) => item.id === selection.id);
+  const ready = !!(store && records && master && !readFailed);
+
+  useEffect(() => {
+    if (!store) return;
+    const fail = () => setReadFailed(true);
+    const stopRecords = store.subscribeRecords(setRecords, fail);
+    const stopMaster = store.subscribeMaster(setMaster, fail);
+    return () => {
+      stopRecords();
+      stopMaster();
+    };
+  }, [store]);
 
   function updateFilter<Key extends keyof ResearchFilters>(key: Key, value: ResearchFilters[Key]) {
     setFilters((current) => ({ ...current, [key]: value }));
@@ -95,15 +145,25 @@ export function ResearchPage({ items }: { items: readonly ResearchItem[] }) {
         <section aria-labelledby="workflow-title" className="border-y border-cat-border py-3 text-sm">
           <h2 id="workflow-title" className="mb-2 font-semibold">調査の進め方</h2>
           <ol className="ms-5 list-decimal space-y-1">
-            <li>調査項目のIDを添えて担当を表明する。</li>
+            <li>一覧から調査項目を開き、担当を表明する。</li>
             <li>実機で調べ、結果と証跡を記録する。</li>
             <li>担当者とは別の人が結果を検証する。</li>
             <li>検証済みの項目だけを進捗に数える。</li>
           </ol>
           <p className="mt-3 font-semibold tabular-nums">検証済み {verified} / {items.length} 件</p>
+          <ul className="mt-1 space-y-1 tabular-nums">
+            <li>説明文の追加調査 検証済み {checkedDescriptions} / {descriptions.length} 件（確認済み {details.length - descriptions.length} 件）</li>
+            <li>回転・スケール・カラー 検証済み {checkedAttributes} / {details.length} 件</li>
+          </ul>
         </section>
 
-        <ResearchIdentity />
+        <ResearchIdentity name={name} onSave={setName} />
+        {(connectionError || readFailed) && (
+          <p role="alert" className="text-sm">調査記録に接続できませんでした。ページを再読み込みしてください。</p>
+        )}
+        {store && !ready && !readFailed && <p className="text-sm">調査記録を読み込み中…</p>}
+        <ResearchMaster kind="connect" items={master ?? initialConnectItems} store={store} ready={ready && !!name} />
+        <ResearchMaster kind="category" items={master ?? []} store={store} ready={ready && !!name} />
 
         <section aria-labelledby="contributions-title" className="space-y-2 text-sm">
           <h2 id="contributions-title" className="text-lg font-semibold">協力者別の集計</h2>
@@ -170,7 +230,7 @@ export function ResearchPage({ items }: { items: readonly ResearchItem[] }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.slice(start, start + PAGE_SIZE).map((item) => <ResearchRow key={item.id} item={item} />)}
+                  {filtered.slice(start, start + PAGE_SIZE).map((item) => <ResearchRow key={item.id} item={item} onOpen={(id) => setSelection({ id })} />)}
                 </tbody>
               </table>
             </div>
@@ -186,6 +246,12 @@ export function ResearchPage({ items }: { items: readonly ResearchItem[] }) {
             </nav>
           )}
         </section>
+        {selectedItem && (
+          <ResearchDialog key={selectedItem.id} item={selectedItem} name={name} store={store}
+            master={master ?? initialConnectItems} ready={ready}
+            onClose={() => setSelection((current) => current === selection ? undefined : current)}
+            restoreFocus={() => document.getElementById(`research-row-${selectedItem.id}`)?.focus({ preventScroll: true })} />
+        )}
       </main>
     </>
   );

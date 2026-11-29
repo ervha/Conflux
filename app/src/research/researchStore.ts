@@ -1,0 +1,76 @@
+import { collection, doc, onSnapshot, runTransaction, type Firestore } from 'firebase/firestore';
+import {
+  advanceResearch,
+  initialConnectItems,
+  masterSchema,
+  RESEARCH_ID,
+  researchRecordSchema,
+  type MasterItem,
+  type ResearchAction,
+  type ResearchRecord,
+  type ResearchRecords,
+} from './researchRecords';
+
+export interface ResearchStore {
+  uid: string;
+  subscribeRecords(read: (records: ResearchRecords) => void, fail: () => void): () => void;
+  subscribeMaster(read: (items: readonly MasterItem[]) => void, fail: () => void): () => void;
+  send(action: ResearchAction): Promise<void>;
+  saveMaster(item: MasterItem, previousLabel?: string): Promise<void>;
+}
+
+export function createResearchStore(db: Firestore, uid: string): ResearchStore {
+  const records = collection(db, 'researchRecords');
+  const master = collection(db, 'researchMaster');
+  const defaults = new Map(initialConnectItems.map((item) => [item.id, item]));
+
+  return {
+    uid,
+    subscribeRecords(read, fail) {
+      return onSnapshot(records, { includeMetadataChanges: true }, (snapshot) => {
+        if (snapshot.metadata.fromCache) return;
+        const next = new Map<string, ResearchRecord>();
+        for (const entry of snapshot.docs) {
+          const record = researchRecordSchema.safeParse(entry.data());
+          if (RESEARCH_ID.test(entry.id) && record.success) next.set(entry.id, record.data);
+        }
+        read(next);
+      }, fail);
+    },
+    subscribeMaster(read, fail) {
+      return onSnapshot(master, { includeMetadataChanges: true }, (snapshot) => {
+        if (snapshot.metadata.fromCache) return;
+        const next = new Map(defaults);
+        for (const entry of snapshot.docs) {
+          const item = masterSchema.safeParse({ ...entry.data(), id: entry.id });
+          if (item.success) next.set(entry.id, item.data);
+        }
+        read([...next.values()]);
+      }, fail);
+    },
+    async send(action) {
+      if (!RESEARCH_ID.test(action.id)) throw new Error('調査項目 ID が無効です。');
+      const ref = doc(records, action.id);
+      const date = new Date().toISOString().slice(0, 10);
+      await runTransaction(db, async (transaction) => {
+        const snapshot = await transaction.get(ref);
+        const current = snapshot.exists() ? researchRecordSchema.parse(snapshot.data()) : undefined;
+        transaction.set(ref, advanceResearch(current, action, uid, date));
+      });
+    },
+    async saveMaster(item, previousLabel) {
+      const { id, kind, label } = masterSchema.parse(item);
+      const ref = doc(master, id);
+      await runTransaction(db, async (transaction) => {
+        const snapshot = await transaction.get(ref);
+        const current = snapshot.exists()
+          ? masterSchema.parse({ ...snapshot.data(), id })
+          : defaults.get(id);
+        if (current?.label !== previousLabel || (current && current.kind !== kind)) {
+          throw new Error('項目が更新されました。最新の名前を確認してから編集してください。');
+        }
+        transaction.set(ref, { kind, label });
+      });
+    },
+  };
+}

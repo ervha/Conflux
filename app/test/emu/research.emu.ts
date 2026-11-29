@@ -1,0 +1,66 @@
+import { doc, getDocFromServer, setDoc, updateDoc } from 'firebase/firestore';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { createResearchStore } from '@/research/researchStore';
+import { clearEmulatorData, createEmuClient, type EmuClient } from './emulator';
+
+let author: EmuClient;
+let reviewer: EmuClient;
+let guest: EmuClient;
+
+beforeAll(async () => {
+  await clearEmulatorData();
+  [author, reviewer, guest] = await Promise.all([
+    createEmuClient('research-author'),
+    createEmuClient('research-reviewer'),
+    createEmuClient('research-guest', { signIn: false }),
+  ]);
+});
+
+afterAll(async () => {
+  await Promise.all([author, reviewer, guest].map((client) => client?.dispose()));
+});
+
+it('匿名認証で競合する担当表明を処理し、結果を保持したまま別の名前で検証する', async () => {
+  const researcher = createResearchStore(author.db, author.uid);
+  const verifier = createResearchStore(reviewer.db, reviewer.uid);
+  const id = 'R-0001';
+  const name = '調査者A';
+  const authorRef = doc(author.db, 'researchRecords', id);
+  const reviewerRef = doc(reviewer.db, 'researchRecords', id);
+
+  await expect(getDocFromServer(doc(guest.db, 'researchRecords', id))).rejects.toMatchObject({ code: 'permission-denied' });
+  const attempts = await Promise.allSettled([
+    researcher.send({ kind: 'claim', id, name }),
+    researcher.send({ kind: 'claim', id, name }),
+  ]);
+  expect(attempts.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected']);
+  await expect(updateDoc(reviewerRef, { assignee: '別の担当者' })).rejects.toMatchObject({ code: 'permission-denied' });
+
+  const result = { kind: '詳細確認', description: '', rotation: '対応', scale: '非対応', color: '片方のみ' } as const;
+  await researcher.send({ kind: 'submit', id, name, result, evidence: '調査メモ' });
+  await expect(updateDoc(authorRef, { state: '検証済み', verifier: '別名', verifierUid: author.uid }))
+    .rejects.toMatchObject({ code: 'permission-denied' });
+  await expect(updateDoc(reviewerRef, { state: '検証済み', verifier: name, verifierUid: reviewer.uid }))
+    .rejects.toMatchObject({ code: 'permission-denied' });
+  await expect(updateDoc(reviewerRef, { state: '検証済み', verifier: '検証者B', verifierUid: reviewer.uid, evidence: '' }))
+    .rejects.toMatchObject({ code: 'permission-denied' });
+
+  await verifier.send({ kind: 'verify', id, name: '検証者B' });
+  const saved = await getDocFromServer(authorRef);
+  expect(saved.data()).toMatchObject({ state: '検証済み', assignee: name, verifier: '検証者B', result, evidence: '調査メモ' });
+});
+
+it('共有カテゴリーを永続化し、未認証の書き込みと種別変更を拒否する', async () => {
+  const item = { id: 'test-category', kind: 'category', label: '文献の分類' } as const;
+  const store = createResearchStore(author.db, author.uid);
+  await expect(setDoc(doc(guest.db, 'researchMaster', item.id), { kind: item.kind, label: item.label }))
+    .rejects.toMatchObject({ code: 'permission-denied' });
+
+  await store.saveMaster(item);
+  const ref = doc(reviewer.db, 'researchMaster', item.id);
+  expect((await getDocFromServer(ref)).data()).toEqual({ kind: item.kind, label: item.label });
+  await expect(updateDoc(ref, { kind: 'connect' })).rejects.toMatchObject({ code: 'permission-denied' });
+  await expect(store.saveMaster({ ...item, label: '更新' }, '古い名前')).rejects.toThrow('項目が更新されました');
+  await store.saveMaster({ ...item, label: '更新' }, item.label);
+  expect((await getDocFromServer(ref)).data()?.label).toBe('更新');
+});
