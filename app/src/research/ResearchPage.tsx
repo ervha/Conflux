@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { countContributions } from './contributions';
+import { ResearchIdentity } from './ResearchIdentity';
 import {
   filterResearchItems,
   RESEARCH_KINDS,
@@ -68,6 +70,7 @@ export function ResearchPage({ items }: { items: readonly ResearchItem[] }) {
   const sources = Array.from(new Set(items.map((item) => item.source)))
     .sort((left, right) => left.localeCompare(right, 'ja'));
   const filtered = filterResearchItems(items, filters);
+  const contributions = countContributions(items);
   const verified = items.filter((item) => item.state === '検証済み').length;
   const pageCount = Math.ceil(filtered.length / PAGE_SIZE);
   const start = (page - 1) * PAGE_SIZE;
@@ -98,6 +101,39 @@ export function ResearchPage({ items }: { items: readonly ResearchItem[] }) {
             <li>検証済みの項目だけを進捗に数える。</li>
           </ol>
           <p className="mt-3 font-semibold tabular-nums">検証済み {verified} / {items.length} 件</p>
+        </section>
+
+        <ResearchIdentity />
+
+        <section aria-labelledby="contributions-title" className="space-y-2 text-sm">
+          <h2 id="contributions-title" className="text-lg font-semibold">協力者別の集計</h2>
+          {contributions.length === 0 ? (
+            <p className="text-cat-fg-muted">集計できる検証済みの記録はまだありません。</p>
+          ) : (
+            <>
+              <p className="text-cat-fg-muted">検証済みの項目を、記録にある自己申告の名前ごとに集計しています。</p>
+              <table className="w-full max-w-xl tabular-nums">
+                <thead className="bg-cat-surface-subtle">
+                  <tr>
+                    <th scope="col" className={`${CELL} text-start`}>名前</th>
+                    <th scope="col" className={`${CELL} text-end`}>検証済み</th>
+                    <th scope="col" className={`${CELL} text-end`}>調査</th>
+                    <th scope="col" className={`${CELL} text-end`}>検証</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {contributions.map(({ name, verified, researched, reviewed }) => (
+                    <tr key={name}>
+                      <th scope="row" className={`${CELL} text-start wrap-anywhere`}>{name}</th>
+                      <td className={`${CELL} text-end font-semibold`}>{verified}</td>
+                      <td className={`${CELL} text-end`}>{researched}</td>
+                      <td className={`${CELL} text-end`}>{reviewed}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
         </section>
 
         <section aria-labelledby="items-title" className="space-y-3">

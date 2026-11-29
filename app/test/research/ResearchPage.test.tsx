@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { countContributions } from '@/research/contributions';
 import { ResearchPage } from '@/research/ResearchPage';
 import { buildResearchItems } from '@/research/researchItems';
 
@@ -33,15 +34,19 @@ describe('実機調査一覧', () => {
     })} />);
 
     expect(screen.getByText('検証済み 1 / 3 件')).toBeInTheDocument();
+    const summary = within(screen.getByRole('region', { name: '協力者別の集計' }));
+    expect(summary.getByRole('row', { name: '協力者A 1 1 0' })).toBeInTheDocument();
+    expect(summary.getByRole('row', { name: '協力者B 1 0 1' })).toBeInTheDocument();
+    const itemTable = within(screen.getByRole('region', { name: '調査項目の表' }));
     const verifiedRow = within(screen.getByRole('row', { name: /^R-0001 / }));
     for (const value of ['協力者A', '協力者B', '画面記録', '2026-11-29', '0', '25', '文献']) {
       expect(verifiedRow.getByText(value)).toBeInTheDocument();
     }
 
     fireEvent.change(screen.getByLabelText('確認の種類'), { target: { value: 'コネクト対応チェック' } });
-    expect(screen.getAllByRole('rowheader')).toHaveLength(2);
+    expect(itemTable.getAllByRole('rowheader')).toHaveLength(2);
     fireEvent.change(screen.getByLabelText('入手元カテゴリ'), { target: { value: 'カテゴリ甲' } });
-    expect(screen.getAllByRole('rowheader')).toHaveLength(1);
+    expect(itemTable.getAllByRole('rowheader')).toHaveLength(1);
     fireEvent.change(screen.getByLabelText('状態'), { target: { value: '検証待ち' } });
     fireEvent.change(screen.getByLabelText('キーワード'), { target: { value: 'ｒ-０００２ 文献' } });
     expect(screen.getByRole('rowheader', { name: 'R-0002' })).toBeInTheDocument();
@@ -54,5 +59,22 @@ describe('実機調査一覧', () => {
     render(<ResearchPage items={buildResearchItems([])} />);
     expect(screen.getByRole('status')).toHaveTextContent('調査台帳は準備中です。');
     expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getByText('集計できる検証済みの記録はまだありません。')).toBeInTheDocument();
   });
+});
+
+it('検証済みの項目を名前ごとに数え、同じ名前が両方の役割にあっても合計では重複させない', () => {
+  const items = buildResearchItems(sample, {
+    'R-0001': { state: '検証済み', assignee: ' 協力者A ', verifier: '協力者B' },
+    'R-0002': { state: '検証済み', assignee: '協力者A', verifier: '協力者A' },
+    'R-0004': { state: '検証待ち', assignee: '協力者C' },
+  });
+
+  expect(countContributions(items)).toEqual([
+    { name: '協力者A', verified: 2, researched: 2, reviewed: 1 },
+    { name: '協力者B', verified: 1, researched: 0, reviewed: 1 },
+  ]);
+  expect(countContributions(buildResearchItems(sample, {
+    'R-0001': { state: '検証済み', assignee: ' ' },
+  }))).toEqual([]);
 });
