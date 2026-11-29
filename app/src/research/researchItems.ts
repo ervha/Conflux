@@ -8,7 +8,15 @@ const rosterSchema = z.array(z.object({
   name: z.string().trim().min(1),
   src: z.array(z.string().trim().min(1)).min(1),
   detailConfirmed: z.boolean(),
-}));
+  ids: z.object({
+    詳細確認: z.string().regex(/^R-\d{4,}$/),
+    コネクト対応チェック: z.string().regex(/^R-\d{4,}$/),
+    カテゴリー確認: z.string().regex(/^C-\d{4,}$/),
+  }),
+})).refine((entries) => {
+  const ids = entries.flatMap((entry) => Object.values(entry.ids));
+  return new Set(ids).size === ids.length;
+}, '調査項目 ID が重複しています');
 
 const legacyResultSchema = z.object({
   assignee: z.string().optional(),
@@ -41,11 +49,9 @@ const checks = {
 export function buildResearchItems(rosterData: unknown, resultData: unknown = {}) {
   const roster = rosterSchema.parse(rosterData);
   const results = resultsSchema.parse(resultData);
-  return roster.flatMap(({ name, src, detailConfirmed }, index) =>
-    RESEARCH_KINDS.map((kind, offset) => {
-      const id = kind === 'カテゴリー確認'
-        ? 'C-' + String(index + 1).padStart(4, '0')
-        : 'R-' + String(index * 2 + offset + 1).padStart(4, '0');
+  return roster.flatMap(({ name, src, detailConfirmed, ids }) =>
+    RESEARCH_KINDS.map((kind) => {
+      const id = ids[kind];
       const check = kind === '詳細確認' && detailConfirmed
         ? { ...checks[kind], content: '回転、スケール、カラー' }
         : checks[kind];
