@@ -16,6 +16,7 @@ export default defineConfig({
       input: {
         main: path.resolve(import.meta.dirname, 'index.html'),
         parts: path.resolve(import.meta.dirname, 'parts/index.html'),
+        research: path.resolve(import.meta.dirname, 'research/index.html'),
       },
     },
   },
