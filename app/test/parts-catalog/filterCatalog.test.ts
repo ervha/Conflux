@@ -10,9 +10,9 @@ import {
 describe('filterParts', () => {
   const parts = buildPartCatalog();
 
-  it('初期状態では全 16 種を返し、hasActiveFilter は false', () => {
+  it('初期状態では全 19 種を返し、hasActiveFilter は false', () => {
     expect(hasActiveFilter(DEFAULT_CATALOG_FILTER)).toBe(false);
-    expect(filterParts(parts, DEFAULT_CATALOG_FILTER)).toHaveLength(16);
+    expect(filterParts(parts, DEFAULT_CATALOG_FILTER)).toHaveLength(19);
     expect(hasActiveFilter({ ...DEFAULT_CATALOG_FILTER, query: '   ' })).toBe(false);
   });
 
@@ -53,10 +53,10 @@ describe('filterParts', () => {
     ).toHaveLength(0);
     expect(
       filterParts(parts, { ...DEFAULT_CATALOG_FILTER, status: 'documented' }),
-    ).toHaveLength(8);
+    ).toHaveLength(7);
     expect(
       filterParts(parts, { ...DEFAULT_CATALOG_FILTER, status: 'unverified' }),
-    ).toHaveLength(8);
+    ).toHaveLength(12);
   });
 
   it('送信条件・受信動作で絞り込める', () => {
@@ -65,7 +65,7 @@ describe('filterParts', () => {
         ...DEFAULT_CATALOG_FILTER,
         connectType: ConnectType.sendOn,
       }).map((p) => p.id),
-    ).toEqual([CubeType.buttonOrSwitch]);
+    ).toEqual([CubeType.footSwitch, CubeType.footSwitchB, CubeType.accessSwitch]);
 
     expect(
       filterParts(parts, {

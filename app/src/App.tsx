@@ -114,6 +114,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
   const currentSpaceId = useSpaceStore((s) => s.spaceId);
   const currentRole = useSpaceStore((s) => s.role);
   const activeSpaceName = useSpaceStore((s) => s.content.name);
+  const malformedParts = useSpaceStore((s) => s.malformedParts);
   const syncError = useSpaceStore((s) => s.lastError);
   const clearSyncError = useSpaceStore((s) => s.clearError);
 
@@ -590,6 +591,16 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
               <button type="button" onClick={() => setLoadError(null)} className="shrink-0 underline">
                 閉じる
               </button>
+            </div>
+          )}
+          {malformedParts.size > 0 && (
+            <div role="alert" className="max-h-32 overflow-auto border-b bg-board-danger-subtle px-4 py-2 text-xs text-board-danger-ink">
+              <p>検証エラーのあるパーツは盤面に表示できません。元のデータは保存されています。</p>
+              <ul className="list-disc pl-4">
+                {[...malformedParts].map(([id, issues]) => (
+                  <li key={id}>{id} — {issues.map(({ message }) => message).join(' ')}</li>
+                ))}
+              </ul>
             </div>
           )}
           {syncError !== null && (

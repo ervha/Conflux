@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   ACTION_TYPES,
   CONNECT_TYPE_IDS,
-  CONNECT_TYPES,
   createPart,
   CUBE_CATEGORIES,
   CUBE_CATEGORY_IDS,
@@ -34,8 +33,8 @@ import {
 describe('buildPartCatalog', () => {
   const catalog = buildPartCatalog();
 
-  it('段階1定義の全16種のキューブ種別を同じ順序で生成する', () => {
-    expect(catalog).toHaveLength(16);
+  it('段階1定義の全19種のキューブ種別を同じ順序で生成する', () => {
+    expect(catalog).toHaveLength(19);
     expect(catalog.map((p) => p.id)).toEqual(CUBE_TYPE_IDS);
   });
 
@@ -118,15 +117,15 @@ describe('buildPartCatalog', () => {
     const counts = countByVerificationStatus(catalog);
     expect(counts).toEqual({
       verified: 0,
-      documented: 8,
-      unverified: 8,
+      documented: 7,
+      unverified: 12,
     });
   });
 
   it('buildCategoryGroups は全 5 分類を定義順で返す', () => {
     const groups = buildCategoryGroups(catalog);
     expect(groups.map((g) => g.category)).toEqual(CUBE_CATEGORY_IDS);
-    expect(groups.reduce((sum, g) => sum + g.parts.length, 0)).toBe(16);
+    expect(groups.reduce((sum, g) => sum + g.parts.length, 0)).toBe(19);
   });
 });
 
@@ -168,22 +167,14 @@ describe('summarizeVerificationStatus', () => {
 describe('buildConnectTypeCatalog', () => {
   const connectCatalog = buildConnectTypeCatalog();
 
-  it('段階1定義の全41種のコネクト種別を網羅する', () => {
-    expect(connectCatalog).toHaveLength(41);
+  it('段階1定義の全34種のコネクト種別を網羅する', () => {
+    expect(connectCatalog).toHaveLength(34);
     expect(connectCatalog.map((c) => c.id)).toEqual(CONNECT_TYPE_IDS);
     expect(connectCatalog.filter((c) => c.direction === 'send')).toHaveLength(10);
-    expect(connectCatalog.filter((c) => c.direction === 'receive')).toHaveLength(31);
+    expect(connectCatalog.filter((c) => c.direction === 'receive')).toHaveLength(24);
   });
 
-  it('menuLabel が null の 7 種は未採用・未確認として扱われる', () => {
-    const unoffered = connectCatalog.filter((c) => !c.offeredInEditor);
-    expect(unoffered).toHaveLength(7);
-    for (const entry of unoffered) {
-      expect(CONNECT_TYPES[entry.id].menuLabel).toBeNull();
-      expect(entry.supportedCubeTypes).toHaveLength(0);
-      expect(entry.verificationStatus).toBe('unverified');
-    }
-
+  it('全種別が編集画面の選択肢に含まれる', () => {
     const offered = connectCatalog.filter((c) => c.offeredInEditor);
     expect(offered).toHaveLength(34);
     for (const entry of offered) {

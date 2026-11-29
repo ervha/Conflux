@@ -313,9 +313,9 @@ service cloud.firestore {
 
     function validCubeType(cubeType) {
       return cubeType in [
-        'button_or_switch', 'common_other', 'logic_and', 'counter',
+        'foot_switch', 'foot_switch_b', 'access_switch', 'common_other', 'logic_and', 'counter',
         'delay', 'random', 'timer_a', 'timer_b',
-        'text_effect', 'sound_a', 'sound_b', 'decoy_message',
+        'text_effect', 'sound_a', 'sound_b', 'arks_decoy', 'message_pack',
         'teleporter', 'floating_mine', 'touch_area', 'action_area'
       ];
     }

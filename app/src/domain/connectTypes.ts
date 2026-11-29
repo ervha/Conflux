@@ -23,30 +23,23 @@ export const ConnectType = {
   // 受信: 送受信（動作）の有効・無効
   enable: 'enable',
   disable: 'disable',
-  toggleEnable: 'toggle_enable',
   // 受信: 表示
   show: 'show',
   hide: 'hide',
-  toggleVisible: 'toggle_visible',
   // 受信: 接触
   enableTouchable: 'enable_touchable',
   disableTouchable: 'disable_touchable',
-  toggleTouchable: 'toggle_touchable',
   // 受信: アクセス
   enableAccessible: 'enable_accessible',
   disableAccessible: 'disable_accessible',
-  toggleAccessible: 'toggle_accessible',
   // 受信: ボタン・スイッチのオン・オフ
   turnOn: 'turn_on',
   turnOff: 'turn_off',
-  toggleOnOff: 'toggle_on_off',
   // 受信: タイマー
   timerStart: 'timer_start',
   timerStop: 'timer_stop',
-  timerStartStop: 'timer_start_stop',
   timerAdd: 'timer_add',
   timerSub: 'timer_sub',
-  timerAddSub: 'timer_add_sub',
   timerReset: 'timer_reset',
   // 受信: カウンター
   incrementCount: 'increment_count',
@@ -111,15 +104,12 @@ export const CONNECT_TYPES = {
 
   [ConnectType.enable]: receive('動作: 有効化 (送受信有効)', '動作(有効化)', '動作: 有効化 (送受信を有効にする)', true),
   [ConnectType.disable]: receive('動作: 無効化 (送受信無効)', '動作(無効化)', '動作: 無効化 (送受信を無効にする)', true),
-  [ConnectType.toggleEnable]: receive('動作: 有効/無効切替', '動作(有効/無効切替)', null, true),
 
   [ConnectType.show]: receive('動作: 表示する (表示ON)', '動作(表示ON)', '動作: 表示する (表示ON)', true),
   [ConnectType.hide]: receive('動作: 非表示にする (表示OFF)', '動作(表示OFF)', '動作: 非表示にする (表示OFF)', true),
-  [ConnectType.toggleVisible]: receive('動作: 表示/非表示切替', '動作(表示切替)', null, true),
 
   [ConnectType.enableTouchable]: receive('動作: 接触有効 (接触ON)', '動作(接触ON)', '動作: 接触を有効にする (接触ON)', true),
   [ConnectType.disableTouchable]: receive('動作: 接触無効 (接触OFF)', '動作(接触OFF)', '動作: 接触を無効にする (接触OFF)', true),
-  [ConnectType.toggleTouchable]: receive('動作: 接触切替', '動作(接触切替)', null, true),
 
   [ConnectType.enableAccessible]: receive(
     '動作: アクセス有効 (アクセスON)',
@@ -133,18 +123,14 @@ export const CONNECT_TYPES = {
     '動作: アクセスを無効にする (アクセスOFF)',
     true,
   ),
-  [ConnectType.toggleAccessible]: receive('動作: アクセス切替', '動作(アクセス切替)', null, true),
 
   [ConnectType.turnOn]: receive('動作: オン(ON)にする', '動作(ON)', '動作: オン(ON)にする', true),
   [ConnectType.turnOff]: receive('動作: オフ(OFF)にする', '動作(OFF)', '動作: オフ(OFF)にする', true),
-  [ConnectType.toggleOnOff]: receive('動作: オン/オフ切替', '動作(ON/OFF切替)', null, true),
 
   [ConnectType.timerStart]: receive('動作: カウント開始', '動作(タイマー開始)', '動作: カウント開始'),
   [ConnectType.timerStop]: receive('動作: カウント停止', '動作(タイマー停止)', '動作: カウント停止'),
-  [ConnectType.timerStartStop]: receive('動作: 開始/停止切替', '動作(開始/停止)', null),
   [ConnectType.timerAdd]: receive('動作: 秒数加算', '動作(秒数加算)', '動作: タイマー秒数加算'),
   [ConnectType.timerSub]: receive('動作: 秒数減算', '動作(秒数減算)', '動作: タイマー秒数減算'),
-  [ConnectType.timerAddSub]: receive('動作: 秒数加減', '動作(秒数加減)', null),
   [ConnectType.timerReset]: receive('動作: タイマーリセット', '動作(タイマーリセット)', '動作: タイマーリセット'),
 
   [ConnectType.incrementCount]: receive('動作: カウント+1', '動作(カウント+1)', '動作: カウント数 +1'),
@@ -172,7 +158,7 @@ export function isSendType(type: ConnectTypeId): boolean {
 
 /** 送受信を有効にする種別か（現行の isEnableType）。 */
 export function isEnableType(type: ConnectTypeId): boolean {
-  return type === ConnectType.enable || type === ConnectType.toggleEnable;
+  return type === ConnectType.enable;
 }
 
 export function getConnectLabel(type: ConnectTypeId): string {

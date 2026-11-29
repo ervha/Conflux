@@ -127,7 +127,7 @@ function makePart(index: number, spaceId = 'temp', channel?: number): Part {
   const base = createPart({
     id: `part-${index}`,
     spaceId,
-    cubeType: CubeType.buttonOrSwitch,
+    cubeType: CubeType.footSwitch,
     order: keysBetween(null, null, index + 1)[index]!,
     name: `仕掛け${index}`,
     x: 120 + index * 320,

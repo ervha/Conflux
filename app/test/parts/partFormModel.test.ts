@@ -33,7 +33,7 @@ import {
 } from '@/parts';
 
 describe('partFormModel (P07 純粋関数)', () => {
-  it('全 16 種キューブの選択肢から menuLabel === null のコネクト種別を除外する', () => {
+  it('すべてのキューブで編集用の表示名があるコネクト種別を選べる', () => {
     for (const cube of CUBE_TYPE_IDS) {
       const sends = getSelectableSendOptions(cube);
       const recvs = getSelectableReceiveOptions(cube);
@@ -46,14 +46,14 @@ describe('partFormModel (P07 純粋関数)', () => {
   });
 
   it('新規パーツの既定値は createPart 準拠かつ送信 1 行 CH 1 である', () => {
-    const basic = buildNewPartFormValues(CubeType.buttonOrSwitch, 'row-1');
+    const basic = buildNewPartFormValues(CubeType.footSwitch, 'row-1');
     expect(basic.name).toBe('');
     expect(basic.isVisible).toBe(true);
     expect(basic.isTouchable).toBe(true);
     expect(basic.isAccessible).toBe(true);
     expect(basic.initialDisabled).toBe(false);
     expect(basic.connects).toHaveLength(1);
-    expect(basic.connects[0]!.type).toBe(getSendOptions(CubeType.buttonOrSwitch)[0]);
+    expect(basic.connects[0]!.type).toBe(getSendOptions(CubeType.footSwitch)[0]);
     expect(basic.connects[0]!.channel).toBe('1');
 
     const area = buildNewPartFormValues(CubeType.touchArea, 'row-2');
@@ -145,12 +145,12 @@ describe('partFormModel (P07 純粋関数)', () => {
   });
 
   it('suggestNextConnectType は送信上限未満で送信を、上限後は未使用受信を提案する', () => {
-    expect(suggestNextConnectType(CubeType.buttonOrSwitch, [])).toBe(ConnectType.sendOn);
+    expect(suggestNextConnectType(CubeType.footSwitch, [])).toBe(ConnectType.sendOn);
     expect(
-      suggestNextConnectType(CubeType.buttonOrSwitch, [{ type: ConnectType.sendOn }]),
+      suggestNextConnectType(CubeType.footSwitch, [{ type: ConnectType.sendOn }]),
     ).toBe(ConnectType.sendOff);
     expect(
-      suggestNextConnectType(CubeType.buttonOrSwitch, [
+      suggestNextConnectType(CubeType.footSwitch, [
         { type: ConnectType.sendOn },
         { type: ConnectType.sendOff },
       ]),
