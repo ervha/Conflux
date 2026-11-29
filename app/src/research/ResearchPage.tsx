@@ -1,4 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { ResearchFilterPanel } from './ResearchFilterPanel';
+import { ResearchProgress } from './ResearchProgress';
+import { ResearchStatusBadge } from './ResearchStatusBadge';
 import { countContributions } from './contributions';
 import { ResearchIdentity } from './ResearchIdentity';
 import { ResearchDialog } from './ResearchDialog';
@@ -10,8 +15,6 @@ import { RESEARCH_KINDS } from './researchIds';
 import {
   applyResearchRecords,
   filterResearchItems,
-  RESEARCH_SOURCES,
-  RESEARCH_STATES,
   type ResearchFilters,
   type ResearchItem,
 } from './researchItems';
@@ -20,49 +23,35 @@ const PAGE_SIZE = 50;
 const INITIAL_FILTERS: ResearchFilters = { kind: '', state: '', source: '', query: '' };
 const COLUMNS = ['ID', 'パーツ名', '入手元', ...RESEARCH_KINDS];
 const CELL = 'border-b border-cat-border px-3 py-2.5 align-top';
-const CONTROL = 'min-h-10 w-full rounded border border-cat-border-strong bg-cat-surface px-3';
-
-function ResearchFilter<T extends string>({ label, options, value, onChange }: {
-  label: string;
-  options: readonly T[];
-  value: T | '';
-  onChange: (value: T | '') => void;
-}) {
-  return (
-    <label className="grid gap-1">
-      {label}
-      <select className={CONTROL} value={value} onChange={(event) => {
-        onChange(options.find((option) => option === event.target.value) ?? '');
-      }}>
-        <option value="">すべて</option>
-        {options.map((option) => <option key={option}>{option}</option>)}
-      </select>
-    </label>
-  );
-}
+const ROW_CELL = 'min-w-0 lg:border-b lg:border-cat-border lg:px-3 lg:py-3 lg:align-top';
 
 function ResearchRow({ item, onOpen }: { item: ResearchItem; onOpen: (id: string) => void }) {
   return (
-    <tr className="cursor-pointer even:bg-cat-surface-subtle hover:bg-cat-surface-subtle"
-      onClick={() => onOpen(item.id)}>
-      <th scope="row" className={`${CELL} whitespace-nowrap text-start font-mono`}>{item.id}</th>
-      <td className={`${CELL} min-w-36 font-medium`}>
+    <tr role="row" className="grid cursor-pointer grid-cols-3 items-start gap-2 border-b border-cat-border p-3 last:border-b-0
+      odd:bg-cat-surface even:bg-cat-surface-subtle hover:bg-cat-accent-surface focus-within:bg-cat-accent-surface
+      transition-colors motion-reduce:transition-none lg:table-row lg:p-0" onClick={() => onOpen(item.id)}>
+      <th role="rowheader" scope="row" className={`${ROW_CELL} col-span-3 whitespace-nowrap text-start font-normal`}>
+        <Badge variant="outline" className="border-cat-border-strong font-mono text-cat-fg-muted">{item.id}</Badge>
+      </th>
+      <td role="cell" className={`${ROW_CELL} col-span-3 lg:w-[28%]`}>
         <button id={`research-row-${item.id}`} type="button" aria-haspopup="dialog"
-          className="text-start text-cat-accent underline underline-offset-2">
+          className="min-h-11 w-full rounded-sm text-start font-semibold wrap-anywhere text-cat-accent hover:underline
+            focus-visible:outline-2 focus-visible:outline-cat-ring lg:min-h-0">
           {item.name}
         </button>
       </td>
-      <td className={`${CELL} min-w-24`}>
+      <td role="cell" className={`${ROW_CELL} col-span-3 lg:w-[17%]`}>
         <ul aria-label="入手元" className="flex flex-wrap gap-1">
           {item.sources.map((tag) => (
-            <li key={tag} className="whitespace-nowrap rounded-md border border-cat-border bg-cat-surface-subtle px-2 py-0.5">{tag}</li>
+            <li key={tag}><Badge variant="outline" className="border-cat-border text-cat-fg-muted">{tag}</Badge></li>
           ))}
         </ul>
       </td>
       {item.sections.map(({ kind, state, assignee }) => (
-        <td key={kind} className={CELL}>
-          <span className={state === '検証済み' ? 'font-medium text-cat-status-verified-fg' : ''}>{state}</span>
-          {assignee && <div className="wrap-anywhere text-cat-fg-muted">{assignee}</div>}
+        <td role="cell" key={kind} className={`${ROW_CELL} space-y-1 border-t border-cat-border pt-2 lg:border-t-0`}>
+          <div aria-hidden="true" className="flex min-h-8 items-end text-xs leading-tight text-cat-fg-muted lg:hidden">{kind}</div>
+          <ResearchStatusBadge state={state} />
+          {assignee && <div className="wrap-anywhere text-xs text-cat-fg-muted">{assignee}</div>}
         </td>
       ))}
     </tr>
@@ -80,16 +69,12 @@ export function ResearchPage({ items: base, store, connectionError }: {
   const [readFailed, setReadFailed] = useState(false);
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [requestedPage, setPage] = useState(1);
-  const [selection, setSelection] = useState<{ id: string; kind: ResearchFilters['kind'] }>();
+  const [selection, setSelection] = useState<{ id: string; kind: ResearchFilters['kind']; version: number; open: boolean }>();
+  const resultStatus = useRef<HTMLParagraphElement>(null);
   const items = useMemo(() => records ? applyResearchRecords(base, records) : base, [base, records]);
   const filtered = useMemo(() => filterResearchItems(items, filters), [items, filters]);
   const sections = useMemo(() => items.flatMap((item) => item.sections), [items]);
   const contributions = useMemo(() => countContributions(sections), [sections]);
-  const verified = items.filter((item) => item.sections.every(({ state }) => state === '検証済み')).length;
-  const details = sections.filter(({ kind }) => kind === '詳細確認');
-  const descriptions = details.filter((item) => !item.detailConfirmed);
-  const checkedDescriptions = descriptions.filter((item) => item.state === '検証済み').length;
-  const checkedAttributes = details.filter((item) => item.record?.state === '検証済み').length;
   const pageCount = Math.ceil(filtered.length / PAGE_SIZE);
   const page = Math.min(requestedPage, pageCount || 1);
   const start = (page - 1) * PAGE_SIZE;
@@ -107,9 +92,18 @@ export function ResearchPage({ items: base, store, connectionError }: {
     };
   }, [store]);
 
-  function updateFilter<Key extends keyof ResearchFilters>(key: Key, value: ResearchFilters[Key]) {
-    setFilters((current) => ({ ...current, [key]: value }));
+  function updateFilters(next: ResearchFilters) {
+    setFilters(next);
     setPage(1);
+  }
+
+  function changePage(next: number) {
+    setPage(next);
+    resultStatus.current?.focus();
+  }
+
+  function openItem(id: string) {
+    setSelection((current) => ({ id, kind: filters.kind, version: (current?.version ?? 0) + 1, open: true }));
   }
 
   return (
@@ -132,15 +126,8 @@ export function ResearchPage({ items: base, store, connectionError }: {
             <li>担当者とは別の人が結果を検証する。</li>
             <li>3区分すべてが検証済みのパーツを進捗に数える。</li>
           </ol>
-          <p className="mt-3 font-semibold tabular-nums">検証済みのパーツ {verified} / {items.length} 件</p>
-          <ul className="mt-1 space-y-1 tabular-nums">
-            {RESEARCH_KINDS.map((kind) => (
-              <li key={kind}>{kind} 検証済み {sections.filter((section) => section.kind === kind && section.state === '検証済み').length} / {items.length} 件</li>
-            ))}
-            <li>説明文の追加調査 検証済み {checkedDescriptions} / {descriptions.length} 件（確認済み {details.length - descriptions.length} 件）</li>
-            <li>回転・スケール・カラー 検証済み {checkedAttributes} / {details.length} 件</li>
-          </ul>
         </section>
+        <ResearchProgress items={items} sections={sections} />
 
         <ResearchIdentity name={name} onSave={setName} />
         {(connectionError || readFailed) && (
@@ -158,8 +145,8 @@ export function ResearchPage({ items: base, store, connectionError }: {
             <>
               <p className="text-cat-fg-muted">検証済みの項目を、記録にある自己申告の名前ごとに集計しています。</p>
               <table className="w-full max-w-xl tabular-nums">
-                <thead className="bg-cat-surface-subtle">
-                  <tr>
+                <thead role="rowgroup" className="sr-only bg-cat-surface-subtle lg:not-sr-only">
+                  <tr role="row">
                     <th scope="col" className={`${CELL} text-start`}>名前</th>
                     <th scope="col" className={`${CELL} text-end`}>検証済み</th>
                     <th scope="col" className={`${CELL} text-end`}>調査</th>
@@ -183,39 +170,28 @@ export function ResearchPage({ items: base, store, connectionError }: {
 
         <section aria-labelledby="items-title" className="space-y-3">
           <h2 id="items-title" className="text-lg font-semibold">調査項目</h2>
-          <div className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
-            <label className="grid gap-1">
-              キーワード
-              <input type="search" className={CONTROL} value={filters.query}
-                onChange={(event) => updateFilter('query', event.target.value)} />
-            </label>
-            <ResearchFilter label="確認の種類" options={RESEARCH_KINDS} value={filters.kind}
-              onChange={(value) => updateFilter('kind', value)} />
-            <ResearchFilter label="状態" options={RESEARCH_STATES} value={filters.state}
-              onChange={(value) => updateFilter('state', value)} />
-            <ResearchFilter label="入手元カテゴリ" options={RESEARCH_SOURCES} value={filters.source}
-              onChange={(value) => updateFilter('source', value)} />
-          </div>
+          <ResearchFilterPanel filters={filters} onChange={updateFilters} onReset={() => updateFilters(INITIAL_FILTERS)} />
 
-          <p role="status" className="text-sm tabular-nums text-cat-fg-muted">
+          <p ref={resultStatus} tabIndex={-1} role="status"
+            className="rounded-sm text-sm tabular-nums text-cat-fg-muted focus-visible:outline-2 focus-visible:outline-cat-ring">
             {filtered.length > 0
               ? `${filtered.length} 件中 ${start + 1}〜${Math.min(start + PAGE_SIZE, filtered.length)} 件を表示`
               : items.length ? '条件に一致する調査項目がありません。' : '調査台帳は準備中です。'}
           </p>
 
           {filtered.length > 0 && (
-            <div role="region" aria-label="調査項目の表" tabIndex={0}
-              className="overflow-x-auto rounded border border-cat-border bg-cat-surface focus-visible:outline-2 focus-visible:outline-cat-ring">
-              <table className="w-full text-start text-sm">
-                <thead className="bg-cat-surface-subtle">
-                  <tr>
+            <div role="region" aria-label="調査項目の表"
+              className="overflow-hidden rounded-md border border-cat-border bg-cat-surface">
+              <table role="table" className="block w-full text-start text-sm lg:table">
+                <thead role="rowgroup" className="sr-only bg-cat-surface-subtle lg:not-sr-only">
+                  <tr role="row">
                     {COLUMNS.map((column) => (
-                      <th key={column} scope="col" className={`${CELL} whitespace-nowrap text-start`}>{column}</th>
+                      <th role="columnheader" key={column} scope="col" className={`${CELL} whitespace-nowrap text-start`}>{column}</th>
                     ))}
                   </tr>
                 </thead>
-                <tbody>
-                  {filtered.slice(start, start + PAGE_SIZE).map((item) => <ResearchRow key={item.id} item={item} onOpen={(id) => setSelection({ id, kind: filters.kind })} />)}
+                <tbody role="rowgroup" className="block lg:table-row-group">
+                  {filtered.slice(start, start + PAGE_SIZE).map((item) => <ResearchRow key={item.id} item={item} onOpen={openItem} />)}
                 </tbody>
               </table>
             </div>
@@ -223,19 +199,19 @@ export function ResearchPage({ items: base, store, connectionError }: {
 
           {pageCount > 1 && (
             <nav aria-label="調査項目のページ" className="flex items-center gap-3 text-sm">
-              <button type="button" className="rounded border border-cat-border-strong px-3 py-2 disabled:opacity-50"
-                disabled={page === 1} onClick={() => setPage(page - 1)}>前へ</button>
+              <Button type="button" variant="outline" className="min-h-11 border-cat-border-strong bg-cat-surface text-cat-fg hover:bg-cat-accent-surface hover:text-cat-accent-fg"
+                disabled={page === 1} onClick={() => changePage(page - 1)}>前へ</Button>
               <span className="tabular-nums">{page} / {pageCount} ページ</span>
-              <button type="button" className="rounded border border-cat-border-strong px-3 py-2 disabled:opacity-50"
-                disabled={page === pageCount} onClick={() => setPage(page + 1)}>次へ</button>
+              <Button type="button" variant="outline" className="min-h-11 border-cat-border-strong bg-cat-surface text-cat-fg hover:bg-cat-accent-surface hover:text-cat-accent-fg"
+                disabled={page === pageCount} onClick={() => changePage(page + 1)}>次へ</Button>
             </nav>
           )}
         </section>
         {selectedItem && selection && (
-          <ResearchDialog key={selectedItem.id} part={selectedItem} initialKind={selection.kind || RESEARCH_KINDS[0]} name={name} store={store}
+          <ResearchDialog key={selection.version} open={selection.open} part={selectedItem} initialKind={selection.kind || RESEARCH_KINDS[0]} name={name} store={store}
             master={master ?? initialConnectItems} ready={ready}
-            onClose={() => setSelection((current) => current === selection ? undefined : current)}
-            restoreFocus={() => document.getElementById(`research-row-${selectedItem.id}`)?.focus({ preventScroll: true })} />
+            onClose={() => setSelection((current) => current === selection ? { ...current, open: false } : current)}
+            restoreFocus={() => (document.getElementById(`research-row-${selectedItem.id}`) ?? resultStatus.current)?.focus({ preventScroll: true })} />
         )}
       </main>
     </>
