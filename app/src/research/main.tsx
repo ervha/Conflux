@@ -2,6 +2,10 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { loadLocalUserPreferences, resolveThemeMode, watchSystemTheme } from '@/data/localUserPreferences';
 import { ResearchPage } from './ResearchPage';
+import { signInAnonymous } from '@/data/auth';
+import { createFirebaseClients } from '@/data/firebase';
+import { resolveFirebaseConfig } from '@/data/firebaseConfig';
+import { createResearchStore, type ResearchStore } from './researchStore';
 import { buildResearchItems } from './researchItems';
 import '../parts-catalog/catalog.css';
 
@@ -32,8 +36,31 @@ const items = buildResearchItems(
   files['../../research/roster.json'] ?? [],
   files['../../research/results.json'],
 );
-createRoot(root).render(
-  <StrictMode>
-    <ResearchPage items={items} />
-  </StrictMode>,
-);
+const view = createRoot(root);
+function render(store?: ResearchStore, connectionError = false) {
+  view.render(
+    <StrictMode>
+      <ResearchPage items={items} store={store} connectionError={connectionError} />
+    </StrictMode>,
+  );
+}
+
+render();
+const target = resolveFirebaseConfig(new URLSearchParams(window.location.search).get('backend'));
+if (target) {
+  const clients = createFirebaseClients(target.config, { name: 'research', emulator: target.emulator });
+  async function connect() {
+    try {
+      await clients.auth.authStateReady();
+      const current = clients.auth.currentUser;
+      const actor = current?.isAnonymous
+        ? { kind: 'anonymous', uid: current.uid }
+        : await signInAnonymous(clients.auth);
+      if (actor.kind !== 'anonymous') throw new Error('匿名認証に失敗しました。');
+      render(createResearchStore(clients.db, actor.uid));
+    } catch {
+      render(undefined, true);
+    }
+  }
+  void connect();
+}
