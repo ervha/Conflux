@@ -1,0 +1,10 @@
+@import '../parts-catalog/catalog.css';
+@import 'tw-animate-css';
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="dialog-overlay"],
+  [data-slot="dialog-content"],
+  .research-section-content {
+    animation: none;
+  }
+}
