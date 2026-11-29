@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { BUTTON, FIELD } from './controls';
-import type { ResearchItem } from './researchItems';
+import type { ResearchItem, ResearchSection } from './researchItems';
 import {
   CAPABILITIES, COLORS, OPERATIONS, PRESENCE, resultSchema,
   type MasterItem, type ResearchAction, type ResearchResult,
@@ -24,7 +24,7 @@ function Choice({ label, field, options }: {
   );
 }
 
-function ResultFields({ item, master }: { item: ResearchItem; master: readonly MasterItem[] }) {
+function ResultFields({ item, master }: { item: ResearchSection; master: readonly MasterItem[] }) {
   switch (item.kind) {
     case '詳細確認':
       return <>
@@ -69,7 +69,7 @@ function ResultFields({ item, master }: { item: ResearchItem; master: readonly M
   }
 }
 
-function readResult(item: ResearchItem, master: readonly MasterItem[], data: FormData): ResearchResult {
+function readResult(item: ResearchSection, master: readonly MasterItem[], data: FormData): ResearchResult {
   const { kind } = item;
   if (kind === '詳細確認') {
     return resultSchema.parse({
@@ -125,8 +125,9 @@ export function ResultSummary({ result }: { result: ResearchResult }) {
   );
 }
 
-export function ResearchDialog({ item, name, master, store, ready, onClose, restoreFocus }: {
-  item: ResearchItem;
+export function ResearchDialog({ part, initialKind, name, master, store, ready, onClose, restoreFocus }: {
+  part: ResearchItem;
+  initialKind: ResearchSection['kind'];
   name: string;
   master: readonly MasterItem[];
   store?: ResearchStore;
@@ -136,6 +137,9 @@ export function ResearchDialog({ item, name, master, store, ready, onClose, rest
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
+  const [kind, setKind] = useState(initialKind);
+  const item = part.sections.find((section) => section.kind === kind);
+  if (!item) return null;
   const record = item.record;
   const canSubmit = record?.state === '調査中' && record.assigneeUid === store?.uid && item.assignee === name;
   const canVerify = record?.state === '検証待ち' && item.assignee !== name && record.assigneeUid !== store?.uid;
@@ -155,7 +159,7 @@ export function ResearchDialog({ item, name, master, store, ready, onClose, rest
     }
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     try {
       const data = new FormData(event.currentTarget);
@@ -164,13 +168,13 @@ export function ResearchDialog({ item, name, master, store, ready, onClose, rest
         setError('説明文・従来の属性を入力してください。');
         return;
       }
-      void send({ kind: 'submit', id: item.id, name, result, evidence: String(data.get('evidence') ?? '') });
+      void send({ kind: 'submit', id: part.id, section: item.kind, name, result, evidence: String(data.get('evidence') ?? '') });
     } catch {
       setError('入力内容を確認してください。');
     }
-  }
+  };
 
-  const actor = { id: item.id, name };
+  const actor = { id: part.id, section: item.kind, name };
   const blocked = pending || !ready || !name;
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
@@ -178,23 +182,35 @@ export function ResearchDialog({ item, name, master, store, ready, onClose, rest
         onCloseAutoFocus={(event) => { event.preventDefault(); restoreFocus(); }}>
         <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-cat-border bg-cat-surface p-5">
           <div className="grid gap-1">
-            <DialogTitle className="text-base text-inherit">{item.name}</DialogTitle>
-            <DialogDescription className="text-cat-fg-muted">{item.id} · {item.kind} · {item.state}</DialogDescription>
+            <DialogTitle className="text-base text-inherit">{part.name}</DialogTitle>
+            <DialogDescription className="text-cat-fg-muted">{part.id} · {item.state}</DialogDescription>
           </div>
           <DialogClose className={`${BUTTON} shrink-0 text-sm`}>閉じる</DialogClose>
         </div>
         <div className="grid gap-4 p-5 text-sm">
+          <div role="group" aria-label="調査区分" className="flex flex-wrap gap-2">
+            {part.sections.map((section) => (
+              <button key={section.kind} type="button" aria-pressed={section.kind === kind}
+                className={`${BUTTON} aria-pressed:border-cat-accent aria-pressed:font-semibold`}
+                disabled={pending} onClick={() => { setKind(section.kind); setError(''); }}>
+                {section.kind}
+              </button>
+            ))}
+          </div>
           <p>{item.method}</p>
           {item.assignee && <p>担当者 {item.assignee}</p>}
           {record && 'result' in record && <ResultSummary result={record.result} />}
           {item.evidence && <p className="wrap-anywhere whitespace-pre-wrap">証跡 {item.evidence}</p>}
           {item.verifier && <p>検証者 {item.verifier}</p>}
+          {item.date && <p>日付 {item.date}</p>}
+          {item.gp !== undefined && <p>GP {item.gp}</p>}
+          {item.sg !== undefined && <p>SG {item.sg}</p>}
           {item.state === '未着手' && (
             <button type="button" className={BUTTON} disabled={blocked}
               onClick={() => void send({ kind: 'claim', ...actor })}>担当を表明</button>
           )}
           {canSubmit && (
-            <form className="grid gap-3" onSubmit={submit}>
+            <form key={kind} className="grid gap-3" onSubmit={submit}>
               <ResultFields item={item} master={options} />
               <label className="grid gap-1">
                 証跡

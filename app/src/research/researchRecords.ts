@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-export const RESEARCH_ID = /^(R|C)-[0-9]{4,}$/;
 export const NAME_LIMIT = 80;
 const name = z.string().trim().min(1).max(NAME_LIMIT);
 const optionId = z.string().regex(/^[a-zA-Z0-9-]{1,50}$/);
@@ -141,10 +140,13 @@ export const researchRecordSchema = z.discriminatedUnion('state', [
 export type ResearchRecord = z.infer<typeof researchRecordSchema>;
 export type ResearchRecords = ReadonlyMap<string, ResearchRecord>;
 
-export type ResearchAction =
-  | { kind: 'claim'; id: string; name: string }
-  | { kind: 'submit'; id: string; name: string; result: ResearchResult; evidence: string }
-  | { kind: 'verify'; id: string; name: string };
+export type ResearchTarget = { id: string; section: ResearchKind };
+
+export type ResearchAction = ResearchTarget & { name: string } & (
+  | { kind: 'claim' }
+  | { kind: 'submit'; result: ResearchResult; evidence: string }
+  | { kind: 'verify' }
+);
 
 export function advanceResearch(
   current: ResearchRecord | undefined,
@@ -155,7 +157,7 @@ export function advanceResearch(
   if (action.kind === 'claim' && !current) {
     return researchRecordSchema.parse({ state: '調査中', assignee: action.name, assigneeUid: uid });
   }
-  if (action.kind === 'submit' && current?.state === '調査中' &&
+  if (action.kind === 'submit' && action.result.kind === action.section && current?.state === '調査中' &&
       current.assigneeUid === uid && current.assignee === action.name) {
     return researchRecordSchema.parse({
       ...current, state: '検証待ち', result: action.result, evidence: action.evidence, date,
