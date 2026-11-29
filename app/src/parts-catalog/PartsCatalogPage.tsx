@@ -120,10 +120,6 @@ export function PartsCatalogPage() {
             で調査中のため、確認状態は「資料ベース」または「未確認」として区別しています。
           </p>
 
-          <a href={`${baseHref}research/`} className="mt-3 inline-block text-sm text-cat-accent underline">
-            実機調査一覧
-          </a>
-
           <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2 border-y border-cat-border py-3 text-sm">
             <div className="flex items-baseline gap-2">
               <dt className="text-cat-fg-muted">パーツ種別</dt>
