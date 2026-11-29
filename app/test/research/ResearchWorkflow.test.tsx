@@ -4,7 +4,8 @@ import { ResearchPage } from '@/research/ResearchPage';
 import { buildResearchItems } from '@/research/researchItems';
 import { saveResearchName } from '@/research/researchName';
 import {
-  advanceResearch, type MasterItem, type ResearchRecord, type ResearchRecords,
+  advanceResearch, initialConnectItems, researchRecordSchema,
+  type MasterItem, type ResearchRecord, type ResearchRecords,
 } from '@/research/researchRecords';
 import type { ResearchStore } from '@/research/researchStore';
 
@@ -127,4 +128,60 @@ it('カテゴリーを登録して割り当て、検証時に割り当てを確�
   expect(openItem('C-0001').getByText('追加したカテゴリー')).toBeInTheDocument();
   await clickInDialog('検証済みにする');
   expect(screen.getByRole('row', { name: /^C-0001 / })).toHaveTextContent('検証済み');
+});
+
+
+it('実機63項目とマイン系3項目の有無を、ユーザー操作種別とは別に送信する', async () => {
+  master = [...initialConnectItems];
+  expect(Object.fromEntries(['基本設定', '送信条件', '受信後の動作', 'パーツ特殊項目'].map(
+    (group) => [group, master.filter(({ label }) => label.startsWith(`${group}・`)).length],
+  ))).toEqual({ 基本設定: 19, 送信条件: 23, 受信後の動作: 21, パーツ特殊項目: 3 });
+  expect(new Set(master.map(({ id }) => id)).size).toBe(66);
+  expect(master).toContainEqual({ id: 'basic-display', kind: 'connect', label: '基本設定・ビルドパーツの表示' });
+  expect(master).toContainEqual({ id: 'special-mine-direction', kind: 'connect', label: 'パーツ特殊項目・マイン系の方向' });
+
+  visit('author', '調査者A');
+  openItem('R-0002');
+  await clickInDialog('担当を表明');
+  const entry = openItem('R-0002');
+  const choices = within(entry.getByRole('group', { name: 'コネクトで設定できる項目' })).getAllByRole('combobox');
+  expect(choices).toHaveLength(66);
+  select('パーツ種別', 'スイッチ');
+  select('パーツ種別のユーザー操作', '接触のみ');
+  for (const choice of choices) fireEvent.change(choice, { target: { value: 'なかった' } });
+  select('受信後の動作・ビルドパーツを表示する', 'あった');
+  await clickInDialog('結果を送信');
+
+  expect(records.get('R-0002')).toMatchObject({
+    state: '検証待ち',
+    result: {
+      operation: '接触のみ',
+      options: master.map(({ id, label }) => ({ id, label, presence: id === 'receive-show' ? 'あった' : 'なかった' })),
+    },
+  });
+});
+
+it('旧マスターで報告した項目を保存時の名前と回答で表示し、検証できる', async () => {
+  master = [...initialConnectItems];
+  const result = {
+    kind: 'コネクト対応チェック',
+    partType: 'スイッチ',
+    operation: 'アクセスのみ',
+    options: [{ id: 'receive-display', label: '受信後の動作・表示／非表示', presence: 'あった' }],
+  };
+  records.set('R-0002', researchRecordSchema.parse({
+    state: '検証待ち',
+    assignee: '調査者A',
+    assigneeUid: 'author',
+    date: '2026-11-29',
+    evidence: '',
+    result,
+  }));
+
+  visit('reviewer', '検証者B');
+  const entry = openItem('R-0002');
+  expect(entry.getByText('受信後の動作・表示／非表示')).toBeInTheDocument();
+  expect(entry.getByText('あった')).toBeInTheDocument();
+  await clickInDialog('検証済みにする');
+  expect(records.get('R-0002')).toMatchObject({ state: '検証済み', result });
 });
