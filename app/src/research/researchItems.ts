@@ -1,22 +1,20 @@
 import { z } from 'zod';
 import type { ResearchKind, ResearchRecord, ResearchRecords } from './researchRecords';
 
-export const RESEARCH_KINDS = ['詳細確認', 'コネクト対応チェック', 'カテゴリー確認'] as const;
+import { LEGACY_RESEARCH_ID, PART_ID, RESEARCH_KINDS, researchDocumentId, researchKey } from './researchIds';
+
 export const RESEARCH_STATES = ['未着手', '調査中', '検証待ち', '検証済み'] as const;
+export const RESEARCH_SOURCES = [
+  'GP', 'SG', 'AC', 'ACスクラッチ', 'コラボ', 'シーズナルイベント交換', '初期パーツ', '実機未確認',
+] as const;
 
 const rosterSchema = z.array(z.object({
+  id: z.string().regex(PART_ID),
   name: z.string().trim().min(1),
-  src: z.array(z.string().trim().min(1)).min(1),
+  src: z.array(z.enum(RESEARCH_SOURCES)).min(1),
   detailConfirmed: z.boolean(),
-  ids: z.object({
-    詳細確認: z.string().regex(/^R-\d{4,}$/),
-    コネクト対応チェック: z.string().regex(/^R-\d{4,}$/),
-    カテゴリー確認: z.string().regex(/^C-\d{4,}$/),
-  }),
-})).refine((entries) => {
-  const ids = entries.flatMap((entry) => Object.values(entry.ids));
-  return new Set(ids).size === ids.length;
-}, '調査項目 ID が重複しています');
+})).refine((entries) => new Set(entries.map(({ id }) => id)).size === entries.length,
+  '調査項目 ID が重複しています');
 
 const legacyResultSchema = z.object({
   assignee: z.string().optional(),
@@ -29,7 +27,7 @@ const legacyResultSchema = z.object({
 });
 
 const initialResult = legacyResultSchema.parse({});
-const resultsSchema = z.record(z.string().regex(/^R-\d{4,}$/), legacyResultSchema);
+const resultsSchema = z.record(z.string().regex(LEGACY_RESEARCH_ID), legacyResultSchema);
 
 const checks = {
   詳細確認: {
@@ -49,39 +47,51 @@ const checks = {
 export function buildResearchItems(rosterData: unknown, resultData: unknown = {}) {
   const roster = rosterSchema.parse(rosterData);
   const results = resultsSchema.parse(resultData);
-  return roster.flatMap(({ name, src, detailConfirmed, ids }) =>
-    RESEARCH_KINDS.map((kind) => {
-      const id = ids[kind];
+  return roster.map(({ id, name, src, detailConfirmed }) => ({
+    id, name, sources: src,
+    sections: RESEARCH_KINDS.map((kind): ResearchSection => {
       const check = kind === '詳細確認' && detailConfirmed
         ? { ...checks[kind], content: '回転、スケール、カラー' }
         : checks[kind];
-      return { id, name, sources: src, detailConfirmed, kind, ...check, ...(results[id] ?? initialResult) };
+      const result = results[researchDocumentId({ id, section: kind })] ?? initialResult;
+      return { kind, detailConfirmed, ...check, ...result };
     }),
-  );
+  }));
 }
 
-export type ResearchItem = ReturnType<typeof buildResearchItems>[number] & { record?: ResearchRecord };
+export type ResearchSection = z.infer<typeof legacyResultSchema> & {
+  kind: ResearchKind;
+  detailConfirmed: boolean;
+  content: string;
+  method: string;
+  record?: ResearchRecord;
+};
+
+export type ResearchItem = ReturnType<typeof buildResearchItems>[number];
 
 export function applyResearchRecords(items: readonly ResearchItem[], records: ResearchRecords) {
-  return items.map((item): ResearchItem => {
-    const record = records.get(item.id);
-    if (!record || ('result' in record && record.result.kind !== item.kind)) return item;
-    return {
-      ...item,
-      record,
-      state: record.state,
-      assignee: record.assignee,
-      verifier: record.state === '検証済み' ? record.verifier : undefined,
-      evidence: 'evidence' in record ? record.evidence : undefined,
-      date: 'date' in record ? record.date : undefined,
-    };
-  });
+  return items.map((item) => ({
+    ...item,
+    sections: item.sections.map((section): ResearchSection => {
+      const record = records.get(researchKey({ id: item.id, section: section.kind }));
+      if (!record || ('result' in record && record.result.kind !== section.kind)) return section;
+      return {
+        ...section,
+        record,
+        state: record.state,
+        assignee: record.assignee,
+        verifier: record.state === '検証済み' ? record.verifier : undefined,
+        evidence: 'evidence' in record ? record.evidence : undefined,
+        date: 'date' in record ? record.date : undefined,
+      };
+    }),
+  }));
 }
 
 export type ResearchFilters = {
   kind: ResearchKind | '';
-  state: ResearchItem['state'] | '';
-  source: string;
+  state: ResearchSection['state'] | '';
+  source: (typeof RESEARCH_SOURCES)[number] | '';
   query: string;
 };
 
@@ -92,14 +102,16 @@ function normalize(value: string) {
 export function filterResearchItems(items: readonly ResearchItem[], filters: ResearchFilters) {
   const words = normalize(filters.query).trim().split(/\s+/).filter(Boolean);
   return items.filter((item) => {
-    if (filters.kind && item.kind !== filters.kind) return false;
-    if (filters.state && item.state !== filters.state) return false;
     if (filters.source && !item.sources.includes(filters.source)) return false;
+    const sections = item.sections.filter(({ kind, state }) =>
+      (!filters.kind || kind === filters.kind) && (!filters.state || state === filters.state));
+    if (!sections.length) return false;
     if (!words.length) return true;
 
     const searchable = normalize([
-      item.id, item.name, ...item.sources, item.kind, item.content, item.method,
-      item.assignee, item.state, item.evidence, item.verifier, item.date,
+      item.id, item.name, ...item.sources,
+      ...sections.flatMap(({ kind, content, method, assignee, state, evidence, verifier, date }) =>
+        [kind, content, method, assignee, state, evidence, verifier, date]),
     ].join(' '));
     return words.every((word) => searchable.includes(word));
   });
