@@ -45,7 +45,7 @@ function makePart(
 }
 
 describe('wiring', () => {
-  it('N x M 展開・安定 ID・自己ループ規則（commonOther のみ）を満たす', () => {
+  it('N x M 展開・安定 ID・自己ループを除外を満たす', () => {
     const s1 = makePart('s1', {
       connects: [{ id: 'sr1', type: ConnectType.send, channel: 1 }],
     });
@@ -74,7 +74,6 @@ describe('wiring', () => {
     expect(wires.map((w) => w.id)).toEqual([
       's1:sr1>r1:rr1',
       's1:sr1>r2:rr2',
-      'self-common:rs>self-common:rr',
     ]);
   });
 

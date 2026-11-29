@@ -23,7 +23,6 @@ const discrepancies = [
   ['max-receive', '受信行上限の適用', 'app/src/domain/cubeTypes.ts'],
   ['hidden-connect-types', '編集画面の選択肢に出ないコネクト種別', 'app/src/domain/connectTypes.ts'],
   ['decoy-touchable', 'デコイ・メッセージパックの接触設定', 'app/src/domain/cubeTypes.ts'],
-  ['label-rules', 'コネクト行のメモによる有効化とリセット', 'app/src/engine/labelRules.ts'],
   ['diagnostics', '診断規則が実機で検出する問題', 'app/src/analysis/diagnostics.ts'],
 ].map(([id, name, source]) => ({
   id, name, ...evidence(source ?? reviewSource, '未確認'), resolution: '未決定', reviewSource,

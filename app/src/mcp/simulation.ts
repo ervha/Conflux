@@ -1,14 +1,12 @@
 import { z } from 'zod';
 import {
-  CHANNEL_RANGE, CHOICE_PARAMS, NUMBER_PARAMS, idSchema, isEnableType, isSendType,
-  sortConnectRows, type Part,
+  CHANNEL_RANGE, CHOICE_PARAMS, NUMBER_PARAMS, idSchema, isSendType, type Part,
 } from '@/domain';
 import {
   compileCircuit, defaultEnvironment, emptyState, MAX_EVENTS_PER_PROPAGATION,
   stepSignal, syncWithParts, tick, toggleSimulationMode, triggerPartChannelReceive, triggerPartChannelSend,
   userTriggerPart, type StepResult,
 } from '@/engine';
-import { isEnableAction, isLabelReset } from '@/engine/labelRules';
 import { ToolError } from './storage';
 
 const maxTickMs = 60_000;
@@ -86,14 +84,6 @@ export function simulate(parts: readonly Part[], operations: z.infer<typeof oper
       channelRange: CHANNEL_RANGE,
       unusedParameters: Object.entries({ ...NUMBER_PARAMS, ...CHOICE_PARAMS })
         .filter(([, definition]) => !definition.affectsSimulation).map(([key]) => key),
-      labelRulesEnabled: true,
-      labelRuleMatches: parts.flatMap((part) => sortConnectRows(part.connects)
-        .filter((row) => !isSendType(row.type))
-        .flatMap((row) => {
-          const enable = !isEnableType(row.type) && isEnableAction(row.type, row.label);
-          const reset = isLabelReset(row.label);
-          return enable || reset ? [{ partId: part.id, rowId: row.id, enable, reset }] : [];
-        })),
     },
   };
 }

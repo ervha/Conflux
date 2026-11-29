@@ -1,8 +1,7 @@
 // SimulationController の公開操作を、状態と入力を受けて新しい状態を返す関数にしたもの（試作A を本採用）。
 // タイマーは持たない。ディレイとタイマーは、呼び出し側が tick を呼んで進める。
-import { ConnectType, CubeType, type Part } from '@/domain';
+import { ConnectType, CubeType, isEnableType, type CubeTypeId, type Part } from '@/domain';
 import { type Circuit, rowsOf } from './circuit';
-import { isEnableAction } from './labelRules';
 import { type Environment, Propagator } from './propagation';
 import { initialNodeState, type NodeState, type SimulationState, snapshotAt } from './state';
 import { assertDuration, isTimerPart, realTimeRules, STEP_MS } from './time';
@@ -119,7 +118,7 @@ export function triggerPartChannelReceive(
   const row = findRow(circuit, partId, rowId);
   const node = state.nodes.get(partId);
   if (!state.isSimulationMode || !part || !row || !node) return unchanged(state);
-  if (!node.isEnabled && !isEnableAction(row.type, row.label)) return unchanged(state);
+  if (!node.isEnabled && !isEnableType(row.type)) return unchanged(state);
 
   const tx = new Transaction(state);
   const propagator = new Propagator(circuit, tx, env);
@@ -135,6 +134,20 @@ const INTERACTIVE_CUBES: ReadonlySet<string> = new Set([
   CubeType.floatingMine,
 ]);
 
+export type UserTriggerKind = 'touch' | 'access';
+
+const USER_TRIGGER_KINDS: Partial<Record<CubeTypeId, UserTriggerKind>> = {};
+
+export function canUserTrigger(
+  cubeType: CubeTypeId,
+  node: Pick<NodeState, 'isEnabled' | 'isTouchable' | 'isAccessible'>,
+  kinds: Readonly<Partial<Record<CubeTypeId, UserTriggerKind>>> = USER_TRIGGER_KINDS,
+): boolean {
+  if (!node.isEnabled) return false;
+  const kind = kinds[cubeType];
+  return kind === 'touch' ? node.isTouchable : kind === 'access' ? node.isAccessible : true;
+}
+
 /** パーツの操作（ボタンの ON・OFF、エリアへの接触など）。 */
 export function userTriggerPart(
   state: SimulationState,
@@ -145,6 +158,8 @@ export function userTriggerPart(
   const part = circuit.partById.get(partId);
   const node = state.nodes.get(partId);
   if (!state.isSimulationMode || !part || !node?.isEnabled) return unchanged(state);
+
+  if (!canUserTrigger(part.cubeType, node)) return unchanged(state);
 
   const tx = new Transaction(state);
   const propagator = new Propagator(circuit, tx, env);
