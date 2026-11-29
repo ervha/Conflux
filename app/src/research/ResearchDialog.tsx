@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { ResearchStatusBadge } from './ResearchStatusBadge';
 import { BUTTON, FIELD } from './controls';
 import type { ResearchItem, ResearchSection } from './researchItems';
 import {
@@ -125,16 +126,18 @@ export function ResultSummary({ result }: { result: ResearchResult }) {
   );
 }
 
-export function ResearchDialog({ part, initialKind, name, master, store, ready, onClose, restoreFocus }: {
+export function ResearchDialog({ part, initialKind, name, master, store, ready, open, onClose, restoreFocus }: {
   part: ResearchItem;
   initialKind: ResearchSection['kind'];
   name: string;
   master: readonly MasterItem[];
   store?: ResearchStore;
   ready: boolean;
+  open: boolean;
   onClose: () => void;
   restoreFocus: () => void;
 }) {
+  const sectionId = useId();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [kind, setKind] = useState(initialKind);
@@ -177,57 +180,65 @@ export function ResearchDialog({ part, initialKind, name, master, store, ready, 
   const actor = { id: part.id, section: item.kind, name };
   const blocked = pending || !ready || !name;
   return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent showCloseButton={false} className="overscroll-contain border-cat-border bg-cat-surface text-cat-fg"
+    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
+      <DialogContent showCloseButton={false} className="overscroll-contain rounded-md border-cat-border bg-cat-surface text-cat-fg sm:max-w-xl"
         onCloseAutoFocus={(event) => { event.preventDefault(); restoreFocus(); }}>
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-cat-border bg-cat-surface p-5">
-          <div className="grid gap-1">
-            <DialogTitle className="text-base text-inherit">{part.name}</DialogTitle>
-            <DialogDescription className="text-cat-fg-muted">{part.id} · {item.state}</DialogDescription>
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-cat-border bg-cat-surface-subtle p-3 sm:p-5">
+          <div className="min-w-0 space-y-1">
+            <DialogTitle className="text-base wrap-anywhere text-cat-fg">{part.name}</DialogTitle>
+            <DialogDescription className="font-mono text-cat-fg-muted">{part.id}</DialogDescription>
           </div>
-          <DialogClose className={`${BUTTON} shrink-0 text-sm`}>閉じる</DialogClose>
+          <DialogClose className={`${BUTTON} min-h-11 shrink-0 text-sm`}>閉じる</DialogClose>
         </div>
-        <div className="grid gap-4 p-5 text-sm">
-          <div role="group" aria-label="調査区分" className="flex flex-wrap gap-2">
-            {part.sections.map((section) => (
+        <div className="grid gap-4 p-3 text-sm sm:p-5">
+          <div role="group" aria-label="調査区分" className="grid grid-cols-3 gap-1.5">
+            {part.sections.map((section, index) => (
               <button key={section.kind} type="button" aria-pressed={section.kind === kind}
-                className={`${BUTTON} aria-pressed:border-cat-accent aria-pressed:font-semibold`}
+                aria-label={section.kind} aria-describedby={`${sectionId}-${index}`}
+                className="flex min-h-16 min-w-0 flex-col items-center justify-between gap-1 rounded-md border
+                  border-cat-border bg-cat-surface-subtle px-1 py-2 text-xs leading-tight
+                  hover:border-cat-accent focus-visible:outline-2 focus-visible:outline-cat-ring
+                  aria-pressed:border-cat-accent aria-pressed:bg-cat-accent-surface aria-pressed:font-semibold
+                  aria-pressed:text-cat-accent-fg disabled:opacity-60 transition-colors motion-reduce:transition-none"
                 disabled={pending} onClick={() => { setKind(section.kind); setError(''); }}>
                 {section.kind}
+                <ResearchStatusBadge id={`${sectionId}-${index}`} state={section.state} />
               </button>
             ))}
           </div>
-          <p>{item.method}</p>
-          {item.assignee && <p>担当者 {item.assignee}</p>}
-          {record && 'result' in record && <ResultSummary result={record.result} />}
-          {item.evidence && <p className="wrap-anywhere whitespace-pre-wrap">証跡 {item.evidence}</p>}
-          {item.verifier && <p>検証者 {item.verifier}</p>}
-          {item.date && <p>日付 {item.date}</p>}
-          {item.gp !== undefined && <p>GP {item.gp}</p>}
-          {item.sg !== undefined && <p>SG {item.sg}</p>}
-          {item.state === '未着手' && (
-            <button type="button" className={BUTTON} disabled={blocked}
-              onClick={() => void send({ kind: 'claim', ...actor })}>担当を表明</button>
-          )}
-          {canSubmit && (
-            <form key={kind} className="grid gap-3" onSubmit={submit}>
-              <ResultFields item={item} master={options} />
-              <label className="grid gap-1">
-                証跡
-                <textarea name="evidence" className={FIELD} maxLength={1000} rows={2} />
-              </label>
-              <button type="submit" className={BUTTON}
-                disabled={blocked || (item.kind === 'カテゴリー確認' && !options.length)}>結果を送信</button>
-            </form>
-          )}
-          {item.state === '検証待ち' && <p>担当者とは別の人が、自分の名前で結果を検証してください。</p>}
-          {canVerify && (
-            <button type="button" className={BUTTON} disabled={blocked}
-              onClick={() => void send({ kind: 'verify', ...actor })}>検証済みにする</button>
-          )}
-          {!name && <p>送信するには一覧ページで名前を保存してください。</p>}
-          {pending && <p role="status">送信中…</p>}
-          {error && <p role="alert">{error}</p>}
+          <div key={kind} className="research-section-content grid min-w-0 gap-4 animate-in fade-in-0 duration-150">
+            <p>{item.method}</p>
+            {item.assignee && <p>担当者 {item.assignee}</p>}
+            {record && 'result' in record && <ResultSummary result={record.result} />}
+            {item.evidence && <p className="wrap-anywhere whitespace-pre-wrap">証跡 {item.evidence}</p>}
+            {item.verifier && <p>検証者 {item.verifier}</p>}
+            {item.date && <p>日付 {item.date}</p>}
+            {item.gp !== undefined && <p>GP {item.gp}</p>}
+            {item.sg !== undefined && <p>SG {item.sg}</p>}
+            {item.state === '未着手' && (
+              <button type="button" className={BUTTON} disabled={blocked}
+                onClick={() => void send({ kind: 'claim', ...actor })}>担当を表明</button>
+            )}
+            {canSubmit && (
+              <form key={kind} className="grid gap-3" onSubmit={submit}>
+                <ResultFields item={item} master={options} />
+                <label className="grid gap-1">
+                  証跡
+                  <textarea name="evidence" className={FIELD} maxLength={1000} rows={2} />
+                </label>
+                <button type="submit" className={BUTTON}
+                  disabled={blocked || (item.kind === 'カテゴリー確認' && !options.length)}>結果を送信</button>
+              </form>
+            )}
+            {item.state === '検証待ち' && <p>担当者とは別の人が、自分の名前で結果を検証してください。</p>}
+            {canVerify && (
+              <button type="button" className={BUTTON} disabled={blocked}
+                onClick={() => void send({ kind: 'verify', ...actor })}>検証済みにする</button>
+            )}
+            {!name && <p>送信するには一覧ページで名前を保存してください。</p>}
+            {pending && <p role="status">送信中…</p>}
+            {error && <p role="alert">{error}</p>}
+          </div>
         </div>
       </DialogContent>
     </Dialog>

@@ -98,7 +98,7 @@ it('行から担当表明・属性の結果送信を行い、別の名前で検�
   visit('another-device', '検証者B');
   expect(openItem().getByText('片方のみ')).toBeInTheDocument();
   await clickInDialog('検証済みにする');
-  expect(screen.getByText(/回転・スケール・カラー 検証済み 1 \/ 1 件/)).toBeInTheDocument();
+  expect(screen.getByRole('progressbar', { name: '回転・スケール・カラー' })).toHaveAttribute('aria-valuetext', '1 / 1 件');
   expect(screen.getByRole('row', { name: '検証者B 1 0 1' })).toBeInTheDocument();
 });
 
