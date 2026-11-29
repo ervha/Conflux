@@ -327,7 +327,7 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
       if (localData.spaces.every((s) => isPristine(s))) {
         await localStore.saveAll({
           id: showcase.spaceId,
-          name: 'サンプル回路 (全16種)',
+          name: showcase.name,
           parts: new Map(showcase.parts.map((p) => [p.id, p])),
           memos: showcase.memos,
           trash: [],
@@ -339,7 +339,7 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
       const cloudSeed = buildPresetSeed('showcase');
       await cloudStore.saveAll({
         id: cloudSeed.spaceId,
-        name: 'サンプル回路 (全16種)',
+        name: cloudSeed.name,
         parts: new Map(cloudSeed.parts.map((p) => [p.id, p])),
         memos: cloudSeed.memos,
         trash: [],

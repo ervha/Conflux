@@ -88,7 +88,7 @@ describe('App（スモークテスト・入出力統合）', () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(useSpaceStore.getState().content.parts.size).toBe(17);
+      expect(useSpaceStore.getState().content.parts.size).toBe(19);
     });
     const originalSpaceId = useSpaceStore.getState().spaceId;
 
@@ -128,13 +128,13 @@ describe('App（スモークテスト・入出力統合）', () => {
     fireEvent.change(fileInput, { target: { files: [invalidFile] } });
     expect(await screen.findByText(/入出力エラー:/)).toBeInTheDocument();
     expect(useSpaceStore.getState().spaceId).toBe(originalSpaceId);
-    expect(useSpaceStore.getState().content.parts.size).toBe(17);
+    expect(useSpaceStore.getState().content.parts.size).toBe(19);
 
     // 3. 素の JSON を読み込むと新しいスペースとして追加される（元のスペースとは別 ID）
     const plainContent: SpaceContent = {
       name: 'JSON取り込みスペース',
       parts: new Map([
-        ['temp-1', createPart({ id: 'temp-1', spaceId: 'temp', cubeType: CubeType.buttonOrSwitch, order: 'a', name: '取込ボタン' })],
+        ['temp-1', createPart({ id: 'temp-1', spaceId: 'temp', cubeType: CubeType.footSwitch, order: 'a', name: '取込ボタン' })],
       ]),
       memos: { '5': '取込メモ' },
     };

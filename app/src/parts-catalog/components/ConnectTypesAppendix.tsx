@@ -4,7 +4,7 @@ import type { CubeTypeId } from '@/domain';
 import type { ConnectTypeEntry } from '../types';
 import { VerificationBadge } from './VerificationBadge';
 
-type ConnectFilterMode = 'all' | 'send' | 'receive' | 'unoffered';
+type ConnectFilterMode = 'all' | 'send' | 'receive';
 
 interface ConnectTypesAppendixProps {
   readonly connectTypes: readonly ConnectTypeEntry[];
@@ -21,7 +21,6 @@ export function ConnectTypesAppendix({
 
   const sendCount = connectTypes.filter((c) => c.direction === 'send').length;
   const receiveCount = connectTypes.filter((c) => c.direction === 'receive').length;
-  const unofferedCount = connectTypes.filter((c) => !c.offeredInEditor).length;
 
   const visibleRows = connectTypes.filter((entry) => {
     switch (mode) {
@@ -31,8 +30,6 @@ export function ConnectTypesAppendix({
         return entry.direction === 'send';
       case 'receive':
         return entry.direction === 'receive';
-      case 'unoffered':
-        return !entry.offeredInEditor;
     }
   });
 
@@ -64,9 +61,7 @@ export function ConnectTypesAppendix({
 
       <p className="mt-2 max-w-[68ch] text-sm leading-relaxed text-cat-fg-muted [text-wrap:pretty]">
         app/src/domain/connectTypes.ts に定義された全 {connectTypes.length}{' '}
-        種の送信条件・受信動作です。うち {connectTypes.length - unofferedCount}{' '}
-        種がパーツ編集画面の選択肢に採用され、残る {unofferedCount}{' '}
-        種（切替系・タイマー複合系）は定義のみ存在し選択肢には出ていません。
+        種の送信条件・受信動作です。
       </p>
 
       <div
@@ -103,17 +98,6 @@ export function ConnectTypesAppendix({
           <span>受信</span>
           <span className="font-mono text-xs tabular-nums text-cat-fg-muted">
             {receiveCount}
-          </span>
-        </button>
-        <button
-          type="button"
-          aria-pressed={mode === 'unoffered'}
-          onClick={() => setMode('unoffered')}
-          className={tabClass(mode === 'unoffered')}
-        >
-          <span>定義のみ・選択肢未採用</span>
-          <span className="font-mono text-xs tabular-nums text-cat-fg-muted">
-            {unofferedCount}
           </span>
         </button>
       </div>

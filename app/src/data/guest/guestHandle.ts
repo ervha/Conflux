@@ -34,7 +34,7 @@ export function openGuestSpace(store: GuestStore, spaceId: string, options: Gues
   let state: SpaceContent = EMPTY_CONTENT;
   const trashMap = new Map<string, TrashedPart>();
   const issuesByPart = new Map<string, readonly PartIssue[]>();
-  const emptyMalformed = new Map<string, readonly PartIssue[]>();
+  const malformedByPart = new Map<string, readonly PartIssue[]>();
   const listeners = new Set<() => void>();
   let fatalError: unknown | null = null;
   let closed = false;
@@ -59,6 +59,12 @@ export function openGuestSpace(store: GuestStore, spaceId: string, options: Gues
     try {
       const data = await store.load();
       if (closed) return;
+      for (const { key, reason } of data.problems) {
+        const [kind, sid, partId] = key.split('/');
+        if (kind === 'part' && sid === spaceId && partId) {
+          malformedByPart.set(partId, [{ path: [], message: reason, rule: undefined }]);
+        }
+      }
       const found = data.spaces.find((s) => s.id === spaceId);
       if (!found) {
         if (!options.createIfMissing) {
@@ -201,7 +207,7 @@ export function openGuestSpace(store: GuestStore, spaceId: string, options: Gues
     meta: (): SyncMeta => ({ hasPendingWrites: false, fromCache: false, fatalError }),
     partMeta: (): PartMeta | undefined => undefined,
     partIssues: () => issuesByPart,
-    malformedParts: () => emptyMalformed,
+    malformedParts: () => malformedByPart,
     apply,
     async listTrash(now = Date.now()) {
       await purgeExpiredTrash(now);

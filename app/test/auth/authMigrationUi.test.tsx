@@ -71,7 +71,7 @@ describe('LoginMigrationDialog（J1・3.6）', () => {
     const ctxA = await backend.openSpace(idA);
     await ctxA.handle.ready;
     await ctxA.handle.apply([
-      { t: 'create', part: createPart({ id: 'pa', spaceId: idA, cubeType: CubeType.buttonOrSwitch, order: 'a', name: 'P-A' }) },
+      { t: 'create', part: createPart({ id: 'pa', spaceId: idA, cubeType: CubeType.footSwitch, order: 'a', name: 'P-A' }) },
     ]).done;
     ctxA.handle.close();
 
@@ -150,7 +150,7 @@ describe('LoginMigrationDialog（J1・3.6）', () => {
     ]);
     await ctx.handle.ready;
     expect(seedId).toBe('preview-showcase');
-    expect(ctx.handle.state().parts.size).toBe(17);
+    expect(ctx.handle.state().parts.size).toBe(19);
     ctx.handle.close();
 
     const plan = await backend.planLoginMigration();

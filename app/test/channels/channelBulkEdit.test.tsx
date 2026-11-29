@@ -18,7 +18,7 @@ async function setupChannelSession(role: Role) {
   await store.load();
 
   const p1 = {
-    ...createPart({ id: 'p1', spaceId: 's1', name: 'スイッチA', cubeType: CubeType.buttonOrSwitch, order: 'a' }),
+    ...createPart({ id: 'p1', spaceId: 's1', name: 'スイッチA', cubeType: CubeType.footSwitch, order: 'a' }),
     connects: {
       r1: { type: ConnectType.sendOn, channel: 1, label: '扉1', order: 'a' },
       r2: { type: ConnectType.receive, channel: 2, label: '解除', order: 'b' },

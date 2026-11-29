@@ -41,25 +41,43 @@ export const VERIFICATION_ASPECT_LABELS: Readonly<Record<VerificationAspectKey, 
 const doc = (note: string) => ({ status: 'documented' as const, note });
 const unv = (note: string) => ({ status: 'unverified' as const, note });
 
+const switchSupplement = {
+  role: 'プレイヤーの操作または受信信号で ON / OFF 状態を切り替え、状態変化時に信号を送信する基本入力パーツ。',
+  usageNotes: [
+    'オン時とオフ時で送信先チャンネルを分けられます。',
+    '「オンになる時」と「オフになる時」はそれぞれ最大 1 件に制限されます。',
+    '同一チャンネルに ON 送信と OFF 送信を混在させると競合警告（on_off_mixed）の対象になります。',
+  ],
+  verification: {
+    send: unv('getSendOptions に send_on / send_off、上限 2 件の検証規則が定義済み。'),
+    receive: unv('getReceiveOptions に基本状態制御と turn_on / turn_off が定義済み。'),
+    params: unv('固有パラメータなし（基本状態のみ）。'),
+    behavior: unv('エンジンで ON / OFF 状態反転と送信を確認済み。長押しや再操作間隔は #40 で確認予定。'),
+  },
+};
+
+const messageSupplement = {
+  role: 'アクセス時の信号送信と、受信によるメッセージ表示を行うパーツ。',
+  usageNotes: [
+    '受信の「動作: メッセージ表示」を受けると、パーツの説明文（未入力時はパーツ名）を表示します。',
+    '初期状態では「接触」設定が有効ですが、現行の受信選択肢には接触オン・オフ切替が含まれません。',
+  ],
+  verification: {
+    send: unv('getSendOptions に send_action_interact（上限 1 件）が定義済み。'),
+    receive: unv('初期状態は touchableSupported=true だが getReceiveOptions に接触切替がない理由と、両パーツ間の差は #40 で未確認。'),
+    params: unv('固有パラメータなし（基本状態とパーツ説明文を使用）。'),
+    behavior: unv('実機での挙動差と、アークスデコイの最大20・メッセージパックの最大15が何を制限するかは未確認。'),
+  },
+};
+
 /**
  * 段階1の定義（app/src/domain/）にない文章情報（役割・使い方の要点・確認状態）。
  * 実機調査（Issue #40）が進行中のため、現時点では verified（実機確認済み）を付与しない。
  */
 export const PART_SUPPLEMENTS = {
-  [CubeType.buttonOrSwitch]: {
-    role: 'プレイヤーの操作または受信信号で ON / OFF 状態を切り替え、状態変化時に信号を送信する基本入力パーツ。',
-    usageNotes: [
-      'オン時とオフ時で送信先チャンネルを分けられます。',
-      '「オンになる時」と「オフになる時」はそれぞれ最大 1 件に制限されます。',
-      '同一チャンネルに ON 送信と OFF 送信を混在させると競合警告（on_off_mixed）の対象になります。',
-    ],
-    verification: {
-      send: doc('getSendOptions に send_on / send_off、上限 2 件の検証規則が定義済み。'),
-      receive: doc('getReceiveOptions に基本状態制御と turn_on / turn_off が定義済み。'),
-      params: doc('固有パラメータなし（基本状態のみ）。'),
-      behavior: doc('エンジンで ON / OFF 状態反転と送信を確認済み。長押しや再操作間隔は #40 で確認予定。'),
-    },
-  },
+  [CubeType.footSwitch]: switchSupplement,
+  [CubeType.footSwitchB]: switchSupplement,
+  [CubeType.accessSwitch]: switchSupplement,
   [CubeType.commonOther]: {
     role: 'ドアや一般配置物など、固有の制御・演出機能を持たない汎用パーツの区分。',
     usageNotes: [
@@ -186,7 +204,7 @@ export const PART_SUPPLEMENTS = {
     role: '受信するとリアクション系の効果音を再生し、再生完了後に送信するサウンドキューブ。',
     usageNotes: [
       '選べる SE は「歓声」「拍手」「ブーイング」の 3 種類です。',
-      'サウンドキューブA と同じく「演出再生完了後」で次のチャンネルへ送信できます。',
+      'サウンドキューブと同じく「演出再生完了後」で次のチャンネルへ送信できます。',
     ],
     verification: {
       send: doc('getSendOptions に send_effect_end（上限 1 件）が定義済み。'),
@@ -195,19 +213,8 @@ export const PART_SUPPLEMENTS = {
       behavior: doc('エンジンで SE 表示と再生完了送信を実装済み。実機での再生重複や送信タイミングは #40 で確認予定。'),
     },
   },
-  [CubeType.decoyMessage]: {
-    role: 'アクセス時の信号送信と、受信によるメッセージ表示を行うパーツのまとめ区分。',
-    usageNotes: [
-      '受信の「動作: メッセージ表示」を受けると、パーツの説明文（未入力時はパーツ名）を表示します。',
-      '初期状態では「接触」設定が有効ですが、現行の受信選択肢には接触オン・オフ切替が含まれません。',
-    ],
-    verification: {
-      send: doc('getSendOptions に send_action_interact（上限 1 件）が定義済み。'),
-      receive: unv('初期状態は touchableSupported=true だが getReceiveOptions に接触切替がない理由と、両パーツ間の差は #40 で未確認。'),
-      params: doc('固有パラメータなし（基本状態とパーツ説明文を使用）。'),
-      behavior: unv('アークスデコイとメッセージパックを同一区分で扱っているが、実機の挙動差は #40 で未確認。'),
-    },
-  },
+  [CubeType.arksDecoy]: messageSupplement,
+  [CubeType.messagePack]: messageSupplement,
   [CubeType.teleporter]: {
     role: 'アクセス時に信号を送信し、連動番号で移動先を紐づけるテレポーター・転移門の区分。',
     usageNotes: [
