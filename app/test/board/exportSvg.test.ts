@@ -25,7 +25,7 @@ function makeXmlSpecialPart(): Part {
 }
 
 describe('exportSvg', () => {
-  it('全 16 種キューブの盤面から有効な SVG を生成し、自己ループは描画してワイヤレスは省略する', () => {
+  it('全 19 種キューブの盤面から有効な SVG を生成し、自己ループは描画してワイヤレスは省略する', () => {
     const seed = buildPresetSeed('showcase');
     const svg = renderBoardSvg(seed.parts, { orthogonal: false, theme: 'light' });
     expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);

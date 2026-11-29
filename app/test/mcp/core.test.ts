@@ -9,6 +9,7 @@ import { openJsonStore } from '../../mcp/jsonStore';
 import { encodeConfluxFile } from '@/data/io';
 import { createPart } from '@/domain';
 import { createCore, type Access } from '@/mcp/core';
+import { REMOVED_CONNECT_TYPES } from '../removedConnectTypes';
 
 const access: Access = {
   uid: 'local',
@@ -28,7 +29,7 @@ async function tool(name: string, args: Record<string, unknown>, policy = access
 }
 
 async function addPart() {
-  const { result } = await tool('add_part', { spaceId, cubeType: 'button_or_switch', name: 'スイッチ' });
+  const { result } = await tool('add_part', { spaceId, cubeType: 'foot_switch', name: 'スイッチ' });
   return z.object({ partId: z.string() }).parse(result).partId;
 }
 
@@ -47,7 +48,7 @@ afterEach(async () => {
 });
 
 it('rejects an invalid order key in a .conflux seed without creating the store', async () => {
-  const part = createPart({ id: spaceId, spaceId, cubeType: 'button_or_switch', name: 'スイッチ', order: 'a0' });
+  const part = createPart({ id: spaceId, spaceId, cubeType: 'foot_switch', name: 'スイッチ', order: 'a0' });
   const seed = join(directory, 'seed.conflux');
   const destination = join(directory, 'seeded.json');
   await writeFile(seed, await encodeConfluxFile({ name: 'テスト', memos: {}, parts: new Map([[part.id, part]]) }));
@@ -75,7 +76,7 @@ it('returns a tool error when adding to a store seeded with an invalid key by an
   await writeFile(path, legacy);
 
   expect(await call('tools/call', {
-    name: 'add_part', arguments: { spaceId, cubeType: 'button_or_switch', name: '追加' },
+    name: 'add_part', arguments: { spaceId, cubeType: 'foot_switch', name: '追加' },
   }, access)).toMatchObject({
     isError: true,
     structuredContent: { error: { code: 'invalid_order_key', message: expect.stringContaining('a0') } },
@@ -126,13 +127,27 @@ it('simulates the saved circuit without changing it', async () => {
   expect(await readFile(path, 'utf8')).toBe(before);
 });
 
-it('serves implementation evidence separately from verified game constraints', async () => {
+it.each(['foot_switch', 'foot_switch_b', 'access_switch', 'arks_decoy', 'message_pack'])(
+  'publishes %s with unverified game status',
+  async (id) => {
+    const resource = z.object({ contents: z.array(z.object({ text: z.string() })) }).parse(
+      await call('resources/read', { uri: `conflux://spec/cubes/${id}` }, access),
+    );
+    const [content] = resource.contents;
+    if (!content) throw new Error('仕様リソースが空です。');
+    expect(JSON.parse(content.text)).toMatchObject({ id, status: '未確認' });
+  },
+);
+
+it('publishes supported connect types and leaves game constraints unverified', async () => {
   const resource = z.object({ contents: z.array(z.object({ text: z.string() })) }).parse(
-    await call('resources/read', { uri: 'conflux://spec/cubes/button_or_switch' }, access),
+    await call('resources/read', { uri: 'conflux://spec/connect-types' }, access),
   );
   const [content] = resource.contents;
   if (!content) throw new Error('仕様リソースが空です。');
-  expect(JSON.parse(content.text)).toMatchObject({ id: 'button_or_switch', status: '実装のみ' });
+  const entries = z.array(z.object({ id: z.string() })).parse(JSON.parse(content.text));
+  expect(entries).toHaveLength(34);
+  for (const id of REMOVED_CONNECT_TYPES) expect(entries).not.toContainEqual({ id });
   expect((await tool('check_game_constraints', {})).result).toMatchObject({ verified: [], unknown: expect.any(Array) });
 });
 

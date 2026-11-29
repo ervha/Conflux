@@ -5,18 +5,16 @@
 // 期待値は prototype/parity/export_dart_traces_test.dart が現行の Dart エンジンで書き出したもの。
 import {
   CONNECT_TYPE_IDS,
-  CUBE_TYPE_IDS,
-  CUBE_TYPES,
   type ConnectRows,
   type ConnectTypeId,
   createPart,
-  type CubeTypeId,
   type Part,
   partShapeSchema,
   SOUND_EFFECTS_A,
   SOUND_EFFECTS_B,
   TEXT_EFFECTS,
 } from '@/domain';
+import { legacyCubeType } from '../legacyCubeType';
 
 export interface LegacyConnect {
   readonly id: string;
@@ -59,7 +57,6 @@ export interface LegacyCase {
   readonly ops: readonly LegacyOp[];
 }
 
-const cubeIdByLabel = new Map<string, CubeTypeId>(CUBE_TYPE_IDS.map((id) => [CUBE_TYPES[id].label, id]));
 const connectIds: ReadonlySet<string> = new Set(CONNECT_TYPE_IDS);
 
 function idByLabel<K extends string>(table: Readonly<Record<K, string>>, label: string): K | undefined {
@@ -86,8 +83,7 @@ export interface Replacement {
 }
 
 export function toPart(legacy: LegacyPart, index: number, replacements: Replacement[] = []): Part {
-  const cubeType = cubeIdByLabel.get(legacy.cubeType);
-  if (!cubeType) throw new Error(`unknown cube type: ${legacy.cubeType}`);
+  const cubeType = legacyCubeType(legacy.cubeType);
 
   const connects: ConnectRows = {};
   legacy.connects.forEach((c, i) => {

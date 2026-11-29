@@ -125,7 +125,7 @@ describe('LocalPreviewBackend のログイン移行確認（Issue #71）', () =>
     const now = Date.now();
     const backend = new LocalPreviewBackend({ initialAuth: 'guest', now: () => now });
     const sid = await backend.createSpace('元のスペース名');
-    const p1 = createPart({ id: 'p1', spaceId: sid, cubeType: CubeType.buttonOrSwitch, order: 'a', name: '元のパーツ' });
+    const p1 = createPart({ id: 'p1', spaceId: sid, cubeType: CubeType.footSwitch, order: 'a', name: '元のパーツ' });
     const p2 = createPart({ id: 'p2', spaceId: sid, cubeType: CubeType.delay, order: 'b', name: 'ごみ箱予定' });
 
     const guestCtx = await backend.openSpace(sid);
@@ -200,7 +200,7 @@ describe('LocalPreviewBackend のログイン移行確認（Issue #71）', () =>
     const now = Date.now();
     const backend = new LocalPreviewBackend({ initialAuth: 'guest', now: () => now });
     const sid = await backend.createSpace('単独差分確認');
-    const p1 = createPart({ id: 'p1', spaceId: sid, cubeType: CubeType.buttonOrSwitch, order: 'a', name: 'P1' });
+    const p1 = createPart({ id: 'p1', spaceId: sid, cubeType: CubeType.footSwitch, order: 'a', name: 'P1' });
     const p2 = createPart({ id: 'p2', spaceId: sid, cubeType: CubeType.random, order: 'b', name: 'P2' });
 
     const ctx = await backend.openSpace(sid);
@@ -270,7 +270,7 @@ describe('LocalPreviewBackend のログイン移行確認（Issue #71）', () =>
     const now = Date.now();
     const backend = new LocalPreviewBackend({ initialAuth: 'guest', now: () => now });
     const sid = await backend.createSpace('そのまま移行');
-    const p1 = createPart({ id: 'p1', spaceId: sid, cubeType: CubeType.buttonOrSwitch, order: 'a', name: 'P1' });
+    const p1 = createPart({ id: 'p1', spaceId: sid, cubeType: CubeType.footSwitch, order: 'a', name: 'P1' });
     const p2 = createPart({ id: 'p2', spaceId: sid, cubeType: CubeType.random, order: 'b', name: 'P2' });
 
     const ctx = await backend.openSpace(sid);

@@ -20,6 +20,7 @@ import {
   getConnectShortLabel,
   getCubeLabel,
   isSendType,
+  isSwitchCube,
   sortConnectRows,
   type OrderedConnectRow,
   type Part,
@@ -55,7 +56,7 @@ function buildStateBadges(part: Part, state: NodeState, issues?: readonly PartIs
       title: issues.map((i) => i.message).join(' / '),
     });
   }
-  if (part.cubeType === CubeType.buttonOrSwitch) {
+  if (isSwitchCube(part.cubeType)) {
     list.push({ text: state.isPoweredOn ? 'ON' : 'OFF', tone: state.isPoweredOn ? 'success' : 'secondary' });
   }
   if (part.cubeType === CubeType.counter) {
@@ -315,7 +316,7 @@ function PartNodeComponent({ id, selected }: NodeProps<PartFlowNode>) {
   const badges = buildStateBadges(part, nodeState, issues);
   const hasInteractiveSend = rows.some((r) => isSendType(r.type));
   const triggerLabel =
-    part.cubeType === CubeType.buttonOrSwitch
+    isSwitchCube(part.cubeType)
       ? nodeState.isPoweredOn
         ? 'OFFにする'
         : 'ONにする'

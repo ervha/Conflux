@@ -9,6 +9,7 @@ import {
   MemoryStore,
   createGuestCheckStorage,
   openGuestSpace,
+  partKey,
   type Role,
   type SpaceHandle,
 } from '@/data';
@@ -26,6 +27,7 @@ import { useBoardStore } from '@/stores/useBoardStore';
 import { useChecklistStore } from '@/stores/useChecklistStore';
 import { useShellStore } from '@/stores/useShellStore';
 import { useSpaceStore } from '@/stores/useSpaceStore';
+import { REMOVED_CONNECT_TYPES } from '../removedConnectTypes';
 
 async function openPreviewSession(preset: PresetId, role: Role): Promise<{
   kv: MemoryStore;
@@ -95,6 +97,58 @@ describe('パーツ管理 UI（P07 / Issue #93 受け入れ条件）', () => {
     restoreClientRects = undefined;
     useChecklistStore.getState().closeChecklist();
     useSpaceStore.getState().closeSession();
+  });
+
+  it.each([
+    [CubeType.footSwitch, 'フットスイッチ'],
+    [CubeType.footSwitchB, 'フットスイッチB'],
+    [CubeType.accessSwitch, 'アクセススイッチ'],
+    [CubeType.arksDecoy, 'アークスデコイ'],
+    [CubeType.messagePack, 'メッセージパック'],
+  ])('%s を盤面に追加し、編集して保存できる', async (cubeType, label) => {
+    const { kv, rawHandle } = await openPreviewSession('empty', 'owner');
+    render(<BoardWorkspace />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'パーツを追加' }));
+    const picker = await screen.findByRole('dialog', { name: 'パーツを追加: キューブ種別を選択' });
+    fireEvent.click(within(picker).getByText(label, { exact: true }));
+    const add = await screen.findByRole('dialog', { name: 'パーツを追加' });
+    fireEvent.change(within(add).getByLabelText(/パーツ名/), { target: { value: label } });
+    fireEvent.click(within(add).getByRole('button', { name: '保存' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: `${label}を編集` }));
+    const edit = await screen.findByRole('dialog', { name: 'パーツを編集' });
+    fireEvent.change(within(edit).getByLabelText(/パーツ名/), { target: { value: '編集後' } });
+    fireEvent.click(within(edit).getByRole('button', { name: '保存' }));
+
+    await waitFor(async () => {
+      const reloaded = await new GuestStore(kv).load();
+      const saved = reloaded.spaces.find(({ id }) => id === rawHandle.spaceId);
+      expect([...saved!.parts.values()]).toEqual([expect.objectContaining({ cubeType, name: '編集後' })]);
+    });
+  });
+
+  it.each([
+    ['button_or_switch', { cubeType: 'button_or_switch' }, 'キューブ種別が不明です。'],
+    ['decoy_message', { cubeType: 'decoy_message' }, 'キューブ種別が不明です。'],
+    ...REMOVED_CONNECT_TYPES.map((type) => [
+      type,
+      { connects: { row: { type, channel: 1, label: '', order: 'a' } } },
+      'コネクト種別が不明です。',
+    ] as const),
+  ] as const)('%s を含む保存データは検証エラーを表示して保持する', async (_, patch, message) => {
+    const { kv, rawHandle } = await openPreviewSession('showcase', 'owner');
+    const part = rawHandle.state().parts.get('p-btn')!;
+    const key = partKey(rawHandle.spaceId, part.id);
+    const raw = JSON.stringify({ schema: 1, value: { part: { ...part, ...patch }, deletedAt: null } });
+    await kv.set(key, raw);
+    await useSpaceStore.getState().openSession(openGuestSpace(new GuestStore(kv), rawHandle.spaceId));
+    render(<App />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('検証エラー');
+    expect(screen.getByRole('alert')).toHaveTextContent(message);
+    expect(useSpaceStore.getState().content.parts.has(part.id)).toBe(false);
+    expect(await kv.get(key)).toBe(raw);
   });
 
   it('AC1: 操作バーから種別を選んで追加し、初期行・必須検証・partSchema エラー制御・非重複座標で盤面へ追加できる', async () => {
@@ -327,7 +381,7 @@ describe('パーツ管理 UI（P07 / Issue #93 受け入れ条件）', () => {
     fireEvent.click(screen.getByRole('button', { name: '制限タイマーBを編集' }));
     const timerDialog = await screen.findByRole('dialog', { name: 'パーツを編集' });
     fireEvent.click(within(timerDialog).getByRole('combobox', { name: 'キューブ種別' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'タイマーキューブA (増加)' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'タイマーキューブ' }));
     fireEvent.click(within(timerDialog).getByRole('button', { name: '保存' }));
 
     await waitFor(() => {
@@ -395,10 +449,10 @@ describe('パーツ管理 UI（P07 / Issue #93 受け入れ条件）', () => {
     fireEvent.click(screen.getByRole('button', { name: '全体リセット盤を編集' }));
     const dialog = await screen.findByRole('dialog', { name: 'パーツを編集' });
 
-    // menuLabel が null の種別は選択肢に出ない
+    // 廃止した切替種別は選択肢に出ない
     fireEvent.click(within(dialog).getByRole('combobox', { name: 'コネクト行 1 の種別' }));
-    expect(screen.queryByRole('option', { name: CONNECT_TYPES[ConnectType.toggleEnable].label })).not.toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: CONNECT_TYPES[ConnectType.toggleOnOff].label })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: '動作: 有効/無効切替' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: '動作: オン/オフ切替' })).not.toBeInTheDocument();
     // 選択肢を閉じるため現在の値を選択
     fireEvent.click(screen.getByRole('option', { name: CONNECT_TYPES[ConnectType.sendOn].menuLabel! }));
 
@@ -463,7 +517,7 @@ describe('パーツ管理 UI（P07 / Issue #93 受け入れ条件）', () => {
     fireEvent.click(screen.getByRole('button', { name: '全体リセット盤の操作メニュー' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: '複製' }));
     await waitFor(() => {
-      expect(useSpaceStore.getState().content.parts.size).toBe(18);
+      expect(useSpaceStore.getState().content.parts.size).toBe(20);
     });
 
     // 削除確認（ごみ箱へ移動）→ 消える → Ctrl+Z で戻る

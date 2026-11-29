@@ -27,12 +27,14 @@ import {
   TEXT_EFFECTS,
 } from '@/domain';
 
+const switches: readonly CubeTypeId[] = [CubeType.footSwitch, CubeType.footSwitchB, CubeType.accessSwitch];
+
 const INTERNAL_ID = /^[a-z][a-z0-9_]*$/;
 
 describe('内部 ID と表示名', () => {
-  it('キューブ種別は 16 種、コネクト種別は 41 個（評価ドキュメント P01）', () => {
-    expect(CUBE_TYPE_IDS).toHaveLength(16);
-    expect(CONNECT_TYPE_IDS).toHaveLength(41);
+  it('キューブ種別は 19 種、コネクト種別は 34 個', () => {
+    expect(CUBE_TYPE_IDS).toHaveLength(19);
+    expect(CONNECT_TYPE_IDS).toHaveLength(34);
     expect(Object.keys(CUBE_TYPES)).toEqual(CUBE_TYPE_IDS);
     expect(Object.keys(CONNECT_TYPES)).toEqual(CONNECT_TYPE_IDS);
   });
@@ -55,8 +57,9 @@ describe('内部 ID と表示名', () => {
   });
 
   it('キューブ種別と分類の表示名は現行の値と同じで、重複しない（旧データの変換で逆引きできる）', () => {
-    expect(CUBE_TYPES[CubeType.buttonOrSwitch].label).toBe('ボタンやスイッチ');
-    expect(CUBE_TYPES[CubeType.soundA].label).toBe('サウンドキューブA (正解・ハズレ・クリア)');
+    expect(CUBE_TYPES[CubeType.footSwitch].label).toBe('フットスイッチ');
+    expect(CUBE_TYPES.timer_a.label).toBe('タイマーキューブ');
+    expect(CUBE_TYPES.sound_a.label).toBe('サウンドキューブ');
     expect(CUBE_TYPES[CubeType.actionArea].label).toBe('アクション判定エリア');
     expect(CUBE_CATEGORIES[CubeCategory.timerSound].label).toBe('タイマー・演出キューブ');
     const labels = CUBE_TYPE_IDS.map((id) => CUBE_TYPES[id].label);
@@ -76,8 +79,6 @@ describe('内部 ID と表示名', () => {
     // 現行では選択肢の文言が一覧用と違う
     expect(getConnectMenuLabel(ConnectType.sendTimerExpire)).toBe('送信: タイマー秒数達成時');
     expect(getConnectMenuLabel(ConnectType.enable)).toBe('動作: 有効化 (送受信を有効にする)');
-    // 選択肢に出ない種別は一覧用の表示名
-    expect(getConnectMenuLabel(ConnectType.toggleEnable)).toBe('動作: 有効/無効切替');
   });
 
   it('送信かどうかは定義表の向きで決まり、現行の send / send_ の判定と一致する', () => {
@@ -95,7 +96,7 @@ describe('内部 ID と表示名', () => {
 describe('キューブ種別ごとの性質（現行の CubeType の関数と同じ）', () => {
   it('送信数の上限', () => {
     for (const id of CUBE_TYPE_IDS) {
-      const expected = id === CubeType.random ? 5 : id === CubeType.buttonOrSwitch ? 2 : 1;
+      const expected = id === CubeType.random ? 5 : switches.includes(id) ? 2 : 1;
       expect(CUBE_TYPES[id].maxSend, id).toBe(expected);
     }
   });
@@ -114,9 +115,10 @@ describe('キューブ種別ごとの性質（現行の CubeType の関数と同
     const ids = (pred: (id: CubeTypeId) => boolean) => CUBE_TYPE_IDS.filter(pred);
     expect(ids((id) => !CUBE_TYPES[id].touchableSupported)).toEqual([CubeType.teleporter, CubeType.actionArea]);
     expect(ids((id) => CUBE_TYPES[id].accessibleSupported)).toEqual([
-      CubeType.buttonOrSwitch,
+      ...switches,
       CubeType.commonOther,
-      CubeType.decoyMessage,
+      CubeType.arksDecoy,
+      CubeType.messagePack,
       CubeType.teleporter,
     ]);
     expect(ids((id) => CUBE_TYPES[id].area)).toEqual([CubeType.touchArea, CubeType.actionArea]);
@@ -124,7 +126,7 @@ describe('キューブ種別ごとの性質（現行の CubeType の関数と同
 
   it('分類ごとの並び（現行の categorizedCubes）', () => {
     expect(getCubesByCategory()).toEqual([
-      { category: CubeCategory.basic, cubes: [CubeType.buttonOrSwitch, CubeType.commonOther] },
+      { category: CubeCategory.basic, cubes: [...switches, CubeType.commonOther] },
       {
         category: CubeCategory.logic,
         cubes: [CubeType.logicAnd, CubeType.counter, CubeType.delay, CubeType.random],
@@ -133,7 +135,7 @@ describe('キューブ種別ごとの性質（現行の CubeType の関数と同
         category: CubeCategory.timerSound,
         cubes: [CubeType.timerA, CubeType.timerB, CubeType.textEffect, CubeType.soundA, CubeType.soundB],
       },
-      { category: CubeCategory.gimmick, cubes: [CubeType.decoyMessage, CubeType.teleporter, CubeType.floatingMine] },
+      { category: CubeCategory.gimmick, cubes: [CubeType.arksDecoy, CubeType.messagePack, CubeType.teleporter, CubeType.floatingMine] },
       { category: CubeCategory.area, cubes: [CubeType.touchArea, CubeType.actionArea] },
     ]);
   });
@@ -147,7 +149,9 @@ describe('選べる送信・受信の種別（現行の getSendOptions・getRece
   const timer = [T.timerStart, T.timerStop, T.timerAdd, T.timerSub, T.timerReset];
 
   const expected: Record<CubeTypeId, { send: ConnectTypeId[]; receive: ConnectTypeId[] }> = {
-    [CubeType.buttonOrSwitch]: { send: [T.sendOn, T.sendOff], receive: [...base, ...touch, ...access, T.turnOn, T.turnOff] },
+    [CubeType.footSwitch]: { send: [T.sendOn, T.sendOff], receive: [...base, ...touch, ...access, T.turnOn, T.turnOff] },
+    [CubeType.footSwitchB]: { send: [T.sendOn, T.sendOff], receive: [...base, ...touch, ...access, T.turnOn, T.turnOff] },
+    [CubeType.accessSwitch]: { send: [T.sendOn, T.sendOff], receive: [...base, ...touch, ...access, T.turnOn, T.turnOff] },
     [CubeType.commonOther]: { send: [T.send], receive: [...base, ...touch, ...access] },
     [CubeType.logicAnd]: {
       send: [T.sendLogicSatisfied],
@@ -161,7 +165,8 @@ describe('選べる送信・受信の種別（現行の getSendOptions・getRece
     [CubeType.textEffect]: { send: [T.sendEffectEnd], receive: [...base, ...touch, T.playTextEffect] },
     [CubeType.soundA]: { send: [T.sendEffectEnd], receive: [...base, ...touch, T.playSoundEffect] },
     [CubeType.soundB]: { send: [T.sendEffectEnd], receive: [...base, ...touch, T.playSoundEffect] },
-    [CubeType.decoyMessage]: { send: [T.sendActionInteract], receive: [...base, ...access, T.showMessage] },
+    [CubeType.arksDecoy]: { send: [T.sendActionInteract], receive: [...base, ...access, T.showMessage] },
+    [CubeType.messagePack]: { send: [T.sendActionInteract], receive: [...base, ...access, T.showMessage] },
     [CubeType.teleporter]: { send: [T.sendActionInteract], receive: [...base, ...access] },
     [CubeType.floatingMine]: { send: [T.sendActionInteract], receive: [...base, ...touch] },
     [CubeType.touchArea]: { send: [T.sendActionInteract], receive: [...base, ...touch] },
