@@ -3,7 +3,6 @@ import {
   advanceResearch,
   initialConnectItems,
   masterSchema,
-  RESEARCH_ID,
   researchRecordSchema,
   retiredConnectItemIds,
   type MasterItem,
@@ -11,6 +10,8 @@ import {
   type ResearchRecord,
   type ResearchRecords,
 } from './researchRecords';
+
+import { PART_ID, researchDocumentId, researchKeyFromDocumentId } from './researchIds';
 
 export interface ResearchStore {
   uid: string;
@@ -32,8 +33,9 @@ export function createResearchStore(db: Firestore, uid: string): ResearchStore {
         if (snapshot.metadata.fromCache) return;
         const next = new Map<string, ResearchRecord>();
         for (const entry of snapshot.docs) {
+          const key = researchKeyFromDocumentId(entry.id);
           const record = researchRecordSchema.safeParse(entry.data());
-          if (RESEARCH_ID.test(entry.id) && record.success) next.set(entry.id, record.data);
+          if (key && record.success) next.set(key, record.data);
         }
         read(next);
       }, fail);
@@ -52,8 +54,8 @@ export function createResearchStore(db: Firestore, uid: string): ResearchStore {
       }, fail);
     },
     async send(action) {
-      if (!RESEARCH_ID.test(action.id)) throw new Error('調査項目 ID が無効です。');
-      const ref = doc(records, action.id);
+      if (!PART_ID.test(action.id)) throw new Error('調査項目 ID が無効です。');
+      const ref = doc(records, researchDocumentId(action));
       const date = new Date().toISOString().slice(0, 10);
       await runTransaction(db, async (transaction) => {
         const snapshot = await transaction.get(ref);
