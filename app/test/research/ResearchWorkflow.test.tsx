@@ -1,16 +1,17 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, expect, it } from 'vitest';
 import { ResearchPage } from '@/research/ResearchPage';
+import { researchKey } from '@/research/researchIds';
 import { buildResearchItems } from '@/research/researchItems';
 import { saveResearchName } from '@/research/researchName';
 import {
   advanceResearch, initialConnectItems, researchRecordSchema,
-  type MasterItem, type ResearchRecord, type ResearchRecords,
+  type MasterItem, type ResearchKind, type ResearchRecord, type ResearchRecords,
 } from '@/research/researchRecords';
 import type { ResearchStore } from '@/research/researchStore';
 
 const items = buildResearchItems([
-  { ids: { 詳細確認: 'R-0001', コネクト対応チェック: 'R-0002', カテゴリー確認: 'C-0001' }, name: 'テストパーツ', src: ['GPショップ'], detailConfirmed: true },
+  { id: 'R-0001', name: 'テストパーツ', src: ['GP'], detailConfirmed: true },
 ]);
 let records: Map<string, ResearchRecord>;
 let master: MasterItem[];
@@ -41,8 +42,9 @@ function visit(uid: string, name: string) {
       return () => undefined;
     },
     async send(action) {
-      const record = advanceResearch(records.get(action.id), action, uid, '2026-11-29');
-      records = new Map(records).set(action.id, record);
+      const key = researchKey(action);
+      const record = advanceResearch(records.get(key), action, uid, '2026-11-29');
+      records = new Map(records).set(key, record);
       publishRecords(records);
     },
     async saveMaster(item) {
@@ -53,9 +55,11 @@ function visit(uid: string, name: string) {
   return render(<ResearchPage items={items} store={store} />);
 }
 
-function openItem(id: string) {
-  fireEvent.click(screen.getByRole('row', { name: new RegExp(`^${id} `) }));
-  return within(screen.getByRole('dialog', { name: 'テストパーツ' }));
+function openItem(section: ResearchKind = '詳細確認') {
+  fireEvent.click(screen.getByRole('button', { name: 'テストパーツ' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'テストパーツ' }));
+  fireEvent.click(dialog.getByRole('button', { name: section }));
+  return dialog;
 }
 
 async function clickInDialog(name: string) {
@@ -68,28 +72,31 @@ function select(label: string, value: string) {
 
 it('行から担当表明・属性の結果送信を行い、別の名前で検証すると進捗と集計を更新する', async () => {
   const author = visit('author', '調査者A');
-  const claim = openItem('R-0001');
+  const claim = openItem();
   expect(claim.queryByLabelText('回転')).toBeNull();
   await clickInDialog('担当を表明');
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.getByRole('row', { name: /^R-0001 / })).toHaveTextContent('調査中');
 
-  const entry = openItem('R-0001');
+  const entry = openItem();
   expect(entry.queryByRole('textbox', { name: '説明文・従来の属性' })).toBeNull();
   expect(entry.getByText('説明文・従来の属性は確認済み')).toBeInTheDocument();
   select('回転', '対応');
   select('スケール', '非対応');
   select('カラー', '片方のみ');
   await clickInDialog('結果を送信');
-  expect(screen.getByRole('row', { name: /^R-0001 / })).toHaveTextContent('片方のみ');
-  expect(openItem('R-0001').queryByRole('button', { name: '検証済みにする' })).toBeNull();
+  const submitted = openItem();
+  expect(submitted.getByText('片方のみ')).toBeInTheDocument();
+  expect(submitted.queryByRole('button', { name: '検証済みにする' })).toBeNull();
+  fireEvent.click(submitted.getByRole('button', { name: 'コネクト対応チェック' }));
+  expect(submitted.getByRole('button', { name: '担当を表明' })).toBeEnabled();
   author.unmount();
 
   const sameName = visit('another-device', '調査者A');
-  expect(openItem('R-0001').queryByRole('button', { name: '検証済みにする' })).toBeNull();
+  expect(openItem().queryByRole('button', { name: '検証済みにする' })).toBeNull();
   sameName.unmount();
   visit('another-device', '検証者B');
-  expect(openItem('R-0001').getByText('片方のみ')).toBeInTheDocument();
+  expect(openItem().getByText('片方のみ')).toBeInTheDocument();
   await clickInDialog('検証済みにする');
   expect(screen.getByText(/回転・スケール・カラー 検証済み 1 \/ 1 件/)).toBeInTheDocument();
   expect(screen.getByRole('row', { name: '検証者B 1 0 1' })).toBeInTheDocument();
@@ -102,14 +109,14 @@ it('マスターの編集を選択欄に反映し、コネクト項目の有無�
   fireEvent.change(screen.getByLabelText('項目名'), { target: { value: '基本設定・表示切り替え' } });
   await act(async () => fireEvent.click(screen.getByRole('button', { name: '変更を保存' })));
 
-  openItem('R-0002');
+  openItem('コネクト対応チェック');
   await clickInDialog('担当を表明');
-  openItem('R-0002');
+  openItem('コネクト対応チェック');
   select('パーツ種別', 'スイッチ');
   select('パーツ種別のユーザー操作', 'アクセスのみ');
   select('基本設定・表示切り替え', 'なかった');
   await clickInDialog('結果を送信');
-  expect(openItem('R-0002').getByText('なかった')).toBeInTheDocument();
+  expect(openItem('コネクト対応チェック').getByText('なかった')).toBeInTheDocument();
 });
 
 it('カテゴリーを登録して割り当て、検証時に割り当てを確認できる', async () => {
@@ -117,17 +124,17 @@ it('カテゴリーを登録して割り当て、検証時に割り当てを確�
   fireEvent.click(screen.getByText('カテゴリー管理'));
   fireEvent.change(screen.getByLabelText('カテゴリー名'), { target: { value: '追加したカテゴリー' } });
   await act(async () => fireEvent.click(screen.getAllByRole('button', { name: '追加' })[1]!));
-  openItem('C-0001');
+  openItem('カテゴリー確認');
   await clickInDialog('担当を表明');
-  const entry = openItem('C-0001');
+  const entry = openItem('カテゴリー確認');
   fireEvent.click(entry.getByRole('checkbox', { name: '追加したカテゴリー' }));
   await clickInDialog('結果を送信');
   author.unmount();
 
   visit('reviewer', '検証者B');
-  expect(openItem('C-0001').getByText('追加したカテゴリー')).toBeInTheDocument();
+  expect(openItem('カテゴリー確認').getByText('追加したカテゴリー')).toBeInTheDocument();
   await clickInDialog('検証済みにする');
-  expect(screen.getByRole('row', { name: /^C-0001 / })).toHaveTextContent('検証済み');
+  expect(screen.getByRole('row', { name: /^R-0001 / })).toHaveTextContent('検証済み');
 });
 
 
@@ -141,9 +148,9 @@ it('実機63項目とマイン系3項目の有無を、ユーザー操作種別�
   expect(master).toContainEqual({ id: 'special-mine-direction', kind: 'connect', label: 'パーツ特殊項目・マイン系の方向' });
 
   visit('author', '調査者A');
-  openItem('R-0002');
+  openItem('コネクト対応チェック');
   await clickInDialog('担当を表明');
-  const entry = openItem('R-0002');
+  const entry = openItem('コネクト対応チェック');
   const choices = within(entry.getByRole('group', { name: 'コネクトで設定できる項目' })).getAllByRole('combobox');
   expect(choices).toHaveLength(66);
   select('パーツ種別', 'スイッチ');
@@ -152,7 +159,7 @@ it('実機63項目とマイン系3項目の有無を、ユーザー操作種別�
   select('受信後の動作・ビルドパーツを表示する', 'あった');
   await clickInDialog('結果を送信');
 
-  expect(records.get('R-0002')).toMatchObject({
+  expect(records.get('R-0001-connect')).toMatchObject({
     state: '検証待ち',
     result: {
       operation: '接触のみ',
@@ -169,7 +176,7 @@ it('旧マスターで報告した項目を保存時の名前と回答で表示�
     operation: 'アクセスのみ',
     options: [{ id: 'receive-display', label: '受信後の動作・表示／非表示', presence: 'あった' }],
   };
-  records.set('R-0002', researchRecordSchema.parse({
+  records.set('R-0001-connect', researchRecordSchema.parse({
     state: '検証待ち',
     assignee: '調査者A',
     assigneeUid: 'author',
@@ -179,9 +186,9 @@ it('旧マスターで報告した項目を保存時の名前と回答で表示�
   }));
 
   visit('reviewer', '検証者B');
-  const entry = openItem('R-0002');
+  const entry = openItem('コネクト対応チェック');
   expect(entry.getByText('受信後の動作・表示／非表示')).toBeInTheDocument();
   expect(entry.getByText('あった')).toBeInTheDocument();
   await clickInDialog('検証済みにする');
-  expect(records.get('R-0002')).toMatchObject({ state: '検証済み', result });
+  expect(records.get('R-0001-connect')).toMatchObject({ state: '検証済み', result });
 });

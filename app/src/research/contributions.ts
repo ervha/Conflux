@@ -1,4 +1,4 @@
-import type { ResearchItem } from './researchItems';
+import type { ResearchSection } from './researchItems';
 
 type Contribution = {
   name: string;
@@ -7,7 +7,7 @@ type Contribution = {
   reviewed: number;
 };
 
-export function countContributions(items: readonly ResearchItem[]) {
+export function countContributions(items: readonly ResearchSection[]) {
   const byName = new Map<string, Contribution>();
 
   for (const item of items) {

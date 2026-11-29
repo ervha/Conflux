@@ -6,10 +6,11 @@ import { ResearchMaster } from './ResearchMaster';
 import { loadResearchName } from './researchName';
 import { initialConnectItems, type MasterItem, type ResearchRecords } from './researchRecords';
 import type { ResearchStore } from './researchStore';
+import { RESEARCH_KINDS } from './researchIds';
 import {
   applyResearchRecords,
   filterResearchItems,
-  RESEARCH_KINDS,
+  RESEARCH_SOURCES,
   RESEARCH_STATES,
   type ResearchFilters,
   type ResearchItem,
@@ -17,10 +18,7 @@ import {
 
 const PAGE_SIZE = 50;
 const INITIAL_FILTERS: ResearchFilters = { kind: '', state: '', source: '', query: '' };
-const COLUMNS = [
-  'ID', 'パーツ名', '入手元', '確認の種類', '確認内容', '方法',
-  '回転', 'スケール', 'カラー', 'カテゴリー', '担当者', '状態', '証跡', '検証者', '日付', 'GP', 'SG',
-];
+const COLUMNS = ['ID', 'パーツ名', '入手元', ...RESEARCH_KINDS];
 const CELL = 'border-b border-cat-border px-3 py-2.5 align-top';
 const CONTROL = 'min-h-10 w-full rounded border border-cat-border-strong bg-cat-surface px-3';
 
@@ -44,9 +42,6 @@ function ResearchFilter<T extends string>({ label, options, value, onChange }: {
 }
 
 function ResearchRow({ item, onOpen }: { item: ResearchItem; onOpen: (id: string) => void }) {
-  const result = item.record && 'result' in item.record ? item.record.result : undefined;
-  const detail = result?.kind === '詳細確認' ? result : undefined;
-  const categories = result?.kind === 'カテゴリー確認' ? result.categories : undefined;
   return (
     <tr className="cursor-pointer even:bg-cat-surface-subtle hover:bg-cat-surface-subtle"
       onClick={() => onOpen(item.id)}>
@@ -64,24 +59,12 @@ function ResearchRow({ item, onOpen }: { item: ResearchItem; onOpen: (id: string
           ))}
         </ul>
       </td>
-      <td className={`${CELL} whitespace-nowrap`}>{item.kind}</td>
-      <td className={`${CELL} min-w-36`}>{item.content}</td>
-      <td className={`${CELL} min-w-64`}>{item.method}</td>
-      <td className={`${CELL} whitespace-nowrap`}>{detail?.rotation ?? '—'}</td>
-      <td className={`${CELL} whitespace-nowrap`}>{detail?.scale ?? '—'}</td>
-      <td className={`${CELL} whitespace-nowrap`}>{detail?.color ?? '—'}</td>
-      <td className={CELL}>{categories ? categories.map(({ label }) => label).join('、') || '該当なし' : '—'}</td>
-      <td className={CELL}>{item.assignee ?? '—'}</td>
-      <td className={`${CELL} whitespace-nowrap`}>
-        <span className={item.state === '検証済み' ? 'font-medium text-cat-status-verified-fg' : ''}>
-          {item.state}
-        </span>
-      </td>
-      <td className={`${CELL} max-w-60 wrap-anywhere`}>{item.evidence ?? '—'}</td>
-      <td className={CELL}>{item.verifier ?? '—'}</td>
-      <td className={`${CELL} whitespace-nowrap`}>{item.date ?? '—'}</td>
-      <td className={`${CELL} text-end tabular-nums`}>{item.gp ?? '—'}</td>
-      <td className={`${CELL} text-end tabular-nums`}>{item.sg ?? '—'}</td>
+      {item.sections.map(({ kind, state, assignee }) => (
+        <td key={kind} className={CELL}>
+          <span className={state === '検証済み' ? 'font-medium text-cat-status-verified-fg' : ''}>{state}</span>
+          {assignee && <div className="wrap-anywhere text-cat-fg-muted">{assignee}</div>}
+        </td>
+      ))}
     </tr>
   );
 }
@@ -97,14 +80,13 @@ export function ResearchPage({ items: base, store, connectionError }: {
   const [readFailed, setReadFailed] = useState(false);
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [requestedPage, setPage] = useState(1);
-  const [selection, setSelection] = useState<{ id: string }>();
+  const [selection, setSelection] = useState<{ id: string; kind: ResearchFilters['kind'] }>();
   const items = useMemo(() => records ? applyResearchRecords(base, records) : base, [base, records]);
-  const sources = useMemo(() => Array.from(new Set(base.flatMap((item) => item.sources)))
-    .sort((left, right) => left.localeCompare(right, 'ja')), [base]);
   const filtered = useMemo(() => filterResearchItems(items, filters), [items, filters]);
-  const contributions = useMemo(() => countContributions(items), [items]);
-  const verified = items.filter((item) => item.state === '検証済み').length;
-  const details = items.filter((item) => item.kind === '詳細確認');
+  const sections = useMemo(() => items.flatMap((item) => item.sections), [items]);
+  const contributions = useMemo(() => countContributions(sections), [sections]);
+  const verified = items.filter((item) => item.sections.every(({ state }) => state === '検証済み')).length;
+  const details = sections.filter(({ kind }) => kind === '詳細確認');
   const descriptions = details.filter((item) => !item.detailConfirmed);
   const checkedDescriptions = descriptions.filter((item) => item.state === '検証済み').length;
   const checkedAttributes = details.filter((item) => item.record?.state === '検証済み').length;
@@ -145,13 +127,16 @@ export function ResearchPage({ items: base, store, connectionError }: {
         <section aria-labelledby="workflow-title" className="border-y border-cat-border py-3 text-sm">
           <h2 id="workflow-title" className="mb-2 font-semibold">調査の進め方</h2>
           <ol className="ms-5 list-decimal space-y-1">
-            <li>一覧から調査項目を開き、担当を表明する。</li>
+            <li>一覧からパーツを開き、調査区分を選んで担当を表明する。</li>
             <li>実機で調べ、結果と証跡を記録する。</li>
             <li>担当者とは別の人が結果を検証する。</li>
-            <li>検証済みの項目だけを進捗に数える。</li>
+            <li>3区分すべてが検証済みのパーツを進捗に数える。</li>
           </ol>
-          <p className="mt-3 font-semibold tabular-nums">検証済み {verified} / {items.length} 件</p>
+          <p className="mt-3 font-semibold tabular-nums">検証済みのパーツ {verified} / {items.length} 件</p>
           <ul className="mt-1 space-y-1 tabular-nums">
+            {RESEARCH_KINDS.map((kind) => (
+              <li key={kind}>{kind} 検証済み {sections.filter((section) => section.kind === kind && section.state === '検証済み').length} / {items.length} 件</li>
+            ))}
             <li>説明文の追加調査 検証済み {checkedDescriptions} / {descriptions.length} 件（確認済み {details.length - descriptions.length} 件）</li>
             <li>回転・スケール・カラー 検証済み {checkedAttributes} / {details.length} 件</li>
           </ul>
@@ -208,7 +193,7 @@ export function ResearchPage({ items: base, store, connectionError }: {
               onChange={(value) => updateFilter('kind', value)} />
             <ResearchFilter label="状態" options={RESEARCH_STATES} value={filters.state}
               onChange={(value) => updateFilter('state', value)} />
-            <ResearchFilter label="入手元カテゴリ" options={sources} value={filters.source}
+            <ResearchFilter label="入手元カテゴリ" options={RESEARCH_SOURCES} value={filters.source}
               onChange={(value) => updateFilter('source', value)} />
           </div>
 
@@ -230,7 +215,7 @@ export function ResearchPage({ items: base, store, connectionError }: {
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.slice(start, start + PAGE_SIZE).map((item) => <ResearchRow key={item.id} item={item} onOpen={(id) => setSelection({ id })} />)}
+                  {filtered.slice(start, start + PAGE_SIZE).map((item) => <ResearchRow key={item.id} item={item} onOpen={(id) => setSelection({ id, kind: filters.kind })} />)}
                 </tbody>
               </table>
             </div>
@@ -246,8 +231,8 @@ export function ResearchPage({ items: base, store, connectionError }: {
             </nav>
           )}
         </section>
-        {selectedItem && (
-          <ResearchDialog key={selectedItem.id} item={selectedItem} name={name} store={store}
+        {selectedItem && selection && (
+          <ResearchDialog key={selectedItem.id} part={selectedItem} initialKind={selection.kind || RESEARCH_KINDS[0]} name={name} store={store}
             master={master ?? initialConnectItems} ready={ready}
             onClose={() => setSelection((current) => current === selection ? undefined : current)}
             restoreFocus={() => document.getElementById(`research-row-${selectedItem.id}`)?.focus({ preventScroll: true })} />

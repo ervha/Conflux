@@ -22,16 +22,16 @@ service cloud.firestore {
 
     function validResearchResult(id, result) {
       return result is map && (
-        (id.matches('R-[0-9]{3,}[13579]') && result.kind == '詳細確認'
+        (id.matches('R-[0-9]{3,}[13579]|R-[0-9]{4,}-detail') && result.kind == '詳細確認'
           && result.keys().hasOnly(['kind', 'description', 'rotation', 'scale', 'color'])
           && result.description is string && result.description.size() <= 4000
           && result.rotation in ['対応', '非対応'] && result.scale in ['対応', '非対応']
           && result.color in ['両方に対応', '片方のみ', '変更できない'])
-        || (id.matches('R-[0-9]{3,}[02468]') && result.kind == 'コネクト対応チェック'
+        || (id.matches('R-[0-9]{3,}[02468]|R-[0-9]{4,}-connect') && result.kind == 'コネクト対応チェック'
           && result.keys().hasOnly(['kind', 'partType', 'operation', 'options'])
           && researchText(result.partType, 100) && result.operation in ['接触のみ', 'アクセスのみ', 'その他・対象外']
           && result.options is list && result.options.size() > 0 && result.options.size() <= 300)
-        || (id.matches('C-[0-9]{4,}') && result.kind == 'カテゴリー確認'
+        || (id.matches('C-[0-9]{4,}|R-[0-9]{4,}-category') && result.kind == 'カテゴリー確認'
           && result.keys().hasOnly(['kind', 'categories'])
           && result.categories is list && result.categories.size() <= 300)
       );
@@ -39,7 +39,7 @@ service cloud.firestore {
 
     match /researchRecords/{id} {
       allow read: if isResearchParticipant();
-      allow create: if isResearchParticipant() && id.matches('(R|C)-[0-9]{4,}')
+      allow create: if isResearchParticipant() && id.matches('(R|C)-[0-9]{4,}|R-[0-9]{4,}-(detail|connect|category)')
         && request.resource.data.keys().hasOnly(['state', 'assignee', 'assigneeUid'])
         && request.resource.data.state == '調査中'
         && researchText(request.resource.data.assignee, 80)

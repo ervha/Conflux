@@ -1,5 +1,7 @@
 import { doc, getDocFromServer, setDoc, updateDoc } from 'firebase/firestore';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { researchKey } from '@/research/researchIds';
+import type { ResearchRecords } from '@/research/researchRecords';
 import { createResearchStore } from '@/research/researchStore';
 import { clearEmulatorData, createEmuClient, type EmuClient } from './emulator';
 
@@ -24,20 +26,21 @@ it('匿名認証で競合する担当表明を処理し、結果を保持した�
   const researcher = createResearchStore(author.db, author.uid);
   const verifier = createResearchStore(reviewer.db, reviewer.uid);
   const id = 'R-0001';
+  const section = '詳細確認';
   const name = '調査者A';
   const authorRef = doc(author.db, 'researchRecords', id);
   const reviewerRef = doc(reviewer.db, 'researchRecords', id);
 
   await expect(getDocFromServer(doc(guest.db, 'researchRecords', id))).rejects.toMatchObject({ code: 'permission-denied' });
   const attempts = await Promise.allSettled([
-    researcher.send({ kind: 'claim', id, name }),
-    researcher.send({ kind: 'claim', id, name }),
+    researcher.send({ kind: 'claim', id, section, name }),
+    researcher.send({ kind: 'claim', id, section, name }),
   ]);
   expect(attempts.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected']);
   await expect(updateDoc(reviewerRef, { assignee: '別の担当者' })).rejects.toMatchObject({ code: 'permission-denied' });
 
   const result = { kind: '詳細確認', description: '', rotation: '対応', scale: '非対応', color: '片方のみ' } as const;
-  await researcher.send({ kind: 'submit', id, name, result, evidence: '調査メモ' });
+  await researcher.send({ kind: 'submit', id, section, name, result, evidence: '調査メモ' });
   await expect(updateDoc(authorRef, { state: '検証済み', verifier: '別名', verifierUid: author.uid }))
     .rejects.toMatchObject({ code: 'permission-denied' });
   await expect(updateDoc(reviewerRef, { state: '検証済み', verifier: name, verifierUid: reviewer.uid }))
@@ -45,7 +48,7 @@ it('匿名認証で競合する担当表明を処理し、結果を保持した�
   await expect(updateDoc(reviewerRef, { state: '検証済み', verifier: '検証者B', verifierUid: reviewer.uid, evidence: '' }))
     .rejects.toMatchObject({ code: 'permission-denied' });
 
-  await verifier.send({ kind: 'verify', id, name: '検証者B' });
+  await verifier.send({ kind: 'verify', id, section, name: '検証者B' });
   const saved = await getDocFromServer(authorRef);
   expect(saved.data()).toMatchObject({ state: '検証済み', assignee: name, verifier: '検証者B', result, evidence: '調査メモ' });
 });
@@ -63,4 +66,39 @@ it('共有カテゴリーを永続化し、未認証の書き込みと種別変�
   await expect(store.saveMaster({ ...item, label: '更新' }, '古い名前')).rejects.toThrow('項目が更新されました');
   await store.saveMaster({ ...item, label: '更新' }, item.label);
   expect((await getDocFromServer(ref)).data()?.label).toBe('更新');
+});
+
+it('旧 ID で担当した区分を新 ID で読み込み、同じ記録に結果を送信できる', async () => {
+  const store = createResearchStore(author.db, author.uid);
+  const target = { id: 'R-0002', section: '詳細確認' } as const;
+  const legacyRef = doc(author.db, 'researchRecords', 'R-0003');
+  const name = '調査者A';
+  await setDoc(legacyRef, { state: '調査中', assignee: name, assigneeUid: author.uid });
+
+  const records = await new Promise<ResearchRecords>((resolve, reject) => {
+    const stop = store.subscribeRecords((next) => {
+      stop();
+      resolve(next);
+    }, () => {
+      stop();
+      reject(new Error('調査記録を取得できませんでした。'));
+    });
+  });
+  expect(records.get(researchKey(target))).toMatchObject({ state: '調査中', assignee: name });
+  expect(records.has('R-0002-connect')).toBe(false);
+
+  const result = { kind: '詳細確認', description: '', rotation: '対応', scale: '非対応', color: '片方のみ' } as const;
+  await store.send({ kind: 'submit', ...target, name, result, evidence: '旧記録から続行' });
+  expect((await getDocFromServer(legacyRef)).data()).toMatchObject({ state: '検証待ち', result });
+});
+
+it('旧 ID の対応表にないパーツも区分ごとに担当を表明できる', async () => {
+  const store = createResearchStore(author.db, author.uid);
+  const target = { id: 'R-1945', section: 'カテゴリー確認' } as const;
+  const name = '調査者A';
+  await store.send({ kind: 'claim', ...target, name });
+  const result = { kind: 'カテゴリー確認' as const, categories: [] };
+  await store.send({ kind: 'submit', ...target, name, result, evidence: '' });
+  expect((await getDocFromServer(doc(author.db, 'researchRecords', researchKey(target)))).data())
+    .toMatchObject({ state: '検証待ち', result });
 });
