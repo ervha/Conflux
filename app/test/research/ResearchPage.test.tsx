@@ -5,21 +5,26 @@ import { ResearchPage } from '@/research/ResearchPage';
 import { buildResearchItems } from '@/research/researchItems';
 
 const sample = [
-  { name: 'テストパーツ A', src: 'カテゴリ甲', price: 0, rarity: 1, detailConfirmed: false, wikiOnly: true },
-  { name: 'テストパーツ B', src: 'カテゴリ乙', price: null, rarity: null, detailConfirmed: true, wikiOnly: false },
+  { name: 'テストパーツ A', src: ['カテゴリ甲', '文献'], price: 0, rarity: 1, detailConfirmed: false, wikiOnly: true },
+  { name: 'テストパーツ B', src: ['カテゴリ乙', '文献'], price: null, rarity: null, detailConfirmed: true, wikiOnly: false },
 ];
 
 describe('実機調査一覧', () => {
-  it('台帳の並び順で発番し、確認済みの詳細は省く', () => {
+  it('既存のIDで、詳細確認済みのパーツにも新しい属性の調査行を作る', () => {
     const items = buildResearchItems(sample);
     expect(items.map(({ id, kind, state }) => [id, kind, state])).toEqual([
       ['R-0001', '詳細確認', '未着手'],
       ['R-0002', 'コネクト対応チェック', '未着手'],
+      ['C-0001', 'カテゴリー確認', '未着手'],
+      ['R-0003', '詳細確認', '未着手'],
       ['R-0004', 'コネクト対応チェック', '未着手'],
+      ['C-0002', 'カテゴリー確認', '未着手'],
     ]);
 
+    expect(items.find(({ id }) => id === 'R-0003')?.content).toBe('回転、スケール、カラー');
     const updated = sample.map((part) => ({ ...part, detailConfirmed: false }));
-    expect(buildResearchItems([...updated, { ...sample[0], name: 'テストパーツ C' }]).map(({ id }) => id))
+    expect(buildResearchItems([...updated, { ...sample[0], name: 'テストパーツ C' }])
+      .map(({ id }) => id).filter((id) => id.startsWith('R-')))
       .toEqual(['R-0001', 'R-0002', 'R-0003', 'R-0004', 'R-0005', 'R-0006']);
     expect(buildResearchItems(sample)).toEqual(items);
   });
@@ -33,7 +38,7 @@ describe('実機調査一覧', () => {
       'R-0002': { state: '検証待ち' },
     })} />);
 
-    expect(screen.getByText('検証済み 1 / 3 件')).toBeInTheDocument();
+    expect(screen.getByText('検証済み 1 / 6 件')).toBeInTheDocument();
     const summary = within(screen.getByRole('region', { name: '協力者別の集計' }));
     expect(summary.getByRole('row', { name: '協力者A 1 1 0' })).toBeInTheDocument();
     expect(summary.getByRole('row', { name: '協力者B 1 0 1' })).toBeInTheDocument();
@@ -52,7 +57,7 @@ describe('実機調査一覧', () => {
     expect(screen.getByRole('rowheader', { name: 'R-0002' })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('状態'), { target: { value: '未着手' } });
     expect(screen.getByRole('status')).toHaveTextContent('条件に一致する調査項目がありません。');
-    expect(screen.getByText('検証済み 1 / 3 件')).toBeInTheDocument();
+    expect(screen.getByText('検証済み 1 / 6 件')).toBeInTheDocument();
   });
 
   it('台帳がないときは準備中と表示する', () => {
