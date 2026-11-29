@@ -31,7 +31,9 @@ import {
 } from '@/domain';
 
 export const CUBE_ICONS: Readonly<Record<CubeTypeId, LucideIcon>> = {
-  [CubeType.buttonOrSwitch]: ToggleRight,
+  [CubeType.footSwitch]: ToggleRight,
+  [CubeType.footSwitchB]: ToggleRight,
+  [CubeType.accessSwitch]: ToggleRight,
   [CubeType.commonOther]: Box,
   [CubeType.logicAnd]: GitMerge,
   [CubeType.counter]: Hash,
@@ -42,7 +44,8 @@ export const CUBE_ICONS: Readonly<Record<CubeTypeId, LucideIcon>> = {
   [CubeType.textEffect]: MessageSquareText,
   [CubeType.soundA]: Volume2,
   [CubeType.soundB]: Megaphone,
-  [CubeType.decoyMessage]: Radio,
+  [CubeType.arksDecoy]: Radio,
+  [CubeType.messagePack]: Radio,
   [CubeType.teleporter]: DoorOpen,
   [CubeType.floatingMine]: Bomb,
   [CubeType.touchArea]: Scan,

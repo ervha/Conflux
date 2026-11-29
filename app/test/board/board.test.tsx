@@ -84,7 +84,7 @@ describe('BoardWorkspace (P06)', () => {
     useSpaceStore.getState().closeSession();
   });
 
-  it('全 16 種キューブのショーケース回路がすべて妥当（checkPart エラー 0 件）である', () => {
+  it('全 19 種キューブのショーケース回路がすべて妥当（checkPart エラー 0 件）である', () => {
     const seed = buildPresetSeed('showcase');
     const cubeTypes = new Set(seed.parts.map((p) => p.cubeType));
     for (const id of Object.keys(CUBE_TYPES)) {
@@ -100,7 +100,7 @@ describe('BoardWorkspace (P06)', () => {
     render(<BoardWorkspace />);
 
     await waitFor(() => {
-      expect(useBoardStore.getState().nodes.length).toBe(17);
+      expect(useBoardStore.getState().nodes.length).toBe(19);
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'シミュレーション開始' }));
@@ -126,7 +126,7 @@ describe('BoardWorkspace (P06)', () => {
     render(<BoardWorkspace />);
 
     await waitFor(() => {
-      expect(useBoardStore.getState().nodes.length).toBe(17);
+      expect(useBoardStore.getState().nodes.length).toBe(19);
     });
 
     // シミュレーションを開始し 1 回トリガーして履歴を進める
@@ -168,7 +168,7 @@ describe('BoardWorkspace (P06)', () => {
     render(<BoardWorkspace onConnectParts={vi.fn()} />);
 
     await waitFor(() => {
-      expect(useBoardStore.getState().nodes.length).toBe(17);
+      expect(useBoardStore.getState().nodes.length).toBe(19);
     });
 
     expect(screen.getByText('閲覧専用')).toBeInTheDocument();
@@ -222,7 +222,7 @@ describe('BoardWorkspace (P06)', () => {
     render(<BoardWorkspace />);
 
     await waitFor(() => {
-      expect(useBoardStore.getState().nodes.length).toBe(17);
+      expect(useBoardStore.getState().nodes.length).toBe(19);
     });
 
     const pngBtn = screen.getByRole('button', { name: 'PNG保存' });
@@ -272,7 +272,7 @@ describe('BoardWorkspace (P06)', () => {
     render(<BoardWorkspace />);
 
     await waitFor(() => {
-      expect(useBoardStore.getState().nodes.length).toBe(17);
+      expect(useBoardStore.getState().nodes.length).toBe(19);
     });
 
     const origX = useSpaceStore.getState().content.parts.get('p-btn')!.x;

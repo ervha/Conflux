@@ -64,7 +64,7 @@ function projectSession(session: SpaceSession) {
     content: session.view(),
     history: session.history(),
     partIssues: session.partIssues(),
-    malformedParts: session.malformedParts(),
+    malformedParts: new Map(session.malformedParts()),
     saveStatus: session.saveStatus(),
     lastError: session.lastError,
     canUndo: session.canUndo,

@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { REMOVED_CONNECT_TYPES } from '../removedConnectTypes';
 import type { LegacyCase } from './legacy';
 import { DELAY_FIELD, normalize, runCase, type Trace } from './runCase';
 
@@ -13,18 +14,25 @@ const fixture = (name: string) => path.join(import.meta.dirname, 'fixtures', nam
 const cases = JSON.parse(readFileSync(fixture('cases.json'), 'utf8')) as LegacyCase[];
 const traces = JSON.parse(gunzipSync(readFileSync(fixture('dart-traces.json.gz'))).toString('utf8')) as Trace[];
 
-describe('現行 Dart エンジンとの突き合わせ（40 回路）', () => {
+const compatibleCases = cases
+  .map((testCase, index) => ({ testCase, index }))
+  .filter(({ testCase }) => {
+    const parts = [...testCase.parts, ...testCase.ops.flatMap((op) => op.op === 'sync' ? op.parts : [])];
+    return parts.every((part) => part.connects.every((row) => !REMOVED_CONNECT_TYPES.includes(row.type)));
+  });
+
+describe('現行 Dart エンジンとの突き合わせ（対応する17回路）', () => {
   it('回路と期待値の件数がそろっている', () => {
     expect(cases).toHaveLength(40);
     expect(traces).toHaveLength(cases.length);
+    expect(compatibleCases).toHaveLength(17);
   });
 
-  it.each(cases.map((c, i) => [c.name, i] as const))('%s: 全ステップの状態・ログ・履歴が一致する', (_, i) => {
-    const testCase = cases[i]!;
+  it.each(compatibleCases.map(({ testCase, index }) => [testCase.name, testCase, index] as const))('%s: 全ステップの状態・ログ・履歴が一致する', (_, testCase, index) => {
     const run = runCase(testCase);
     // Map の順序や undefined の扱いを JSON と同じにそろえる
     const actual = normalize(JSON.parse(JSON.stringify(run.trace)) as Trace, run);
-    const expected = normalize(traces[i]!, run);
+    const expected = normalize(traces[index]!, run);
     expect(actual.steps).toHaveLength(expected.steps.length);
     actual.steps.forEach((step, j) => {
       expect(step, `step ${j} ${testCase.ops[j]!.op}`).toEqual(expected.steps[j]);
@@ -41,8 +49,8 @@ describe('現行 Dart エンジンとの突き合わせ（40 回路）', () => {
   });
 
   it('期待値を直すのは、種別に合わない SE（サウンドキューブB の「正解」）だけ', () => {
-    const replaced = cases.flatMap((c) => {
-      const run = runCase(c);
+    const replaced = compatibleCases.flatMap(({ testCase }) => {
+      const run = runCase(testCase);
       return run.replacements.map((r) => [run.partsById.get(r.partId)?.cubeType, r.from, r.to]);
     });
     expect(replaced.length).toBeGreaterThan(0);

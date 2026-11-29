@@ -46,7 +46,7 @@ import {
   updateMemberRole,
   type InviteInfo,
 } from '@/data';
-import { CubeType } from '@/domain';
+import { CubeType, type CubeTypeId } from '@/domain';
 import { clearEmulatorData, createEmuClient, makeEmuBoard, makeEmuPart, type EmuClient } from './emulator';
 
 let owner: EmuClient;
@@ -105,8 +105,8 @@ const touchPart = (c: EmuClient, partId: string) =>
     updatedAt: serverTimestamp(),
   });
 
-const createRawPart = (c: EmuClient, n: number, trashed = false) => {
-  const part = makeEmuPart(n, { spaceId: sid });
+const createRawPart = (c: EmuClient, n: number, trashed = false, cubeType: CubeTypeId = CubeType.footSwitch) => {
+  const part = makeEmuPart(n, { spaceId: sid, cubeType });
   return setDoc(partDocRef(c.db, sid, part.id), {
     ...encodePartForFirestore(part),
     deletedAt: trashed ? serverTimestamp() : null,
@@ -116,6 +116,19 @@ const createRawPart = (c: EmuClient, n: number, trashed = false) => {
     updatedAt: serverTimestamp(),
   });
 };
+
+it.each([
+  CubeType.footSwitch,
+  CubeType.footSwitchB,
+  CubeType.accessSwitch,
+  CubeType.arksDecoy,
+  CubeType.messagePack,
+].map((cubeType, index) => [cubeType, 990 + index] as const))('%s を保存・更新できる', async (cubeType, index) => {
+  await createRawPart(editor, index, false, cubeType);
+  const ref = partDocRef(editor.db, sid, makeEmuPart(index, { spaceId: sid, cubeType }).id);
+  await touchPart(editor, ref.id);
+  expect((await getDoc(ref)).data()).toMatchObject({ cubeType, rev: 2 });
+});
 
 describe('役割ごとの許可と拒否', () => {
   const columns = () => [owner, editor, viewer, stranger, nobody] as const;

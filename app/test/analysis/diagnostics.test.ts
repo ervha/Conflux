@@ -69,7 +69,7 @@ describe('channel_sender_only / channel_receiver_only: 未接続のチャンネ�
 
 describe('on_off_mixed: ON/OFF 送信の混在', () => {
   const button = (id: string, type: 'send_on' | 'send_off', ch: number) =>
-    p(id, [[type, ch]], { cubeType: 'button_or_switch' });
+    p(id, [[type, ch]], { cubeType: 'foot_switch' });
 
   it('同じチャンネルに ON 送信と OFF 送信があれば出す', () => {
     const items = only([button('on', 'send_on', 1), button('off', 'send_off', 1), p('r', [['receive', 1]])], 'on_off_mixed');
@@ -129,7 +129,7 @@ describe('zero_delay_loop: ディレイなしの循環（P03 の伝播規則に�
 
   it('自己ループは「共通/その他」だけを数える（エンジンが自分の送信を届けるのはそれだけ）', () => {
     expect(only([p('self', [['receive', 1], ['send', 1]])], 'zero_delay_loop')).toHaveLength(1);
-    const button = p('btn', [['receive', 1], ['send_on', 1]], { cubeType: 'button_or_switch' });
+    const button = p('btn', [['receive', 1], ['send_on', 1]], { cubeType: 'foot_switch' });
     expect(rulesOf([button])).not.toContain('zero_delay_loop');
   });
 

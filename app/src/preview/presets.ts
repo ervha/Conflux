@@ -1,11 +1,11 @@
-// 段階4ローカルプレビュー用のプリセット回路（全 16 種キューブ構成 + 300 パーツ負荷確認用）。
+// 段階4ローカルプレビュー用のプリセット回路（全 19 種キューブ構成 + 300 パーツ負荷確認用）。
 import { checkKey, keysBetween, type CheckMap, type MemoMap } from '@/data';
 import { ConnectType, CubeType, createPart, type ConnectRow, type ConnectTypeId, type CubeTypeId, type Part } from '@/domain';
 
 export type PresetId = 'showcase' | 'dense-300' | 'sparse-300' | 'fanout-300' | 'empty';
 
 export const PRESET_LABELS: Readonly<Record<PresetId, string>> = {
-  showcase: '全16種サンプル (17パーツ)',
+  showcase: '全19種サンプル (19パーツ)',
   'dense-300': '300パーツ・高密度配線 (891本)',
   'sparse-300': '300パーツ・直列チェーン (299本)',
   'fanout-300': '300パーツ・一斉配信 (ワイヤレス)',
@@ -58,10 +58,10 @@ function makePresetPart<C extends CubeTypeId>(
 function buildShowcaseSeed(spaceId: string): PresetSeed {
   const T = ConnectType;
   const C = CubeType;
-  const orders = keysBetween(null, null, 17);
+  const orders = keysBetween(null, null, 19);
 
   const parts: Part[] = [
-    makePresetPart(spaceId, 'p-btn', orders[0]!, '開始スイッチ', C.buttonOrSwitch, 40, 40, [
+    makePresetPart(spaceId, 'p-btn', orders[0]!, '開始スイッチ', C.footSwitch, 40, 40, [
       [T.sendOn, 1, '扉を起動'],
       [T.sendOff, 2],
       [T.receive, 7, '達成通知'],
@@ -124,7 +124,7 @@ function buildShowcaseSeed(spaceId: string): PresetSeed {
       [T.sendEffectEnd, 15],
     ], { soundEffect: 'applause' }),
 
-    makePresetPart(spaceId, 'p-decoy', orders[11]!, '案内メッセージ', C.decoyMessage, 1320, 40, [
+    makePresetPart(spaceId, 'p-decoy', orders[11]!, '案内メッセージ', C.messagePack, 1320, 40, [
       [T.receive, 13],
       [T.enable, 30],
       [T.sendActionInteract, 16],
@@ -154,9 +154,12 @@ function buildShowcaseSeed(spaceId: string): PresetSeed {
       [T.sendActionInteract, 99, '未接続送信'],
     ], { actionType: 'attack' }),
 
-    makePresetPart(spaceId, 'p-reset', orders[16]!, '全体リセット盤', C.buttonOrSwitch, 40, 420, [
+    makePresetPart(spaceId, 'p-reset', orders[16]!, '全体リセット盤', C.footSwitchB, 40, 420, [
       [T.sendOn, 20, '全初期化'],
     ], { description: 'CH 020 はリセット系ワイヤレス（選択で表示）' }),
+
+    makePresetPart(spaceId, 'p-access-switch', orders[17]!, 'アクセススイッチ', C.accessSwitch, 40, 740, []),
+    makePresetPart(spaceId, 'p-arks-decoy', orders[18]!, 'アークスデコイ', C.arksDecoy, 1320, 360, []),
   ];
 
   const memos: MemoMap = {
@@ -177,7 +180,7 @@ function buildShowcaseSeed(spaceId: string): PresetSeed {
 
   return {
     spaceId,
-    name: 'サンプル回路 (全16種)',
+    name: 'サンプル回路 (全19種)',
     parts,
     memos,
     checks,

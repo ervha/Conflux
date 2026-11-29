@@ -1,6 +1,6 @@
 // SimulationController の公開操作を、状態と入力を受けて新しい状態を返す関数にしたもの（試作A を本採用）。
 // タイマーは持たない。ディレイとタイマーは、呼び出し側が tick を呼んで進める。
-import { ConnectType, CubeType, type Part } from '@/domain';
+import { ConnectType, CubeType, isSwitchCube, type Part } from '@/domain';
 import { type Circuit, rowsOf } from './circuit';
 import { isEnableAction } from './labelRules';
 import { type Environment, Propagator } from './propagation';
@@ -130,7 +130,8 @@ export function triggerPartChannelReceive(
 const INTERACTIVE_CUBES: ReadonlySet<string> = new Set([
   CubeType.touchArea,
   CubeType.actionArea,
-  CubeType.decoyMessage,
+  CubeType.arksDecoy,
+  CubeType.messagePack,
   CubeType.teleporter,
   CubeType.floatingMine,
 ]);
@@ -149,7 +150,7 @@ export function userTriggerPart(
   const tx = new Transaction(state);
   const propagator = new Propagator(circuit, tx, env);
   tx.activated.add(partId);
-  if (part.cubeType === CubeType.buttonOrSwitch) {
+  if (isSwitchCube(part.cubeType)) {
     const isPoweredOn = !node.isPoweredOn;
     tx.write(partId, { isPoweredOn });
     propagator.triggerSendConnects(

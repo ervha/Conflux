@@ -1,5 +1,7 @@
 // 自動整列の比較用に、現行の形式の回路（fixtures/layout-cases.json）を新しい定義のパーツに直す。
-import { CUBE_TYPE_IDS, CUBE_TYPES, type ConnectTypeId, createPart, type Part } from '@/domain';
+import { ConnectType, type ConnectTypeId, createPart, isConnectTypeId, type Part } from '@/domain';
+import { legacyCubeType } from '../legacyCubeType';
+import { REMOVED_CONNECT_TYPES } from '../removedConnectTypes';
 
 export interface LayoutConnect {
   readonly id: string;
@@ -27,20 +29,25 @@ export interface DartLayout {
   readonly positions: readonly (readonly [string, number, number])[];
 }
 
-const cubeIdByLabel = new Map(CUBE_TYPE_IDS.map((id) => [CUBE_TYPES[id].label, id]));
 export const orderKey = (index: number) => `k${String(index).padStart(6, '0')}`;
+
+function layoutConnectType(type: string): ConnectTypeId {
+  if (isConnectTypeId(type)) return type;
+  // 自動整列で使うのは方向とチャンネル。廃止した受信行もフィクスチャの配線に残す。
+  if (REMOVED_CONNECT_TYPES.includes(type)) return ConnectType.receive;
+  throw new Error(`unknown connect type: ${type}`);
+}
 
 export function toParts(parts: readonly LayoutPart[]): Part[] {
   return parts.map((legacy, index) => {
-    const cubeType = cubeIdByLabel.get(legacy.cubeType);
-    if (!cubeType) throw new Error(`unknown cube type: ${legacy.cubeType}`);
+    const cubeType = legacyCubeType(legacy.cubeType);
     return {
       ...createPart({ id: legacy.id, spaceId: 'layout', cubeType, order: orderKey(index), name: legacy.partName }),
       description: legacy.description,
       connects: Object.fromEntries(
         legacy.connects.map((c, i) => [
           c.id,
-          { type: c.type as ConnectTypeId, channel: Number(c.channelNumber), label: c.label, order: orderKey(i) },
+          { type: layoutConnectType(c.type), channel: Number(c.channelNumber), label: c.label, order: orderKey(i) },
         ]),
       ),
     };
