@@ -5,7 +5,7 @@ import { ChecklistController, checkKey, type CheckMap, type CheckStorage } from 
 import { ConnectType, CubeType, createPart, type Part } from '@/domain';
 
 function makeParts(): Part[] {
-  const p1 = createPart({ id: 'p1', spaceId: 's', name: '入口スイッチ', cubeType: CubeType.buttonOrSwitch, order: 'a' });
+  const p1 = createPart({ id: 'p1', spaceId: 's', name: '入口スイッチ', cubeType: CubeType.footSwitch, order: 'a' });
   const p2 = createPart({ id: 'p2', spaceId: 's', name: 'ドア', cubeType: CubeType.commonOther, order: 'b' });
   return [
     {
@@ -53,7 +53,7 @@ describe('WiringChecklistPanel (P09 / J7・案A)', () => {
     const partTab = screen.getByRole('tab', { name: 'パーツ順' });
     fireEvent.mouseDown(partTab, { button: 0, ctrlKey: false });
     fireEvent.click(partTab);
-    expect(screen.getByText('ボタンやスイッチ')).toBeInTheDocument();
+    expect(screen.getByText('フットスイッチ')).toBeInTheDocument();
 
     // 未完了のみフィルタで完了済みの p1/r1 を隠す
     fireEvent.click(screen.getByRole('button', { name: '未完了のみ' }));

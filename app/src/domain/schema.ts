@@ -20,7 +20,7 @@ import {
   SOUND_EFFECT_B_IDS,
   TEXT_EFFECT_IDS,
 } from './cubeParams';
-import { CUBE_TYPE_IDS, CUBE_TYPES, CubeType, type CubeTypeId, getCubeLabel } from './cubeTypes';
+import { CUBE_TYPE_IDS, CUBE_TYPES, CubeType, type CubeTypeId, getCubeLabel, isSwitchCube } from './cubeTypes';
 
 // ---------------------------------------------------------------------------
 // 共通の部品
@@ -121,7 +121,9 @@ const partBaseSchema = z.object({
  * z.object は知らない項目を取り除くので、種別を変えたあとに解析すると、使えない値は捨てられる。
  */
 const cubeVariants = [
-  partBaseSchema.extend({ cubeType: z.literal(CubeType.buttonOrSwitch) }),
+  partBaseSchema.extend({ cubeType: z.literal(CubeType.footSwitch) }),
+  partBaseSchema.extend({ cubeType: z.literal(CubeType.footSwitchB) }),
+  partBaseSchema.extend({ cubeType: z.literal(CubeType.accessSwitch) }),
   partBaseSchema.extend({ cubeType: z.literal(CubeType.commonOther) }),
   partBaseSchema.extend({ cubeType: z.literal(CubeType.logicAnd) }),
   partBaseSchema.extend({ cubeType: z.literal(CubeType.counter), targetCount: numberParam('targetCount') }),
@@ -149,7 +151,8 @@ const cubeVariants = [
     cubeType: z.literal(CubeType.soundB),
     soundEffect: z.enum(SOUND_EFFECT_B_IDS, { error: 'サウンド演出の種類が不明です。' }),
   }),
-  partBaseSchema.extend({ cubeType: z.literal(CubeType.decoyMessage) }),
+  partBaseSchema.extend({ cubeType: z.literal(CubeType.arksDecoy) }),
+  partBaseSchema.extend({ cubeType: z.literal(CubeType.messagePack) }),
   partBaseSchema.extend({ cubeType: z.literal(CubeType.teleporter), teleportNum: numberParam('teleportNum') }),
   partBaseSchema.extend({
     cubeType: z.literal(CubeType.floatingMine),
@@ -213,14 +216,14 @@ export const partSchema = partShapeSchema.superRefine((part, ctx) => {
     const current = `（現在: ${sendCount} 個）`;
     if (cube === CubeType.random) {
       issue('send_limit', `ランダムキューブの送信設定は最大 5 個までです。${current}`, ['connects']);
-    } else if (cube === CubeType.buttonOrSwitch) {
+    } else if (isSwitchCube(cube)) {
       issue('send_limit', `ボタン・スイッチの送信設定は最大 2 個までです。${current}`, ['connects']);
     } else {
       issue('send_limit', `「${getCubeLabel(cube)}」の送信設定は最大 ${maxSend} 個までです。${current}`, ['connects']);
     }
   }
 
-  if (cube === CubeType.buttonOrSwitch) {
+  if (isSwitchCube(cube)) {
     if (sendOnCount > 1) {
       issue('send_on_duplicate', '「送信: オンになる時」は最大 1 個まで設定可能です。', ['connects']);
     }
@@ -290,7 +293,9 @@ type CubeParams<C extends CubeTypeId> = Omit<PartOf<C>, keyof z.infer<typeof par
 export function defaultCubeParams<C extends CubeTypeId>(cube: C): CubeParams<C> {
   const n = (key: NumberParamKey) => NUMBER_PARAMS[key].defaultValue;
   const table: { [K in CubeTypeId]: CubeParams<K> } = {
-    [CubeType.buttonOrSwitch]: {},
+    [CubeType.footSwitch]: {},
+    [CubeType.footSwitchB]: {},
+    [CubeType.accessSwitch]: {},
     [CubeType.commonOther]: {},
     [CubeType.logicAnd]: {},
     [CubeType.counter]: { targetCount: n('targetCount') },
@@ -301,7 +306,8 @@ export function defaultCubeParams<C extends CubeTypeId>(cube: C): CubeParams<C> 
     [CubeType.textEffect]: { textEffect: 'goal' },
     [CubeType.soundA]: { soundEffect: 'correct' },
     [CubeType.soundB]: { soundEffect: 'cheer' },
-    [CubeType.decoyMessage]: {},
+    [CubeType.arksDecoy]: {},
+    [CubeType.messagePack]: {},
     [CubeType.teleporter]: { teleportNum: n('teleportNum') },
     [CubeType.floatingMine]: {
       mineDirection: 'none',

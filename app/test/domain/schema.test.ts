@@ -164,14 +164,14 @@ describe('検証規則（現行の validatePart）', () => {
 
   it('ボタン・スイッチは送信 2 行まで。オン時・オフ時はそれぞれ 1 行まで', () => {
     expect(
-      validatePart(part(CubeType.buttonOrSwitch, { connects: rows([ConnectType.sendOn, 1], [ConnectType.sendOff, 2]) })),
+      validatePart(part(CubeType.footSwitch, { connects: rows([ConnectType.sendOn, 1], [ConnectType.sendOff, 2]) })),
     ).toEqual([]);
     expect(
-      validatePart(part(CubeType.buttonOrSwitch, { connects: rows([ConnectType.sendOn, 1], [ConnectType.sendOn, 2]) })),
+      validatePart(part(CubeType.footSwitch, { connects: rows([ConnectType.sendOn, 1], [ConnectType.sendOn, 2]) })),
     ).toEqual(['「送信: オンになる時」は最大 1 個まで設定可能です。']);
     expect(
       rulesOf(
-        part(CubeType.buttonOrSwitch, {
+        part(CubeType.footSwitch, {
           connects: rows([ConnectType.sendOn, 1], [ConnectType.sendOff, 2], [ConnectType.sendOff, 3]),
         }),
       ),

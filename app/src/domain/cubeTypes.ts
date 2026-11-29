@@ -28,7 +28,9 @@ export const CUBE_CATEGORY_IDS = Object.values(CubeCategory) as [CubeCategoryId,
 
 /** キューブ種別の内部 ID。保存・同期・判定にはこの値だけを使う。 */
 export const CubeType = {
-  buttonOrSwitch: 'button_or_switch',
+  footSwitch: 'foot_switch',
+  footSwitchB: 'foot_switch_b',
+  accessSwitch: 'access_switch',
   commonOther: 'common_other',
   logicAnd: 'logic_and',
   counter: 'counter',
@@ -39,7 +41,8 @@ export const CubeType = {
   textEffect: 'text_effect',
   soundA: 'sound_a',
   soundB: 'sound_b',
-  decoyMessage: 'decoy_message',
+  arksDecoy: 'arks_decoy',
+  messagePack: 'message_pack',
   teleporter: 'teleporter',
   floatingMine: 'floating_mine',
   touchArea: 'touch_area',
@@ -69,18 +72,21 @@ export interface CubeTypeDef {
 
 /** キューブ種別の定義表。並びは現行の CubeType.all（分類ごとの表示順と同じ）。 */
 export const CUBE_TYPES = {
-  [CubeType.buttonOrSwitch]: def('ボタンやスイッチ', CubeCategory.basic, { maxSend: 2, accessibleSupported: true }),
+  [CubeType.footSwitch]: def('フットスイッチ', CubeCategory.basic, { maxSend: 2, accessibleSupported: true }),
+  [CubeType.footSwitchB]: def('フットスイッチB', CubeCategory.basic, { maxSend: 2, accessibleSupported: true }),
+  [CubeType.accessSwitch]: def('アクセススイッチ', CubeCategory.basic, { maxSend: 2, accessibleSupported: true }),
   [CubeType.commonOther]: def('共通/その他', CubeCategory.basic, { accessibleSupported: true }),
   [CubeType.logicAnd]: def('混合キューブ', CubeCategory.logic, { maxReceive: 2 }),
   [CubeType.counter]: def('カウントアップキューブ', CubeCategory.logic, { maxReceive: 2 }),
   [CubeType.delay]: def('ディレイキューブ', CubeCategory.logic),
   [CubeType.random]: def('ランダムキューブ', CubeCategory.logic, { maxSend: 5 }),
-  [CubeType.timerA]: def('タイマーキューブA (増加)', CubeCategory.timerSound, { maxReceive: 3 }),
+  [CubeType.timerA]: def('タイマーキューブ', CubeCategory.timerSound, { maxReceive: 3 }),
   [CubeType.timerB]: def('タイマーキューブB (減少)', CubeCategory.timerSound, { maxReceive: 3 }),
   [CubeType.textEffect]: def('テキスト演出キューブ', CubeCategory.timerSound),
-  [CubeType.soundA]: def('サウンドキューブA (正解・ハズレ・クリア)', CubeCategory.timerSound),
+  [CubeType.soundA]: def('サウンドキューブ', CubeCategory.timerSound),
   [CubeType.soundB]: def('サウンドキューブB (歓声・拍手・ブーイング)', CubeCategory.timerSound),
-  [CubeType.decoyMessage]: def('アークスデコイ・メッセージパック', CubeCategory.gimmick, { accessibleSupported: true }),
+  [CubeType.arksDecoy]: def('アークスデコイ', CubeCategory.gimmick, { accessibleSupported: true }),
+  [CubeType.messagePack]: def('メッセージパック', CubeCategory.gimmick, { accessibleSupported: true }),
   [CubeType.teleporter]: def('スペース内テレポーター・転移門', CubeCategory.gimmick, {
     touchableSupported: false,
     accessibleSupported: true,
@@ -134,10 +140,20 @@ export function isSoundCube(cube: CubeTypeId): boolean {
   return cube === CubeType.soundA || cube === CubeType.soundB;
 }
 
+export function isSwitchCube(cube: CubeTypeId): boolean {
+  return cube === CubeType.footSwitch || cube === CubeType.footSwitchB || cube === CubeType.accessSwitch;
+}
+
+export function isMessageCube(cube: CubeTypeId): boolean {
+  return cube === CubeType.arksDecoy || cube === CubeType.messagePack;
+}
+
 /** 選べる送信種別（現行の getSendOptions）。先頭が新しい行の既定値。 */
 export function getSendOptions(cube: CubeTypeId): ConnectTypeId[] {
   switch (cube) {
-    case CubeType.buttonOrSwitch:
+    case CubeType.footSwitch:
+    case CubeType.footSwitchB:
+    case CubeType.accessSwitch:
       return [ConnectType.sendOn, ConnectType.sendOff];
     case CubeType.timerA:
     case CubeType.timerB:
@@ -154,7 +170,8 @@ export function getSendOptions(cube: CubeTypeId): ConnectTypeId[] {
       return [ConnectType.sendDelayElapsed];
     case CubeType.random:
       return [ConnectType.sendRandom];
-    case CubeType.decoyMessage:
+    case CubeType.arksDecoy:
+    case CubeType.messagePack:
     case CubeType.teleporter:
     case CubeType.floatingMine:
     case CubeType.touchArea:
@@ -173,13 +190,13 @@ export function getReceiveOptions(cube: CubeTypeId): ConnectTypeId[] {
   list.push(ConnectType.enable, ConnectType.disable, ConnectType.show, ConnectType.hide);
 
   // 現行どおり。初期状態の接触（touchableSupported）とは対象が違う（デコイは初期状態だけ設定できる）。
-  if (cube !== CubeType.decoyMessage && cube !== CubeType.teleporter && cube !== CubeType.actionArea) {
+  if (!isMessageCube(cube) && cube !== CubeType.teleporter && cube !== CubeType.actionArea) {
     list.push(ConnectType.enableTouchable, ConnectType.disableTouchable);
   }
   if (CUBE_TYPES[cube].accessibleSupported) {
     list.push(ConnectType.enableAccessible, ConnectType.disableAccessible);
   }
-  if (cube === CubeType.buttonOrSwitch) {
+  if (isSwitchCube(cube)) {
     list.push(ConnectType.turnOn, ConnectType.turnOff);
   }
 
@@ -199,7 +216,7 @@ export function getReceiveOptions(cube: CubeTypeId): ConnectTypeId[] {
     list.push(ConnectType.resetReceived);
   } else if (cube === CubeType.counter) {
     list.push(ConnectType.incrementCount, ConnectType.resetCount);
-  } else if (cube === CubeType.decoyMessage) {
+  } else if (isMessageCube(cube)) {
     list.push(ConnectType.showMessage);
   }
 

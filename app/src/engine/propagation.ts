@@ -1,6 +1,6 @@
 // lib/providers/simulation_controller.dart の伝播規則の移植（試作A の propagation.ts を本採用）。
 // 処理の順序（深さ優先・パーツ順）とログを出す位置は、結果が変わるため Dart 版に合わせている。
-import { ConnectType, CubeType, getConnectLabel, isEnableType, isSendType, type OrderedConnectRow, type Part } from '@/domain';
+import { ConnectType, CubeType, getConnectLabel, isEnableType, isMessageCube, isSendType, type OrderedConnectRow, type Part } from '@/domain';
 import { type Circuit, rowsOf } from './circuit';
 import { soundEffectLabel, textEffectLabel } from './labels';
 import type { NodeState } from './state';
@@ -189,7 +189,7 @@ export class Propagator {
       this.showMessage(id, `SE: ${sound}`);
       logReceive(`SE [${sound}] 再生`);
       this.triggerSendConnects(receiver, propagation, ConnectType.sendEffectEnd);
-    } else if (receiver.cubeType === CubeType.decoyMessage) {
+    } else if (isMessageCube(receiver.cubeType)) {
       this.showMessage(id, receiver.description !== '' ? receiver.description : receiver.name);
       logReceive('メッセージ表示');
     } else {
@@ -202,60 +202,33 @@ export class Propagator {
 
   /** 状態を変えるだけの受信を処理する。処理したら true（そこで止まり、先へ伝播しない）。 */
   private applyStateChange(id: string, type: string, logReceive: (actionLabel: string) => void): boolean {
-    const current = this.tx.node(id)!;
     const set = (change: Partial<NodeState>, label: string): true => {
       this.tx.write(id, change);
       logReceive(label);
       return true;
     };
-    const onOff = (value: boolean, on: string, off: string) => (value ? on : off);
 
     switch (type) {
       case ConnectType.enable:
         return set({ isEnabled: true }, '有効化 (送受信有効)');
       case ConnectType.disable:
         return set({ isEnabled: false }, '無効化 (送受信無効)');
-      case ConnectType.toggleEnable:
-        return set(
-          { isEnabled: !current.isEnabled },
-          `有効/無効切替 (現在: ${onOff(!current.isEnabled, '有効', '無効')})`,
-        );
       case ConnectType.show:
         return set({ isVisible: true }, '表示 (ON)');
       case ConnectType.hide:
         return set({ isVisible: false }, '非表示 (OFF)');
-      case ConnectType.toggleVisible:
-        return set(
-          { isVisible: !current.isVisible },
-          `表示切替 (現在: ${onOff(!current.isVisible, '表示', '非表示')})`,
-        );
       case ConnectType.enableTouchable:
         return set({ isTouchable: true }, '接触有効 (ON)');
       case ConnectType.disableTouchable:
         return set({ isTouchable: false }, '接触無効 (OFF)');
-      case ConnectType.toggleTouchable:
-        return set(
-          { isTouchable: !current.isTouchable },
-          `接触切替 (現在: ${onOff(!current.isTouchable, '有効', '無効')})`,
-        );
       case ConnectType.enableAccessible:
         return set({ isAccessible: true }, 'アクセス有効 (ON)');
       case ConnectType.disableAccessible:
         return set({ isAccessible: false }, 'アクセス無効 (OFF)');
-      case ConnectType.toggleAccessible:
-        return set(
-          { isAccessible: !current.isAccessible },
-          `アクセス切替 (現在: ${onOff(!current.isAccessible, '有効', '無効')})`,
-        );
       case ConnectType.turnOn:
         return set({ isPoweredOn: true }, 'スイッチON');
       case ConnectType.turnOff:
         return set({ isPoweredOn: false }, 'スイッチOFF');
-      case ConnectType.toggleOnOff:
-        return set(
-          { isPoweredOn: !current.isPoweredOn },
-          `スイッチ切替 (現在: ${onOff(!current.isPoweredOn, 'ON', 'OFF')})`,
-        );
       default:
         return false;
     }
@@ -271,8 +244,6 @@ export class Propagator {
       change = { isTimerRunning: true };
     } else if (type === ConnectType.timerStop) {
       change = { isTimerRunning: false };
-    } else if (type === ConnectType.timerStartStop) {
-      change = { isTimerRunning: !state.isTimerRunning };
     } else if (type === ConnectType.timerAdd) {
       // 増加・減少のどちらでも現在値を増やす（現行どおり。増加のタイマーでは満了に近づく。意味は要判断 J9）
       change = { timerMs: state.timerMs + time.timerAdjustMs };

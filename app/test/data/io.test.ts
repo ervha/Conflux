@@ -58,7 +58,7 @@ describe('io (P15 入出力)', () => {
     const { spaceId: origSpaceId, content } = toSpaceContent('showcase');
     const fixedDate = new Date('2026-11-28T03:00:00.000Z');
     expect(defaultConfluxFilename(content.name, fixedDate)).toBe(
-      `サンプル回路 (全16種)_2026-11-28${CONFLUX_FILE_EXTENSION}`,
+      `サンプル回路 (全19種)_2026-11-28${CONFLUX_FILE_EXTENSION}`,
     );
 
     const payload = serializeSpaceExport(content, fixedDate);
@@ -113,8 +113,8 @@ describe('io (P15 入出力)', () => {
     const res2 = await decodeSpaceFile(bomBytes);
     expect(res2.ok).toBe(true);
     if (res1.ok && res2.ok) {
-      expect(res1.space.parts).toHaveLength(17);
-      expect(res2.space.parts).toHaveLength(17);
+      expect(res1.space.parts).toHaveLength(19);
+      expect(res2.space.parts).toHaveLength(19);
       expect(res1.space.memos).toEqual(content.memos);
     }
   });
@@ -199,12 +199,12 @@ describe('io (P15 入出力)', () => {
 
     // 開いている既存スペースは一切置き換わらない
     expect(handle.state().name).toBe('元のスペース');
-    expect(handle.state().parts.size).toBe(17);
+    expect(handle.state().parts.size).toBe(19);
 
     const allSpaces = (await store.load()).spaces;
     expect(allSpaces).toHaveLength(2);
     expect(allSpaces.find((s) => s.id === existingId)?.name).toBe('元のスペース');
-    expect(allSpaces.find((s) => s.id === newId)?.parts.size).toBe(17);
+    expect(allSpaces.find((s) => s.id === newId)?.parts.size).toBe(19);
     handle.close();
   });
 
@@ -227,7 +227,7 @@ describe('io (P15 入出力)', () => {
     expect(emptyPartName.ok).toBe(false);
 
     // 3. 送信上限超過 (send_limit)
-    const buttonPart = base.space.parts.find((p) => p.cubeType === CubeType.buttonOrSwitch)!;
+    const buttonPart = base.space.parts.find((p) => p.cubeType === CubeType.footSwitch)!;
     const tooManySends = parseSpaceExport({
       ...base,
       space: {
@@ -338,7 +338,7 @@ describe('io (P15 入出力)', () => {
       expect(createUrlSpy).toHaveBeenCalledTimes(1);
       expect(clickSpy).toHaveBeenCalledTimes(1);
       expect(revokeUrlSpy).toHaveBeenCalledWith('blob:conflux-test');
-      expect(capturedDownload).toBe('サンプル回路 (全16種)_2026-11-28.conflux');
+      expect(capturedDownload).toBe('サンプル回路 (全19種)_2026-11-28.conflux');
     } finally {
       appendSpy.mockRestore();
       clickSpy.mockRestore();
