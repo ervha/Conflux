@@ -26,7 +26,7 @@ import {
   type Part,
   type PartIssue,
 } from '@/domain';
-import { displayTimerSeconds, isTimerPart, type NodeState } from '@/engine';
+import { canUserTrigger, displayTimerSeconds, isTimerPart, type NodeState } from '@/engine';
 import { WIRE_HANDLE_ID, nodeHeight, rowHandleId } from '@/layout';
 import { useBoardStore } from '@/stores/useBoardStore';
 import { useSpaceStore } from '@/stores/useSpaceStore';
@@ -367,8 +367,8 @@ function PartNodeComponent({ id, selected }: NodeProps<PartFlowNode>) {
           {isSimMode ? (
             <button
               type="button"
-              disabled={!nodeState.isEnabled}
-              title={nodeState.isEnabled ? `${part.name} を操作` : '無効状態のため操作できません'}
+              disabled={!canUserTrigger(part.cubeType, nodeState)}
+              title={canUserTrigger(part.cubeType, nodeState) ? `${part.name} を操作` : '無効状態のため操作できません'}
               className="inline-flex h-6 items-center gap-1 rounded-[4px] border border-board-row-border bg-secondary px-1.5 text-[10.5px] font-medium text-foreground transition-colors duration-150 hover:bg-accent disabled:opacity-40"
               onClick={(e) => {
                 e.stopPropagation();

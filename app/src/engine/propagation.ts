@@ -1,9 +1,8 @@
 // lib/providers/simulation_controller.dart の伝播規則の移植（試作A の propagation.ts を本採用）。
 // 処理の順序（深さ優先・パーツ順）とログを出す位置は、結果が変わるため Dart 版に合わせている。
-import { ConnectType, CubeType, getConnectLabel, isMessageCube, isSendType, type OrderedConnectRow, type Part } from '@/domain';
+import { ConnectType, CubeType, getConnectLabel, isEnableType, isMessageCube, isSendType, type OrderedConnectRow, type Part } from '@/domain';
 import { type Circuit, rowsOf } from './circuit';
 import { soundEffectLabel, textEffectLabel } from './labels';
-import { isEnableAction, isLabelReset } from './labelRules';
 import type { NodeState } from './state';
 import { type TimeRules, type TimerPart } from './time';
 import type { Transaction } from './transaction';
@@ -83,8 +82,7 @@ export class Propagator {
     });
 
     for (const { part, row } of this.circuit.receiversByChannel.get(ch) ?? []) {
-      // 自分の送信を自分で受けるのは「共通/その他」だけ
-      if (part.id === sender.id && sender.cubeType !== CubeType.commonOther) continue;
+      if (part.id === sender.id) continue;
       this.handleReceive(part, row, sender, propagation);
     }
   }
@@ -94,7 +92,7 @@ export class Propagator {
 
     const state = this.tx.node(receiver.id);
     if (!state) return;
-    if (!state.isEnabled && !isEnableAction(recvRow.type, recvRow.label)) return;
+    if (!state.isEnabled && !isEnableType(recvRow.type)) return;
 
     // 合流（別の経路から同じ受信設定に届く）は通し、経路を一周した再訪だけを止める
     const visitKey = `${receiver.id}\u0000${recvRow.id}`;
@@ -142,7 +140,6 @@ export class Propagator {
 
     if (this.applyStateChange(id, recvRow.type, logReceive)) return;
 
-    const labelReset = isLabelReset(recvRow.label);
     const text = textEffectLabel(receiver);
     const sound = soundEffectLabel(receiver);
 
@@ -150,7 +147,7 @@ export class Propagator {
       this.tx.write(id, { isDelayPending: true, delayElapsedMs: 0 });
       logReceive(`遅延開始 (${receiver.delaySeconds}秒)`);
     } else if (receiver.cubeType === CubeType.counter) {
-      if (recvRow.type === ConnectType.resetCount || labelReset) {
+      if (recvRow.type === ConnectType.resetCount) {
         this.tx.write(id, { currentCount: 0, hasSentOnce: false, receivedChannels: [] });
         logReceive(`カウントリセット (0/${receiver.targetCount})`);
       } else {
@@ -162,7 +159,7 @@ export class Propagator {
         }
       }
     } else if (receiver.cubeType === CubeType.logicAnd) {
-      if (recvRow.type === ConnectType.resetReceived || labelReset) {
+      if (recvRow.type === ConnectType.resetReceived) {
         this.tx.write(id, {
           isLogicCondition1Met: false,
           isLogicCondition2Met: false,
@@ -183,7 +180,7 @@ export class Propagator {
       }
     } else if (receiver.cubeType === CubeType.timerA || receiver.cubeType === CubeType.timerB) {
       // Dart 版と同じく、タイマーの受信はログを残さない
-      this.applyTimerControl(receiver, recvRow.type, labelReset);
+      this.applyTimerControl(receiver, recvRow.type);
     } else if (text !== null) {
       this.showMessage(id, text);
       logReceive(`[${text}] 演出再生`);
@@ -237,11 +234,11 @@ export class Propagator {
     }
   }
 
-  private applyTimerControl(receiver: TimerPart, type: string, labelReset: boolean): void {
+  private applyTimerControl(receiver: TimerPart, type: string): void {
     const state = this.tx.node(receiver.id)!;
     const { time } = this.env;
     let change: Partial<NodeState>;
-    if (type === ConnectType.timerReset || labelReset) {
+    if (type === ConnectType.timerReset) {
       change = { timerMs: time.timerInitialMs(receiver), isTimerRunning: false, receivedChannels: [] };
     } else if (type === ConnectType.timerStart) {
       change = { isTimerRunning: true };
