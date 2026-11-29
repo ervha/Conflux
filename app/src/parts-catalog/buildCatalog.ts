@@ -140,7 +140,7 @@ export function summarizeVerificationStatus(
   return 'documented';
 }
 
-/** 段階 1 の定義（app/src/domain/）から全 16 種のパーツ仕様一覧を生成する。 */
+/** 段階 1 の定義（app/src/domain/）からすべてのパーツ仕様一覧を生成する。 */
 export function buildPartCatalog(): PartSpecEntry[] {
   return CUBE_TYPE_IDS.map((cubeType) => {
     const def = CUBE_TYPES[cubeType];
@@ -200,7 +200,7 @@ export function buildCategoryGroups(parts: readonly PartSpecEntry[]): CategoryGr
   })).filter((group) => group.parts.length > 0);
 }
 
-/** 段階 1 の定義（app/src/domain/）から全 41 種のコネクト種別一覧を生成する。 */
+/** 段階 1 の定義（app/src/domain/）からすべてのコネクト種別一覧を生成する。 */
 export function buildConnectTypeCatalog(): ConnectTypeEntry[] {
   const supportedByConnect = new Map<ConnectTypeId, CubeTypeId[]>();
   for (const id of CONNECT_TYPE_IDS) {

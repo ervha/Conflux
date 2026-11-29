@@ -1,9 +1,9 @@
 // 遅延なしで信号が連鎖する経路のグラフ。循環の判定を P03 の伝播規則（src/engine/propagation.ts）にそろえる。
 //
 // 辺は「送信パーツ → 受信パーツ」で、受信したパーツがその場で送信するときだけ張る。
-// - 状態を変えるだけの受信（有効化・表示・接触・アクセス・ON/OFF とその切替）は伝播しない
+// - 状態を変えるだけの受信（有効化・表示・接触・アクセス・ON/OFF）は伝播しない
 // - ディレイの受信は待機を始めるだけ、タイマーの受信は操作するだけなので伝播しない（遅延として扱う）
-// - メッセージパックは表示するだけで伝播しない
+// - アークスデコイとメッセージパックは表示するだけで伝播しない
 // - カウンターのリセット、混合キューブのリセットと「受信 (基本)」は送信しない
 // - 自分の送信を自分で受けるのは「共通/その他」だけ
 // 実際に送信まで届くか（カウンターの目標回数、混合キューブの条件、無効状態）は、静的には決めず、届きうるものとして扱う。
@@ -14,19 +14,14 @@ import { type Circuit, rowsOf } from '@/engine';
 const STATE_ONLY: ReadonlySet<ConnectTypeId> = new Set([
   ConnectType.enable,
   ConnectType.disable,
-  ConnectType.toggleEnable,
   ConnectType.show,
   ConnectType.hide,
-  ConnectType.toggleVisible,
   ConnectType.enableTouchable,
   ConnectType.disableTouchable,
-  ConnectType.toggleTouchable,
   ConnectType.enableAccessible,
   ConnectType.disableAccessible,
-  ConnectType.toggleAccessible,
   ConnectType.turnOn,
   ConnectType.turnOff,
-  ConnectType.toggleOnOff,
 ]);
 
 /** この受信行で受けたとき、パーツがその場で送信しうるか。 */
@@ -36,7 +31,8 @@ export function receivePropagates(part: Part, row: OrderedConnectRow): boolean {
     case CubeType.delay:
     case CubeType.timerA:
     case CubeType.timerB:
-    case CubeType.decoyMessage:
+    case CubeType.arksDecoy:
+    case CubeType.messagePack:
       return false;
     case CubeType.counter:
       return row.type !== ConnectType.resetCount;

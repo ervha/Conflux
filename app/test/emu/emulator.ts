@@ -111,7 +111,7 @@ export function makeEmuPart(
   } = {},
 ): Part {
   const spaceId = options.spaceId ?? 'temp';
-  const cubeType = options.cubeType ?? CubeType.buttonOrSwitch;
+  const cubeType = options.cubeType ?? CubeType.footSwitch;
   const order = options.order ?? keysBetween(null, null, index + 1)[index]!;
   const base = createPart({
     id: `part-${index}`,
@@ -128,7 +128,7 @@ export function makeEmuPart(
   const rowOrders = keysBetween(null, null, rowCount);
   const connects: Record<string, ConnectRow> = {};
   for (let r = 0; r < rowCount; r++) {
-    const isSend = r === 0 && cubeType === CubeType.buttonOrSwitch;
+    const isSend = r === 0 && cubeType === CubeType.footSwitch;
     connects[`row-${index}-${r}`] = {
       type: isSend ? ConnectType.sendOn : ConnectType.receive,
       channel: (options.channel ?? (index % 10) + 1) + r,

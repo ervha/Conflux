@@ -63,7 +63,7 @@ describe('wiring', () => {
       ],
     });
     const selfForbidden = makePart('self-btn', {
-      cubeType: CubeType.buttonOrSwitch,
+      cubeType: CubeType.footSwitch,
       connects: [
         { id: 'bs', type: ConnectType.sendOn, channel: 3 },
         { id: 'br', type: ConnectType.receive, channel: 3 },

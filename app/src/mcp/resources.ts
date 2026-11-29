@@ -1,6 +1,6 @@
 import {
-  CHANNEL_RANGE, CHOICE_PARAMS, CONNECT_TYPES, CUBE_TYPES, NUMBER_PARAMS, defaultCubeParams, getReceiveOptions,
-  getSendOptions, isCubeTypeId,
+  CHANNEL_RANGE, CHOICE_PARAMS, CONNECT_TYPES, CUBE_TYPE_IDS, CUBE_TYPES, NUMBER_PARAMS, defaultCubeParams, getReceiveOptions,
+  getSendOptions, isCubeTypeId, isMessageCube, isSwitchCube, type CubeTypeId,
 } from '@/domain';
 import { DIAGNOSTIC_RULES, DROPPED_RULES } from '@/analysis/diagnostics';
 
@@ -21,8 +21,7 @@ const discrepancies = [
   ['unused-params', 'シミュレーションで未使用の固有パラメータ', 'app/src/domain/cubeParams.ts'],
   ['interaction', '接触・アクセス無効時の操作', 'app/src/engine/engine.ts'],
   ['max-receive', '受信行上限の適用', 'app/src/domain/cubeTypes.ts'],
-  ['hidden-connect-types', '編集画面の選択肢に出ないコネクト種別', 'app/src/domain/connectTypes.ts'],
-  ['decoy-touchable', 'デコイ・メッセージパックの接触設定', 'app/src/domain/cubeTypes.ts'],
+  ['decoy-touchable', 'アークスデコイとメッセージパックの接触設定', 'app/src/domain/cubeTypes.ts'],
   ['diagnostics', '診断規則が実機で検出する問題', 'app/src/analysis/diagnostics.ts'],
 ].map(([id, name, source]) => ({
   id, name, ...evidence(source ?? reviewSource, '未確認'), resolution: '未決定', reviewSource,
@@ -37,6 +36,10 @@ export function gameConstraints() {
 }
 
 const cubeSource = 'app/src/domain/cubeTypes.ts';
+function cubeEvidence(id: CubeTypeId) {
+  return evidence(cubeSource, isSwitchCube(id) || isMessageCube(id) ? '未確認' : '実装のみ');
+}
+
 const parameterSource = 'app/src/domain/cubeParams.ts';
 const diagnosticsSource = 'app/src/analysis/diagnostics.ts';
 
@@ -54,7 +57,7 @@ const resources = [
   {
     key: 'cubes',
     name: 'キューブ種別',
-    read: () => Object.entries(CUBE_TYPES).map(([id, def]) => ({ id, ...def, ...evidence(cubeSource) })),
+    read: () => CUBE_TYPE_IDS.map((id) => ({ id, ...CUBE_TYPES[id], ...cubeEvidence(id) })),
   },
   {
     key: 'connect-types',
@@ -69,8 +72,8 @@ const resources = [
     read: () => ({
       simulator: {
         channelRange: CHANNEL_RANGE,
-        rows: Object.entries(CUBE_TYPES).map(([id, definition]) => ({
-          id, maxSend: definition.maxSend, maxReceive: definition.maxReceive, ...evidence(cubeSource),
+        rows: CUBE_TYPE_IDS.map((id) => ({
+          id, maxSend: CUBE_TYPES[id].maxSend, maxReceive: CUBE_TYPES[id].maxReceive, ...cubeEvidence(id),
         })),
         maxReceiveValidated: false,
         ...evidence(parameterSource),
@@ -105,7 +108,7 @@ export function readResource(uri: string) {
   if (!isCubeTypeId(id)) return undefined;
   const definition = CUBE_TYPES[id];
   const data = {
-    id, ...definition, ...evidence(cubeSource),
+    id, ...definition, ...cubeEvidence(id),
     send: getSendOptions(id),
     receive: getReceiveOptions(id),
     parameters: Object.fromEntries(Object.entries({ ...NUMBER_PARAMS, ...CHOICE_PARAMS })

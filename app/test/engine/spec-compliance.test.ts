@@ -11,7 +11,7 @@ describe('操作とコネクトの仕様', () => {
     expect(canUserTrigger(CubeType.teleporter, node, kinds)).toBe(true);
     expect(canUserTrigger(CubeType.touchArea, { ...node, isTouchable: true, isAccessible: false }, kinds)).toBe(true);
     expect(canUserTrigger(CubeType.teleporter, { ...node, isTouchable: true, isAccessible: false }, kinds)).toBe(false);
-    expect(canUserTrigger(CubeType.buttonOrSwitch, { ...node, isAccessible: false }, kinds)).toBe(true);
+    expect(canUserTrigger(CubeType.footSwitch, { ...node, isAccessible: false }, kinds)).toBe(true);
     expect(canUserTrigger(CubeType.touchArea, { ...node, isEnabled: false }, kinds)).toBe(false);
   });
 
