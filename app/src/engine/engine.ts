@@ -1,6 +1,6 @@
 // SimulationController の公開操作を、状態と入力を受けて新しい状態を返す関数にしたもの（試作A を本採用）。
 // タイマーは持たない。ディレイとタイマーは、呼び出し側が tick を呼んで進める。
-import { ConnectType, CubeType, isEnableType, isSwitchCube, type CubeTypeId, type Part } from '@/domain';
+import { CUBE_TYPES, ConnectType, CubeType, isEnableType, isSwitchCube, type CubeTypeId, type Part } from '@/domain';
 import { type Circuit, rowsOf } from './circuit';
 import { type Environment, Propagator } from './propagation';
 import { initialNodeState, type NodeState, type SimulationState, snapshotAt } from './state';
@@ -43,7 +43,7 @@ export function syncWithParts(
       const initial = initialNodeState(part, env.time);
       nodes.set(part.id, {
         ...current,
-        isEnabled: initial.isEnabled,
+        isConnectEnabled: initial.isConnectEnabled,
         isVisible: initial.isVisible,
         isTouchable: initial.isTouchable,
         isAccessible: initial.isAccessible,
@@ -97,7 +97,7 @@ export function triggerPartChannelSend(
 ): StepResult {
   const part = circuit.partById.get(partId);
   const row = findRow(circuit, partId, rowId);
-  if (!state.isSimulationMode || !part || !row || !state.nodes.get(partId)?.isEnabled) return unchanged(state);
+  if (!state.isSimulationMode || !part || !row || !state.nodes.get(partId)?.isConnectEnabled) return unchanged(state);
 
   const tx = new Transaction(state);
   const propagator = new Propagator(circuit, tx, env);
@@ -118,7 +118,7 @@ export function triggerPartChannelReceive(
   const row = findRow(circuit, partId, rowId);
   const node = state.nodes.get(partId);
   if (!state.isSimulationMode || !part || !row || !node) return unchanged(state);
-  if (!node.isEnabled && !isEnableType(row.type)) return unchanged(state);
+  if (!node.isConnectEnabled && !isEnableType(row.type)) return unchanged(state);
 
   const tx = new Transaction(state);
   const propagator = new Propagator(circuit, tx, env);
@@ -136,23 +136,11 @@ const INTERACTIVE_CUBES: ReadonlySet<string> = new Set([
   CubeType.floatingMine,
 ]);
 
-export type UserTriggerKind = 'touch' | 'access';
-
-const USER_TRIGGER_KINDS: Partial<Record<CubeTypeId, UserTriggerKind>> = {
-  [CubeType.footSwitch]: 'touch',
-  [CubeType.footSwitchB]: 'touch',
-  [CubeType.accessSwitch]: 'access',
-  [CubeType.arksDecoy]: 'access',
-  [CubeType.messagePack]: 'access',
-};
-
 export function canUserTrigger(
   cubeType: CubeTypeId,
-  node: Pick<NodeState, 'isEnabled' | 'isTouchable' | 'isAccessible'>,
-  kinds: Readonly<Partial<Record<CubeTypeId, UserTriggerKind>>> = USER_TRIGGER_KINDS,
+  node: Pick<NodeState, 'isTouchable' | 'isAccessible'>,
 ): boolean {
-  if (!node.isEnabled) return false;
-  const kind = kinds[cubeType];
+  const kind = CUBE_TYPES[cubeType].userTriggerKind;
   return kind === 'touch' ? node.isTouchable : kind === 'access' ? node.isAccessible : true;
 }
 
@@ -165,7 +153,7 @@ export function userTriggerPart(
 ): StepResult {
   const part = circuit.partById.get(partId);
   const node = state.nodes.get(partId);
-  if (!state.isSimulationMode || !part || !node?.isEnabled) return unchanged(state);
+  if (!state.isSimulationMode || !part || !node) return unchanged(state);
 
   if (!canUserTrigger(part.cubeType, node)) return unchanged(state);
 
@@ -211,7 +199,8 @@ function advanceTime(
 ): void {
   for (const part of parts) {
     const atStart = tx.node(part.id);
-    if (!atStart?.isEnabled) continue;
+    // 送受信が無効な間は、従来どおりタイマーとディレイを進めない。
+    if (!atStart?.isConnectEnabled) continue;
 
     if (atStart.isDelayPending && part.cubeType === CubeType.delay) {
       // 整数ミリ秒で数えるので、1秒の遅延は 100ms の tick 10回でちょうど明ける（現行は浮動小数点の加算で11回）
@@ -271,7 +260,7 @@ export function stepSignal(
   const propagator = new Propagator(circuit, tx, env);
   const pending = circuit.parts.find((p) => {
     const node = tx.node(p.id);
-    return node?.isEnabled && node.isDelayPending;
+    return node?.isConnectEnabled && node.isDelayPending;
   });
   if (pending) {
     tx.write(pending.id, { isDelayPending: false, delayElapsedMs: 0 });
