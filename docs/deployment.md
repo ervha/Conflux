@@ -10,7 +10,7 @@ Firestore セキュリティルールと複合索引の権限仕様は [docs/fir
 |---|---|---|---|---|
 | 本番 | `conflux-ngs` | 本番基盤（0.x 準備段階から 1.0.0 以降まで） | `https://conflux.reiun.com/`（既定 URL: `https://conflux-ngs.web.app/`） | Web アプリ ID `1:603678482901:web:0836f1a093979053e05d5c`、Firestore リージョン `asia-northeast1` |
 | ステージング | `conflux-test-23667` | 検証用 | `https://conflux-test-23667.web.app` / `?backend=staging` | Firestore リージョン `asia-northeast1` |
-| ローカル開発・単体テスト | なし（または `demo-connect-app`） | 開発サーバー・Vitest・エミュレータ検証 | `http://localhost:5173/` / `?backend=emulator` | 既定は端末内保存のローカルプレビュー（`LocalPreviewBackend`） |
+| ローカル開発・単体テスト | なし（または `demo-conflux-app`） | 開発サーバー・Vitest・エミュレータ検証 | `http://localhost:5173/` / `?backend=emulator` | 既定は端末内保存のローカルプレビュー（`LocalPreviewBackend`） |
 
 ### 接続先の解決順（`app/src/data/firebaseConfig.ts`）
 

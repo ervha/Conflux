@@ -1,7 +1,7 @@
 {
-  "name": "connect-app",
+  "name": "conflux-app",
   "private": true,
-  "version": "0.1.53",
+  "version": "0.1.54",
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -17,9 +17,9 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:parity": "vitest run test/parity",
-    "test:emu": "firebase emulators:exec --project demo-connect-app --only auth,firestore \"vitest run --config vitest.emu.config.ts\"",
+    "test:emu": "firebase emulators:exec --project demo-conflux-app --only auth,firestore \"vitest run --config vitest.emu.config.ts\"",
     "g1:build": "vite build --config test/g1/vite.config.ts",
-    "g1:emulator": "npm run g1:build && firebase emulators:exec --project demo-connect-app --only auth,firestore \"node test/g1/run.ts --target emulator --label emulator-g1\"",
+    "g1:emulator": "npm run g1:build && firebase emulators:exec --project demo-conflux-app --only auth,firestore \"node test/g1/run.ts --target emulator --label emulator-g1\"",
     "g1:staging": "npm run g1:build && node test/g1/run.ts --target staging"
   },
   "dependencies": {
