@@ -54,6 +54,7 @@ it.each([
   const header = within(screen.getByRole('banner', { name: 'Conflux' }));
   const nav = within(header.getByRole('navigation', { name: 'Conflux' }));
   expect(nav.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/', '/parts/', '/help/']);
+  expect(nav.getByRole('link', { name: 'ヘルプ' })).not.toHaveAttribute('target');
   expect(nav.queryByRole('link', { current: 'page' })?.getAttribute('href') ?? null).toBe(current);
   expect(header.getByRole('button', { name: '問題を報告' })).toBeVisible();
 
