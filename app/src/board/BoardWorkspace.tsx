@@ -153,7 +153,9 @@ function BoardWorkspaceInner({
         return;
       }
       if (e.key === 'Escape') {
-        useBoardStore.getState().setFocus(null);
+        const board = useBoardStore.getState();
+        board.setFocus(null);
+        board.selectPart(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
