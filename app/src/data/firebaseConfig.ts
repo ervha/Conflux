@@ -25,8 +25,8 @@ export const STAGING_FIREBASE_CONFIG: FirebaseOptions = {
 
 export const EMULATOR_FIREBASE_CONFIG: FirebaseOptions = {
   apiKey: 'demo-api-key',
-  authDomain: 'demo-connect-app.firebaseapp.com',
-  projectId: 'demo-connect-app',
+  authDomain: 'demo-conflux-app.firebaseapp.com',
+  projectId: 'demo-conflux-app',
 };
 
 export interface ResolvedFirebaseTarget {
