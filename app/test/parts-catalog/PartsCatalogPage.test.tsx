@@ -14,8 +14,8 @@ describe('PartsCatalogPage', () => {
     document.documentElement.classList.remove('dark');
   });
 
-  it('全 5 分類と全 20 種のパーツ、項目別の確認状態とパーツ全体の確認状態集計が表示される', () => {
-    render(<PartsCatalogPage />);
+  it('全パーツの仕様と件数を表示し、確認状態は表示しない', () => {
+    const { container } = render(<PartsCatalogPage />);
 
     expect(
       screen.getByRole('heading', { level: 1, name: 'クリエイティブスペース パーツ仕様一覧' }),
@@ -30,11 +30,12 @@ describe('PartsCatalogPage', () => {
 
     const delayArticle = screen.getByRole('article', { name: 'ディレイキューブ' });
     expect(delayArticle).toHaveTextContent(/受信上限（参考）\s*\d+ 件/);
-    const delay = within(delayArticle);
-    const verification = delay.getByRole('region', { name: 'ディレイキューブの項目別確認状態' });
-    expect(within(verification).getByRole('row', { name: /挙動・制約/ })).toHaveTextContent(
-      'シミュレータでは実際に経過した時間を測り、再受信すると待機時間を数え直します。実機で設定できる時間の刻み幅や、複数回受信したときの動作は未確認です。',
-    );
+    expect(within(delayArticle).getByRole('region', { name: 'ディレイキューブの使い方の要点' }))
+      .toHaveTextContent('待機中に再受信すると、待機時間を最初から数え直します。');
+    for (const [part, limit] of [['アークスデコイ', 20], ['メッセージパック', 15]] as const) {
+      expect(screen.getByRole('region', { name: `${part}の使い方の要点` }))
+        .toHaveTextContent(`最大設置可能数は ${limit} です。`);
+    }
 
     for (const catId of CUBE_CATEGORY_IDS) {
       expect(
@@ -48,10 +49,11 @@ describe('PartsCatalogPage', () => {
       ).toBeInTheDocument();
     }
 
-    expect(document.querySelectorAll('[data-verification-status="verified"]')).toHaveLength(3);
-    expect(screen.getByRole('status')).toHaveTextContent(
-      '全 20 種を表示中（実機確認済み 0 / 資料ベース 14 / 未確認 6）',
-    );
+    expect(container).not.toHaveTextContent(/確認状態|実機確認済み|資料ベース|未確認|根拠|文献/);
+    expect(main).toHaveTextContent(/パーツ種別\s*20 種/);
+    expect(main).toHaveTextContent(/コネクト定義\s*32 種/);
+    expect(main).toHaveTextContent('チャンネル範囲');
+    expect(screen.getByRole('status')).toHaveTextContent(/^全 20 種を表示中$/);
   });
 
   it('キーワード検索・クリアボタン・状態通知が連動する', () => {
@@ -88,7 +90,7 @@ describe('PartsCatalogPage', () => {
     expect(screen.getByRole('article', { name: 'タイマーキューブ' })).toBeInTheDocument();
   });
 
-  it('分類・確認状態・送受信動作による絞り込みと解除ができる', () => {
+  it('分類・送受信動作による絞り込みと解除ができる', () => {
     render(<PartsCatalogPage />);
 
     const categoryGroup = screen.getByRole('group', { name: '分類' });
@@ -97,9 +99,8 @@ describe('PartsCatalogPage', () => {
     expect(areaBtn).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('status')).toHaveTextContent('表示中: 2 / 20 種');
 
-    const statusGroup = screen.getByRole('group', { name: '仕様確認状態' });
-    const verifiedBtn = within(statusGroup).getByRole('button', { name: /実機確認済み/ });
-    fireEvent.click(verifiedBtn);
+    const connectSelect = screen.getByLabelText('送信条件・受信動作で絞り込み');
+    fireEvent.change(connectSelect, { target: { value: ConnectType.timerStart } });
     expect(screen.getByRole('status')).toHaveTextContent('表示中: 0 / 20 種');
     const emptyRegion = screen.getByRole('region', { name: '検索結果なし' });
     expect(
@@ -109,10 +110,10 @@ describe('PartsCatalogPage', () => {
       }),
     ).toBeInTheDocument();
 
+    expect(emptyRegion).toHaveTextContent('選択中の分類・送受信動作の組み合わせに該当するパーツがありません。');
     fireEvent.click(within(emptyRegion).getByRole('button', { name: '絞り込みを解除' }));
     expect(screen.getByRole('status')).toHaveTextContent('全 20 種を表示中');
 
-    const connectSelect = screen.getByLabelText('送信条件・受信動作で絞り込み');
     expect(within(connectSelect).queryByRole('option', { name: '送信 (基本)' })).not.toBeInTheDocument();
     expect(within(connectSelect).queryByRole('option', { name: '受信 (基本)' })).not.toBeInTheDocument();
     fireEvent.change(connectSelect, { target: { value: ConnectType.sendOn } });

@@ -1,6 +1,4 @@
-import { VERIFICATION_ASPECT_LABELS, VERIFICATION_ASPECT_ORDER } from '../supplements';
 import type { ConnectOptionSpec, ParameterSpec, PartSpecEntry } from '../types';
-import { VerificationBadge } from './VerificationBadge';
 
 interface PartSpecArticleProps {
   readonly part: PartSpecEntry;
@@ -93,21 +91,16 @@ export function PartSpecArticle({ part }: PartSpecArticleProps) {
       aria-labelledby={`heading-${part.id}`}
       className="scroll-mt-20 rounded-lg border border-cat-border bg-cat-surface p-5 sm:p-6"
     >
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-baseline gap-2.5">
-            <h3
-              id={`heading-${part.id}`}
-              className="text-lg font-semibold leading-snug text-cat-fg [text-wrap:balance]"
-            >
-              {part.label}
-            </h3>
-          </div>
-          <p className="mt-2 max-w-[68ch] text-sm leading-relaxed text-cat-fg [text-wrap:pretty]">
-            {part.role}
-          </p>
-        </div>
-        <VerificationBadge status={part.verificationStatus} />
+      <header>
+        <h3
+          id={`heading-${part.id}`}
+          className="text-lg font-semibold leading-snug text-cat-fg [text-wrap:balance]"
+        >
+          {part.label}
+        </h3>
+        <p className="mt-2 max-w-[68ch] text-sm leading-relaxed text-cat-fg [text-wrap:pretty]">
+          {part.role}
+        </p>
       </header>
 
       <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-md border border-cat-border bg-cat-surface-subtle/60 px-3.5 py-3 text-xs sm:grid-cols-3 lg:grid-cols-6">
@@ -188,45 +181,6 @@ export function PartSpecArticle({ part }: PartSpecArticleProps) {
             </li>
           ))}
         </ul>
-      </section>
-
-      <section aria-label={`${part.label}の項目別確認状態`} className="mt-6">
-        <h4 className="mb-2 text-sm font-semibold text-cat-fg">項目別の仕様確認状態</h4>
-        <div className="overflow-x-auto rounded-md border border-cat-border">
-          <table className="w-full min-w-[28rem] border-collapse text-start text-sm">
-            <thead className="bg-cat-surface-subtle text-xs font-semibold text-cat-fg-muted">
-              <tr className="border-b border-cat-border">
-                <th scope="col" className="w-32 px-3 py-2 text-start">
-                  観点
-                </th>
-                <th scope="col" className="w-36 px-3 py-2 text-start">
-                  確認状態
-                </th>
-                <th scope="col" className="px-3 py-2 text-start">
-                  根拠・未確認事項
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-cat-border">
-              {VERIFICATION_ASPECT_ORDER.map((aspect) => {
-                const record = part.verification[aspect];
-                return (
-                  <tr key={aspect} className="align-top">
-                    <th scope="row" className="px-3 py-2 text-start font-medium text-cat-fg">
-                      {VERIFICATION_ASPECT_LABELS[aspect]}
-                    </th>
-                    <td className="px-3 py-2">
-                      <VerificationBadge status={record.status} size="sm" />
-                    </td>
-                    <td className="px-3 py-2 text-xs leading-relaxed text-cat-fg-muted [text-wrap:pretty]">
-                      {record.note}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
       </section>
     </article>
   );
