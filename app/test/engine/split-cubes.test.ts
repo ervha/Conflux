@@ -90,7 +90,7 @@ describe('Dart 比較から外れた回路が使っていた操作', () => {
     [CubeType.soundA, T.sendEffectEnd],
   ])('%s を操作すると設定したチャンネルへ送信する', (cubeType, type) => {
     const sim = new Sim([
-      part('source', [conn('send', type, 1)], { cubeType, initialDisabled: false }),
+      part('source', [conn('send', type, 1)], { cubeType, isConnectEnabled: true }),
       part('target', [conn('hide', T.hide, 1)]),
     ]);
     sim.userTrigger('source');

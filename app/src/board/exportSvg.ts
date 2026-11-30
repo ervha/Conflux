@@ -111,7 +111,7 @@ function partStatusLabels(part: Part): string[] {
   if (part.cubeType === 'timer_a') labels.push(`送信まで ${part.timerSendSeconds}s`);
   if (part.cubeType === 'timer_b') labels.push(`初期値 ${part.timerInitialSeconds}s`);
   for (const b of formatCubeParamBadges(part)) labels.push(b.text);
-  if (part.initialDisabled) labels.push('初期無効');
+  if (!part.isConnectEnabled) labels.push('初期無効');
   if (!part.isVisible) labels.push('非表示');
   if (!part.isTouchable) labels.push('接触OFF');
   if (!part.isAccessible) labels.push('操作OFF');
@@ -194,8 +194,8 @@ export function renderBoardSvg(inputParts: readonly Part[], options: RenderBoard
   out.push('<g class="svg-nodes">');
   for (const p of parts) {
     const h = nodeHeight(p);
-    const cardBg = p.initialDisabled ? pal.nodeDisabledBg : pal.nodeBg;
-    const strokeDash = p.initialDisabled ? ' stroke-dasharray="4 3"' : '';
+    const cardBg = !p.isConnectEnabled ? pal.nodeDisabledBg : pal.nodeBg;
+    const strokeDash = !p.isConnectEnabled ? ' stroke-dasharray="4 3"' : '';
     out.push(`<g transform="translate(${p.x}, ${p.y})">`);
     out.push(
       `<rect x="0.5" y="0.5" width="${NODE.width - 1}" height="${h - 1}" rx="10" fill="${cardBg}" stroke="${pal.nodeBorder}" stroke-width="1"${strokeDash}/>`,

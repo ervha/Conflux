@@ -174,7 +174,7 @@ export function buildPartCatalog(): PartSpecEntry[] {
       isArea: def.area,
       initialStates: {
         isVisible: templatePart.isVisible,
-        initialDisabled: templatePart.initialDisabled,
+        isConnectEnabled: templatePart.isConnectEnabled,
         isTouchable: templatePart.isTouchable,
         isAccessible: templatePart.isAccessible,
       },

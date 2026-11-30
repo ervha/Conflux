@@ -54,6 +54,31 @@ function normalizeForSemanticCompare(content: SpaceContent) {
 }
 
 describe('io (P15 入出力)', () => {
+  it.each([
+    ['旧項目のみ（無効）', { initialDisabled: true }, false],
+    ['旧項目のみ（有効）', { initialDisabled: false }, true],
+    ['新項目のみ', { isConnectEnabled: true }, true],
+    ['両方あるときは新項目の false を優先', { isConnectEnabled: false, initialDisabled: false }, false],
+    ['両方あるときは新項目の true を優先', { isConnectEnabled: true, initialDisabled: true }, true],
+  ] as const)('%s の JSON を読み込み、新項目のみを書き出す', async (_, flags, expected) => {
+    const { content } = toSpaceContent('showcase');
+    const { space, ...header } = serializeSpaceExport(content);
+    const [source] = space.parts;
+    const legacyCompatible = { ...source, ...flags };
+    if (!('isConnectEnabled' in flags)) Reflect.deleteProperty(legacyCompatible, 'isConnectEnabled');
+
+    const input = JSON.stringify({ ...header, space: { ...space, parts: [legacyCompatible] } });
+    const result = await decodeSpaceFile(new TextEncoder().encode(input));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const part = result.space.parts[0]!;
+    expect(part.isConnectEnabled).toBe(expected);
+    const json = exportSpaceJson({ ...content, parts: new Map([[part.id, part]]) });
+    expect(json).toContain(`"isConnectEnabled":${expected}`);
+    expect(json).not.toContain('initialDisabled');
+  });
+
   it('.conflux で1スペースを書き出して読み込むと、スペース・パーツ・メモ・タグ・固有パラメータが往復し ID が振り直される', async () => {
     const { spaceId: origSpaceId, content } = toSpaceContent('showcase');
     const fixedDate = new Date('2026-11-28T03:00:00.000Z');

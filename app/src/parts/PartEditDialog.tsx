@@ -157,7 +157,7 @@ function PartEditFormBody({
     const transitioned = applyCubeTypeTransition(current, nextCubeType, {
       mode: session.target.mode,
       visibleDirty: Boolean(dirtyFields.isVisible),
-      initialDisabledDirty: Boolean(dirtyFields.initialDisabled),
+      isConnectEnabledDirty: Boolean(dirtyFields.isConnectEnabled),
     });
     reset(transitioned, {
       keepDirty: true,
@@ -445,7 +445,7 @@ function PartEditFormBody({
             )}
 
             <Controller
-              name="initialDisabled"
+              name="isConnectEnabled"
               control={control}
               render={({ field }) => (
                 <label className="flex items-center justify-between gap-2 rounded-md border bg-background px-3 py-2">
@@ -459,8 +459,8 @@ function PartEditFormBody({
                   </div>
                   <Switch
                     aria-label={connectLabel}
-                    checked={isMessagePack ? !field.value : field.value}
-                    onCheckedChange={(checked) => field.onChange(isMessagePack ? !checked : checked)}
+                    checked={isMessagePack ? field.value : !field.value}
+                    onCheckedChange={(checked) => field.onChange(isMessagePack ? checked : !checked)}
                     disabled={inputsDisabled}
                   />
                 </label>

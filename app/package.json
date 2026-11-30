@@ -1,8 +1,7 @@
 {
   "name": "conflux-app",
   "private": true,
-  "version": "0.1.93",
-  "version": "0.1.93",
+  "version": "0.1.94",
   "type": "module",
   "engines": {
     "node": ">=24"

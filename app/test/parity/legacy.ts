@@ -105,7 +105,7 @@ export function toPart(legacy: LegacyPart, index: number, replacements: Replacem
     isVisible: legacy.isVisible,
     isTouchable: legacy.isTouchable,
     isAccessible: legacy.isAccessible,
-    initialDisabled: legacy.initialDisabled,
+    isConnectEnabled: !legacy.initialDisabled,
     x: legacy.x,
     y: legacy.y,
     connects,
