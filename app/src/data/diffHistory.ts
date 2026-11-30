@@ -500,6 +500,8 @@ export function summarizeChanges(
         return `タグを追加: ${command.tag}`;
       case 'bulkRemoveTag':
         return `タグを削除: ${command.tag}`;
+      case 'connectParts':
+        return 'パーツを接続';
       case 'applyChannelPlan':
         return 'チャンネルを一括変更';
       case 'shiftChannels':
@@ -508,6 +510,8 @@ export function summarizeChanges(
         return `CH ${formatChannel(command.from)} を CH ${formatChannel(command.to)} に置換`;
       case 'autoLayout':
         return `自動整列 (${changes.length}件)`;
+      case 'applyTemplate':
+        return `テンプレートを適用（パーツ ${command.template.parts.length} 個）`;
       case 'importParts':
         return `パーツを取り込み (${command.parts.length}件)`;
       case 'setMemo':
