@@ -17,7 +17,7 @@ export function CatalogSidebar({ groups, rankedResults, totalConnectTypes }: Cat
   return (
     <SidebarSection heading="目次">
       {groups.length === 0 && <p className="text-xs text-muted-foreground">該当するパーツはありません。</p>}
-      <ReferenceSidebarNav label="パーツ分類の目次" links={[
+      <ReferenceSidebarNav label="パーツ分類の目次" trackSections links={[
         ...groups.map((group) => ({
           href: categoryHref(group, rankedResults),
           label: group.label,

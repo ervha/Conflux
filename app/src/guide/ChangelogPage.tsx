@@ -9,6 +9,7 @@ export function ChangelogPage({ entries }: { entries: readonly ReleaseEntry[] })
     <ReferencePageShell current="changelog/" sidebarLabel="版の一覧" sidebar={
       <ReferenceSidebarNav
         label="版の一覧"
+        trackSections
         monospace
         links={entries.map(({ version }) => ({ href: `#version-${version}`, label: version }))}
       />
