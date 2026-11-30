@@ -19,6 +19,7 @@ import { useChecklistStore } from '@/stores/useChecklistStore';
 import { useSpaceStore } from '@/stores/useSpaceStore';
 import { NODE } from '@/theme/dimensions';
 import { BoardCanvas } from './BoardCanvas';
+import { BoardPanelRail } from './BoardPanelRail';
 import { BoardPartList } from './BoardPartList';
 import { DiagnosticsPanel } from './DiagnosticsPanel';
 import { EditHistoryPanel } from './EditHistoryPanel';
@@ -308,6 +309,7 @@ function BoardWorkspaceInner({
             )}
           </aside>
         )}
+        {!compact && <BoardPanelRail parts={parts} />}
       </div>
 
       <CubeTypePickerDialog
