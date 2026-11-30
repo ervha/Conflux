@@ -49,6 +49,24 @@ describe('既定値', () => {
   });
 });
 
+describe('旧設定を含むパーツ', () => {
+  it.each([
+    [CubeType.messagePack, ConnectType.enableTouchable, ConnectType.showMessage, false],
+    [CubeType.messagePack, ConnectType.disableTouchable, ConnectType.showMessage, false],
+    [CubeType.arksDecoy, ConnectType.showMessage, ConnectType.enableTouchable, true],
+  ] as const)('%s の旧受信 %s を読み込み時に無視する', (cubeType, legacy, supported, isTouchable) => {
+    const stored = part(cubeType, {
+      isTouchable: true,
+      connects: rows([legacy, 1], [legacy, 2], [supported, 3]),
+    });
+    const expectedRows = { 3: stored.connects['3'] };
+
+    expect(partShapeSchema.parse(stored)).toMatchObject({ isTouchable, connects: expectedRows });
+    expect(partSchema.parse(stored).connects).toEqual(expectedRows);
+    expect(Object.keys(stored.connects)).toEqual(['1', '2', '3']);
+  });
+});
+
 describe('入力範囲', () => {
   const cases = [
     [CubeType.delay, 'delaySeconds'],

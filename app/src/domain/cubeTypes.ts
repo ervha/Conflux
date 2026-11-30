@@ -85,7 +85,7 @@ export const CUBE_TYPES = {
   [CubeType.soundA]: def('サウンドキューブ', CubeCategory.timerSound),
   [CubeType.soundB]: def('サウンドキューブB (歓声・拍手・ブーイング)', CubeCategory.timerSound),
   [CubeType.arksDecoy]: def('アークスデコイ', CubeCategory.gimmick, { accessibleSupported: true }),
-  [CubeType.messagePack]: def('メッセージパック', CubeCategory.gimmick, { accessibleSupported: true }),
+  [CubeType.messagePack]: def('メッセージパック', CubeCategory.gimmick, { accessibleSupported: true, touchableSupported: false }),
   [CubeType.teleporter]: def('スペース内テレポーター・転移門', CubeCategory.gimmick, {
     touchableSupported: false,
     accessibleSupported: true,
@@ -188,8 +188,7 @@ export function getReceiveOptions(cube: CubeTypeId): ConnectTypeId[] {
 
   list.push(ConnectType.enable, ConnectType.disable, ConnectType.show, ConnectType.hide);
 
-  // 現行どおり。初期状態の接触（touchableSupported）とは対象が違う（デコイは初期状態だけ設定できる）。
-  if (!isMessageCube(cube) && cube !== CubeType.teleporter && cube !== CubeType.actionArea) {
+  if (CUBE_TYPES[cube].touchableSupported) {
     list.push(ConnectType.enableTouchable, ConnectType.disableTouchable);
   }
   if (CUBE_TYPES[cube].accessibleSupported) {
@@ -215,7 +214,7 @@ export function getReceiveOptions(cube: CubeTypeId): ConnectTypeId[] {
     list.push(ConnectType.resetReceived);
   } else if (cube === CubeType.counter) {
     list.push(ConnectType.incrementCount, ConnectType.resetCount);
-  } else if (isMessageCube(cube)) {
+  } else if (cube === CubeType.messagePack) {
     list.push(ConnectType.showMessage);
   }
 

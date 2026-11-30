@@ -90,6 +90,7 @@ export const initialConnectItems: readonly MasterItem[] = [
   ['receive-timer-add', '受信後の動作・タイマーの秒数を増やす'],
   ['receive-timer-subtract', '受信後の動作・タイマーの秒数を減らす'],
   ['receive-timer-reset', '受信後の動作・タイマーをリセットする'],
+  ['receive-show-message', '受信後の動作・メッセージを表示する'],
   ['receive-show-time', '受信後の動作・時間を表示する'],
   ['receive-cutin', '受信後の動作・テキスト演出を再生する'],
   ['receive-se', '受信後の動作・SEを再生する'],
