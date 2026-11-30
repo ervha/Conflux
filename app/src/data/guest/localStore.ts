@@ -19,7 +19,11 @@ export interface KeyValueStore {
   delete(key: string): Promise<void>;
 }
 
-export class MemoryStore implements KeyValueStore {
+export interface MutableKeyValueStore extends KeyValueStore {
+  mutate(key: string, update: (current: string | undefined) => string): Promise<void>;
+}
+
+export class MemoryStore implements MutableKeyValueStore {
   readonly data = new Map<string, string>();
 
   async keys(): Promise<string[]> {
@@ -32,6 +36,10 @@ export class MemoryStore implements KeyValueStore {
 
   async set(key: string, value: string): Promise<void> {
     this.data.set(key, value);
+  }
+
+  async mutate(key: string, update: (current: string | undefined) => string): Promise<void> {
+    this.data.set(key, update(this.data.get(key)));
   }
 
   async delete(key: string): Promise<void> {

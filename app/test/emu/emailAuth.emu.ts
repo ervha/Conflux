@@ -1,9 +1,12 @@
 import { applyActionCode, confirmPasswordReset, signOut } from 'firebase/auth';
-import { setDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, getDocs, setDoc, serverTimestamp } from 'firebase/firestore';
 import { describe, expect, it, vi } from 'vitest';
 import { createSpace, randomToken, spaceDocRef } from '@/data';
 import { createEmailAuth } from '@/data/emailAuth';
-import { AUTH_PORT, createEmuClient, HOST, PROJECT_ID } from './emulator';
+import { MemoryStore } from '@/data/guest/localStore';
+import { templateSchema } from '@/templates/schema';
+import { createPersonalTemplateStorage } from '@/templates/personalStorage';
+import { AUTH_PORT, createEmuClient, HOST, makeEmuPart, PROJECT_ID } from './emulator';
 
 const password = 'test-password-123';
 
@@ -31,10 +34,29 @@ describe('メール／パスワード認証', () => {
         updatedBy: uid, updatedAt: serverTimestamp(), createdAt: serverTimestamp(),
       })).rejects.toMatchObject({ code: 'permission-denied' });
 
+      const kv = new MemoryStore();
+      const draft = {
+        name: 'ひな形', description: '', tags: [],
+        template: templateSchema.parse({ parts: [makeEmuPart(0)], memos: {} }),
+      };
+      const local = createPersonalTemplateStorage(client.db, kv, client.authState());
+      const localId = await local.save(draft);
+      const templates = collection(client.db, 'users', uid, 'templates');
+      await expect(setDoc(doc(templates), {
+        ...draft, createdBy: uid, createdAt: serverTimestamp(), updatedBy: uid, updatedAt: serverTimestamp(),
+      })).rejects.toMatchObject({ code: 'permission-denied' });
+      await expect(getDocs(templates)).rejects.toMatchObject({ code: 'permission-denied' });
+
       await applyActionCode(client.auth, await actionCode(email, 'VERIFY_EMAIL'));
       const verified = await emailAuth.refresh();
       expect(verified).toMatchObject({ kind: 'email', emailVerified: true, uid });
       await expect(createSpace(client.db, verified, '確認済み')).resolves.toEqual(expect.any(String));
+      const cloud = createPersonalTemplateStorage(client.db, kv, verified);
+      expect(await cloud.list()).toEqual([]);
+      const cloudId = await cloud.save(draft);
+      expect(await cloud.load(cloudId)).toMatchObject({ ...draft, createdBy: uid, updatedBy: uid });
+      expect((await getDocs(templates)).docs.map(({ id }) => id)).toEqual([cloudId]);
+      expect(await local.load(localId)).toMatchObject(draft);
 
       await signOut(client.auth);
       await expect(emailAuth.resetPassword('unknown@example.test')).resolves.toBeUndefined();

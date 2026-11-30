@@ -12,21 +12,25 @@
 
 1. 役割の決定: 権限は `spaces/{sid}.ownerUid`（オーナー）と `spaces/{sid}/members/{uid}.role`（`editor` 編集者 / `viewer` 閲覧者）だけから判定します。クライアントが保存した役割は使いません。
 2. 招待リンクと期限: 招待（`spaces/{sid}/invites/{token}`）の文書 ID には推測困難な 32 文字以上の token（アプリ生成時は 48 桁の 16 進数）を使い、オーナーだけが読めます。有効期限はサーバー時刻（`request.time`）で判定します。
-3. Google ログインと匿名ログインの区別（J3・[#52](https://github.com/ervha/Conflux/issues/52)）: 新規スペースの作成（`spaces/{sid}` の `create`）は Google ログイン（`request.auth.token.firebase.sign_in_provider == 'google.com'`）に限定します。匿名ログインは招待リンクからの参加（閲覧または編集）、参加中スペースの一覧取得、退出のみ許可します。
+3. Google ログインと確認済みメールでのログインには、クラウドスペースの作成と個人用テンプレートのクラウド保存を許可します（`canCreateCloudSpace`）。匿名ログインや未確認メールでのログインでも、招待されたスペースには参加できます。
 
 ### コレクション・ドキュメント別の許可操作
 
 | パス | 読み取り（`get` / `list`） | 作成・更新・削除（`create` / `update` / `delete`） | 主な制約（`app/firestore.rules`） |
 |---|---|---|---|
-| `spaces/{sid}` | `get`: オーナーまたはメンバー（未作成 `resource == null` または `deletedAt == null`）。`list`: 自分がオーナーかつ未削除のもの | `create`: Google ログイン本人のみ。`update`: オーナーのみ（名前・状態・削除マーク）。`delete`: 禁止（`false`） | クライアント削除を禁止し、配下削除後に親へ `deletedAt` を設定して同 ID 再作成による乗っ取りを防ぐ。`ownerUid`・`createdAt` 不変、`rev` は 1 ずつ増加 |
+| `spaces/{sid}` | `get`: オーナーまたはメンバー（未作成 `resource == null` または `deletedAt == null`）。`list`: 自分がオーナーかつ未削除のもの | `create`: Google または確認済みメールでログインした本人のみ。`update`: オーナーのみ（名前・状態・削除マーク）。`delete`: 禁止（`false`） | クライアント削除を禁止し、親へ `deletedAt` を設定して同 ID 再作成による乗っ取りを防ぐ。共有テンプレートは削除印の反映後に削除する。`ownerUid`・`createdAt` 不変、`rev` は 1 ずつ増加 |
 | `spaces/{sid}/members/{memberId}` | `get`: 本人またはオーナー（有効なスペース）。`list`: オーナーのみ | `create`: 本人のみ、有効な招待（`joinsWithInvite`）と同一役割で参加。`update`: オーナーによる役割変更、または本人による有効な招待での再参加。`delete`: 本人（退出）またはオーナー（削除） | 参加者は他人の役割変更や一覧取得ができない。`joinsWithInvite` では `inviteUsages` への同時記録（`existsAfter`）を必須とし、役割の降格や参加者削除時には使用済み招待をすべて失効する。招待は未取消（`revokedAt == null`）かつ期限内（`request.time < expiresAt`）のみ有効 |
 | `spaces/{sid}/inviteUsages/{usageId}` | `get` / `list`: オーナーのみ | `create` / `update`: 本人のみ有効な招待（`uid`・`inviteId`・`usedAt` と文書 ID `${uid}_${inviteId}`）で記録可。`delete`: オーナーのみ | 招待トークンを含むため本人を含めオーナー以外は読み取り・一覧・削除ができない。退出しても使用履歴は残り、削除や降格時の全件失効に使う |
 | `spaces/{sid}/invites/{token}` | `get` / `list`: オーナーのみ | `create` / `delete`: オーナーのみ。`update`: オーナーによる取消（`revokedAt` を `request.time` に変更）のみ | `token.size() >= 32`、`role` は `editor` または `viewer`、作成時は `revokedAt == null` かつ `createdAt == request.time` |
 | `spaces/{sid}/parts/{partId}` | `read`: 有効なスペースのオーナーまたはメンバー（`canRead`） | `create` / `update`: オーナーまたは編集者（`canWrite`）。`delete`: 編集者はごみ箱内パーツ（`deletedAt is timestamp`）の完全削除のみ、オーナーは常時可 | `validPart` で 16 種の `cubeType` と固有パラメータの範囲・型を検証。`update` は `rev == resource.data.rev + 1` と `updatedBy == uid` を強制。ごみ箱内のパーツへの通常編集は不可（ソフト削除と復元のみ可） |
 | `spaces/{sid}/data/memos` | `read`: `canRead` | `create` / `update`: `canWrite`。`delete`: オーナーのみ | `memos` はマップ型、`rev` 増加と `updatedBy == uid`、`updatedAt == request.time` を検証 |
 | `spaces/{sid}/data/checks` | `read`: `canRead` | `create` / `update`: `canWrite`。`delete`: オーナーのみ | 配線チェック（J7）をスペース参加者間で共有する文書。閲覧者は読み取り専用 |
+| `spaces/{sid}/templates/{templateId}` | `canRead`。削除印の反映後はオーナーのみ一覧可 | オーナーまたは編集者（`canWrite`）。削除印の反映後はオーナーのみ残った文書を削除可 | 削除印と同時に作成・更新する書き込みも拒否する |
 | `/{path=**}/members/{memberId}` | `list`: ログイン済みかつ `resource.data.uid == uid` | - | 「参加しているスペース」を横断検索するためのコレクショングループ規則 |
 | `users/{userId}` | `read`: 本人のみ | `write`: 本人のみ | 利用者個人の設定（P16）を保存 |
+| `users/{uid}/templates/{templateId}` | Google または確認済みメールでログインした本人のみ | 読み取りと同じ条件 | ゲスト、匿名ログイン、未確認メールの個人用テンプレートは端末内に保存する |
+
+個人用と共有用のテンプレートは、名前、説明、タグ、作成者・更新者と各日時、パーツとチャンネルメモを1文書に保存します。ルールは文書の構造と更新者・更新日時を検証し、更新時に作成者・作成日時を固定します。クライアントはパーツとメモの内容を `templateSchema` で検証します。
 
 ### 複合索引とフィールドオーバーライド
 
