@@ -9,7 +9,7 @@ import {
   openGuestSpace,
   type Role,
 } from '@/data';
-import { CUBE_TYPES, checkPart } from '@/domain';
+import { CUBE_TYPES, CubeType, checkPart } from '@/domain';
 import { buildPresetSeed, type PresetId } from '@/preview/presets';
 import { wrapHandleWithRole } from '@/preview/roleOverrideHandle';
 import { useBoardStore } from '@/stores/useBoardStore';
@@ -86,6 +86,71 @@ describe('BoardWorkspace (P06)', () => {
     restoreClientRects = undefined;
     useChecklistStore.getState().closeChecklist();
     useSpaceStore.getState().closeSession();
+  });
+
+  it('一覧で選択、検索、絞り込みを行い、同じ選択に対して一括操作できる', async () => {
+    await openPreviewSession('showcase', 'owner');
+    const { container } = render(<BoardWorkspace />);
+
+    const toggleView = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    toggleView('パーツ一覧');
+    const list = within(screen.getByRole('region', { name: 'パーツ一覧' }));
+    const first = () => list.getByRole('checkbox', { name: '開始スイッチ' });
+    const second = () => list.getByRole('checkbox', { name: 'ランダム分岐' });
+    expect(list.getAllByRole('checkbox')).toHaveLength(20);
+    fireEvent.click(first());
+    fireEvent.click(list.getByRole('button', { name: 'パーツを編集' }));
+    const editor = await screen.findByRole('dialog');
+    fireEvent.click(within(editor).getByRole('button', { name: 'キャンセル' }));
+
+    fireEvent.click(second());
+    toggleView('盤面');
+    expect(container.querySelector('.react-flow__node[data-id="p-btn"]')).toHaveClass('selected');
+    expect(container.querySelector('.react-flow__node[data-id="p-rnd"]')).toHaveClass('selected');
+    toggleView('パーツ一覧');
+    const reopened = within(screen.getByRole('region', { name: 'パーツ一覧' }));
+    expect(reopened.getByRole('checkbox', { name: '開始スイッチ' })).toBeChecked();
+    expect(reopened.getByRole('checkbox', { name: 'ランダム分岐' })).toBeChecked();
+
+    const tagInput = reopened.getByRole('textbox', { name: '一括操作するタグ' });
+    fireEvent.change(tagInput, { target: { value: '操作テスト' } });
+    fireEvent.click(reopened.getByRole('button', { name: 'タグを一括追加' }));
+    const tagFilter = reopened.getByRole('combobox', { name: 'タグで絞り込む' });
+    fireEvent.change(tagFilter, { target: { value: '操作テスト' } });
+    expect(reopened.getAllByRole('checkbox')).toHaveLength(2);
+
+    const typeFilter = reopened.getByRole('combobox', { name: '種別で絞り込む' });
+    fireEvent.change(typeFilter, { target: { value: CubeType.footSwitch } });
+    expect(reopened.getAllByRole('checkbox')).toHaveLength(1);
+    const search = reopened.getByRole('searchbox');
+    fireEvent.change(search, { target: { value: 'ランダム' } });
+    expect(reopened.queryByRole('checkbox')).toBeNull();
+    fireEvent.change(typeFilter, { target: { value: '' } });
+    expect(reopened.getByRole('checkbox', { name: 'ランダム分岐' })).toBeChecked();
+    expect(reopened.getByRole('status')).toHaveTextContent('1 件表示・2 件選択（表示外 1 件）');
+
+    fireEvent.click(reopened.getByRole('button', { name: 'タグを一括削除' }));
+    expect(reopened.getByText('一致するパーツがありません')).toBeVisible();
+    fireEvent.click(reopened.getByRole('button', { name: '選択したパーツを削除' }));
+    const confirmation = await screen.findByRole('alertdialog');
+    expect(within(confirmation).getByText(/選択した 2 件/)).toBeVisible();
+    fireEvent.click(within(confirmation).getByRole('button', { name: 'ごみ箱へ移動' }));
+    fireEvent.change(tagFilter, { target: { value: '' } });
+    fireEvent.change(search, { target: { value: '' } });
+    expect(reopened.getAllByRole('checkbox')).toHaveLength(18);
+    expect(reopened.queryByRole('checkbox', { name: '開始スイッチ' })).toBeNull();
+    expect(reopened.queryByRole('checkbox', { name: 'ランダム分岐' })).toBeNull();
+  });
+
+  it('閲覧専用でも一覧で選択でき、編集操作は表示しない', async () => {
+    await openPreviewSession('showcase', 'viewer');
+    render(<BoardWorkspace />);
+    fireEvent.click(screen.getByRole('button', { name: 'パーツ一覧' }));
+    const list = within(screen.getByRole('region', { name: 'パーツ一覧' }));
+    const part = list.getByRole('checkbox', { name: '開始スイッチ' });
+    fireEvent.click(part);
+    expect(part).toBeChecked();
+    expect(list.getAllByRole('button')).toEqual([list.getByRole('button', { name: '選択を解除' })]);
   });
 
   it('全 20 種キューブのショーケース回路がすべて妥当（checkPart エラー 0 件）である', () => {
