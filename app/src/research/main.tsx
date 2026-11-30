@@ -1,6 +1,5 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { loadLocalUserPreferences, resolveThemeMode, watchSystemTheme } from '@/data/localUserPreferences';
 import { createReportSender } from '@/reports/reportStore';
 import { ResearchPage } from './ResearchPage';
 import { signInAnonymous } from '@/data/auth';
@@ -14,21 +13,6 @@ const files = import.meta.glob<unknown>([
   '../../research/roster.json',
   '../../research/results.json',
 ], { eager: true, import: 'default' });
-
-function applyTheme() {
-  const { theme } = loadLocalUserPreferences();
-  document.documentElement.classList.toggle('dark', resolveThemeMode(theme) === 'dark');
-}
-
-applyTheme();
-const unwatchTheme = watchSystemTheme(applyTheme);
-window.addEventListener('storage', applyTheme);
-if (import.meta.hot) {
-  import.meta.hot.dispose(() => {
-    unwatchTheme();
-    window.removeEventListener('storage', applyTheme);
-  });
-}
 
 const root = document.getElementById('root');
 if (!root) throw new Error('#root が見つかりません');

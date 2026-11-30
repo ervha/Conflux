@@ -1,13 +1,6 @@
 import { ReferenceHeader } from '@/guide/ReferenceHeader';
-import { Moon, RotateCcw, Sun } from 'lucide-react';
-import { useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import {
-  loadLocalUserPreferences,
-  resolveThemeMode,
-  saveLocalUserPreferences,
-  watchSystemTheme,
-  type ThemePreference,
-} from '@/data/localUserPreferences';
+import { RotateCcw } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { CHANNEL_RANGE, CUBE_TYPES, type CubeTypeId, formatChannel } from '@/domain';
 import {
   buildCategoryGroups,
@@ -35,32 +28,8 @@ export function PartsCatalogPage() {
   );
 
   const [filter, setFilter] = useState<CatalogFilter>(DEFAULT_CATALOG_FILTER);
-  const [theme, setTheme] = useState<ThemePreference>(() => loadLocalUserPreferences().theme);
-  const isDark = useSyncExternalStore(watchSystemTheme, () => resolveThemeMode(theme) === 'dark');
-
-  useLayoutEffect(() => {
-    document.documentElement.classList.toggle('dark', isDark);
-  }, [isDark]);
-
   const filteredParts = useMemo(() => filterParts(allParts, filter), [allParts, filter]);
   const filteredGroups = useMemo(() => buildCategoryGroups(filteredParts), [filteredParts]);
-
-  const toggleTheme = () => {
-    const root = document.documentElement;
-    root.classList.add('catalog-theme-switching');
-    const nextTheme = isDark ? 'light' : 'dark';
-    saveLocalUserPreferences({
-      ...loadLocalUserPreferences(),
-      theme: nextTheme,
-      catalogThemeOverride: true,
-    });
-    setTheme(nextTheme);
-    window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
-        root.classList.remove('catalog-theme-switching');
-      });
-    });
-  };
 
   const resetFilter = () => setFilter(DEFAULT_CATALOG_FILTER);
   const filtering = hasActiveFilter(filter);
@@ -74,21 +43,7 @@ export function PartsCatalogPage() {
         本文へ移動
       </a>
 
-      <ReferenceHeader current="parts/">
-        <button
-          type="button"
-          onClick={toggleTheme}
-          aria-label={isDark ? 'ライトテーマへ切り替え' : 'ダークテーマへ切り替え'}
-          className="inline-flex min-h-9 max-md:min-h-10 items-center gap-1.5 rounded-md border border-cat-border bg-cat-surface px-3 py-1.5 text-sm font-medium text-cat-fg hover:bg-cat-surface-subtle transition-colors duration-150 ease-out cursor-pointer"
-        >
-          {isDark ? (
-            <Sun className="size-4" aria-hidden="true" />
-          ) : (
-            <Moon className="size-4" aria-hidden="true" />
-          )}
-          <span className="hidden sm:inline">{isDark ? 'ライト' : 'ダーク'}</span>
-        </button>
-      </ReferenceHeader>
+      <ReferenceHeader current="parts/" />
 
       <main id="catalog-main" className="catalog-main mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
         <div className="mb-6">

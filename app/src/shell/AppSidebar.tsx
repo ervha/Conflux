@@ -1,3 +1,4 @@
+import { ThemeSelect } from '@/theme/ThemeSelect';
 // 計装図面型のサイドバー外枠。
 // スペース切替・新規作成、共有、入出力、CH一括変更、仕様一覧リンク、ローカルプレビュー切替を提供する。
 import {
@@ -374,24 +375,11 @@ export function AppSidebar({
 
             <div className="flex flex-col gap-1">
               <span className="text-[11px] font-medium text-foreground">外観テーマ</span>
-              <div className="grid grid-cols-2 gap-1.5">
-                <Button
-                  type="button"
-                  size="xs"
-                  variant={themePreference === 'light' ? 'default' : 'outline'}
-                  onClick={() => onChangeThemePreference('light')}
-                >
-                  ライト
-                </Button>
-                <Button
-                  type="button"
-                  size="xs"
-                  variant={themePreference === 'dark' ? 'default' : 'outline'}
-                  onClick={() => onChangeThemePreference('dark')}
-                >
-                  ダーク
-                </Button>
-              </div>
+              <ThemeSelect
+                value={themePreference}
+                onChange={onChangeThemePreference}
+                className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              />
             </div>
 
             <div className="space-y-1">
