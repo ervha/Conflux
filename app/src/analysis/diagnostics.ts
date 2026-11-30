@@ -153,7 +153,7 @@ export function diagnose(parts: readonly Part[]): Diagnostic[] {
     add(
       'zero_delay_loop',
       'ディレイなしのシグナル無限ループを検知',
-      `「${cycleParts.map((p) => p.name).join(' -> ')}」の間で、ディレイ・タイマーを挟まない循環配線があります。ゲーム内でスタック・負荷の原因になります。`,
+      `「${cycleParts.map((p) => p.name).join(' -> ')}」の間で、ディレイ・タイマーを挟まない循環配線があります。ゲーム内でスタック・負荷の原因になる恐れがあります。`,
       cycle,
     );
   }

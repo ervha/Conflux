@@ -76,7 +76,7 @@ export function formatCubeParamBadges(part: Part): ParamBadge[] {
           text:
             part.mineDirection === 'none'
               ? `復帰 ${part.mineReturnTime}s`
-              : `${MINE_DIRECTIONS[part.mineDirection]} ${part.mineDistance}m`,
+              : `${MINE_DIRECTIONS[part.mineDirection]} ${part.mineDistance}`,
           affectsSimulation: false,
         },
       ];

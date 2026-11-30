@@ -14,7 +14,7 @@ describe('PartsCatalogPage', () => {
     document.documentElement.classList.remove('dark');
   });
 
-  it('全 5 分類と全 20 種のパーツ、確認状態集計が表示され、実機確認済みは 0 件になっている', () => {
+  it('全 5 分類と全 20 種のパーツ、項目別の確認状態とパーツ全体の確認状態集計が表示される', () => {
     render(<PartsCatalogPage />);
 
     expect(
@@ -48,9 +48,9 @@ describe('PartsCatalogPage', () => {
       ).toBeInTheDocument();
     }
 
-    expect(document.querySelectorAll('[data-verification-status="verified"]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-verification-status="verified"]')).toHaveLength(3);
     expect(screen.getByRole('status')).toHaveTextContent(
-      '全 20 種を表示中（実機確認済み 0 / 資料ベース 11 / 未確認 9）',
+      '全 20 種を表示中（実機確認済み 0 / 資料ベース 14 / 未確認 6）',
     );
   });
 
