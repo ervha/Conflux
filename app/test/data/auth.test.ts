@@ -39,6 +39,14 @@ describe('J3: 認証状態と新規スペース作成の制限', () => {
     ).toEqual(googleAuth);
   });
 
+  it.each([true, false, 'true', undefined])('admin クレームが真偽値の true のときだけ管理者になる（%s）', (admin) => {
+    const user = {
+      uid: 'google-1', email: null, displayName: null, providerData: [{ providerId: 'google.com' }],
+    } as User;
+    const state = toAuthState(user, { signInProvider: 'google.com', claims: { admin } });
+    expect(state.kind !== 'guest' && state.isAdmin === true).toBe(admin === true);
+  });
+
   it('canCreateCloudSpace / assertCanCreateCloudSpace は Google と確認済みメールを許可する', () => {
     expect(canCreateCloudSpace(guestAuth)).toBe(false);
     expect(canCreateCloudSpace(anonAuth)).toBe(false);

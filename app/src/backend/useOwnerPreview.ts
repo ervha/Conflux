@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import type { AuthState } from '@/data/auth';
 import { LocalPreviewBackend } from './localPreviewBackend';
-import { PREVIEW_ALLOWED_UIDS } from './previewAllowlist';
 import type { AppBackend } from './types';
 
 function allowedUid(auth: AuthState): string | null {
-  if ((auth.kind === 'google' || auth.kind === 'email') && PREVIEW_ALLOWED_UIDS.has(auth.uid)) {
+  if (auth.kind !== 'guest' && auth.isAdmin) {
     return auth.uid;
   }
   return null;
@@ -18,7 +17,7 @@ export function useOwnerPreview(normalBackend: AppBackend) {
     return allowedUid(normalBackend.getAuth());
   }, [normalBackend]);
   const subscribe = useCallback((notify: () => void) => {
-    if (import.meta.env.CONFLUX_PREVIEW || normalBackend.kind !== 'firebase' || PREVIEW_ALLOWED_UIDS.size === 0) {
+    if (import.meta.env.CONFLUX_PREVIEW || normalBackend.kind !== 'firebase') {
       return () => {};
     }
     return normalBackend.subscribeAuth(notify);
