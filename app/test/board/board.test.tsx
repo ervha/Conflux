@@ -226,6 +226,54 @@ describe('BoardWorkspace (P06)', () => {
     expect(content().parts.get('p-btn')).toEqual(part);
   });
 
+  it.each(['操作メニュー', '編集フォーム', 'Ctrl+D'])('%s で複製して取り消しと復元ができる', async (entry) => {
+    await openPreviewSession('showcase', 'owner');
+    render(<BoardWorkspace />);
+    const content = () => useSpaceStore.getState().content;
+    const source = content().parts.get('p-btn')!;
+    const menuButton = screen.getByRole('button', { name: `${source.name}の操作メニュー` });
+
+    if (entry === 'Ctrl+D') {
+      fireEvent.click(screen.getByRole('button', { name: 'パーツ検索' }));
+      const query = screen.getByRole('searchbox', { name: 'パーツ名' });
+      fireEvent.change(query, { target: { value: source.name } });
+      fireEvent.click(within(screen.getByRole('list', { name: '検索結果' }))
+        .getByRole('button', { name: new RegExp(source.name) }));
+
+      fireEvent.click(screen.getByRole('button', { name: 'パーツ検索' }));
+      const focusedInput = screen.getByRole('searchbox', { name: 'パーツ名' });
+      expect(focusedInput).toHaveFocus();
+      fireEvent.keyDown(focusedInput, { key: 'd', ctrlKey: true });
+      expect(content().parts.size).toBe(20);
+
+      fireEvent.click(screen.getByRole('button', { name: 'パーツ検索' }));
+      expect(fireEvent.keyDown(window, { key: 'd', ctrlKey: true })).toBe(false);
+    } else {
+      fireEvent.click(menuButton);
+      if (entry === '編集フォーム') {
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'パーツを編集' }));
+        const dialog = await screen.findByRole('dialog', { name: 'パーツを編集' });
+        const name = within(dialog).getByRole('textbox', { name: /パーツ名/ });
+        fireEvent.change(name, { target: { value: '編集中の名前' } });
+        fireEvent.click(within(dialog).getByRole('button', { name: '複製' }));
+        expect(name).toHaveValue('編集中の名前');
+        fireEvent.click(within(dialog).getByRole('button', { name: 'キャンセル' }));
+      } else {
+        fireEvent.click(await screen.findByRole('menuitem', { name: '複製' }));
+      }
+    }
+
+    expect(content().parts.size).toBe(21);
+    const copy = [...content().parts.values()].find((part) => part.id !== source.id && part.name === source.name)!;
+    expect(copy).toEqual({ ...source, id: copy.id, order: copy.order, x: source.x + 350 });
+    expect(content().parts.get(source.id)).toEqual(source);
+
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    expect(content().parts.has(copy.id)).toBe(false);
+    fireEvent.keyDown(window, { key: 'y', ctrlKey: true });
+    expect(content().parts.get(copy.id)).toEqual(copy);
+  });
+
   it('編集の Ctrl+Z / Ctrl+Y とシミュレーション履歴の [ / ] が混線せず独立して動く', async () => {
     await openPreviewSession('showcase', 'owner');
     render(<BoardWorkspace />);
@@ -296,6 +344,13 @@ describe('BoardWorkspace (P06)', () => {
 
     // J8: 閲覧者では編集不可のため行ハンドル (.part-row-handle) を描画しない
     expect(document.querySelectorAll('.part-row-handle')).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'パーツ検索' }));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'パーツ名' }), { target: { value: origPos.name } });
+    fireEvent.click(within(screen.getByRole('list', { name: '検索結果' }))
+      .getByRole('button', { name: new RegExp(origPos.name) }));
+    fireEvent.keyDown(window, { key: 'd', ctrlKey: true });
+    expect(useSpaceStore.getState().content.parts.size).toBe(20);
 
     // メニューを開いても「削除」「複製」は出ない
     const menuButtons = screen.getAllByRole('button', { name: /の操作メニュー$/ });
