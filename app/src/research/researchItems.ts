@@ -40,8 +40,8 @@ const checks = {
     method: 'ビルドパーツ設定を開き、マスターの各項目の有無とパーツ種別のユーザー操作を確認する。',
   },
   カテゴリー確認: {
-    content: 'カテゴリーの割り当て',
-    method: '文献を確認し、該当するカテゴリーを登録する。',
+    content: 'サブカテゴリーの割り当て',
+    method: '文献を確認し、該当するサブカテゴリーを登録する。',
   },
 } satisfies Record<ResearchKind, { content: string; method: string }>;
 

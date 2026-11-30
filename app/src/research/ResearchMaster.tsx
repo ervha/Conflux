@@ -14,7 +14,7 @@ export function ResearchMaster({ kind, items, store, ready }: {
   const [editing, setEditing] = useState<MasterItem>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-  const title = kind === 'connect' ? 'コネクト項目マスター' : 'カテゴリー管理';
+  const title = kind === 'connect' ? 'コネクト項目マスター' : 'サブカテゴリー管理';
   const list = items.filter((item) => item.kind === kind);
 
   function reset() {
@@ -48,7 +48,7 @@ export function ResearchMaster({ kind, items, store, ready }: {
       <summary className="cursor-pointer font-medium">{title}</summary>
       <form className="my-3 flex flex-wrap items-end gap-2" onSubmit={(event) => void save(event)}>
         <label className="grid min-w-0 flex-1 basis-36 gap-1 sm:max-w-xs">
-          {kind === 'connect' ? '項目名' : 'カテゴリー名'}
+          {kind === 'connect' ? '項目名' : 'サブカテゴリー名'}
           <Input className="min-h-10 text-base sm:text-sm" value={draft} maxLength={100} required disabled={!ready || pending}
             onChange={(event) => setDraft(event.target.value)} />
         </label>
