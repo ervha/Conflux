@@ -20,6 +20,7 @@ import {
   wirePath,
   wirelessChannels,
 } from '@/layout';
+import { partStateOffLabels } from '@/parts/partStatePresentation';
 import { NODE } from '@/theme/dimensions';
 import { channelBadgeBackgroundColor, channelBadgeTextColor, channelColor } from './channelColors';
 import { formatCubeParamBadges } from './cubeMeta';
@@ -57,7 +58,6 @@ interface SvgPalette {
   readonly canvasBg: string;
   readonly gridLine: string;
   readonly nodeBg: string;
-  readonly nodeDisabledBg: string;
   readonly nodeBorder: string;
   readonly divider: string;
   readonly rowBg: string;
@@ -74,7 +74,6 @@ const LIGHT_PALETTE: SvgPalette = {
   canvasBg: '#f1f4f8',
   gridLine: '#dfe4ec',
   nodeBg: '#ffffff',
-  nodeDisabledBg: '#e8ecf1',
   nodeBorder: '#c2cad6',
   divider: '#e2e8f0',
   rowBg: '#f6f8fa',
@@ -91,7 +90,6 @@ const DARK_PALETTE: SvgPalette = {
   canvasBg: '#11141a',
   gridLine: '#1f242e',
   nodeBg: '#1b1f27',
-  nodeDisabledBg: '#151820',
   nodeBorder: '#353b48',
   divider: '#2c323f',
   rowBg: '#141820',
@@ -105,17 +103,14 @@ const DARK_PALETTE: SvgPalette = {
 };
 
 function partStatusLabels(part: Part): string[] {
-  const labels: string[] = [];
+  const labels = partStateOffLabels(part);
+  const stateCount = labels.length;
   if (part.cubeType === 'counter') labels.push(`目標 ${part.targetCount}回`);
   if (part.cubeType === 'delay') labels.push(`遅延 ${part.delaySeconds}s`);
   if (part.cubeType === 'timer_a') labels.push(`送信まで ${part.timerSendSeconds}s`);
   if (part.cubeType === 'timer_b') labels.push(`初期値 ${part.timerInitialSeconds}s`);
   for (const b of formatCubeParamBadges(part)) labels.push(b.text);
-  if (!part.isConnectEnabled) labels.push('初期無効');
-  if (!part.isVisible) labels.push('非表示');
-  if (!part.isTouchable) labels.push('接触OFF');
-  if (!part.isAccessible) labels.push('操作OFF');
-  return labels;
+  return labels.slice(0, Math.max(3, stateCount));
 }
 
 /** パーツ一覧から盤面全体の SVG 文字列を生成する。DOM の可視範囲に依存しない。 */
@@ -194,18 +189,16 @@ export function renderBoardSvg(inputParts: readonly Part[], options: RenderBoard
   out.push('<g class="svg-nodes">');
   for (const p of parts) {
     const h = nodeHeight(p);
-    const cardBg = !p.isConnectEnabled ? pal.nodeDisabledBg : pal.nodeBg;
-    const strokeDash = !p.isConnectEnabled ? ' stroke-dasharray="4 3"' : '';
     out.push(`<g transform="translate(${p.x}, ${p.y})">`);
     out.push(
-      `<rect x="0.5" y="0.5" width="${NODE.width - 1}" height="${h - 1}" rx="10" fill="${cardBg}" stroke="${pal.nodeBorder}" stroke-width="1"${strokeDash}/>`,
+      `<rect x="0.5" y="0.5" width="${NODE.width - 1}" height="${h - 1}" rx="10" fill="${pal.nodeBg}" stroke="${pal.nodeBorder}" stroke-width="1"/>`,
     );
 
     let y = NODE.cardPadding;
     const badges = partStatusLabels(p);
     if (badges.length > 0) {
       let bx = NODE.cardPadding;
-      for (const b of badges.slice(0, 3)) {
+      for (const b of badges) {
         const bw = Math.min(110, b.length * 8 + 12);
         if (bx + bw > NODE.width - NODE.cardPadding) break;
         out.push(
