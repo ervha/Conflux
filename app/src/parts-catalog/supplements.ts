@@ -56,20 +56,6 @@ const switchSupplement = {
   },
 };
 
-const messageSupplement = {
-  role: 'アクセス時の信号送信と、受信によるメッセージ表示を行うパーツ。',
-  usageNotes: [
-    '受信の「動作: メッセージ表示」を受けると、パーツの説明文（未入力時はパーツ名）を表示します。',
-    '初期状態では「接触」設定が有効ですが、現行の受信選択肢には接触オン・オフ切替が含まれません。',
-  ],
-  verification: {
-    send: unv('getSendOptions に send_action_interact（上限 1 件）が定義済み。'),
-    receive: unv('初期状態は touchableSupported=true だが getReceiveOptions に接触切替がない理由と、両パーツ間の差は #40 で未確認。'),
-    params: unv('固有パラメータなし（基本状態とパーツ説明文を使用）。'),
-    behavior: unv('実機での挙動差と、アークスデコイの最大20・メッセージパックの最大15が何を制限するかは未確認。'),
-  },
-};
-
 /**
  * 段階1の定義（app/src/domain/）にない文章情報（役割・使い方の要点・確認状態）。
  * 実機調査（Issue #40）が進行中のため、現時点では verified（実機確認済み）を付与しない。
@@ -211,8 +197,26 @@ export const PART_SUPPLEMENTS = {
       behavior: doc('エンジンで SE 表示と再生完了送信を実装済み。実機での再生重複や送信タイミングは #40 で確認予定。'),
     },
   },
-  [CubeType.arksDecoy]: messageSupplement,
-  [CubeType.messagePack]: messageSupplement,
+  [CubeType.arksDecoy]: {
+    role: 'アクセス時に信号を送信するパーツ。',
+    usageNotes: ['接触判定とアクセス機能は、基本設定とコネクト受信で切り替えられます。'],
+    verification: {
+      send: doc('アクセス時の送信を実装済み。'),
+      receive: doc('接触判定とアクセス判定の有効・無効を実装済み。'),
+      params: doc('接触判定とアクセス機能の基本設定を実装済み。'),
+      behavior: unv('最大20が何を制限するかは未確認。'),
+    },
+  },
+  [CubeType.messagePack]: {
+    role: 'アクセス時に信号を送信し、コネクト受信でメッセージを表示するパーツ。',
+    usageNotes: ['「メッセージを表示する」を受信すると、パーツの説明文を表示します。説明文が空の場合はパーツ名を表示します。'],
+    verification: {
+      send: doc('アクセス時の送信を実装済み。'),
+      receive: doc('メッセージ表示とアクセス判定の有効・無効を実装済み。'),
+      params: doc('表示・アクセス機能・送受信の基本設定を実装済み。'),
+      behavior: unv('最大15が何を制限するかは未確認。'),
+    },
+  },
   [CubeType.teleporter]: {
     role: 'アクセス時に信号を送信し、連動番号で移動先を紐づけるテレポーター・転移門の区分。',
     usageNotes: [

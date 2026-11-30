@@ -113,6 +113,16 @@ describe('パーツ管理 UI（P07 / Issue #93 受け入れ条件）', () => {
     const picker = await screen.findByRole('dialog', { name: 'パーツを追加: キューブ種別を選択' });
     fireEvent.click(within(picker).getByText(label, { exact: true }));
     const add = await screen.findByRole('dialog', { name: 'パーツを追加' });
+    const basics = within(add).getByRole('region', { name: '基本状態設定' });
+    if (cubeType === CubeType.messagePack) {
+      expect(within(basics).getAllByRole('switch').map((control) => control.getAttribute('aria-label')))
+        .toEqual(['表示', 'アクセス機能', '送受信']);
+      expect(within(basics).getByRole('switch', { name: '送受信' })).toBeChecked();
+    }
+    if (cubeType === CubeType.arksDecoy) {
+      expect(within(basics).getByRole('switch', { name: '接触判定を有効' })).toBeInTheDocument();
+      expect(within(basics).getByRole('switch', { name: 'アクセス機能を有効' })).toBeInTheDocument();
+    }
     fireEvent.change(within(add).getByLabelText(/パーツ名/), { target: { value: label } });
     fireEvent.click(within(add).getByRole('button', { name: '保存' }));
 
@@ -126,6 +136,36 @@ describe('パーツ管理 UI（P07 / Issue #93 受け入れ条件）', () => {
       const saved = reloaded.spaces.find(({ id }) => id === rawHandle.spaceId);
       expect([...saved!.parts.values()]).toEqual([expect.objectContaining({ cubeType, name: '編集後' })]);
     });
+  });
+
+  it('メッセージパックの旧接触設定が残る保存データを開ける', async () => {
+    const { kv, rawHandle } = await openPreviewSession('showcase', 'owner');
+    const part = rawHandle.state().parts.get('p-btn')!;
+    const key = partKey(rawHandle.spaceId, part.id);
+    const raw = JSON.stringify({
+      schema: 1,
+      value: {
+        part: {
+          ...part,
+          cubeType: CubeType.messagePack,
+          isTouchable: true,
+          connects: {
+            contact: { type: ConnectType.disableTouchable, channel: 1, label: '', order: 'a' },
+            message: { type: ConnectType.showMessage, channel: 2, label: '', order: 'b' },
+          },
+        },
+        deletedAt: null,
+      },
+    });
+    await kv.set(key, raw);
+    await useSpaceStore.getState().openSession(openGuestSpace(new GuestStore(kv), rawHandle.spaceId));
+    render(<App />);
+
+    expect(screen.queryByText('検証エラー')).not.toBeInTheDocument();
+    const loaded = useSpaceStore.getState().content.parts.get(part.id);
+    expect(loaded?.isTouchable).toBe(false);
+    expect(Object.keys(loaded?.connects ?? {})).toEqual(['message']);
+    expect(await kv.get(key)).toBe(raw);
   });
 
   it.each([

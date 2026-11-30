@@ -190,8 +190,10 @@ export class Propagator {
       logReceive(`SE [${sound}] 再生`);
       this.triggerSendConnects(receiver, propagation, ConnectType.sendEffectEnd);
     } else if (isMessageCube(receiver.cubeType)) {
-      this.showMessage(id, receiver.description !== '' ? receiver.description : receiver.name);
-      logReceive('メッセージ表示');
+      if (receiver.cubeType === CubeType.messagePack && recvRow.type === ConnectType.showMessage) {
+        this.showMessage(id, receiver.description !== '' ? receiver.description : receiver.name);
+      }
+      logReceive(getConnectLabel(recvRow.type));
     } else {
       logReceive(getConnectLabel(recvRow.type));
       this.triggerSendConnects(receiver, propagation);
