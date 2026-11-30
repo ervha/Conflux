@@ -1,4 +1,5 @@
 // データ層（Firebase / ローカルプレビュー）を統一して扱うバックエンド抽象境界。
+import type { TemplateStorage } from '@/templates/storage';
 import type { SendReport } from '@/reports/reportDraft';
 import type { EmailAuth } from '@/data/emailAuth';
 import type {
@@ -33,6 +34,7 @@ export interface OpenSpaceOptions {
 export interface OpenedSpaceContext {
   readonly handle: SpaceHandle;
   readonly checkStorage: CheckStorage;
+  readonly sharedTemplates: TemplateStorage | null;
   readonly historyStorage: DiffHistoryStorage;
   readonly source: SpaceSource;
 }
@@ -54,6 +56,7 @@ export interface AppBackend {
   completeAlreadyInUseSignIn(error: unknown): Promise<AuthState>;
   signOut(): Promise<void>;
 
+  personalTemplates(): TemplateStorage;
   listSpaces(): Promise<readonly SpaceListItem[]>;
   createSpace(name: string): Promise<string>;
   deleteSpace(spaceId: string): Promise<void>;
