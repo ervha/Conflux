@@ -26,11 +26,30 @@ function ProgressCard({ label, count, total, note }: {
   );
 }
 
+export function ResearchVerificationProgress({ items, sections = items.flatMap((item) => item.sections), showCompletion = false }: {
+  items: readonly ResearchItem[];
+  sections?: readonly ResearchSection[];
+  showCompletion?: boolean;
+}) {
+  const verified = items.filter((item) => item.sections.every(({ state }) => state === '検証済み')).length;
+
+  return (
+    <>
+      {showCompletion && verified === items.length && <p className="col-span-full font-medium">優先調査完了</p>}
+      <ProgressCard label="検証済みのパーツ" count={verified} total={items.length} />
+      {RESEARCH_KINDS.map((kind) => (
+        <ProgressCard key={kind} label={`${kind}の検証済み`}
+          count={sections.filter((section) => section.kind === kind && section.state === '検証済み').length}
+          total={items.length} />
+      ))}
+    </>
+  );
+}
+
 export function ResearchProgress({ items, sections }: {
   items: readonly ResearchItem[];
   sections: readonly ResearchSection[];
 }) {
-  const verified = items.filter((item) => item.sections.every(({ state }) => state === '検証済み')).length;
   const details = sections.filter(({ kind }) => kind === '詳細確認');
   const descriptions = details.filter((item) => !item.detailConfirmed);
   const checkedDescriptions = descriptions.filter((item) => item.state === '検証済み').length;
@@ -39,12 +58,7 @@ export function ResearchProgress({ items, sections }: {
   return (
     <SidebarSection headingId="research-progress-title" heading="調査の進捗">
       <div className="grid gap-2">
-        <ProgressCard label="検証済みのパーツ" count={verified} total={items.length} />
-        {RESEARCH_KINDS.map((kind) => (
-          <ProgressCard key={kind} label={`${kind}の検証済み`}
-            count={sections.filter((section) => section.kind === kind && section.state === '検証済み').length}
-            total={items.length} />
-        ))}
+        <ResearchVerificationProgress items={items} sections={sections} />
         <ProgressCard label="説明文の追加調査" count={checkedDescriptions} total={descriptions.length}
           note={`追加調査の対象外（確認済み）${details.length - descriptions.length} 件`} />
         <ProgressCard label="回転・スケール・カラー" count={checkedAttributes} total={details.length} />

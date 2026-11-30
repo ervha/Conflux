@@ -2,12 +2,11 @@ import { ReferenceSection } from '@/shell/ReferenceSection';
 import { ReferencePageMain } from '@/shell/ReferencePageMain';
 import { ReferencePageShell } from '@/shell/ReferencePageShell';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Badge } from '@/components/ui/badge';
 import type { SendReport } from '@/reports/reportDraft';
 import { Button } from '@/components/ui/button';
 import { ResearchFilterPanel } from './ResearchFilterPanel';
-import { ResearchProgress } from './ResearchProgress';
-import { ResearchStatusBadge } from './ResearchStatusBadge';
+import { ResearchProgress, ResearchVerificationProgress } from './ResearchProgress';
+import { ResearchTable } from './ResearchTable';
 import { countContributions } from './contributions';
 import { ResearchIdentity } from './ResearchIdentity';
 import { ResearchDialog } from './ResearchDialog';
@@ -26,41 +25,7 @@ import {
 const INITIAL_MASTER = [...initialConnectItems, ...initialSubcategoryItems];
 const PAGE_SIZE = 50;
 const INITIAL_FILTERS: ResearchFilters = { kind: '', state: '', source: '', query: '' };
-const COLUMNS = ['ID', 'パーツ名', '入手元', ...RESEARCH_KINDS];
 const CELL = 'border-b border-border px-3 py-2.5 align-top';
-const ROW_CELL = 'min-w-0 lg:border-b lg:border-border lg:px-3 lg:py-3 lg:align-top';
-
-function ResearchRow({ item, onOpen }: { item: ResearchItem; onOpen: (id: string) => void }) {
-  return (
-    <tr role="row" className="grid cursor-pointer grid-cols-3 items-start gap-2 border-b border-border p-3 last:border-b-0
-      odd:bg-card even:bg-surface-subtle hover:bg-accent focus-within:bg-accent
-      transition-colors motion-reduce:transition-none lg:table-row lg:p-0" onClick={() => onOpen(item.id)}>
-      <th role="rowheader" scope="row" className={`${ROW_CELL} col-span-3 whitespace-nowrap text-start font-normal`}>
-        <Badge variant="outline" className="border-border-strong font-mono text-muted-foreground">{item.id}</Badge>
-      </th>
-      <td role="cell" className={`${ROW_CELL} col-span-3 lg:w-[28%]`}>
-        <Button variant="ghost" id={`research-row-${item.id}`} type="button" aria-haspopup="dialog"
-          className="h-auto min-h-10 w-full justify-start p-0 text-start font-semibold wrap-anywhere whitespace-normal text-ring hover:bg-transparent hover:text-ring hover:underline lg:min-h-0">
-          {item.name}
-        </Button>
-      </td>
-      <td role="cell" className={`${ROW_CELL} col-span-3 lg:w-[17%]`}>
-        <ul aria-label="入手元" className="flex flex-wrap gap-1">
-          {item.sources.map((tag) => (
-            <li key={tag}><Badge variant="outline" className="border-border text-muted-foreground">{tag}</Badge></li>
-          ))}
-        </ul>
-      </td>
-      {item.sections.map(({ kind, state, assignee }) => (
-        <td role="cell" key={kind} className={`${ROW_CELL} space-y-1 border-t border-border pt-2 lg:border-t-0`}>
-          <div aria-hidden="true" className="flex min-h-8 items-end text-xs leading-tight text-balance text-muted-foreground lg:hidden">{kind}</div>
-          <ResearchStatusBadge state={state} />
-          {assignee && <div className="wrap-anywhere text-xs text-muted-foreground">{assignee}</div>}
-        </td>
-      ))}
-    </tr>
-  );
-}
 
 export function ResearchPage({ items: base, store, connectionError, sendReport }: {
   items: readonly ResearchItem[];
@@ -74,9 +39,10 @@ export function ResearchPage({ items: base, store, connectionError, sendReport }
   const [readFailed, setReadFailed] = useState(false);
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [requestedPage, setPage] = useState(1);
-  const [selection, setSelection] = useState<{ id: string; kind: ResearchFilters['kind']; version: number; open: boolean }>();
+  const [selection, setSelection] = useState<{ id: string; triggerId: string; kind: ResearchFilters['kind']; version: number; open: boolean }>();
   const resultStatus = useRef<HTMLParagraphElement>(null);
   const items = useMemo(() => records ? applyResearchRecords(base, records) : base, [base, records]);
+  const priorityItems = useMemo(() => items.filter(({ priority }) => priority), [items]);
   const filtered = useMemo(() => filterResearchItems(items, filters), [items, filters]);
   const sections = useMemo(() => items.flatMap((item) => item.sections), [items]);
   const contributions = useMemo(() => countContributions(sections), [sections]);
@@ -107,8 +73,8 @@ export function ResearchPage({ items: base, store, connectionError, sendReport }
     resultStatus.current?.focus();
   }
 
-  function openItem(id: string) {
-    setSelection((current) => ({ id, kind: filters.kind, version: (current?.version ?? 0) + 1, open: true }));
+  function openItem(id: string, triggerId: string, kind: ResearchFilters['kind'] = '') {
+    setSelection((current) => ({ id, triggerId, kind, version: (current?.version ?? 0) + 1, open: true }));
   }
 
   return (
@@ -133,6 +99,15 @@ export function ResearchPage({ items: base, store, connectionError, sendReport }
           <p role="alert" className="text-sm">調査記録に接続できませんでした。ページを再読み込みしてください。</p>
         )}
         {store && !ready && !readFailed && <p className="text-sm">調査記録を読み込み中…</p>}
+        {priorityItems.length > 0 && (
+          <ReferenceSection headingId="priority-title" heading="優先調査" className="text-sm">
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+              <ResearchVerificationProgress items={priorityItems} showCompletion />
+            </div>
+            <ResearchTable items={priorityItems} label="優先調査の表" onOpen={openItem} />
+          </ReferenceSection>
+        )}
+
         <ResearchMaster kind="connect" items={master ?? INITIAL_MASTER} store={store} ready={ready && !!name} />
         <ResearchMaster kind="category" items={master ?? INITIAL_MASTER} store={store} ready={ready && !!name} />
 
@@ -176,21 +151,8 @@ export function ResearchPage({ items: base, store, connectionError, sendReport }
           </p>
 
           {filtered.length > 0 && (
-            <div role="region" aria-label="調査項目の表"
-              className="overflow-hidden rounded-md border border-border bg-card">
-              <table role="table" className="block w-full text-start text-sm lg:table">
-                <thead role="rowgroup" className="sr-only bg-surface-subtle lg:not-sr-only">
-                  <tr role="row">
-                    {COLUMNS.map((column) => (
-                      <th role="columnheader" key={column} scope="col" className={`${CELL} whitespace-nowrap text-start`}>{column}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody role="rowgroup" className="block lg:table-row-group">
-                  {filtered.slice(start, start + PAGE_SIZE).map((item) => <ResearchRow key={item.id} item={item} onOpen={openItem} />)}
-                </tbody>
-              </table>
-            </div>
+            <ResearchTable items={filtered.slice(start, start + PAGE_SIZE)} label="調査項目の表"
+              onOpen={(id, triggerId) => openItem(id, triggerId, filters.kind)} />
           )}
 
           {pageCount > 1 && (
@@ -207,7 +169,7 @@ export function ResearchPage({ items: base, store, connectionError, sendReport }
           <ResearchDialog key={selection.version} open={selection.open} part={selectedItem} initialKind={selection.kind || RESEARCH_KINDS[0]} name={name} store={store}
             master={master ?? INITIAL_MASTER} ready={ready}
             onClose={() => setSelection((current) => current === selection ? { ...current, open: false } : current)}
-            restoreFocus={() => (document.getElementById(`research-row-${selectedItem.id}`) ?? resultStatus.current)?.focus({ preventScroll: true })} />
+            restoreFocus={() => (document.getElementById(selection.triggerId) ?? resultStatus.current)?.focus({ preventScroll: true })} />
         )}
       </ReferencePageMain>
     </ReferencePageShell>
