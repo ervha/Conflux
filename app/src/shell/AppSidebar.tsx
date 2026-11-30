@@ -46,6 +46,7 @@ import { useSpaceStore } from '@/stores/useSpaceStore';
 import { SidebarFrame } from './SidebarFrame';
 
 export interface AppSidebarProps {
+  readonly open: boolean;
   readonly backend: AppBackend;
   readonly auth: AuthState;
   readonly source: SpaceSource | null;
@@ -88,6 +89,7 @@ function shortId(id: string): string {
 }
 
 export function AppSidebar({
+  open,
   backend,
   auth,
   source,
@@ -141,7 +143,10 @@ export function AppSidebar({
     <SidebarFrame
       id="sidebar"
       aria-label="サイドバー"
-      className="absolute inset-y-0 left-0 z-30 shadow-md md:static md:z-auto md:shadow-none"
+      aria-hidden={!open}
+      inert={!open}
+      data-state={open ? 'open' : 'closed'}
+      className="sidebar-motion editor-sidebar-motion absolute inset-y-0 left-0 z-30 shadow-md md:static md:z-auto md:shadow-none"
     >
       {/* スペース管理 */}
       <section className="space-y-2" aria-label="スペース管理">

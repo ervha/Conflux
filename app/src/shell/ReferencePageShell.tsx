@@ -3,6 +3,7 @@ import { useId, useState, type ComponentProps, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { ReferencePageHeader } from './ReferencePageHeader';
 import { SidebarFrame } from './SidebarFrame';
+import { useCompactLayout } from './useCompactLayout';
 
 export function ReferencePageShell({ current, sendReport, sidebar, sidebarLabel, children }: ComponentProps<typeof ReferencePageHeader> & {
   sidebar: ReactNode;
@@ -11,6 +12,7 @@ export function ReferencePageShell({ current, sendReport, sidebar, sidebarLabel,
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const sidebarId = useId();
+  const sidebarHidden = useCompactLayout() && !sidebarOpen;
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
@@ -25,9 +27,14 @@ export function ReferencePageShell({ current, sendReport, sidebar, sidebarLabel,
           className="flex min-h-11 items-center justify-between gap-2 rounded-none border-b border-border bg-surface-chrome px-4 md:hidden"
         >
           {sidebarLabel}
-          <ChevronDown aria-hidden="true" className={`size-4 ${sidebarOpen ? 'rotate-180' : ''}`} />
+          <ChevronDown aria-hidden="true" className={`sidebar-chevron-motion size-4 ${sidebarOpen ? 'rotate-180' : ''}`} />
         </Button>
-        <div className={`${sidebarOpen ? 'block' : 'hidden'} md:block md:border-r md:border-border md:bg-surface-chrome`}>
+        <div
+          data-state={sidebarOpen ? 'open' : 'closed'}
+          aria-hidden={sidebarHidden}
+          inert={sidebarHidden}
+          className="reference-sidebar-motion md:border-r md:border-border md:bg-surface-chrome"
+        >
           <SidebarFrame
             id={sidebarId}
             aria-label={sidebarLabel}
