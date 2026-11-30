@@ -12,7 +12,9 @@ import {
   type CubeTypeId,
   type Part,
 } from '@/domain';
-import type { Positions } from '@/layout';
+import type { Point, Positions } from '@/layout';
+import type { PartTemplate } from '@/templates/schema';
+import { planTemplateApplication } from '@/templates/template';
 import { REMOVE, type Change, type FieldEdit } from './changes';
 import { orderedParts, randomId, type MemoMap, type SpaceContent } from './model';
 import { keyBetween, keysBetween } from './orderKey';
@@ -59,6 +61,7 @@ export type Command =
       readonly memoChoices?: ReadonlyMap<number, string>;
     }
   | { readonly type: 'autoLayout'; readonly positions: Positions }
+  | { readonly type: 'applyTemplate'; readonly template: PartTemplate; readonly origin: Point }
   | { readonly type: 'importParts'; readonly parts: readonly Part[] }
   | { readonly type: 'setMemo'; readonly ch: number; readonly text: string | null; readonly debounced?: boolean }
   | { readonly type: 'renameSpace'; readonly name: string };
@@ -306,6 +309,25 @@ export function toChanges(content: SpaceContent, spaceId: string, command: Comma
         if (part.y !== pos.y) edits.push({ path: ['y'], value: pos.y });
         if (edits.length) changes.push({ t: 'update', id, edits });
       }
+      return changes;
+    }
+    case 'applyTemplate': {
+      const plan = planTemplateApplication(
+        command.template, orderedParts(content), toChannelMemos(content.memos), command.origin,
+      );
+      const orders = keysBetween(lastOrder(content), null, plan.parts.length);
+      const changes: Change[] = plan.parts.map((part, index) => {
+        const rows = sortConnectRows(part.connects);
+        const rowOrders = keysBetween(null, null, rows.length);
+        const connects = Object.fromEntries(rows.map(({ type, label, channel }, i) =>
+          [randomId(), { type, label, channel, order: rowOrders[i]! }],
+        ));
+        return {
+          t: 'create',
+          part: { ...part, id: randomId(), spaceId, order: orders[index]!, connects },
+        };
+      });
+      for (const [ch, text] of plan.memos) changes.push({ t: 'memo', ch: String(ch), text });
       return changes;
     }
     case 'importParts': {
