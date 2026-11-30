@@ -63,10 +63,10 @@ describe('filterParts', () => {
     ).toHaveLength(0);
     expect(
       filterParts(parts, { ...DEFAULT_CATALOG_FILTER, status: 'documented' }),
-    ).toHaveLength(11);
+    ).toHaveLength(14);
     expect(
       filterParts(parts, { ...DEFAULT_CATALOG_FILTER, status: 'unverified' }),
-    ).toHaveLength(9);
+    ).toHaveLength(6);
   });
 
   it('送信条件・受信動作で絞り込める', () => {

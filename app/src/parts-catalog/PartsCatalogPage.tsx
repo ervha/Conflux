@@ -75,7 +75,7 @@ export function PartsCatalogPage() {
           </h1>
           <p className="mt-2.5 max-w-[68ch] text-sm leading-relaxed text-cat-fg-muted [text-wrap:pretty]">
             パーツの種類、コネクトの送信条件と受信後の動作、パラメータの範囲と既定値を調べられます。
-            確認状態は、資料に基づいて整理した「資料ベース」と、実機で確認が必要な「未確認」に分けて表示しています。
+            確認状態は、ゲーム内で動作を確認した「実機確認済み」、資料に基づいて整理した「資料ベース」、実機で確認が必要な「未確認」の 3 種類です。
           </p>
 
           <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2 border-y border-cat-border py-3 text-sm">
