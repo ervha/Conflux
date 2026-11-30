@@ -43,7 +43,7 @@ import {
   type FirebaseClients,
   type ImportedSpace,
   type InviteInfo,
-  type KeyValueStore,
+  type MutableKeyValueStore,
   type LinkResult,
   type LoginPlan,
   type MemberInfo,
@@ -55,6 +55,9 @@ import {
   type SpaceListItem,
   type UserPreferences,
 } from '@/data';
+import { createFirestoreTemplateStorage } from '@/templates/firestoreStorage';
+import { createPersonalTemplateStorage } from '@/templates/personalStorage';
+import type { TemplateStorage } from '@/templates/storage';
 import { createReportSender } from '@/reports/reportStore';
 import { createEmailAuth } from '@/data/emailAuth';
 import type { AppBackend, GoogleAuthMethod, OpenSpaceOptions, OpenedSpaceContext } from './types';
@@ -68,7 +71,7 @@ export class FirebaseAppBackend implements AppBackend {
   readonly sendReport: ReturnType<typeof createReportSender>;
 
   private readonly target: ResolvedFirebaseTarget;
-  private readonly guestKv: KeyValueStore;
+  private readonly guestKv: MutableKeyValueStore;
   private readonly guestStore: GuestStore;
   private readonly historyStorage: LocalDiffHistoryStore;
   private readonly authListeners = new Set<(auth: AuthState) => void>();
@@ -240,11 +243,16 @@ export class FirebaseAppBackend implements AppBackend {
     await this.historyStorage.removeSpace(spaceId);
   }
 
+  personalTemplates(): TemplateStorage {
+    return createPersonalTemplateStorage(this.clients.db, this.guestKv, this.currentAuth);
+  }
+
   async openSpace(spaceId: string, options: OpenSpaceOptions = {}): Promise<OpenedSpaceContext> {
     if (this.currentAuth.kind === 'guest') {
       return {
         handle: openGuestSpace(this.guestStore, spaceId, options),
         checkStorage: createGuestCheckStorage(this.guestStore, spaceId),
+        sharedTemplates: null,
         historyStorage: this.historyStorage,
         source: 'guest',
       };
@@ -253,6 +261,7 @@ export class FirebaseAppBackend implements AppBackend {
     return {
       handle: openFirestoreSpace(this.clients.db, uid, spaceId),
       checkStorage: createFirestoreCheckStorage(this.clients.db, uid, spaceId),
+      sharedTemplates: createFirestoreTemplateStorage(this.clients.db, { kind: 'shared', spaceId }, uid),
       historyStorage: this.historyStorage,
       source: 'cloud',
     };
