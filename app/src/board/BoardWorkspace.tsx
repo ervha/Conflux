@@ -5,9 +5,9 @@ import { ChannelBulkEditPanel } from '@/channels';
 import { useCompactLayout } from '@/shell/useCompactLayout';
 import { WiringChecklistPanel } from '@/checklist';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { orderedParts } from '@/data';
+import { orderedParts, toChannelMemos } from '@/data';
 import type { CubeTypeId } from '@/domain';
-import { nodeHeight } from '@/layout';
+import { nodeHeight, type Point } from '@/layout';
 import {
   CubeTypePickerDialog,
   PartEditDialog,
@@ -17,6 +17,12 @@ import {
 import { useBoardStore } from '@/stores/useBoardStore';
 import { useChecklistStore } from '@/stores/useChecklistStore';
 import { useSpaceStore } from '@/stores/useSpaceStore';
+import { TemplateDialog } from '@/templates/TemplateDialog';
+import { TemplatePanel } from '@/templates/TemplatePanel';
+import { centeredTemplateOrigin } from '@/templates/placement';
+import type { PartTemplate } from '@/templates/schema';
+import { planTemplateApplication } from '@/templates/template';
+import { useTemplateManager } from '@/templates/useTemplateManager';
 import { NODE } from '@/theme/dimensions';
 import { BoardCanvas } from './BoardCanvas';
 import { BoardPanelRail } from './BoardPanelRail';
@@ -26,6 +32,7 @@ import { EditHistoryPanel } from './EditHistoryPanel';
 import { PartDeleteDialog } from './PartDeleteDialog';
 import { SimControlBar } from './SimControlBar';
 import { SimTimelinePanel } from './SimTimelinePanel';
+import { TemplatePlacement } from './TemplatePlacement';
 import type { BoardWorkspaceProps, PartFlowNode, WireFlowEdge } from './types';
 
 function isTextEditingTarget(target: EventTarget | null): boolean {
@@ -37,14 +44,24 @@ function isTextEditingTarget(target: EventTarget | null): boolean {
 
 function BoardWorkspaceInner({
   onEditPart,
+  personalTemplates,
+  sharedTemplates = null,
   theme = 'light',
   onInit,
 }: BoardWorkspaceProps & { readonly onInit?: OnInit<PartFlowNode, WireFlowEdge> }) {
-  const { fitView, zoomIn, zoomOut, setCenter } = useReactFlow<PartFlowNode, WireFlowEdge>();
+  const { fitView, zoomIn, zoomOut, setCenter, screenToFlowPosition } = useReactFlow<PartFlowNode, WireFlowEdge>();
 
   const spaceId = useSpaceStore((s) => s.spaceId);
+  const session = useSpaceStore((s) => s.session);
   const content = useSpaceStore((s) => s.content);
   const canEdit = useSpaceStore((s) => s.canEdit);
+
+  const hasSelection = useBoardStore((s) => s.nodes.some((node) => node.selected && content.parts.has(node.id)));
+  const templates = useTemplateManager(personalTemplates, sharedTemplates);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const [placement, setPlacement] = useState<{ session: typeof session; template: PartTemplate }>();
+  const activePlacement = canEdit && placement?.session === session ? placement.template : null;
+  const appliedSelection = useRef<{ session: typeof session; ids: ReadonlySet<string> } | null>(null);
 
   const circuit = useBoardStore((s) => s.circuit);
   const activeDrawer = useBoardStore((s) => s.activeDrawer);
@@ -89,8 +106,13 @@ function BoardWorkspaceInner({
   useEffect(() => {
     const spaceChanged = prevSpaceIdRef.current !== spaceId;
     prevSpaceIdRef.current = spaceId;
-    syncParts(parts, { resetSimulation: spaceChanged });
-  }, [spaceId, parts, syncParts]);
+    const selection = appliedSelection.current;
+    appliedSelection.current = null;
+    syncParts(parts, {
+      resetSimulation: spaceChanged,
+      ...(selection?.session === session ? { selectIds: selection.ids } : {}),
+    });
+  }, [spaceId, session, parts, syncParts]);
 
   // 実時間ミリ秒ベースのシミュレーションティック（評価ドキュメント P03・#13）。
   useEffect(() => {
@@ -109,7 +131,14 @@ function BoardWorkspaceInner({
   // 評価ドキュメント P06: Ctrl+Z / Ctrl+Y は編集の Undo/Redo、シミュレーション履歴は [ / ] キーに分ける。
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (partDialogOpen || isTextEditingTarget(e.target)) return;
+      if (activePlacement) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setPlacement(undefined);
+        }
+        return;
+      }
+      if (partDialogOpen || templates.request || isTextEditingTarget(e.target)) return;
       const mod = e.ctrlKey || e.metaKey;
       const lower = e.key.toLowerCase();
 
@@ -182,7 +211,7 @@ function BoardWorkspaceInner({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [fitView, zoomIn, zoomOut, partDialogOpen, listOpen, requestDelete]);
+  }, [fitView, zoomIn, zoomOut, partDialogOpen, listOpen, requestDelete, activePlacement, templates.request]);
 
   const handleOpenAddPicker = useCallback(() => {
     const store = useSpaceStore.getState();
@@ -228,6 +257,50 @@ function BoardWorkspaceInner({
   const effectiveOnEditPart = onEditPart ?? handleInternalEditPart;
 
   const compact = useCompactLayout();
+
+  function applyTemplate(template: PartTemplate, origin: Point) {
+    templates.clearError();
+    const board = useSpaceStore.getState();
+    try {
+      if (!board.canEdit || board.session !== session) throw new Error('この盤面を編集する権限がありません。');
+      const { done } = board.dispatch({ type: 'applyTemplate', template, origin });
+      const { content: updated } = useSpaceStore.getState();
+      appliedSelection.current = {
+        session,
+        ids: new Set([...updated.parts.keys()].filter((id) => !board.content.parts.has(id))),
+      };
+      setListOpen(false);
+      if (compact) setActiveDrawer('none');
+      void done.catch((error: unknown) => templates.report(error, '配置したパーツを保存できませんでした。'));
+    } catch (error) {
+      templates.report(error, 'テンプレートを適用できませんでした。');
+    }
+  }
+
+  function startTemplateApplication(template: PartTemplate, mode: 'center' | 'pointer') {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const { left, top, width, height } = viewport.getBoundingClientRect();
+    const center = screenToFlowPosition({ x: left + width / 2, y: top + height / 2 }, { snapToGrid: false });
+    const origin = centeredTemplateOrigin(template.parts, center);
+    if (mode === 'center') {
+      applyTemplate(template, origin);
+      return;
+    }
+    try {
+      const board = useSpaceStore.getState();
+      if (!board.canEdit || board.session !== session) throw new Error('この盤面を編集する権限がありません。');
+      planTemplateApplication(template, orderedParts(board.content), toChannelMemos(board.content.memos), origin);
+      templates.clearError();
+      setListOpen(false);
+      setActiveDrawer('none');
+      setPlacement({ session, template });
+    } catch (error) {
+      templates.report(error, 'テンプレートを配置できませんでした。');
+    }
+  }
+
+  const createPersonalTemplate = personalTemplates ? () => templates.create('personal') : undefined;
   const handleJumpToPart = useCallback(
     (partId: string) => {
       const part = circuit.partById.get(partId);
@@ -248,17 +321,37 @@ function BoardWorkspaceInner({
     <div className="flex h-full min-h-0 flex-col">
       <SimControlBar
         compact={compact}
+        hasTemplates={Boolean(personalTemplates)}
         onAddPart={handleOpenAddPicker}
         onSelectPart={handleSelectPart}
         listOpen={listOpen}
         onListOpenChange={setListOpen}
       />
+      {templates.error && !templates.request && activeDrawer !== 'templates' && (
+        <div role="alert" className="flex items-center justify-between gap-2 border-b bg-board-danger-subtle px-3 py-1 text-xs text-board-danger-ink">
+          <span>{templates.error}</span>
+          <button type="button" className="underline" onClick={templates.clearError}>閉じる</button>
+        </div>
+      )}
       <div className="relative flex min-h-0 flex-1">
         <div inert={compact && activeDrawer !== 'none'} className="relative min-w-0 flex-1">
           <div className={listOpen ? 'invisible h-full' : 'h-full'} inert={listOpen}>
             <BoardCanvas
               onEditPart={effectiveOnEditPart}
               onDeleteParts={requestDelete}
+              onCreateTemplate={createPersonalTemplate}
+              viewportRef={viewportRef}
+              overlay={activePlacement && !listOpen && activeDrawer === 'none' && (
+                <TemplatePlacement
+                  template={activePlacement}
+                  parts={parts}
+                  onConfirm={(origin) => {
+                    setPlacement(undefined);
+                    applyTemplate(activePlacement, origin);
+                  }}
+                  onCancel={() => setPlacement(undefined)}
+                />
+              )}
               theme={theme}
               onInit={onInit}
             />
@@ -269,6 +362,7 @@ function BoardWorkspaceInner({
             parts={parts}
             onEditPart={effectiveOnEditPart}
             onDeleteParts={requestDelete}
+            onCreateTemplate={createPersonalTemplate}
           />
         </div>
         {activeDrawer !== 'none' && (
@@ -276,6 +370,25 @@ function BoardWorkspaceInner({
             aria-label="補助パネル"
             className="board-sheet fixed inset-0 z-40 w-full bg-card md:static md:z-20 md:w-92 md:shrink-0 md:border-l"
           >
+            {activeDrawer === 'templates' && personalTemplates && (
+              <TemplatePanel
+                scope={templates.scope}
+                onScopeChange={templates.setScope}
+                personal={personalTemplates}
+                shared={sharedTemplates}
+                revision={templates.revision}
+                canEdit={canEdit}
+                hasSelection={hasSelection}
+                busy={templates.busy}
+                error={templates.request ? null : templates.error}
+                notice={templates.notice}
+                onDismissError={templates.clearError}
+                onClose={() => setActiveDrawer('none')}
+                onCreate={() => templates.create(templates.scope)}
+                onApply={(entry, mode) => startTemplateApplication(entry.template, mode)}
+                onChange={templates.change}
+              />
+            )}
             {activeDrawer === 'checklist' && (
               <WiringChecklistPanel
                 key={spaceId}
@@ -307,7 +420,7 @@ function BoardWorkspaceInner({
             )}
           </aside>
         )}
-        {!compact && <BoardPanelRail parts={parts} />}
+        {!compact && <BoardPanelRail parts={parts} hasTemplates={Boolean(personalTemplates)} />}
       </div>
 
       <CubeTypePickerDialog
@@ -317,6 +430,9 @@ function BoardWorkspaceInner({
       />
       <PartDeleteDialog ids={deleteIds} onClose={() => setDeleteRequest(null)} />
       <PartEditDialog session={activeEditor} onClose={() => setEditorState(null)} />
+      {templates.request && (
+        <TemplateDialog request={templates.request} busy={templates.busy} error={templates.error} onClose={templates.closeDialog} onSubmit={templates.submit} />
+      )}
     </div>
   );
 }

@@ -17,6 +17,9 @@ import { wrapHandleWithRole } from '@/preview/roleOverrideHandle';
 import { useBoardStore } from '@/stores/useBoardStore';
 import { useChecklistStore } from '@/stores/useChecklistStore';
 import { useSpaceStore } from '@/stores/useSpaceStore';
+import { createLocalTemplateStorage } from '@/templates/localStorage';
+import { templateSchema } from '@/templates/schema';
+import { makeTestPart } from '../data/helpers';
 
 async function openPreviewSession(
   preset: PresetId,
@@ -48,6 +51,28 @@ async function openPreviewSession(
     policy: { delayMs: 0 },
   });
   return kv;
+}
+
+function mockTemplateStorage(uid: string) {
+  let time = 0;
+  const storage = createLocalTemplateStorage(new MemoryStore(), 'test', uid, () => ++time);
+  return { load: vi.fn(storage.load), list: vi.fn(storage.list), save: vi.fn(storage.save), delete: vi.fn(storage.delete) };
+}
+
+const fixtureTemplate = templateSchema.parse({
+  parts: [
+    { ...makeTestPart(0, { channel: 1 }), x: 0, y: 0 },
+    { ...makeTestPart(1, { channel: 1 }), x: 320, y: 0 },
+  ],
+  memos: {},
+});
+
+function templatePanel() {
+  return within(screen.getByRole('region', { name: 'テンプレート' }));
+}
+
+function selectTemplateTab(name: string) {
+  fireEvent.mouseDown(templatePanel().getByRole('tab', { name }), { button: 0 });
 }
 
 describe('BoardWorkspace (P06)', () => {
@@ -127,7 +152,7 @@ describe('BoardWorkspace (P06)', () => {
       matches: query === '(width < 768px)',
     }));
     try {
-      render(<BoardWorkspace />);
+      render(<BoardWorkspace personalTemplates={mockTemplateStorage('guest')} />);
 
       const toolbar = within(screen.getByRole('toolbar', { name: '盤面操作' }));
       const controls = toolbar.getByRole('group', { name: 'パネル切替' });
@@ -137,11 +162,199 @@ describe('BoardWorkspace (P06)', () => {
 
       const menuButton = within(controls).getByRole('button', { name: 'その他の盤面操作' });
       fireEvent.keyDown(menuButton, { key: 'Enter' });
-      fireEvent.click(screen.getByRole('menuitem', { name: 'タイムライン' }));
-      expect(screen.getByRole('complementary', { name: '補助パネル' })).toBeVisible();
+      fireEvent.click(screen.getByRole('menuitem', { name: 'テンプレート' }));
+      expect(templatePanel().getByRole('heading', { name: 'テンプレート' })).toBeVisible();
     } finally {
       media.mockRestore();
     }
+  });
+
+  it('3つの入口から選択中のパーツで作成し、個人・共有間のコピーや更新・削除ができる', async () => {
+    await openPreviewSession('showcase', 'owner');
+    const personal = mockTemplateStorage('personal');
+    const shared = mockTemplateStorage('shared');
+    render(<BoardWorkspace personalTemplates={personal} sharedTemplates={shared} />);
+    fireEvent.click(screen.getByRole('button', { name: 'テンプレート' }));
+    const create = () => templatePanel().getByRole('button', { name: '選択中のパーツから作成' });
+    expect(create()).toBeDisabled();
+    expect(templatePanel().getByText('作成・上書き保存にはパーツの選択が必要です。')).toBeVisible();
+
+    const first = await screen.findByTestId('rf__node-p-btn');
+    const second = await screen.findByTestId('rf__node-p-rnd');
+    fireEvent.click(first);
+    fireEvent.click(create());
+    let dialog = within(screen.getByRole('dialog', { name: 'テンプレートを作成' }));
+    expect(dialog.getByRole('textbox', { name: '名前' })).toHaveValue('開始スイッチ');
+    fireEvent.change(dialog.getByRole('textbox', { name: '説明' }), { target: { value: '起動用の配線' } });
+    fireEvent.change(dialog.getByRole('textbox', { name: /タグ/ }), { target: { value: '開始\n配線' } });
+    fireEvent.click(dialog.getByRole('button', { name: '作成' }));
+    expect(await screen.findByRole('heading', { name: '開始スイッチ', level: 3 })).toBeVisible();
+    const [original] = await personal.list();
+    if (!original) throw new Error('テンプレートが作成されていません。');
+    expect(original).toMatchObject({ description: '起動用の配線', tags: ['開始', '配線'] });
+
+    fireEvent.click(screen.getByRole('button', { name: 'パーツ一覧' }));
+    const list = within(screen.getByRole('region', { name: 'パーツ一覧' }));
+    fireEvent.click(list.getByRole('checkbox', { name: 'ランダム分岐' }));
+    fireEvent.click(list.getByRole('button', { name: '選択中のパーツから作成' }));
+    dialog = within(screen.getByRole('dialog', { name: 'テンプレートを作成' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'キャンセル' }));
+    fireEvent.click(screen.getByRole('button', { name: '盤面' }));
+    fireEvent.contextMenu(second);
+    fireEvent.click(screen.getByRole('menuitem', { name: '選択中のパーツから作成' }));
+    dialog = within(screen.getByRole('dialog', { name: 'テンプレートを作成' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'キャンセル' }));
+
+    fireEvent.click(templatePanel().getByRole('button', { name: '上書き保存' }));
+    dialog = within(screen.getByRole('dialog', { name: 'テンプレートを上書き保存' }));
+    expect(dialog.getByText(/「開始スイッチ」/)).toBeVisible();
+    fireEvent.click(dialog.getByRole('button', { name: '上書き保存' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const overwritten = await personal.load(original.id);
+    expect(overwritten).toMatchObject({ id: original.id, createdAt: original.createdAt, createdBy: original.createdBy, updatedAt: 2 });
+    expect(overwritten?.template.parts).toHaveLength(2);
+
+    fireEvent.click(templatePanel().getByRole('button', { name: '編集' }));
+    dialog = within(screen.getByRole('dialog', { name: 'テンプレートを編集' }));
+    fireEvent.change(dialog.getByRole('textbox', { name: '名前' }), { target: { value: 'ＡＢＣ 回路' } });
+    fireEvent.change(dialog.getByRole('textbox', { name: '説明' }), { target: { value: '分岐の確認' } });
+    fireEvent.change(dialog.getByRole('textbox', { name: /タグ/ }), { target: { value: 'スイッチ\n試験' } });
+    fireEvent.click(dialog.getByRole('button', { name: '保存' }));
+    expect(await screen.findByRole('heading', { name: 'ＡＢＣ 回路' })).toBeVisible();
+    expect(await personal.load(original.id)).toMatchObject({ template: overwritten?.template });
+
+    const search = templatePanel().getByRole('searchbox');
+    fireEvent.change(search, { target: { value: 'abc 分岐 すいっち' } });
+    expect(templatePanel().getByRole('heading', { name: 'ＡＢＣ 回路' })).toBeVisible();
+    fireEvent.change(search, { target: { value: 'abc 分岐 不一致' } });
+    expect(templatePanel().queryByRole('heading', { name: 'ＡＢＣ 回路' })).not.toBeInTheDocument();
+    fireEvent.change(search, { target: { value: '' } });
+
+    fireEvent.click(templatePanel().getByRole('button', { name: '共有へコピー' }));
+    selectTemplateTab('共有');
+    await templatePanel().findByRole('heading', { name: 'ＡＢＣ 回路' });
+    const [copy] = await shared.list();
+    expect(copy).toMatchObject({ createdBy: 'shared', template: overwritten?.template });
+    expect(copy?.id).not.toBe(original.id);
+
+    fireEvent.click(templatePanel().getByRole('button', { name: '削除' }));
+    dialog = within(screen.getByRole('dialog', { name: 'テンプレートを削除' }));
+    expect(dialog.getByText(/「ＡＢＣ 回路」/)).toBeVisible();
+    fireEvent.click(dialog.getByRole('button', { name: '削除' }));
+    expect(await screen.findByText('テンプレートがありません。')).toBeVisible();
+    expect(await personal.load(original.id)).toMatchObject({ name: 'ＡＢＣ 回路' });
+  });
+
+  it('閲覧者には理由を表示し、共有から個人にコピーできる', async () => {
+    await openPreviewSession('showcase', 'viewer');
+    const personal = mockTemplateStorage('viewer');
+    const shared = mockTemplateStorage('owner');
+    const sourceId = await shared.save({ name: '共有の配線', description: '', tags: [], template: fixtureTemplate });
+    render(<BoardWorkspace personalTemplates={personal} sharedTemplates={shared} />);
+    fireEvent.click(screen.getByRole('button', { name: 'テンプレート' }));
+    selectTemplateTab('共有');
+    const entry = within(await templatePanel().findByRole('group', { name: '共有の配線' }));
+    for (const name of ['配置する', '中央に適用', '上書き保存', '編集', '削除']) {
+      expect(entry.getByRole('button', { name })).toBeDisabled();
+    }
+    expect(templatePanel().getByText(/閲覧専用のスペースでは/)).toBeVisible();
+    fireEvent.click(entry.getByRole('button', { name: '個人へコピー' }));
+    selectTemplateTab('個人');
+    expect(await templatePanel().findByRole('heading', { name: '共有の配線' })).toBeVisible();
+    const [copy] = await personal.list();
+    expect(copy).toMatchObject({ template: fixtureTemplate, createdBy: 'viewer' });
+    expect(copy?.id).not.toBe(sourceId);
+  });
+
+  it('中心またはポインタ位置に適用し、追加したパーツだけを選択する', async () => {
+    await openPreviewSession('showcase', 'owner');
+    const personal = mockTemplateStorage('owner');
+    await personal.save({ name: '古い配線', description: '', tags: [], template: fixtureTemplate });
+    await personal.save({ name: '新しい配線', description: '', tags: [], template: fixtureTemplate });
+    render(<BoardWorkspace personalTemplates={personal} />);
+    const toggle = () => fireEvent.click(screen.getByRole('button', { name: 'テンプレート' }));
+    toggle();
+    expect(templatePanel().queryByRole('tab', { name: '共有' })).not.toBeInTheDocument();
+    await templatePanel().findByRole('heading', { name: '新しい配線' });
+    expect(templatePanel().getAllByRole('heading', { level: 3 }).map((item) => item.textContent)).toEqual(['新しい配線', '古い配線']);
+    const entry = () => within(templatePanel().getByRole('group', { name: '新しい配線' }));
+    const original = useSpaceStore.getState().content.parts;
+    fireEvent.click(await screen.findByTestId('rf__node-p-btn'));
+    fireEvent.click(entry().getByRole('button', { name: '中央に適用' }));
+    const selected = () => useBoardStore.getState().nodes.filter((node) => node.selected).map((node) => node.id);
+    expect(selected()).toHaveLength(2);
+    expect(selected().every((id) => !original.has(id))).toBe(true);
+    const beforePlacement = useSpaceStore.getState().content.parts;
+
+    fireEvent.click(entry().getByRole('button', { name: '配置する' }));
+    const place = () => screen.getByRole('button', { name: 'テンプレートの配置先を確定' });
+    expect(place()).toHaveFocus();
+    fireEvent.keyDown(place(), { key: 'Escape' });
+    expect(screen.queryByRole('button', { name: 'テンプレートの配置先を確定' })).not.toBeInTheDocument();
+    expect(useSpaceStore.getState().content.parts).toBe(beforePlacement);
+
+    toggle();
+    await templatePanel().findByRole('heading', { name: '新しい配線' });
+    fireEvent.click(entry().getByRole('button', { name: '配置する' }));
+    fireEvent.pointerMove(place(), { clientX: 700, clientY: 450 });
+    fireEvent.click(place(), { clientX: 700, clientY: 450, detail: 1 });
+    expect(selected()).toHaveLength(2);
+    expect(selected().every((id) => !beforePlacement.has(id))).toBe(true);
+    expect(useSpaceStore.getState().content.parts.size).toBe(beforePlacement.size + 2);
+  });
+
+  it('保存先の権限エラーをダイアログに表示し、テンプレートを上書きしない', async () => {
+    await openPreviewSession('showcase', 'owner');
+    const personal = mockTemplateStorage('owner');
+    const id = await personal.save({ name: '元の配線', description: '', tags: [], template: fixtureTemplate });
+    const original = await personal.load(id);
+    personal.save.mockRejectedValueOnce({ code: 'permission-denied' });
+    render(<BoardWorkspace personalTemplates={personal} />);
+    fireEvent.click(screen.getByRole('button', { name: 'テンプレート' }));
+    fireEvent.click(await templatePanel().findByRole('button', { name: '編集' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'テンプレートを編集' }));
+    fireEvent.change(dialog.getByRole('textbox', { name: '名前' }), { target: { value: '変更後' } });
+    fireEvent.click(dialog.getByRole('button', { name: '保存' }));
+    expect(await dialog.findByRole('alert')).toHaveTextContent('この保存先を操作する権限がありません。');
+    expect(await personal.load(id)).toEqual(original);
+  });
+
+  it('空きチャンネルが足りないときは理由を表示し、盤面を変更しない', async () => {
+    await openPreviewSession('showcase', 'owner');
+    const template = templateSchema.parse({
+      parts: Array.from({ length: 10 }, (_, index) => makeTestPart(index, {
+        channel: index * 100 + 1, rowCount: index === 9 ? 99 : 100,
+      })),
+      memos: {},
+    });
+    const personal = mockTemplateStorage('owner');
+    const id = await personal.save({ name: '空きチャンネルをすべて使う配線', description: '', tags: [], template });
+    const before = useSpaceStore.getState().content;
+    render(<BoardWorkspace personalTemplates={personal} />);
+    fireEvent.click(screen.getByRole('button', { name: 'テンプレート' }));
+    fireEvent.click(await templatePanel().findByRole('button', { name: '中央に適用' }));
+    expect(templatePanel().getByRole('alert')).toHaveTextContent('空きチャンネルが足りません');
+    expect(useSpaceStore.getState().content).toBe(before);
+    expect(await personal.load(id)).toMatchObject({ template });
+  });
+
+  it.each([
+    { size: 101, description: '', message: '最大100個' },
+    { size: 1, description: 'あ'.repeat(90_000), message: '256 KiB' },
+  ])('パーツ数または容量の上限を超える選択は保存しない（$message）', async ({ size, description, message }) => {
+    const seed = buildPresetSeed('showcase');
+    const parts = Array.from({ length: size }, (_, index) => ({
+      ...makeTestPart(index, { rowCount: 0, spaceId: seed.spaceId }), description,
+    }));
+    await openPreviewSession('showcase', 'owner', undefined, { ...seed, parts });
+    const personal = mockTemplateStorage('owner');
+    render(<BoardWorkspace personalTemplates={personal} />);
+    act(() => useBoardStore.getState().syncParts(parts, { selectIds: new Set(parts.map((part) => part.id)) }));
+    fireEvent.click(screen.getByRole('button', { name: 'テンプレート' }));
+    await templatePanel().findByText('テンプレートがありません。');
+    fireEvent.click(templatePanel().getByRole('button', { name: '選択中のパーツから作成' }));
+    expect(templatePanel().getByRole('alert')).toHaveTextContent(message);
+    expect(personal.save).not.toHaveBeenCalled();
   });
 
   it('一覧で選択、検索、絞り込みを行い、同じ選択に対して一括操作できる', async () => {

@@ -64,7 +64,7 @@ export interface BoardStoreState extends BoardPreferences {
   readonly speed: SimSpeed;
   readonly highlighted: ReadonlySet<string>;
 
-  syncParts: (parts: readonly Part[], options?: { readonly resetSimulation?: boolean }) => void;
+  syncParts: (parts: readonly Part[], options?: { readonly resetSimulation?: boolean; readonly selectIds?: ReadonlySet<string> }) => void;
   selectPart: (partId: Part['id'] | null) => void;
   togglePartSelection: (partId: Part['id']) => void;
   onNodesChange: (changes: NodeChangeset<PartFlowNode>) => void;
@@ -147,7 +147,7 @@ export const useBoardStore = create<BoardStoreState>()((set, get) => {
       const resetSim = options.resetSimulation === true;
       if (resetSim) clearTimers();
       const circuit = engine.compileCircuit(parts);
-      const selectedIds = new Set(resetSim ? [] : get().nodes.filter((n) => n.selected).map((n) => n.id));
+      const selectedIds = options.selectIds ?? new Set(resetSim ? [] : get().nodes.filter((n) => n.selected).map((n) => n.id));
       const nextFocused = resetSim ? null : get().focusedChannel;
       const diagnostics = diagnose(circuit.parts);
       const baseSim = resetSim ? engine.emptyState() : get().sim;

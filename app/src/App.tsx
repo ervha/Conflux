@@ -8,6 +8,7 @@ import {
   LocalPreviewBackend,
   hasPreviewControls,
   type AppBackend,
+  type OpenedSpaceContext,
 } from '@/backend';
 import { useOwnerPreview } from '@/backend/useOwnerPreview';
 import {
@@ -31,6 +32,7 @@ import {
   type Role,
   type SpaceExportExtension,
   type SpaceSource,
+  type SpaceSession,
   type ThemePreference,
 } from '@/data';
 import { type PresetId } from '@/preview/presets';
@@ -113,6 +115,15 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview }
   );
   const [storageKind, setStorageKind] = useState<StorageKind>(launch.storage);
   const [selectedSpaceId, setSelectedSpaceId] = useState<string | null>(null);
+  // 保存先は backend が保持する認証状態によって変わる。
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const personalTemplates = useMemo(() => backend.personalTemplates(), [backend, auth]);
+  const [openedTemplates, setOpenedTemplates] = useState<{
+    session: SpaceSession;
+    storage: OpenedSpaceContext['sharedTemplates'];
+  } | null>(null);
+  const activeSession = useSpaceStore((state) => state.session);
+  const sharedTemplates = auth.kind !== 'guest' && openedTemplates?.session === activeSession ? openedTemplates.storage : null;
   const [activeSource, setActiveSource] = useState<SpaceSource | null>(null);
   const [sessionNonce, setSessionNonce] = useState(0);
   const [inviteParams, setInviteParams] = useState<InviteParams | null>(() =>
@@ -411,12 +422,13 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview }
       if (cancelled) return;
 
       setActiveSource(ctx.source);
-      await useSpaceStore.getState().openSession(ctx.handle, {
+      const session = await useSpaceStore.getState().openSession(ctx.handle, {
         ...(previewControls ? { queuePolicy: { delayMs: 0 } } : {}),
         historyStorage: ctx.historyStorage,
       });
       if (cancelled) return;
 
+      setOpenedTemplates({ session, storage: ctx.sharedTemplates });
       await useChecklistStore.getState().openChecklist(targetId, ctx.checkStorage, {
         canEdit: () => useSpaceStore.getState().canEdit,
         policy: { delayMs: previewControls ? 0 : 300, maxWaitMs: 1000 },
@@ -756,6 +768,8 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview }
               <BoardWorkspace
                 theme={resolvedTheme}
                 onInit={handleBoardInit}
+                personalTemplates={personalTemplates}
+                sharedTemplates={sharedTemplates}
               />
             ) : spaceListStatus !== 'ready' ? (
               <div className="flex h-full items-center justify-center bg-board-canvas p-6">
