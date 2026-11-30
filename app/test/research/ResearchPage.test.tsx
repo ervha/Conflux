@@ -14,10 +14,10 @@ const sample = [
 
 it('パーツ ID は連番で、旧 ID はすべて元のパーツと区分に対応する', () => {
   expect(roster.map(({ id }) => id)).toEqual(
-    Array.from({ length: 1941 }, (_, index) => `R-${String(index + 1).padStart(4, '0')}`),
+    Array.from({ length: 1929 }, (_, index) => `R-${String(index + 1).padStart(4, '0')}`),
   );
   expect(Object.keys(legacyIds)).toEqual(roster.map(({ id }) => id));
-  expect(new Set(Object.values(legacyIds).flatMap(Object.values)).size).toBe(1941 * 3);
+  expect(new Set(Object.values(legacyIds).flatMap(Object.values)).size).toBe(1929 * 3);
   for (const { id } of roster) {
     for (const section of RESEARCH_KINDS) {
       const target = { id, section };
