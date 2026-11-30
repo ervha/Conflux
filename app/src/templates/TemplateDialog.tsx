@@ -57,18 +57,14 @@ export function TemplateDialog({ request, busy, error, onClose, onSubmit }: {
                   名前
                   <Input value={name} onChange={(event) => setName(event.target.value)} required maxLength={200} />
                 </Label>
-                {request.kind === 'edit' && (
-                  <>
-                    <Label className="grid gap-1.5">
-                      説明
-                      <Textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={2000} />
-                    </Label>
-                    <Label className="grid gap-1.5">
-                      タグ（1行に1つ）
-                      <Textarea value={tags} onChange={(event) => setTags(event.target.value)} />
-                    </Label>
-                  </>
-                )}
+                <Label className="grid gap-1.5">
+                  説明
+                  <Textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={2000} />
+                </Label>
+                <Label className="grid gap-1.5">
+                  タグ（1行に1つ）
+                  <Textarea value={tags} onChange={(event) => setTags(event.target.value)} />
+                </Label>
               </div>
             )}
             {error && <p role="alert" className="text-destructive">{error}</p>}

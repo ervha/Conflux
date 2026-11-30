@@ -185,10 +185,13 @@ describe('BoardWorkspace (P06)', () => {
     fireEvent.click(create());
     let dialog = within(screen.getByRole('dialog', { name: 'テンプレートを作成' }));
     expect(dialog.getByRole('textbox', { name: '名前' })).toHaveValue('開始スイッチ');
+    fireEvent.change(dialog.getByRole('textbox', { name: '説明' }), { target: { value: '起動用の配線' } });
+    fireEvent.change(dialog.getByRole('textbox', { name: /タグ/ }), { target: { value: '開始\n配線' } });
     fireEvent.click(dialog.getByRole('button', { name: '作成' }));
     expect(await screen.findByRole('heading', { name: '開始スイッチ', level: 3 })).toBeVisible();
     const [original] = await personal.list();
     if (!original) throw new Error('テンプレートが作成されていません。');
+    expect(original).toMatchObject({ description: '起動用の配線', tags: ['開始', '配線'] });
 
     fireEvent.click(screen.getByRole('button', { name: 'パーツ一覧' }));
     const list = within(screen.getByRole('region', { name: 'パーツ一覧' }));
