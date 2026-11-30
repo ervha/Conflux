@@ -131,13 +131,15 @@ const cubeVariants = [
   partBaseSchema.extend({ cubeType: z.literal(CubeType.random) }),
   partBaseSchema.extend({
     cubeType: z.literal(CubeType.timerA),
-    timerSeconds: numberParam('timerSeconds'),
     timerSendSeconds: numberParam('timerSendSeconds'),
+    timerAddSeconds: numberParam('timerAddSeconds'),
+    timerSubSeconds: numberParam('timerSubSeconds'),
   }),
   partBaseSchema.extend({
     cubeType: z.literal(CubeType.timerB),
-    timerSeconds: numberParam('timerSeconds'),
-    timerSendSeconds: numberParam('timerSendSeconds'),
+    timerInitialSeconds: numberParam('timerInitialSeconds'),
+    timerAddSeconds: numberParam('timerAddSeconds'),
+    timerSubSeconds: numberParam('timerSubSeconds'),
   }),
   partBaseSchema.extend({
     cubeType: z.literal(CubeType.textEffect),
@@ -301,8 +303,16 @@ export function defaultCubeParams<C extends CubeTypeId>(cube: C): CubeParams<C> 
     [CubeType.counter]: { targetCount: n('targetCount') },
     [CubeType.delay]: { delaySeconds: n('delaySeconds') },
     [CubeType.random]: {},
-    [CubeType.timerA]: { timerSeconds: n('timerSeconds'), timerSendSeconds: n('timerSendSeconds') },
-    [CubeType.timerB]: { timerSeconds: n('timerSeconds'), timerSendSeconds: n('timerSendSeconds') },
+    [CubeType.timerA]: {
+      timerSendSeconds: n('timerSendSeconds'),
+      timerAddSeconds: n('timerAddSeconds'),
+      timerSubSeconds: n('timerSubSeconds'),
+    },
+    [CubeType.timerB]: {
+      timerInitialSeconds: n('timerInitialSeconds'),
+      timerAddSeconds: n('timerAddSeconds'),
+      timerSubSeconds: n('timerSubSeconds'),
+    },
     [CubeType.textEffect]: { textEffect: 'goal' },
     [CubeType.soundA]: { soundEffect: 'correct' },
     [CubeType.soundB]: { soundEffect: 'cheer' },

@@ -108,8 +108,8 @@ function partStatusLabels(part: Part): string[] {
   const labels: string[] = [];
   if (part.cubeType === 'counter') labels.push(`目標 ${part.targetCount}回`);
   if (part.cubeType === 'delay') labels.push(`遅延 ${part.delaySeconds}s`);
-  if (part.cubeType === 'timer_a') labels.push(`増加 ${part.timerSeconds}s`);
-  if (part.cubeType === 'timer_b') labels.push(`減少 ${part.timerSeconds}s`);
+  if (part.cubeType === 'timer_a') labels.push(`送信まで ${part.timerSendSeconds}s`);
+  if (part.cubeType === 'timer_b') labels.push(`初期値 ${part.timerInitialSeconds}s`);
   for (const b of formatCubeParamBadges(part)) labels.push(b.text);
   if (part.initialDisabled) labels.push('初期無効');
   if (!part.isVisible) labels.push('非表示');

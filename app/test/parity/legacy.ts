@@ -5,6 +5,7 @@
 // 期待値は prototype/parity/export_dart_traces_test.dart が現行の Dart エンジンで書き出したもの。
 import {
   CONNECT_TYPE_IDS,
+  CubeType,
   type ConnectRows,
   type ConnectTypeId,
   createPart,
@@ -111,7 +112,8 @@ export function toPart(legacy: LegacyPart, index: number, replacements: Replacem
   };
   if ('delaySeconds' in base) part.delaySeconds = legacy.delaySeconds;
   if ('targetCount' in base) part.targetCount = legacy.targetCount;
-  if ('timerSeconds' in base) part.timerSeconds = legacy.timerSeconds;
+  if (base.cubeType === CubeType.timerA) part.timerSendSeconds = legacy.timerSeconds;
+  if (base.cubeType === CubeType.timerB) part.timerInitialSeconds = legacy.timerSeconds;
   if ('textEffect' in base) {
     const id = idByLabel(TEXT_EFFECTS, legacy.textEffect);
     if (!id) throw new Error(`unknown text effect: ${legacy.textEffect}`);

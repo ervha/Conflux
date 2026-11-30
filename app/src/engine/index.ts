@@ -17,7 +17,6 @@ export {
   isTimerPart,
   realTimeRules,
   STEP_MS,
-  TIMER_ADJUST_SECONDS,
   type TimeRules,
   type TimerAdvance,
   type TimerPart,

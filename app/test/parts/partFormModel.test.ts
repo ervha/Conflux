@@ -124,16 +124,18 @@ describe('partFormModel (P07 純粋関数)', () => {
         order: 'V',
         name: 'タイマー',
       }),
-      timerSeconds: 75,
-      timerSendSeconds: 9,
+      timerSendSeconds: 75,
+      timerAddSeconds: 9,
+      timerSubSeconds: 3,
       connects: {
         r1: { type: ConnectType.timerStart, channel: 1, label: '', order: 'V' },
         r2: { type: ConnectType.sendTimerExpire, channel: 2, label: '', order: 'W' },
       },
     });
     const toTimerB = applyCubeTypeTransition(timerAForm, CubeType.timerB, { mode: 'edit' });
-    expect(toTimerB.timerSeconds).toBe('75');
-    expect(toTimerB.timerSendSeconds).toBe('9');
+    expect(toTimerB.timerInitialSeconds).toBe('75');
+    expect(toTimerB.timerAddSeconds).toBe('9');
+    expect(toTimerB.timerSubSeconds).toBe('3');
     expect(toTimerB.connects[0]!.type).toBe(ConnectType.timerStart);
     expect(toTimerB.connects[1]!.type).toBe(ConnectType.sendTimerExpire);
 

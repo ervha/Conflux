@@ -34,10 +34,12 @@ describe('既定値', () => {
     expect(other.initialDisabled).toBe(false);
   });
 
-  it('キューブ固有パラメータの既定値は現行の PartItem と同じ', () => {
+  it('キューブ固有パラメータの既定値', () => {
     expect(part(CubeType.delay).delaySeconds).toBe(1);
     expect(part(CubeType.counter).targetCount).toBe(2);
-    expect(part(CubeType.timerA)).toMatchObject({ timerSeconds: 10, timerSendSeconds: 0 });
+    expect(part(CubeType.timerA)).toMatchObject({ timerSendSeconds: 60, timerAddSeconds: 5, timerSubSeconds: 5 });
+    expect(part(CubeType.timerB)).toMatchObject({ timerInitialSeconds: 10, timerAddSeconds: 5, timerSubSeconds: 5 });
+    expect(part(CubeType.timerB)).not.toHaveProperty('timerSendSeconds');
     expect(part(CubeType.textEffect).textEffect).toBe('goal');
     expect(part(CubeType.soundA).soundEffect).toBe('correct');
     expect(part(CubeType.soundB).soundEffect).toBe('cheer');
@@ -51,8 +53,10 @@ describe('入力範囲', () => {
   const cases = [
     [CubeType.delay, 'delaySeconds'],
     [CubeType.counter, 'targetCount'],
-    [CubeType.timerA, 'timerSeconds'],
-    [CubeType.timerB, 'timerSendSeconds'],
+    [CubeType.timerA, 'timerSendSeconds'],
+    [CubeType.timerB, 'timerInitialSeconds'],
+    [CubeType.timerA, 'timerAddSeconds'],
+    [CubeType.timerB, 'timerSubSeconds'],
     [CubeType.teleporter, 'teleportNum'],
     [CubeType.floatingMine, 'mineReturnTime'],
     [CubeType.floatingMine, 'mineDistance'],
@@ -71,8 +75,8 @@ describe('入力範囲', () => {
   it('範囲の値は現行の画面と同じ（遅延 1〜300、目標 1〜30、タイマー 1〜600 など）', () => {
     expect(NUMBER_PARAMS.delaySeconds).toMatchObject({ min: 1, max: 300 });
     expect(NUMBER_PARAMS.targetCount).toMatchObject({ min: 1, max: 30 });
-    expect(NUMBER_PARAMS.timerSeconds).toMatchObject({ min: 1, max: 600 });
-    expect(NUMBER_PARAMS.timerSendSeconds).toMatchObject({ min: 0, max: 600 });
+    expect(NUMBER_PARAMS.timerInitialSeconds).toMatchObject({ min: 1, max: 600 });
+    expect(NUMBER_PARAMS.timerSendSeconds).toMatchObject({ min: 1, max: 600 });
     expect(NUMBER_PARAMS.teleportNum).toMatchObject({ min: 1, max: 10 });
     expect(NUMBER_PARAMS.mineReturnTime).toMatchObject({ min: 0, max: 10 });
     expect(NUMBER_PARAMS.mineDistance).toMatchObject({ min: 1, max: 30 });
@@ -88,7 +92,7 @@ describe('入力範囲', () => {
     const unused = Object.entries(NUMBER_PARAMS)
       .filter(([, def]) => !def.affectsSimulation)
       .map(([key]) => key);
-    expect(unused).toEqual(['timerSendSeconds', 'teleportNum', 'mineReturnTime', 'mineDistance']);
+    expect(unused).toEqual(['teleportNum', 'mineReturnTime', 'mineDistance']);
   });
 
   it('チャンネル番号は 1〜999 の整数。行ごとに現行と同じ文言で知らせる', () => {
