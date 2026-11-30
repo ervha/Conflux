@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { foldKanaVariants, normalizeSearchText } from '../search/searchText';
 import type { ResearchKind, ResearchRecord, ResearchRecords } from './researchRecords';
 
 import { LEGACY_RESEARCH_ID, PART_ID, RESEARCH_KINDS, researchDocumentId, researchKey } from './researchIds';
@@ -95,12 +96,9 @@ export type ResearchFilters = {
   query: string;
 };
 
-function normalize(value: string) {
-  return value.normalize('NFKC').toLowerCase();
-}
-
 export function filterResearchItems(items: readonly ResearchItem[], filters: ResearchFilters) {
-  const words = normalize(filters.query).trim().split(/\s+/).filter(Boolean);
+  const words = normalizeSearchText(filters.query).trim().split(/\s+/).filter(Boolean)
+    .map((word) => ({ word, folded: foldKanaVariants(word) }));
   return items.filter((item) => {
     if (filters.source && !item.sources.includes(filters.source)) return false;
     const sections = item.sections.filter(({ kind, state }) =>
@@ -108,11 +106,14 @@ export function filterResearchItems(items: readonly ResearchItem[], filters: Res
     if (!sections.length) return false;
     if (!words.length) return true;
 
-    const searchable = normalize([
+    const searchable = normalizeSearchText([
       item.id, item.name, ...item.sources,
       ...sections.flatMap(({ kind, content, method, assignee, state, evidence, verifier, date }) =>
         [kind, content, method, assignee, state, evidence, verifier, date]),
     ].join(' '));
-    return words.every((word) => searchable.includes(word));
+    const foldedSearchable = foldKanaVariants(searchable);
+    return words.every(({ word, folded }) =>
+      searchable.includes(word) || (folded !== '' && foldedSearchable.includes(folded)),
+    );
   });
 }
