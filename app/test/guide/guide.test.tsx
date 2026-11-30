@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ChangelogPage } from '@/guide/ChangelogPage';
 import { HelpPage } from '@/guide/HelpPage';
+import { ReferenceSidebarNav } from '@/shell/ReferenceSidebarNav';
 import { SHELL } from '@/theme/dimensions';
 import { PartsCatalogPage } from '@/parts-catalog/PartsCatalogPage';
 import { ResearchPage } from '@/research/ResearchPage';
@@ -21,6 +22,33 @@ describe('ヘルプ', () => {
     }
     expect(screen.getByRole('link', { name: '本文へ移動' })).toHaveAttribute('href', '#help-main');
     expect(screen.getByRole('region', { name: '困ったとき' })).toHaveTextContent('「問題を報告」');
+  });
+});
+
+it('本文の順に現在位置を選び、同じ移動先を持つ場合は内側のリンクを強調する', async () => {
+  render(
+    <>
+      <ReferenceSidebarNav label="目次" trackSections links={[
+        { href: '#second', label: '後の節', children: [{ href: '#second', label: '後の項目' }] },
+        { href: '#first', label: '先の節' },
+      ]} />
+      <section id="first">先の節の本文</section>
+      <section id="second">後の節の本文</section>
+    </>,
+  );
+  const toc = within(screen.getByRole('navigation', { name: '目次' }));
+  const secondSection = screen.getByText('後の節の本文');
+  const rect = vi.spyOn(secondSection, 'getBoundingClientRect')
+    .mockReturnValue(new DOMRect(0, window.innerHeight));
+
+  await waitFor(() => {
+    expect(toc.getByRole('link', { current: 'location' })).toHaveTextContent('先の節');
+  });
+
+  rect.mockReturnValue(new DOMRect(0, 0));
+  fireEvent.scroll(window);
+  await waitFor(() => {
+    expect(toc.getByRole('link', { current: 'location' })).toHaveTextContent('後の項目');
   });
 });
 

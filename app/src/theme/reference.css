@@ -139,16 +139,3 @@
 .reference-item-link svg {
   @apply size-4 shrink-0;
 }
-
-.reference-nav a {
-  @apply rounded-sm border-s-2 border-transparent px-2 py-1.5 underline-offset-4;
-}
-
-.reference-nav a:hover {
-  background: var(--surface-subtle);
-}
-
-.reference-nav a[aria-current="location"],
-.reference-nav a[aria-current="page"] {
-  @apply border-ring bg-surface-subtle font-semibold text-foreground;
-}
