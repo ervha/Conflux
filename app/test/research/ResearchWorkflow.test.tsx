@@ -119,20 +119,32 @@ it('マスターの編集を選択欄に反映し、コネクト項目の有無�
   expect(openItem('コネクト対応チェック').getByText('なかった')).toBeInTheDocument();
 });
 
-it('カテゴリーを登録して割り当て、検証時に割り当てを確認できる', async () => {
+it('仮振り分けを変更して提出し、検証時に提出内容を確認できる', async () => {
+  master.push({ id: 'existing-furniture', kind: 'category', label: '家具類' });
   const author = visit('author', '調査者A');
-  fireEvent.click(screen.getByText('カテゴリー管理'));
-  fireEvent.change(screen.getByLabelText('カテゴリー名'), { target: { value: '追加したカテゴリー' } });
+  fireEvent.click(screen.getByText('サブカテゴリー管理'));
+  fireEvent.change(screen.getByLabelText('サブカテゴリー名'), { target: { value: '追加したカテゴリー' } });
   await act(async () => fireEvent.click(screen.getAllByRole('button', { name: '追加' })[1]!));
-  openItem('カテゴリー確認');
+  const claim = openItem('カテゴリー確認');
+  expect(claim.getByText('仮')).toBeInTheDocument();
+  expect(claim.getByText('根拠 名称')).toBeInTheDocument();
+  expect(claim.getByRole('button', { name: 'カテゴリー確認' })).toHaveAccessibleDescription('未着手');
+  expect(records.size).toBe(0);
   await clickInDialog('担当を表明');
   const entry = openItem('カテゴリー確認');
+  const suggestion = entry.getByRole('checkbox', { name: '家具類' });
+  expect(suggestion).toBeChecked();
+  expect(suggestion).toHaveAttribute('value', 'existing-furniture');
+  fireEvent.click(suggestion);
   fireEvent.click(entry.getByRole('checkbox', { name: '追加したカテゴリー' }));
   await clickInDialog('結果を送信');
   author.unmount();
 
   visit('reviewer', '検証者B');
-  expect(openItem('カテゴリー確認').getByText('追加したカテゴリー')).toBeInTheDocument();
+  const submitted = openItem('カテゴリー確認');
+  expect(submitted.getByText('追加したカテゴリー')).toBeInTheDocument();
+  expect(submitted.queryByText('仮')).toBeNull();
+  expect(submitted.queryByText('家具類')).toBeNull();
   await clickInDialog('検証済みにする');
   expect(screen.getByRole('row', { name: /^R-0001 / })).toHaveTextContent('検証済み');
 });

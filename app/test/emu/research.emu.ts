@@ -1,7 +1,7 @@
 import { doc, getDocFromServer, setDoc, updateDoc } from 'firebase/firestore';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { researchKey } from '@/research/researchIds';
-import type { ResearchRecords } from '@/research/researchRecords';
+import type { MasterItem, ResearchRecords } from '@/research/researchRecords';
 import { createResearchStore } from '@/research/researchStore';
 import { clearEmulatorData, createEmuClient, type EmuClient } from './emulator';
 
@@ -66,6 +66,31 @@ it('共有カテゴリーを永続化し、未認証の書き込みと種別変�
   await expect(store.saveMaster({ ...item, label: '更新' }, '古い名前')).rejects.toThrow('項目が更新されました');
   await store.saveMaster({ ...item, label: '更新' }, item.label);
   expect((await getDocFromServer(ref)).data()?.label).toBe('更新');
+});
+
+it('サブカテゴリーの初期値を既存マスターとラベルが重複しない形で表示する', async () => {
+  const store = createResearchStore(author.db, author.uid);
+  const existing = { id: 'existing-furniture', kind: 'category', label: '家具類' } satisfies MasterItem;
+  const similar = { id: 'similar-furniture', kind: 'category', label: '家具' } satisfies MasterItem;
+  await store.saveMaster(existing);
+  await store.saveMaster(similar);
+
+  const items = await new Promise<readonly MasterItem[]>((resolve, reject) => {
+    const stop = store.subscribeMaster((next) => {
+      stop();
+      resolve(next);
+    }, () => {
+      stop();
+      reject(new Error('調査マスターを取得できませんでした。'));
+    });
+  });
+
+  const categories = items.filter(({ kind }) => kind === 'category');
+  expect(categories.filter(({ label }) => label === '家具類')).toEqual([existing]);
+  expect(categories).toContainEqual(similar);
+  expect(categories.map(({ label }) => label)).toEqual(expect.arrayContaining([
+    '小物類', '基本パーツ', 'キューブ類', 'ギミック類', '構造・建材類', '形状類',
+  ]));
 });
 
 it('旧 ID で担当した区分を新 ID で読み込み、同じ記録に結果を送信できる', async () => {
