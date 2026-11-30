@@ -44,7 +44,12 @@ function visit(uid: string, name: string) {
     async send(action) {
       const key = researchKey(action);
       const record = advanceResearch(records.get(key), action, uid, '2026-11-29');
-      records = new Map(records).set(key, record);
+      records = new Map(records);
+      if (record) {
+        records.set(key, record);
+      } else {
+        records.delete(key);
+      }
       publishRecords(records);
     },
     async saveMaster(item) {
@@ -98,9 +103,11 @@ it('優先調査の行から担当表明・属性の結果送信を行い、別�
   author.unmount();
 
   const sameName = visit('another-device', '調査者A');
-  expect(openPriorityItem().queryByRole('button', { name: '検証済みにする' })).toBeNull();
+  const sameNameDialog = openPriorityItem();
+  expect(sameNameDialog.queryByRole('button', { name: '検証済みにする' })).toBeNull();
+  expect(sameNameDialog.queryByRole('button', { name: '担当表明を取り消す' })).toBeNull();
   sameName.unmount();
-  visit('another-device', '検証者B');
+  const reviewer = visit('another-device', '検証者B');
   expect(openPriorityItem().getByText('片方のみ')).toBeInTheDocument();
   await clickInDialog('検証済みにする');
   const priority = within(screen.getByRole('region', { name: '優先調査' }));
@@ -108,6 +115,37 @@ it('優先調査の行から担当表明・属性の結果送信を行い、別�
   expect(priority.getByRole('progressbar', { name: '検証済みのパーツ' })).toHaveAttribute('aria-valuetext', '0 / 1 件');
   expect(screen.getByRole('progressbar', { name: '回転・スケール・カラー' })).toHaveAttribute('aria-valuetext', '1 / 1 件');
   expect(screen.getByRole('row', { name: '検証者B 1 0 1' })).toBeInTheDocument();
+  reviewer.unmount();
+
+  visit('author', '調査者A');
+  const verified = openPriorityItem();
+  expect(verified.getByRole('button', { name: '担当表明を取り消す' })).toBeDisabled();
+  expect(verified.getByText('検証が始まったため、担当表明は取り消せません。')).toBeInTheDocument();
+});
+
+it.each([false, true])('担当表明を取り消すと未着手になり、別の人が担当できる（提出済み: %s）', async (submitted) => {
+  const author = visit('author', '調査者A');
+  openItem();
+  await clickInDialog('担当を表明');
+  openItem();
+  if (submitted) {
+    select('回転', '対応');
+    select('スケール', '非対応');
+    select('カラー', '片方のみ');
+    fireEvent.change(screen.getByLabelText('証跡'), { target: { value: '調査メモ' } });
+    await clickInDialog('結果を送信');
+    expect(openItem().getByText('証跡 調査メモ')).toBeInTheDocument();
+  }
+  await clickInDialog('担当表明を取り消す');
+  author.unmount();
+
+  visit('another-device', '調査者B');
+  const available = openItem();
+  expect(available.getByRole('button', { name: '詳細確認' })).toHaveAccessibleDescription('未着手');
+  expect(available.queryByText('証跡 調査メモ')).toBeNull();
+  expect(available.queryByText('片方のみ')).toBeNull();
+  await clickInDialog('担当を表明');
+  expect(openItem().getByText('担当者 調査者B')).toBeInTheDocument();
 });
 
 it('マスターの編集を選択欄に反映し、コネクト項目の有無を記録する', async () => {
