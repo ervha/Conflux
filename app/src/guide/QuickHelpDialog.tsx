@@ -9,6 +9,8 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 
+import { KeyboardShortcutList } from './KeyboardShortcutList';
+
 export function QuickHelpDialog() {
   return (
     <Dialog>
@@ -28,6 +30,10 @@ export function QuickHelpDialog() {
               <li>パーツはドラッグで移動できます。盤面の空白をドラッグすると表示範囲が移動し、スクロールで拡大・縮小できます。</li>
               <li>コネクト設定で送信側と受信側に同じチャンネルを指定すると、パーツがつながります。</li>
             </ul>
+          </section>
+          <section className="space-y-2 border-t pt-4">
+            <h3 className="font-semibold">キーボードショートカット</h3>
+            <KeyboardShortcutList />
           </section>
           <section className="space-y-2 border-t pt-4">
             <h3 className="font-semibold">困ったとき</h3>

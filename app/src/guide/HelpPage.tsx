@@ -4,6 +4,8 @@ import { ReferencePageShell } from '@/shell/ReferencePageShell';
 import { ReferenceSection } from '@/shell/ReferenceSection';
 import { ReferenceSidebarNav } from '@/shell/ReferenceSidebarNav';
 
+import { KeyboardShortcutList } from './KeyboardShortcutList';
+
 const sections = [
   {
     id: 'intro',
@@ -18,6 +20,11 @@ const sections = [
       <p>「パーツを追加」を押してキューブ種別を選びます。追加済みのパーツは「パーツを編集」から名前や設定を変更できます。</p>
       <p>パーツのコネクト設定で送信・受信アクションとチャンネルを指定します。同じチャンネルを設定した送信側と受信側がつながります。種類ごとの設定は<a href="/parts/" className="text-ring underline">パーツ仕様一覧</a>を参照してください。</p>
     </>,
+  },
+  {
+    id: 'keyboard-shortcuts',
+    title: 'キーボードショートカット',
+    content: <KeyboardShortcutList />,
   },
   {
     id: 'channel-bulk-edit',
