@@ -2,6 +2,7 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import './ui-tokens.css';
+@import './motion.css';
 
 @custom-variant dark (&:is(.dark *));
 

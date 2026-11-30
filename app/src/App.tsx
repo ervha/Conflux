@@ -571,38 +571,42 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
       />
 
       <div className="relative flex min-h-0 flex-1">
-        {compact && sidebarOpen && (
-          <div aria-hidden="true" className="absolute inset-0 z-20 bg-black/45" onClick={closeMobileSidebar} />
-        )}
-        {sidebarOpen && (
-          <AppSidebar
-            backend={backend}
-            auth={auth}
-            source={activeSource}
-            spaces={spaces}
-            selectedSpaceId={selectedSpaceId}
-            onSelectSpace={(id) => {
-              setSelectedSpaceId(id);
-              if (compact) closeMobileSidebar();
-            }}
-            onOpenChannels={compact ? closeMobileSidebar : undefined}
-            exportingExtension={exportingExtension}
-            importingFile={importingFile}
-            onExportSpace={(extension) => void handleExportSpace(extension)}
-            onImportFile={(e) => void handleImportFile(e)}
-            preset={preset}
-            onChangePreset={handleChangePreset}
-            previewRole={previewRole}
-            onChangePreviewRole={handleChangePreviewRole}
-            storageKind={storageKind}
-            onChangeStorageKind={handleChangeStorageKind}
-            themePreference={themePreference}
-            onChangeThemePreference={handleChangeThemePreference}
-            onResetPreset={() => void handleResetPreset()}
-            onPreviewMigration={() => void handlePreviewMigration()}
-            onPreviewInvite={handlePreviewInvite}
+        {compact && (
+          <div
+            aria-hidden="true"
+            data-state={sidebarOpen ? 'open' : 'closed'}
+            className="sidebar-motion absolute inset-0 z-20 bg-black/45"
+            onClick={closeMobileSidebar}
           />
         )}
+        <AppSidebar
+          open={sidebarOpen}
+          backend={backend}
+          auth={auth}
+          source={activeSource}
+          spaces={spaces}
+          selectedSpaceId={selectedSpaceId}
+          onSelectSpace={(id) => {
+            setSelectedSpaceId(id);
+            if (compact) closeMobileSidebar();
+          }}
+          onOpenChannels={compact ? closeMobileSidebar : undefined}
+          exportingExtension={exportingExtension}
+          importingFile={importingFile}
+          onExportSpace={(extension) => void handleExportSpace(extension)}
+          onImportFile={(e) => void handleImportFile(e)}
+          preset={preset}
+          onChangePreset={handleChangePreset}
+          previewRole={previewRole}
+          onChangePreviewRole={handleChangePreviewRole}
+          storageKind={storageKind}
+          onChangeStorageKind={handleChangeStorageKind}
+          themePreference={themePreference}
+          onChangeThemePreference={handleChangeThemePreference}
+          onResetPreset={() => void handleResetPreset()}
+          onPreviewMigration={() => void handlePreviewMigration()}
+          onPreviewInvite={handlePreviewInvite}
+        />
 
         <main inert={compact && sidebarOpen} className="relative flex min-w-0 flex-1 flex-col">
           {loadError && (
