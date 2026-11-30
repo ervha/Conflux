@@ -198,18 +198,19 @@ export function CubeParamsSection({
     case CubeType.timerB:
       return (
         <div className="grid grid-cols-1 gap-3 rounded-lg border bg-surface-subtle/50 p-3 sm:grid-cols-2">
-          <NumberParamField
-            paramKey="timerSeconds"
-            control={control}
-            disabled={disabled}
-            issues={paramIssues.get('timerSeconds')}
-          />
-          <NumberParamField
-            paramKey="timerSendSeconds"
-            control={control}
-            disabled={disabled}
-            issues={paramIssues.get('timerSendSeconds')}
-          />
+          {([
+            cubeType === CubeType.timerA ? 'timerSendSeconds' : 'timerInitialSeconds',
+            'timerAddSeconds',
+            'timerSubSeconds',
+          ] as const).map((paramKey) => (
+            <NumberParamField
+              key={paramKey}
+              paramKey={paramKey}
+              control={control}
+              disabled={disabled}
+              issues={paramIssues.get(paramKey)}
+            />
+          ))}
         </div>
       );
     case CubeType.textEffect:

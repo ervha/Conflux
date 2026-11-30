@@ -83,10 +83,9 @@ export function formatCubeParamBadges(part: Part): ParamBadge[] {
         ? []
         : [{ text: `条件: ${ACTION_TYPES[part.actionType]}`, affectsSimulation: false }];
     case CubeType.timerA:
+      return [{ text: `送信まで ${part.timerSendSeconds}s`, affectsSimulation: true }];
     case CubeType.timerB:
-      return part.timerSendSeconds > 0
-        ? [{ text: `送信まで ${part.timerSendSeconds}s`, affectsSimulation: false }]
-        : [];
+      return [{ text: `初期値 ${part.timerInitialSeconds}s`, affectsSimulation: true }];
     default:
       return [];
   }

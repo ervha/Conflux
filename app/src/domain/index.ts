@@ -3,3 +3,4 @@ export * from './connectTypes';
 export * from './cubeParams';
 export * from './cubeTypes';
 export * from './schema';
+export { upgradeLegacyTimer } from './legacyTimers';

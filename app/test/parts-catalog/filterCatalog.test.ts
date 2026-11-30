@@ -30,7 +30,7 @@ describe('filterParts', () => {
     ).toEqual([CubeType.counter]);
 
     expect(
-      filterParts(parts, { ...DEFAULT_CATALOG_FILTER, query: 'タイマー　減少' }).map((p) => p.id),
+      filterParts(parts, { ...DEFAULT_CATALOG_FILTER, query: 'タイマー　初期秒数' }).map((p) => p.id),
     ).toEqual([CubeType.timerB]);
   });
 
@@ -53,10 +53,10 @@ describe('filterParts', () => {
     ).toHaveLength(0);
     expect(
       filterParts(parts, { ...DEFAULT_CATALOG_FILTER, status: 'documented' }),
-    ).toHaveLength(7);
+    ).toHaveLength(9);
     expect(
       filterParts(parts, { ...DEFAULT_CATALOG_FILTER, status: 'unverified' }),
-    ).toHaveLength(12);
+    ).toHaveLength(10);
   });
 
   it('送信条件・受信動作で絞り込める', () => {
@@ -79,7 +79,7 @@ describe('filterParts', () => {
     const result = filterParts(parts, {
       query: '秒',
       category: CubeCategory.timerSound,
-      status: 'unverified',
+      status: 'documented',
       connectType: ConnectType.timerStart,
     });
     expect(result.map((p) => p.id)).toEqual([CubeType.timerA, CubeType.timerB]);

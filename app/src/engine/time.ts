@@ -26,15 +26,9 @@ export interface TimeRules {
   readonly timerInitialMs: (part: TimerPart) => number;
   /** 動いているタイマーを dtMs 進める。進まないときは null（状態を変えない）。 */
   readonly advanceTimer: (part: TimerPart, timerMs: number, dtMs: number) => TimerAdvance | null;
-  /**
-   * 「秒数加算」「秒数減算」で増減する量（ミリ秒）。現行は 5 秒固定。
-   * 正しい値はゲーム仕様のため要判断 J9。設定項目にするときは、この値を差し替える。
-   */
-  readonly timerAdjustMs: number;
+  /** 「秒数加算」「秒数減算」を現在値に適用する。 */
+  readonly adjustTimer: (part: TimerPart, timerMs: number, direction: 'add' | 'subtract') => TimerAdvance;
 }
-
-/** 現行の加算・減算の秒数。 */
-export const TIMER_ADJUST_SECONDS = 5;
 
 /**
  * 実時間の規則。
@@ -43,10 +37,10 @@ export const TIMER_ADJUST_SECONDS = 5;
  * - どちらも、すでに終点にあるときは進まず、満了もしない（現行の「上限未満なら加算」「0 より大きければ減算」と同じ）。
  */
 export const realTimeRules: TimeRules = {
-  timerInitialMs: (part) => (part.cubeType === CubeType.timerA ? 0 : part.timerSeconds * 1000),
+  timerInitialMs: (part) => (part.cubeType === CubeType.timerA ? 0 : part.timerInitialSeconds * 1000),
   advanceTimer: (part, timerMs, dtMs) => {
     if (part.cubeType === CubeType.timerA) {
-      const limit = part.timerSeconds * 1000;
+      const limit = part.timerSendSeconds * 1000;
       if (timerMs >= limit) return null;
       const next = Math.min(limit, timerMs + dtMs);
       return { timerMs: next, expired: next >= limit };
@@ -55,7 +49,18 @@ export const realTimeRules: TimeRules = {
     const next = Math.max(0, timerMs - dtMs);
     return { timerMs: next, expired: next <= 0 };
   },
-  timerAdjustMs: TIMER_ADJUST_SECONDS * 1000,
+  adjustTimer: (part, timerMs, direction) => {
+    if (direction === 'add') {
+      const next = timerMs + part.timerAddSeconds * 1000;
+      if (part.cubeType === CubeType.timerA) {
+        const limit = part.timerSendSeconds * 1000;
+        return { timerMs: Math.min(limit, next), expired: timerMs < limit && next >= limit };
+      }
+      return { timerMs: next, expired: false };
+    }
+    const next = Math.max(0, timerMs - part.timerSubSeconds * 1000);
+    return { timerMs: next, expired: part.cubeType === CubeType.timerB && timerMs > 0 && next === 0 };
+  },
 };
 
 /** 画面に出す秒数。増加は経過した秒（切り捨て）、減少は残りの秒（切り上げ）。 */

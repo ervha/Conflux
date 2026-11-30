@@ -23,7 +23,7 @@ describe('commands', () => {
 
   it('changeCubeType は古い固有パラメータを消し、タイマー間だけは共通値を引き継ぐ', () => {
     const delayPart = makeTestPart(0, { cubeType: CubeType.delay });
-    const timerA = { ...makeTestPart(1, { cubeType: CubeType.timerA }), timerSeconds: 120, timerSendSeconds: 15 };
+    const timerA = { ...makeTestPart(1, { cubeType: CubeType.timerA }), timerSendSeconds: 120, timerAddSeconds: 15 };
     const soundA = makeTestPart(2, { cubeType: CubeType.soundA });
 
     const content = {
@@ -58,8 +58,9 @@ describe('commands', () => {
     const p2 = after2.parts.get(timerA.id)!;
     expect(p2.cubeType).toBe(CubeType.timerB);
     if (p2.cubeType === CubeType.timerB) {
-      expect(p2.timerSeconds).toBe(120);
-      expect(p2.timerSendSeconds).toBe(15);
+      expect(p2.timerInitialSeconds).toBe(120);
+      expect(p2.timerAddSeconds).toBe(15);
+      expect(p2).not.toHaveProperty('timerSendSeconds');
     }
 
     // soundA -> soundB (別の選択肢表なので既定値へ置き換え)

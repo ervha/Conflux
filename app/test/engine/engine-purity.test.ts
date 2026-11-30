@@ -102,7 +102,7 @@ describe('状態の扱い', () => {
       part(
         'tmr',
         [conn('t1', ConnectType.timerStart, 1), conn('tr', ConnectType.timerReset, 9)],
-        { cubeType: CubeType.timerA, timerSeconds: 10 },
+        { cubeType: CubeType.timerA, timerSendSeconds: 10 },
       ),
     ];
 

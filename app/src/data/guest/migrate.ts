@@ -24,7 +24,7 @@ import {
 import type { Part } from '@/domain';
 import { assertCanCreateCloudSpace, type AuthState } from '../auth';
 import { sanitizeChecks } from '../checks';
-import { OPTIONAL_CUBE_PARAM_KEYS, decodePartFromFirestore, encodePartForFirestore } from '../codec';
+import { FIRESTORE_CUBE_PARAM_KEYS, decodePartFromFirestore, encodePartForFirestore } from '../codec';
 import { DEFAULT_BATCH_CHUNK } from '../firestoreHandle';
 import {
   TRASH_RETENTION_MS,
@@ -201,7 +201,7 @@ function buildPartUpdatePairs(uid: string, entry: TargetEntry): [FieldPath, unkn
   for (const [key, value] of Object.entries(encoded)) {
     if (value !== undefined) pairs.push(new FieldPath(key), value);
   }
-  for (const optKey of OPTIONAL_CUBE_PARAM_KEYS) {
+  for (const optKey of FIRESTORE_CUBE_PARAM_KEYS) {
     if (encoded[optKey] === undefined) pairs.push(new FieldPath(optKey), deleteField());
   }
   pairs.push(

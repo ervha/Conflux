@@ -180,7 +180,7 @@ export class Propagator {
       }
     } else if (receiver.cubeType === CubeType.timerA || receiver.cubeType === CubeType.timerB) {
       // Dart 版と同じく、タイマーの受信はログを残さない
-      this.applyTimerControl(receiver, recvRow.type);
+      this.applyTimerControl(receiver, recvRow.type, propagation);
     } else if (text !== null) {
       this.showMessage(id, text);
       logReceive(`[${text}] 演出再生`);
@@ -234,7 +234,7 @@ export class Propagator {
     }
   }
 
-  private applyTimerControl(receiver: TimerPart, type: string): void {
+  private applyTimerControl(receiver: TimerPart, type: string, propagation: Propagation): void {
     const state = this.tx.node(receiver.id)!;
     const { time } = this.env;
     let change: Partial<NodeState>;
@@ -244,11 +244,13 @@ export class Propagator {
       change = { isTimerRunning: true };
     } else if (type === ConnectType.timerStop) {
       change = { isTimerRunning: false };
-    } else if (type === ConnectType.timerAdd) {
-      // 増加・減少のどちらでも現在値を増やす（現行どおり。増加のタイマーでは満了に近づく。意味は要判断 J9）
-      change = { timerMs: state.timerMs + time.timerAdjustMs };
-    } else if (type === ConnectType.timerSub) {
-      change = { timerMs: Math.max(0, state.timerMs - time.timerAdjustMs) };
+    } else if (type === ConnectType.timerAdd || type === ConnectType.timerSub) {
+      const adjusted = time.adjustTimer(receiver, state.timerMs, type === ConnectType.timerAdd ? 'add' : 'subtract');
+      this.tx.write(receiver.id, adjusted.expired
+        ? { timerMs: adjusted.timerMs, isTimerRunning: false }
+        : { timerMs: adjusted.timerMs });
+      if (adjusted.expired) this.triggerSendConnects(receiver, propagation, ConnectType.sendTimerExpire);
+      return;
     } else {
       change = { isTimerRunning: true };
     }

@@ -13,6 +13,7 @@ import {
   spaceKey,
   type GuestSpace,
 } from '@/data';
+import { CubeType } from '@/domain';
 import { makeTestBoard, makeTestPart } from './helpers';
 
 describe('localStore', () => {
@@ -38,6 +39,27 @@ describe('localStore', () => {
     expect(reloaded.spaces[0]!.parts.size).toBe(2);
     expect(reloaded.spaces[0]!.trash).toHaveLength(1);
     expect(reloaded.spaces[0]!.checks).toEqual(guest.checks);
+  });
+
+  it('旧タイマーの秒数を読み込み、種別ごとの秒数と増減の設定に変換する', async () => {
+    const kv = new MemoryStore();
+    const store = new GuestStore(kv);
+    await store.load();
+    await store.saveAll({ id: 's1', name: 'テスト', parts: new Map(), memos: {}, trash: [], checks: {} });
+
+    const timerA = { ...makeTestPart(0, { spaceId: 's1' }), cubeType: CubeType.timerA, timerSeconds: 18, timerSendSeconds: 3 };
+    const timerB = { ...makeTestPart(1, { spaceId: 's1' }), cubeType: CubeType.timerB, timerSeconds: 24, timerSendSeconds: 9 };
+    for (const part of [timerA, timerB]) {
+      await kv.set(partKey('s1', part.id), JSON.stringify({ schema: SCHEMA_VERSION, value: { part } }));
+    }
+
+    const reloaded = await new GuestStore(kv).load();
+    expect(reloaded.problems).toEqual([]);
+    const parts = reloaded.spaces[0]!.parts;
+    expect(parts.get(timerA.id)).toMatchObject({ timerSendSeconds: 18, timerAddSeconds: 5, timerSubSeconds: 5 });
+    expect(parts.get(timerA.id)).not.toHaveProperty('timerSeconds');
+    expect(parts.get(timerB.id)).toMatchObject({ timerInitialSeconds: 24, timerAddSeconds: 5, timerSubSeconds: 5 });
+    expect(parts.get(timerB.id)).not.toHaveProperty('timerSendSeconds');
   });
 
   it('30日を過ぎたごみ箱パーツは読み込み時と一覧取得時に自動削除される（J2）', async () => {

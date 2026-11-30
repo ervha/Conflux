@@ -385,11 +385,27 @@ service cloud.firestore {
       ];
     }
 
+    function validTimerParams(data) {
+      let legacy = 'timerSeconds' in data;
+      let adjustments = ['timerAddSeconds', 'timerSubSeconds'];
+      let timerSettings = ['timerSeconds', 'timerSendSeconds', 'timerInitialSeconds', 'timerAddSeconds', 'timerSubSeconds'];
+      return legacy && (data.cubeType == 'timer_a' || data.cubeType == 'timer_b')
+        ? 'timerSendSeconds' in data && !data.keys().hasAny(['timerInitialSeconds', 'timerAddSeconds', 'timerSubSeconds'])
+        : data.cubeType == 'timer_a'
+          ? data.keys().hasAll(adjustments.concat(['timerSendSeconds'])) && !('timerInitialSeconds' in data)
+          : data.cubeType == 'timer_b'
+            ? data.keys().hasAll(adjustments.concat(['timerInitialSeconds'])) && !('timerSendSeconds' in data)
+            : !data.keys().hasAny(timerSettings);
+    }
+
     function validCubeParams(data) {
       return (!('delaySeconds' in data) || (data.delaySeconds is int && data.delaySeconds >= 1 && data.delaySeconds <= 300))
         && (!('targetCount' in data) || (data.targetCount is int && data.targetCount >= 1 && data.targetCount <= 30))
         && (!('timerSeconds' in data) || (data.timerSeconds is int && data.timerSeconds >= 1 && data.timerSeconds <= 600))
-        && (!('timerSendSeconds' in data) || (data.timerSendSeconds is int && data.timerSendSeconds >= 0 && data.timerSendSeconds <= 600))
+        && (!('timerSendSeconds' in data) || (data.timerSendSeconds is int && data.timerSendSeconds >= ('timerSeconds' in data ? 0 : 1) && data.timerSendSeconds <= 600))
+        && (!('timerInitialSeconds' in data) || (data.timerInitialSeconds is int && data.timerInitialSeconds >= 1 && data.timerInitialSeconds <= 600))
+        && (!('timerAddSeconds' in data) || (data.timerAddSeconds is int && data.timerAddSeconds >= 1 && data.timerAddSeconds <= 600))
+        && (!('timerSubSeconds' in data) || (data.timerSubSeconds is int && data.timerSubSeconds >= 1 && data.timerSubSeconds <= 600))
         && (!('textEffect' in data) || data.textEffect in ['goal', 'clear', 'game_over', 'success', 'failure', 'start', 'time_up'])
         && (!('soundEffect' in data) || data.soundEffect in ['correct', 'wrong', 'quest_clear', 'cheer', 'applause', 'boo'])
         && (!('teleportNum' in data) || (data.teleportNum is int && data.teleportNum >= 1 && data.teleportNum <= 10))
@@ -399,7 +415,7 @@ service cloud.firestore {
         && (!('actionType' in data) || data.actionType in ['none', 'jump', 'attack', 'step'])
         && (data.cubeType != 'counter' || 'targetCount' in data)
         && (data.cubeType != 'delay' || 'delaySeconds' in data)
-        && ((data.cubeType != 'timer_a' && data.cubeType != 'timer_b') || ('timerSeconds' in data && 'timerSendSeconds' in data))
+        && validTimerParams(data)
         && (data.cubeType != 'text_effect' || 'textEffect' in data)
         && (data.cubeType != 'sound_a' || ('soundEffect' in data && data.soundEffect in ['correct', 'wrong', 'quest_clear']))
         && (data.cubeType != 'sound_b' || ('soundEffect' in data && data.soundEffect in ['cheer', 'applause', 'boo']))
@@ -421,6 +437,7 @@ service cloud.firestore {
           'x', 'y', 'connects', 'deletedAt', 'expireAt',
           'rev', 'updatedBy', 'updatedAt',
           'delaySeconds', 'targetCount', 'timerSeconds', 'timerSendSeconds',
+          'timerInitialSeconds', 'timerAddSeconds', 'timerSubSeconds',
           'textEffect', 'soundEffect', 'teleportNum',
           'mineDirection', 'mineReturnTime', 'mineDistance', 'actionType'
         ])

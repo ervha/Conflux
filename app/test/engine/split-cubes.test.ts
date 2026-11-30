@@ -83,7 +83,7 @@ describe('Dart 比較から外れた回路が使っていた操作', () => {
         conn('start', T.timerStart, 1),
         conn('add', T.timerAdd, 2),
         conn('stop', T.timerStop, 3),
-      ], { cubeType: CubeType.timerB, timerSeconds: 10 }),
+      ], { cubeType: CubeType.timerB, timerInitialSeconds: 10 }),
     ]);
     sim.receive('timer', 0);
     expect(sim.node('timer').isTimerRunning).toBe(true);

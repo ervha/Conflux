@@ -1,11 +1,11 @@
 // Firestore の文書とドメインの Part の相互変換。受信時に P02（Zod スキーマ）で検証する。
 import { Timestamp } from 'firebase/firestore';
-import { checkPart, partShapeSchema, type Part, type PartIssue } from '@/domain';
+import { checkPart, OPTIONAL_CUBE_PARAM_KEYS, partShapeSchema, upgradeLegacyTimer, type Part, type PartIssue } from '@/domain';
 import { TRASH_RETENTION_MS, type PartMeta } from './model';
 
 const META_KEYS = new Set(['rev', 'updatedBy', 'updatedAt', 'deletedAt', 'expireAt']);
 
-export { OPTIONAL_CUBE_PARAM_KEYS } from '@/domain';
+export const FIRESTORE_CUBE_PARAM_KEYS = [...OPTIONAL_CUBE_PARAM_KEYS, 'timerSeconds'];
 
 export function encodePartForFirestore(part: Part): Record<string, unknown> {
   const raw = structuredClone(part) as Record<string, unknown>;
@@ -66,7 +66,7 @@ export function decodePartFromFirestore(
   const deletedAt = toMillis(data.deletedAt);
 
   const candidate = { ...rest, id, spaceId };
-  const shape = partShapeSchema.safeParse(candidate);
+  const shape = partShapeSchema.safeParse(upgradeLegacyTimer(candidate));
   if (!shape.success) {
     return {
       kind: 'malformed',
