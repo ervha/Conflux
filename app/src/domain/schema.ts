@@ -80,6 +80,10 @@ export const connectRowsSchema = z.record(idSchema, connectRowSchema);
 
 export type ConnectRows = z.infer<typeof connectRowsSchema>;
 
+function omitLegacyConnects(rows: ConnectRows, ignored: readonly ConnectTypeId[]): ConnectRows {
+  return Object.fromEntries(Object.entries(rows).filter(([, row]) => !ignored.includes(row.type)));
+}
+
 export interface OrderedConnectRow extends ConnectRow {
   readonly id: string;
 }
@@ -153,8 +157,16 @@ const cubeVariants = [
     cubeType: z.literal(CubeType.soundB),
     soundEffect: z.enum(SOUND_EFFECT_B_IDS, { error: 'サウンド演出の種類が不明です。' }),
   }),
-  partBaseSchema.extend({ cubeType: z.literal(CubeType.arksDecoy) }),
-  partBaseSchema.extend({ cubeType: z.literal(CubeType.messagePack) }),
+  partBaseSchema.extend({
+    cubeType: z.literal(CubeType.arksDecoy),
+    connects: connectRowsSchema.overwrite((rows) => omitLegacyConnects(rows, [ConnectType.showMessage])),
+  }),
+  partBaseSchema.extend({
+    cubeType: z.literal(CubeType.messagePack),
+    isTouchable: z.boolean().overwrite(() => false),
+    connects: connectRowsSchema.overwrite((rows) =>
+      omitLegacyConnects(rows, [ConnectType.enableTouchable, ConnectType.disableTouchable])),
+  }),
   partBaseSchema.extend({ cubeType: z.literal(CubeType.teleporter), teleportNum: numberParam('teleportNum') }),
   partBaseSchema.extend({
     cubeType: z.literal(CubeType.floatingMine),
@@ -354,7 +366,7 @@ export function createPart<C extends CubeTypeId>(init: NewPartInit<C>): PartOf<C
     tags: {},
     order: init.order,
     isVisible: !area,
-    isTouchable: true,
+    isTouchable: init.cubeType !== CubeType.messagePack,
     isAccessible: true,
     initialDisabled: area,
     x: init.x ?? 100,

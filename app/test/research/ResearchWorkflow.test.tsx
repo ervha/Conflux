@@ -138,12 +138,12 @@ it('カテゴリーを登録して割り当て、検証時に割り当てを確�
 });
 
 
-it('実機63項目とマイン系3項目の有無を、ユーザー操作種別とは別に送信する', async () => {
+it('実機64項目とマイン系3項目の有無を、ユーザー操作種別とは別に送信する', async () => {
   master = [...initialConnectItems];
   expect(Object.fromEntries(['基本設定', '送信条件', '受信後の動作', 'パーツ特殊項目'].map(
     (group) => [group, master.filter(({ label }) => label.startsWith(`${group}・`)).length],
-  ))).toEqual({ 基本設定: 19, 送信条件: 23, 受信後の動作: 21, パーツ特殊項目: 3 });
-  expect(new Set(master.map(({ id }) => id)).size).toBe(66);
+  ))).toEqual({ 基本設定: 19, 送信条件: 23, 受信後の動作: 22, パーツ特殊項目: 3 });
+  expect(new Set(master.map(({ id }) => id)).size).toBe(67);
   expect(master).toContainEqual({ id: 'basic-display', kind: 'connect', label: '基本設定・ビルドパーツの表示' });
   expect(master).toContainEqual({ id: 'special-mine-direction', kind: 'connect', label: 'パーツ特殊項目・マイン系の方向' });
 
@@ -152,11 +152,12 @@ it('実機63項目とマイン系3項目の有無を、ユーザー操作種別�
   await clickInDialog('担当を表明');
   const entry = openItem('コネクト対応チェック');
   const choices = within(entry.getByRole('group', { name: 'コネクトで設定できる項目' })).getAllByRole('combobox');
-  expect(choices).toHaveLength(66);
+  expect(choices).toHaveLength(67);
   select('パーツ種別', 'スイッチ');
   select('パーツ種別のユーザー操作', '接触のみ');
   for (const choice of choices) fireEvent.change(choice, { target: { value: 'なかった' } });
   select('受信後の動作・ビルドパーツを表示する', 'あった');
+  select('受信後の動作・メッセージを表示する', 'なかった');
   await clickInDialog('結果を送信');
 
   expect(records.get('R-0001-connect')).toMatchObject({
