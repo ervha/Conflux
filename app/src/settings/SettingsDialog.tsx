@@ -96,7 +96,7 @@ export function SettingsDialog({
             <div className="flex items-center justify-between gap-3">
               <div>
                 <Label htmlFor="setting-snap">40px 格子吸着</Label>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                <p className="mt-0.5 text-xs text-muted-foreground">
                   ノードを離した位置を 40px 単位へ揃えます
                 </p>
               </div>
@@ -110,7 +110,7 @@ export function SettingsDialog({
             <div className="flex items-center justify-between gap-3">
               <div>
                 <Label htmlFor="setting-orthogonal">直角配線</Label>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                <p className="mt-0.5 text-xs text-muted-foreground">
                   盤面と SVG / PNG 書き出しの配線を直角にします
                 </p>
               </div>
@@ -124,7 +124,7 @@ export function SettingsDialog({
             <div className="flex items-center justify-between gap-3">
               <div>
                 <Label htmlFor="setting-minimap">ミニマップ表示</Label>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                <p className="mt-0.5 text-xs text-muted-foreground">
                   盤面右上に全体見取り図を表示します
                 </p>
               </div>
@@ -141,7 +141,7 @@ export function SettingsDialog({
             <div className="flex items-center justify-between gap-3">
               <div>
                 <Label htmlFor="setting-catalog-fuzzy-search">あいまい検索</Label>
-                <p id="setting-catalog-fuzzy-search-description" className="mt-0.5 text-[11px] text-muted-foreground">
+                <p id="setting-catalog-fuzzy-search-description" className="mt-0.5 text-xs text-muted-foreground">
                   ひらがな・カタカナや長音などの表記ゆれを含めて検索します
                 </p>
               </div>
@@ -157,14 +157,14 @@ export function SettingsDialog({
           <div className="space-y-2 rounded-lg border bg-surface-subtle p-3">
             <div className="flex items-center justify-between">
               <span className="font-semibold text-foreground">保存と同期の方針</span>
-              <Badge variant="outline" className="font-mono text-[10px]">
+              <Badge variant="outline" className="font-mono text-xs">
                 v{pkg.version}
               </Badge>
             </div>
             <p className="leading-relaxed text-muted-foreground">
               自動保存の切り替えはありません。ログイン中はクラウドへ自動同期し、ゲスト時は端末内（IndexedDB）へ自動保存します。
             </p>
-            <p className="font-mono text-[11px] text-muted-foreground">
+            <p className="font-mono text-xs text-muted-foreground">
               接続先: {backend.label}
             </p>
           </div>

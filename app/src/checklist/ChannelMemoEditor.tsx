@@ -1,3 +1,4 @@
+import { Textarea } from '@/components/ui/textarea';
 import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -60,9 +61,9 @@ export function ChannelMemoEditor({ channel, memo, onSave }: ChannelMemoEditorPr
         >
           <div className="grid gap-2 px-5 py-4">
             <Label htmlFor={inputId}>用途メモ</Label>
-            <textarea
+            <Textarea
               id={inputId}
-              className="min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring"
+              rows={3}
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
             />

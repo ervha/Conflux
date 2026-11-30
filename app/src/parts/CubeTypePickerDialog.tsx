@@ -41,7 +41,7 @@ export function CubeTypePickerDialog({
         <div className="max-h-[70dvh] space-y-4 overflow-y-auto overscroll-contain p-5">
           {categories.map(({ category, cubes }) => (
             <section key={category} className="space-y-2" aria-label={CUBE_CATEGORIES[category].label}>
-              <h3 className="text-[11px] font-semibold tracking-wide text-muted-foreground">
+              <h3 className="text-xs font-semibold tracking-wide text-muted-foreground">
                 {CUBE_CATEGORIES[category].label}
               </h3>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -56,21 +56,21 @@ export function CubeTypePickerDialog({
                       className="flex items-center justify-between gap-2 rounded-md border border-border bg-background px-3 py-2 text-left text-xs transition-colors hover:border-ring hover:bg-accent focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
                     >
                       <span className="flex min-w-0 items-center gap-2">
-                        <span className="flex size-6 shrink-0 items-center justify-center rounded-[5px] bg-secondary text-muted-foreground">
+                        <span className="flex size-6 shrink-0 items-center justify-center rounded-sm bg-secondary text-muted-foreground">
                           <Icon className="size-3.5" aria-hidden="true" />
                         </span>
                         <span className="truncate font-medium text-foreground">{def.label}</span>
                       </span>
                       <span className="flex shrink-0 items-center gap-1">
                         {def.area && (
-                          <Badge variant="outline" className="rounded-[4px] py-0 text-[10px]">
+                          <Badge variant="outline" className="rounded-sm py-0 text-xs">
                             初期非表示
                           </Badge>
                         )}
                         {def.maxSend > 1 && (
                           <Badge
                             variant="secondary"
-                            className="rounded-[4px] py-0 font-mono text-[10px] tabular-nums"
+                            className="rounded-sm py-0 font-mono text-xs tabular-nums"
                           >
                             送信上限 {def.maxSend}
                           </Badge>

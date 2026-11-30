@@ -1,6 +1,7 @@
 // パーツの追加・編集ダイアログ（P07・3.2 欄単位後勝ち・3.4 ごみ箱連携）。
 // - 編集は利用者が変更した項目だけを editPart で保存する。
 // - 編集中に他クライアントが同じパーツを変えた場合はインライン通知のみ出し、競合ダイアログは出さない。
+import { Textarea } from '@/components/ui/textarea';
 import { AlertCircle, Info, Lock, Plus, X } from 'lucide-react';
 import { useMemo, useState, type KeyboardEvent } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
@@ -307,7 +308,7 @@ function PartEditFormBody({
               {...register('name')}
             />
             {classifiedIssues.nameIssues.map((issue, idx) => (
-              <p key={idx} role="alert" className="text-[11px] text-board-danger-ink">
+              <p key={idx} role="alert" className="text-xs text-board-danger-ink">
                 {issue.message}
               </p>
             ))}
@@ -437,7 +438,7 @@ function PartEditFormBody({
                   <div className="min-w-0">
                     <span className="block font-medium text-foreground">{connectLabel}</span>
                     {!isMessagePack && (
-                      <span className="block text-[10.5px] text-muted-foreground">
+                      <span className="block text-xs text-muted-foreground">
                         有効化を受信するまで動作しません
                       </span>
                     )}
@@ -480,7 +481,7 @@ function PartEditFormBody({
           {currentTags.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {currentTags.map((tag) => (
-                <Badge key={tag} variant="secondary" className="gap-1 rounded-[4px] py-0.5 pr-1">
+                <Badge key={tag} variant="secondary" className="gap-1 rounded-sm py-0.5 pr-1">
                   <span>{tag}</span>
                   <button
                     type="button"
@@ -496,7 +497,7 @@ function PartEditFormBody({
             </div>
           )}
           {spaceTagSuggestions.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1 text-[11px]">
+            <div className="flex flex-wrap items-center gap-1 text-xs">
               <span className="text-muted-foreground">スペース内のタグ:</span>
               {spaceTagSuggestions.map((tag) => (
                 <Button
@@ -506,7 +507,7 @@ function PartEditFormBody({
                   variant="ghost"
                   disabled={inputsDisabled}
                   onClick={() => handleAddTags(tag)}
-                  className="h-5 px-1.5 text-[11px]"
+                  className="h-5 px-1.5 text-xs"
                 >
                   #{tag}
                 </Button>
@@ -514,7 +515,7 @@ function PartEditFormBody({
             </div>
           )}
           {classifiedIssues.tagIssues.map((issue, idx) => (
-            <p key={idx} role="alert" className="text-[11px] text-board-danger-ink">
+            <p key={idx} role="alert" className="text-xs text-board-danger-ink">
               {issue.message}
             </p>
           ))}
@@ -523,13 +524,12 @@ function PartEditFormBody({
         {/* 6. 説明 */}
         <div className="space-y-1.5">
           <Label htmlFor="part-edit-description">使用目的 / 動作内容</Label>
-          <textarea
+          <Textarea
             id="part-edit-description"
             rows={3}
             maxLength={2000}
             disabled={inputsDisabled}
             placeholder="例: レバーを引くとゲートが開くギミック"
-            className="flex min-h-[72px] w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-xs text-foreground shadow-xs transition-[color,box-shadow,border-color] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30"
             {...register('description')}
           />
         </div>

@@ -195,7 +195,7 @@ export function InviteJoinView({
                   <UserCheck />
                   匿名で参加する（ログイン不要）
                 </Button>
-                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                <p className="text-xs leading-relaxed text-muted-foreground">
                   匿名ログインは招待リンクからの参加（閲覧・編集）専用です。新規スペースを作成するには Google ログインまたはメールアドレスの確認が必要です。
                 </p>
               </>

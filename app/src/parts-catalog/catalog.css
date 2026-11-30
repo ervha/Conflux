@@ -4,6 +4,7 @@
  */
 @import '../theme/typography.css';
 @import 'tailwindcss';
+@import '../theme/ui-tokens.css';
 
 @custom-variant dark (&:is(.dark *));
 
