@@ -50,6 +50,7 @@ function BoardWorkspaceInner({
   const speed = useBoardStore((s) => s.speed);
   const syncParts = useBoardStore((s) => s.syncParts);
   const setActiveDrawer = useBoardStore((s) => s.setActiveDrawer);
+  const selectPart = useBoardStore((s) => s.selectPart);
   const setFocus = useBoardStore((s) => s.setFocus);
 
   const checked = useChecklistStore((s) => s.checked);
@@ -197,9 +198,14 @@ function BoardWorkspaceInner({
     [circuit, compact, setActiveDrawer, setCenter],
   );
 
+  const handleSelectPart = useCallback((partId: string) => {
+    selectPart(partId);
+    handleJumpToPart(partId);
+  }, [selectPart, handleJumpToPart]);
+
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <SimControlBar onAddPart={handleOpenAddPicker} />
+      <SimControlBar onAddPart={handleOpenAddPicker} onSelectPart={handleSelectPart} />
       <div className="relative flex min-h-0 flex-1">
         <div inert={compact && activeDrawer !== 'none'} className="min-w-0 flex-1">
           <BoardCanvas

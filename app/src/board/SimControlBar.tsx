@@ -37,18 +37,21 @@ import { arrangeNodes } from '@/layout';
 import { useBoardStore } from '@/stores/useBoardStore';
 import { useChecklistStore } from '@/stores/useChecklistStore';
 import { useSpaceStore } from '@/stores/useSpaceStore';
+import { BoardPartSearch } from './BoardPartSearch';
 import { channelColor } from './channelColors';
 import { SIM_SPEEDS, type SimSpeed } from './types';
 
 export interface SimControlBarProps {
   readonly onAddPart?: () => void;
+  readonly onSelectPart: (partId: string) => void;
 }
 
 const ALL_CHANNELS_VALUE = '__all__';
 
-export function SimControlBar({ onAddPart }: SimControlBarProps = {}) {
+export function SimControlBar({ onAddPart, onSelectPart }: SimControlBarProps) {
   const { fitView } = useReactFlow();
   const content = useSpaceStore((s) => s.content);
+  const spaceId = useSpaceStore((s) => s.spaceId);
   const canEdit = useSpaceStore((s) => s.canEdit);
   const canUndo = useSpaceStore((s) => s.canUndo);
   const canRedo = useSpaceStore((s) => s.canRedo);
@@ -207,7 +210,8 @@ export function SimControlBar({ onAddPart }: SimControlBarProps = {}) {
 
         <Separator orientation="vertical" className="mx-1 hidden h-5 sm:block" />
 
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
+          <BoardPartSearch key={spaceId} parts={parts} onSelectPart={onSelectPart} />
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
