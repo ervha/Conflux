@@ -201,7 +201,7 @@ export function diagnose(parts: readonly Part[]): Diagnostic[] {
       add(
         'missing_reset',
         `リセット漏れ: ${part.name}`,
-        `${part.name}${part.isConnectEnabled ? '' : '（初期送受信 OFF）'} に、状態を戻す受信行が設定されていません。`,
+        `${part.name}${part.isConnectEnabled ? '' : '（初期送受信 OFF）'} に、状態を戻す受信行が設定されていません。一度起動した後に元に戻らない（詰み）可能性があります。`,
         [part.id],
       );
     }
