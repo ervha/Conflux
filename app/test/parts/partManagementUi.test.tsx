@@ -115,16 +115,12 @@ describe('パーツ管理 UI（P07 / Issue #93 受け入れ条件）', () => {
     const picker = await screen.findByRole('dialog', { name: 'パーツを追加: キューブ種別を選択' });
     fireEvent.click(within(picker).getByText(label, { exact: true }));
     const add = await screen.findByRole('dialog', { name: 'パーツを追加' });
-    const basics = within(add).getByRole('region', { name: '基本状態設定' });
-    if (cubeType === CubeType.messagePack) {
-      expect(within(basics).getAllByRole('switch').map((control) => control.getAttribute('aria-label')))
-        .toEqual(['表示', 'アクセス機能', '送受信']);
-      expect(within(basics).getByRole('switch', { name: '送受信' })).toBeChecked();
-    }
-    if (cubeType === CubeType.arksDecoy) {
-      expect(within(basics).getByRole('switch', { name: '接触判定を有効' })).toBeInTheDocument();
-      expect(within(basics).getByRole('switch', { name: 'アクセス機能を有効' })).toBeInTheDocument();
-    }
+    const basics = within(add).getByRole('region', { name: '初期状態' });
+    expect(within(basics).getAllByRole('switch').map((control) => control.getAttribute('aria-label')))
+      .toEqual(cubeType === CubeType.messagePack
+        ? ['表示', 'アクセス', '送受信']
+        : ['表示', '接触', 'アクセス', '送受信']);
+    expect(within(basics).getByRole('switch', { name: '送受信' })).toBeChecked();
     fireEvent.change(within(add).getByLabelText(/パーツ名/), { target: { value: label } });
     fireEvent.click(within(add).getByRole('button', { name: '保存' }));
 
@@ -255,8 +251,8 @@ describe('パーツ管理 UI（P07 / Issue #93 受け入れ条件）', () => {
     fireEvent.click(within(picker2).getByRole('button', { name: /接触判定エリア/ }));
 
     const dialog2 = await screen.findByRole('dialog', { name: 'パーツを追加' });
-    expect(within(dialog2).getByRole('switch', { name: 'パーツを表示' })).not.toBeChecked();
-    expect(within(dialog2).getByRole('switch', { name: '初期「無効」状態にする' })).toBeChecked();
+    expect(within(dialog2).getByRole('switch', { name: '表示' })).not.toBeChecked();
+    expect(within(dialog2).getByRole('switch', { name: '送受信' })).not.toBeChecked();
     fireEvent.change(within(dialog2).getByLabelText(/パーツ名/), { target: { value: '判定エリア2' } });
     fireEvent.click(within(dialog2).getByRole('button', { name: '保存' }));
 
@@ -529,11 +525,14 @@ describe('パーツ管理 UI（P07 / Issue #93 受け入れ条件）', () => {
     // 4) 行の順序を変える（行 3 を上へ移動 → 行 2 の位置へ）
     fireEvent.click(within(dialog).getByRole('button', { name: 'コネクト行 3 を上へ移動' }));
 
-    // 5) 基本状態（表示・接触・アクセス・初期無効）を変える
-    fireEvent.click(within(dialog).getByRole('switch', { name: 'パーツを表示' }));
-    fireEvent.click(within(dialog).getByRole('switch', { name: '接触判定を有効' }));
-    fireEvent.click(within(dialog).getByRole('switch', { name: 'アクセス機能を有効' }));
-    fireEvent.click(within(dialog).getByRole('switch', { name: '初期「無効」状態にする' }));
+    // 5) 基本状態（表示・接触・アクセス・送受信）を変える
+    fireEvent.click(within(dialog).getByRole('switch', { name: '表示' }));
+    fireEvent.click(within(dialog).getByRole('switch', { name: '接触' }));
+    fireEvent.click(within(dialog).getByRole('switch', { name: 'アクセス' }));
+    const connectSwitch = within(dialog).getByRole('switch', { name: '送受信' });
+    expect(connectSwitch).toBeChecked();
+    fireEvent.click(connectSwitch);
+    expect(connectSwitch).not.toBeChecked();
 
     fireEvent.click(within(dialog).getByRole('button', { name: '保存' }));
 
