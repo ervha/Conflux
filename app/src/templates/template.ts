@@ -1,11 +1,11 @@
-import { allocateRelativeChannels, channelMatrix, channelStatus, type ChannelMemos } from '@/analysis/channels';
+import { allocateRelativeChannels, type ChannelMemos } from '@/analysis/channels';
 import { sortConnectRows, type Part } from '@/domain';
 import { sortParts } from '@/engine';
 import type { Point } from '@/layout';
 import { nearestTemplateOffset } from './placement';
 import { MAX_TEMPLATE_PARTS, templateChannels, templateSchema, type PartTemplate } from './schema';
 
-/** 選択内に送信と受信が揃うコネクト行だけを、元の並び順で保存する。 */
+/** 選択パーツのコネクト行を元の並び順で保存し、チャンネル番号を相対化する。 */
 export function extractTemplate(
   parts: readonly Part[],
   selectedIds: ReadonlySet<string>,
@@ -15,9 +15,8 @@ export function extractTemplate(
   if (selected.length === 0 || selected.length > MAX_TEMPLATE_PARTS) {
     return templateSchema.parse({ parts: selected, memos: {} });
   }
-  const circuit = channelMatrix(selected, memos);
-  const internal = circuit.filter((info) => channelStatus(info) === 'connected');
-  const relative = new Map(internal.map(({ channel }, index) => [channel, index + 1]));
+  const channels = templateChannels(selected).sort((a, b) => a - b);
+  const relative = new Map(channels.map((channel, index) => [channel, index + 1]));
   const left = Math.min(...selected.map(({ x }) => x));
   const top = Math.min(...selected.map(({ y }) => y));
 
@@ -26,12 +25,15 @@ export function extractTemplate(
       ...part,
       x: part.x - left,
       y: part.y - top,
-      connects: Object.fromEntries(sortConnectRows(part.connects).flatMap((row, index) => {
-        const channel = relative.get(row.channel);
-        return channel === undefined ? [] : [[String(index).padStart(6, '0'), { type: row.type, label: row.label, channel, order: row.order }]];
-      })),
+      connects: Object.fromEntries(sortConnectRows(part.connects).map(({ type, label, channel, order }, index) => [
+        String(index).padStart(6, '0'),
+        { type, label, channel: relative.get(channel)!, order },
+      ])),
     })),
-    memos: Object.fromEntries(internal.flatMap(({ memo }, index) => memo === '' ? [] : [[index + 1, memo]])),
+    memos: Object.fromEntries(channels.flatMap((channel, index) => {
+      const memo = memos.get(channel);
+      return memo ? [[index + 1, memo]] : [];
+    })),
   });
 }
 
