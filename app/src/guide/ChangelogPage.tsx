@@ -1,10 +1,10 @@
 import { emptyReleaseHistoryMessage, type ReleaseEntry } from './releaseHistory';
-import { ReferenceHeader } from './ReferenceHeader';
+import { ReferencePageHeader } from '@/shell/ReferencePageHeader';
 
 export function ChangelogPage({ entries }: { entries: readonly ReleaseEntry[] }) {
   return (
     <div className="min-h-dvh bg-cat-bg text-cat-fg">
-      <ReferenceHeader current="changelog/" />
+      <ReferencePageHeader current="changelog/" />
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
         <h1 className="mb-6 text-2xl font-bold sm:text-3xl">更新履歴</h1>
         {entries.length === 0 ? <p>{emptyReleaseHistoryMessage}</p> : (

@@ -2,19 +2,18 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { LocalPreviewBackend } from '@/backend';
 import { ResearchPage } from '@/research/ResearchPage';
-import { SettingsDialog } from '@/settings';
+import { App } from '@/App';
 
 function openReport() {
   fireEvent.click(screen.getByRole('button', { name: '問題を報告' }));
   return within(screen.getByRole('dialog', { name: '問題を報告' }));
 }
 
-it('ゲストの設定画面から報告し、送信完了を確認して設定へ戻れる', async () => {
+it('ゲストがエディタから報告し、送信完了を確認して戻れる', async () => {
   const sendReport = vi.fn().mockResolvedValue(undefined);
   const backend = Object.assign(new LocalPreviewBackend(), { sendReport });
   try {
-    render(<SettingsDialog open onOpenChange={() => {}} backend={backend} auth={{ kind: 'guest' }}
-      themePreference="system" onChangeThemePreference={() => {}} />);
+    render(<App backend={backend} />);
     const report = openReport();
 
     expect(report.getByText(/報告には返信できません/)).toBeVisible();
@@ -25,7 +24,7 @@ it('ゲストの設定画面から報告し、送信完了を確認して設定�
     expect(await report.findByText('報告を送信しました。')).toHaveAttribute('role', 'status');
     expect(sendReport).toHaveBeenCalledExactlyOnceWith({ subject: '表示の不具合', content: '一覧が\n更新されません。' });
     fireEvent.click(report.getByRole('button', { name: 'フォームを閉じる' }));
-    expect(screen.getByRole('dialog', { name: '設定' })).toBeVisible();
+    expect(screen.getByRole('banner')).toBeVisible();
 
     expect(openReport().getByRole('textbox', { name: '件名' })).toHaveValue('');
   } finally {

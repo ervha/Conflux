@@ -1,4 +1,4 @@
-import { ReferenceHeader } from './ReferenceHeader';
+import { ReferencePageHeader } from '@/shell/ReferencePageHeader';
 
 const sections = [
   {
@@ -57,14 +57,9 @@ const sections = [
     </>,
   },
   {
-    id: 'research',
-    title: '調査一覧の使い方',
-    content: <p><a href="/research/" className="text-cat-accent underline">実機調査一覧</a>からパーツを開き、調査区分を選んで担当を表明します。実機で調べた結果と証跡を記録し、担当者とは別の人が検証します。3区分すべてが検証済みになると、そのパーツが進捗に数えられます。</p>,
-  },
-  {
     id: 'support',
     title: '困ったとき',
-    content: <p>「問題を報告」は設定から開けます。</p>,
+    content: <p>ヘッダーの「問題を報告」から送信できます。</p>,
   },
   {
     id: 'faq',
@@ -73,7 +68,6 @@ const sections = [
       <div><dt className="font-medium">ログインしなくても使えますか？</dt><dd>使えます。ゲストのスペースは端末内の IndexedDB に保存されます。</dd></div>
       <div><dt className="font-medium">閲覧者は編集できますか？</dt><dd>スペースの内容を編集する権限はありません。</dd></div>
       <div><dt className="font-medium">.conflux と JSON の違いは何ですか？</dt><dd>.conflux は圧縮形式で、JSON は同じ内容を圧縮せずに保存する形式です。どちらも読み込むと新しいスペースとして追加されます。</dd></div>
-      <div><dt className="font-medium">パーツ仕様一覧と実機調査一覧の違いは何ですか？</dt><dd>パーツ仕様一覧はパーツの設定やコネクトの動作を調べるページです。実機調査一覧には実機で調べる項目と進捗が載っています。</dd></div>
     </dl>,
   },
 ];
@@ -82,7 +76,7 @@ export function HelpPage() {
   return (
     <div className="min-h-dvh bg-cat-bg text-cat-fg">
       <a href="#help-main" className="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:bg-cat-surface focus:p-3">本文へ移動</a>
-      <ReferenceHeader current="help/" />
+      <ReferencePageHeader current="help/" />
       <main id="help-main" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
         <h1 className="mb-6 text-2xl font-bold sm:text-3xl">ヘルプ</h1>
         <div className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">

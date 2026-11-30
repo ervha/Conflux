@@ -41,9 +41,10 @@ import {
   type InviteParams,
   type StorageKind,
 } from '@/routing';
-import { SettingsDialog } from '@/settings';
+import { EditorSettings } from '@/settings/EditorSettings';
+import { SiteHeader } from '@/shell/SiteHeader';
 import { InviteJoinView, ShareSpaceDialog } from '@/sharing';
-import { AppHeader, AppSidebar } from '@/shell';
+import { AppSidebar, EditorToolbar } from '@/shell';
 import { useCompactLayout } from '@/shell/useCompactLayout';
 import { CreateSpaceDialog } from '@/spaces';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -504,27 +505,44 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
       }
     : undefined;
 
+  const header = (
+    <SiteHeader
+      current=""
+      sendReport={backend.sendReport}
+      settings={{
+        open: activeDialog === 'settings',
+        onOpenChange: (open) => setActiveDialog(open ? 'settings' : 'none'),
+        children: <EditorSettings backend={backend} auth={auth} themePreference={themePreference} />,
+        themePreference,
+        onChangeThemePreference: handleChangeThemePreference,
+      }}
+    />
+  );
+
   if (inviteParams) {
     return (
       <TooltipProvider delayDuration={350}>
-        <InviteJoinView
-          backend={backend}
-          auth={auth}
-          invite={inviteParams}
-          onJoined={async (joinedSpaceId) => {
-            clearInviteFromHistory(baseUrl);
-            setInviteParams(null);
-            setSelectedSpaceId(joinedSpaceId);
-            setSessionNonce((n) => n + 1);
-            if (canCreateCloudSpace(backend.getAuth())) {
-              await checkMigrationAfterAuth(backend.getAuth());
-            }
-          }}
-          onCancel={() => {
-            clearInviteFromHistory(baseUrl);
-            setInviteParams(null);
-          }}
-        />
+        <div className="flex min-h-dvh flex-col">
+          {header}
+          <InviteJoinView
+            backend={backend}
+            auth={auth}
+            invite={inviteParams}
+            onJoined={async (joinedSpaceId) => {
+              clearInviteFromHistory(baseUrl);
+              setInviteParams(null);
+              setSelectedSpaceId(joinedSpaceId);
+              setSessionNonce((n) => n + 1);
+              if (canCreateCloudSpace(backend.getAuth())) {
+                await checkMigrationAfterAuth(backend.getAuth());
+              }
+            }}
+            onCancel={() => {
+              clearInviteFromHistory(baseUrl);
+              setInviteParams(null);
+            }}
+          />
+        </div>
       </TooltipProvider>
     );
   }
@@ -539,7 +557,8 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
           }
         }}
       >
-      <AppHeader
+      {header}
+      <EditorToolbar
         auth={auth}
         source={activeSource}
         supportsSharing={backend.supportsSharing}
@@ -714,15 +733,6 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
         auth={auth}
         onCreated={handleSpaceCreated}
         onOpenAuth={() => setActiveDialog('auth')}
-      />
-
-      <SettingsDialog
-        open={activeDialog === 'settings'}
-        onOpenChange={(o) => setActiveDialog(o ? 'settings' : 'none')}
-        backend={backend}
-        auth={auth}
-        themePreference={themePreference}
-        onChangeThemePreference={handleChangeThemePreference}
       />
       </div>
     </TooltipProvider>

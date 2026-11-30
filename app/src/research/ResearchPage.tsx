@@ -1,7 +1,6 @@
-import { ReferenceHeader } from '@/guide/ReferenceHeader';
+import { ReferencePageHeader } from '@/shell/ReferencePageHeader';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
-import { ReportDialog } from '@/reports/ReportDialog';
 import type { SendReport } from '@/reports/reportDraft';
 import { Button } from '@/components/ui/button';
 import { ResearchFilterPanel } from './ResearchFilterPanel';
@@ -112,9 +111,7 @@ export function ResearchPage({ items: base, store, connectionError, sendReport }
 
   return (
     <>
-      <ReferenceHeader current="research/">
-        <ReportDialog sendReport={sendReport} />
-      </ReferenceHeader>
+      <ReferencePageHeader current="research/" sendReport={sendReport} />
       <main className="mx-auto max-w-7xl space-y-5 px-4 py-6">
         <h1 className="text-2xl font-bold sm:text-3xl">クリエイティブスペース 実機調査一覧</h1>
         <section aria-labelledby="workflow-title" className="border-y border-cat-border py-3 text-sm">

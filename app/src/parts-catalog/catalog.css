@@ -4,7 +4,7 @@
  */
 @import '../theme/typography.css';
 @import 'tailwindcss';
-@import '../theme/ui-tokens.css';
+@import '../theme/site-chrome.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -133,7 +133,6 @@
     scroll-padding-block-start: calc(4.5rem + env(safe-area-inset-top, 0px));
   }
 
-  .catalog-header,
   .catalog-main,
   .catalog-footer {
     padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
@@ -142,10 +141,6 @@
   .catalog-main {
     padding-inline: max(1rem, env(safe-area-inset-left, 0px))
       max(1rem, env(safe-area-inset-right, 0px));
-  }
-
-  .catalog-header {
-    padding-top: env(safe-area-inset-top, 0px);
   }
 
   .catalog-footer {

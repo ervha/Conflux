@@ -1,6 +1,5 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createReportSender } from '@/reports/reportStore';
 import { ResearchPage } from './ResearchPage';
 import { signInAnonymous } from '@/data/auth';
 import { createFirebaseClients } from '@/data/firebase';
@@ -23,11 +22,10 @@ const items = buildResearchItems(
 );
 const view = createRoot(root);
 const target = resolveFirebaseConfig(new URLSearchParams(window.location.search).get('backend'));
-const sendReport = target ? createReportSender(target) : undefined;
 function render(store?: ResearchStore, connectionError = false) {
   view.render(
     <StrictMode>
-      <ResearchPage items={items} store={store} connectionError={connectionError} sendReport={sendReport} />
+      <ResearchPage items={items} store={store} connectionError={connectionError} />
     </StrictMode>,
   );
 }

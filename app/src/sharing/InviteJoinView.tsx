@@ -115,7 +115,7 @@ export function InviteJoinView({
   };
 
   return (
-    <div className="invite-sheet flex min-h-dvh items-center justify-center bg-surface-base md:p-4">
+    <div className="invite-sheet flex flex-1 items-center justify-center bg-surface-base md:p-4">
       <Card className="w-full gap-0 overflow-hidden py-0 max-md:min-h-[calc(100dvh-var(--safe-top)-var(--safe-bottom))] max-md:rounded-none max-md:border-0 md:max-w-md md:shadow-sm">
         <CardHeader className="border-b bg-surface-chrome px-5 py-4">
           <div className="flex items-center justify-between gap-2">

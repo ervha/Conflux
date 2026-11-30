@@ -20,7 +20,7 @@ describe('PartsCatalogPage', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'クリエイティブスペース パーツ仕様一覧' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'エディタへ' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: 'エディタ' })).toHaveAttribute('href', '/');
 
     const main = screen.getByRole('main');
     expect(main).toHaveTextContent('パラメータの範囲と既定値を調べられます。');
