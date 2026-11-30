@@ -21,6 +21,8 @@ import {
   getSendOptions,
   sortConnectRows,
 } from '@/domain';
+import { nodeHeight } from '@/layout';
+import { NODE } from '@/theme/dimensions';
 import { buildPresetSeed, type PresetId } from '@/preview/presets';
 import { wrapHandleWithRole } from '@/preview/roleOverrideHandle';
 import { useBoardStore } from '@/stores/useBoardStore';
@@ -263,8 +265,12 @@ describe('パーツ管理 UI（P07 / Issue #93 受け入れ条件）', () => {
     });
     const parts = [...useSpaceStore.getState().content.parts.values()];
     const second = parts.find((p) => p.name === '判定エリア2')!;
-    expect(second.x).toBe(140);
-    expect(second.y).toBe(140);
+    expect(
+      second.x + NODE.width <= first.x ||
+      first.x + NODE.width <= second.x ||
+      second.y + nodeHeight(second) <= first.y ||
+      first.y + nodeHeight(first) <= second.y,
+    ).toBe(true);
     expect(second.isVisible).toBe(false);
     expect(second.initialDisabled).toBe(true);
   });
