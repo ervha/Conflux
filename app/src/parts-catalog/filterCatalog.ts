@@ -1,3 +1,4 @@
+import { foldKanaVariants, normalizeSearchText } from '../search/searchText';
 import type { CatalogFilter, PartSpecEntry } from './types';
 
 export const DEFAULT_CATALOG_FILTER: CatalogFilter = {
@@ -40,16 +41,6 @@ function buildSearchFragments(part: PartSpecEntry): string[] {
     part.verification.params.note,
     part.verification.behavior.note,
   ];
-}
-
-function normalizeSearchText(text: string): string {
-  return text.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, (kana) =>
-    String.fromCharCode(kana.charCodeAt(0) - 0x60),
-  );
-}
-
-function foldKanaVariants(text: string): string {
-  return text.replace(/[ーっ]/g, '');
 }
 
 function matchRank(fields: readonly string[], token: string): number {

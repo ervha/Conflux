@@ -44,6 +44,12 @@ describe('filterParts', () => {
     expect(filterParts(parts, variant, false)).toEqual([]);
   });
 
+  it('濁点と半濁点の違いを含む候補を返す', () => {
+    const filter = { ...DEFAULT_CATALOG_FILTER, query: 'プットスイッヂ' };
+    expect(filterParts(parts, filter).map((p) => p.id)).toContain(CubeType.footSwitch);
+    expect(filterParts(parts, filter, false)).toEqual([]);
+  });
+
   it('分類で絞り込める', () => {
     const logic = filterParts(parts, {
       ...DEFAULT_CATALOG_FILTER,
