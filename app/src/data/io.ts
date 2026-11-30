@@ -27,6 +27,8 @@ import { isOrderKey, keysBetween } from './orderKey';
 export const SPACE_EXPORT_FORMAT = 'conflux-space' as const;
 export const SPACE_EXPORT_VERSION = 1 as const;
 export const CONFLUX_FILE_EXTENSION = '.conflux' as const;
+export const SPACE_EXPORT_EXTENSIONS = [CONFLUX_FILE_EXTENSION, '.json'] as const;
+export type SpaceExportExtension = (typeof SPACE_EXPORT_EXTENSIONS)[number];
 export const MAX_IMPORT_COMPRESSED_BYTES = 10 * 1024 * 1024;
 export const MAX_IMPORT_JSON_BYTES = 20 * 1024 * 1024;
 
@@ -158,25 +160,29 @@ export async function encodeConfluxFile(
   return compressed;
 }
 
-export function defaultConfluxFilename(spaceName: string, date = new Date()): string {
+export function defaultSpaceExportFilename(
+  spaceName: string,
+  extension: SpaceExportExtension,
+  date = new Date(),
+): string {
   const dateStr = date.toISOString().slice(0, 10);
   const sanitized = [...spaceName]
     .map((ch) => (ch.charCodeAt(0) < 0x20 || '<>:"/\\|?*'.includes(ch) ? '_' : ch))
     .join('');
   const cleaned = sanitized.replace(/^[.\s]+|[.\s]+$/g, '');
   const baseName = cleaned !== '' ? cleaned : 'Conflux_Space';
-  return `${baseName}_${dateStr}${CONFLUX_FILE_EXTENSION}`;
+  return `${baseName}_${dateStr}${extension}`;
 }
 
-export async function downloadConfluxFile(
+export async function downloadSpaceFile(
   content: SpaceContent,
+  extension: SpaceExportExtension,
   options: { readonly filename?: string; readonly exportedAt?: Date } = {},
 ): Promise<void> {
-  const bytes = await encodeConfluxFile(content, { exportedAt: options.exportedAt });
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  const blob = new Blob([copy], { type: 'application/octet-stream' });
-  const filename = options.filename ?? defaultConfluxFilename(content.name, options.exportedAt);
+  const { exportedAt = new Date(), filename = defaultSpaceExportFilename(content.name, extension, exportedAt) } = options;
+  const blob = extension === CONFLUX_FILE_EXTENSION
+    ? new Blob([new Uint8Array(await encodeConfluxFile(content, { exportedAt }))], { type: 'application/octet-stream' })
+    : new Blob([exportSpaceJson(content, { exportedAt })], { type: 'application/json' });
 
   const url = URL.createObjectURL(blob);
   try {

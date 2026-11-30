@@ -17,7 +17,7 @@ import {
 import {
   canCreateCloudSpace,
   decodeSpaceFile,
-  downloadConfluxFile,
+  downloadSpaceFile,
   loadLocalUserPreferences,
   readFileBytes,
   resolveFirebaseConfig,
@@ -28,6 +28,7 @@ import {
   type LoginPlan,
   type MigrationResult,
   type Role,
+  type SpaceExportExtension,
   type SpaceSource,
   type ThemePreference,
 } from '@/data';
@@ -90,7 +91,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [ioError, setIoError] = useState<string | null>(null);
   const [editNotice, setEditNotice] = useState<string | null>(null);
-  const [exportingConflux, setExportingConflux] = useState(false);
+  const [exportingExtension, setExportingExtension] = useState<SpaceExportExtension | null>(null);
   const [importingFile, setImportingFile] = useState(false);
   const [migrationPlan, setMigrationPlan] = useState<LoginPlan | null>(null);
 
@@ -409,15 +410,15 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
     setSessionNonce((n) => n + 1);
   };
 
-  const handleExportConflux = async () => {
-    setExportingConflux(true);
+  const handleExportSpace = async (extension: SpaceExportExtension) => {
+    setExportingExtension(extension);
     setIoError(null);
     try {
-      await downloadConfluxFile(useSpaceStore.getState().content);
+      await downloadSpaceFile(useSpaceStore.getState().content, extension);
     } catch (err) {
       setIoError(err instanceof Error ? err.message : 'スペースの書き出しに失敗しました。');
     } finally {
-      setExportingConflux(false);
+      setExportingExtension(null);
     }
   };
 
@@ -564,9 +565,9 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
               if (compact) closeMobileSidebar();
             }}
             onOpenChannels={compact ? closeMobileSidebar : undefined}
-            exportingConflux={exportingConflux}
+            exportingExtension={exportingExtension}
             importingFile={importingFile}
-            onExportConflux={() => void handleExportConflux()}
+            onExportSpace={(extension) => void handleExportSpace(extension)}
             onImportFile={(e) => void handleImportFile(e)}
             preset={preset}
             onChangePreset={handleChangePreset}

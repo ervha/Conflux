@@ -25,8 +25,10 @@ import {
 import { Separator } from '@/components/ui/separator';
 import {
   deriveSpaceCapabilities,
+  SPACE_EXPORT_EXTENSIONS,
   type AuthState,
   type Role,
+  type SpaceExportExtension,
   type SpaceListItem,
   type SpaceSource,
   type ThemePreference,
@@ -51,9 +53,9 @@ export interface AppSidebarProps {
   readonly selectedSpaceId: string | null;
   readonly onSelectSpace: (spaceId: string) => void;
   readonly onOpenChannels?: () => void;
-  readonly exportingConflux: boolean;
+  readonly exportingExtension: SpaceExportExtension | null;
   readonly importingFile: boolean;
-  readonly onExportConflux: () => void;
+  readonly onExportSpace: (extension: SpaceExportExtension) => void;
   readonly onImportFile: (e: ChangeEvent<HTMLInputElement>) => void;
   readonly preset: PresetId;
   readonly onChangePreset: (preset: PresetId) => void;
@@ -93,9 +95,9 @@ export function AppSidebar({
   selectedSpaceId,
   onSelectSpace,
   onOpenChannels,
-  exportingConflux,
+  exportingExtension,
   importingFile,
-  onExportConflux,
+  onExportSpace,
   onImportFile,
   preset,
   onChangePreset,
@@ -229,17 +231,20 @@ export function AppSidebar({
           スペース入出力・ツール
         </span>
         <div className="flex flex-col gap-1.5">
-          <Button
-            type="button"
-            size="xs"
-            variant="outline"
-            className="w-full justify-start"
-            disabled={exportingConflux || !currentSpaceId}
-            onClick={onExportConflux}
-          >
-            <Download />
-            {exportingConflux ? '書き出し中...' : '書き出し (.conflux)'}
-          </Button>
+          {SPACE_EXPORT_EXTENSIONS.map((extension) => (
+            <Button
+              key={extension}
+              type="button"
+              size="xs"
+              variant="outline"
+              className="w-full justify-start"
+              disabled={exportingExtension !== null || !currentSpaceId}
+              onClick={() => onExportSpace(extension)}
+            >
+              <Download />
+              {exportingExtension === extension ? '書き出し中...' : `書き出し (${extension})`}
+            </Button>
+          ))}
           <Button
             type="button"
             size="xs"
