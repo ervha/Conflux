@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
+import { ReportDialog } from '@/reports/ReportDialog';
+import type { SendReport } from '@/reports/reportDraft';
 import { Button } from '@/components/ui/button';
 import { ResearchFilterPanel } from './ResearchFilterPanel';
 import { ResearchProgress } from './ResearchProgress';
@@ -58,10 +60,11 @@ function ResearchRow({ item, onOpen }: { item: ResearchItem; onOpen: (id: string
   );
 }
 
-export function ResearchPage({ items: base, store, connectionError }: {
+export function ResearchPage({ items: base, store, connectionError, sendReport }: {
   items: readonly ResearchItem[];
   store?: ResearchStore;
   connectionError?: boolean;
+  sendReport?: SendReport;
 }) {
   const [name, setName] = useState(loadResearchName);
   const [records, setRecords] = useState<ResearchRecords>();
@@ -114,6 +117,7 @@ export function ResearchPage({ items: base, store, connectionError }: {
           <a className="text-sm text-cat-accent underline" href={`${import.meta.env.BASE_URL}parts/`}>
             パーツ仕様一覧
           </a>
+          <ReportDialog sendReport={sendReport} />
         </nav>
       </header>
       <main className="mx-auto max-w-7xl space-y-5 px-4 py-6">
