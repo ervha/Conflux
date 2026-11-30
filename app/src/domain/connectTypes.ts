@@ -138,7 +138,7 @@ export const CONNECT_TYPES = {
 
   [ConnectType.playTextEffect]: receive('動作: テキスト演出再生', '動作(テキスト演出)', '動作: テキスト演出再生'),
   [ConnectType.playSoundEffect]: receive('動作: SE再生', '動作(SE再生)', '動作: SE再生'),
-  [ConnectType.showMessage]: receive('動作: メッセージ表示', '動作(メッセージ表示)', '動作: メッセージ表示'),
+  [ConnectType.showMessage]: receive('動作: メッセージを表示する', '動作(メッセージ表示)', '動作: メッセージを表示する'),
   [ConnectType.resetReceived]: receive('動作: 条件リセット', '動作(受信リセット)', '動作: 受信条件リセット'),
 } as const satisfies Record<ConnectTypeId, ConnectTypeDef>;
 

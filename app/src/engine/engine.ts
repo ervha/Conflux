@@ -141,6 +141,8 @@ const USER_TRIGGER_KINDS: Partial<Record<CubeTypeId, UserTriggerKind>> = {
   [CubeType.footSwitch]: 'touch',
   [CubeType.footSwitchB]: 'touch',
   [CubeType.accessSwitch]: 'access',
+  [CubeType.arksDecoy]: 'access',
+  [CubeType.messagePack]: 'access',
 };
 
 export function canUserTrigger(

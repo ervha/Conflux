@@ -8,6 +8,8 @@ const switchTriggerCases = [
   { cubeType: CubeType.accessSwitch, isTouchable: false, isAccessible: true },
 ];
 
+const accessGimmicks = [CubeType.arksDecoy, CubeType.messagePack];
+
 describe('操作とコネクトの仕様', () => {
   it.each(switchTriggerCases)('$cubeType は割り当てられた操作が有効なときだけ起動する', (enabled) => {
     const active = new Sim([part('p', [], enabled)]);
@@ -27,7 +29,26 @@ describe('操作とコネクトの仕様', () => {
     expect(disabled.node('p').isPoweredOn).toBe(false);
   });
 
-  it.each(CUBE_TYPE_IDS.filter((cubeType) => !switchTriggerCases.some((entry) => entry.cubeType === cubeType)))(
+  it.each(accessGimmicks)('%s はアクセスが無効なときに操作で送信しない', (cubeType) => {
+    const sim = new Sim([
+      part('p', [
+        conn('s', ConnectType.sendActionInteract, 1),
+        conn('enable-access', ConnectType.enableAccessible, 2),
+      ], { cubeType, isTouchable: false, isAccessible: false }),
+      part('target', [conn('show', ConnectType.show, 1)], { isVisible: false }),
+    ]);
+
+    sim.userTrigger('p');
+    expect(sim.node('target').isVisible).toBe(false);
+    sim.receive('p', 1);
+    sim.userTrigger('p');
+    expect(sim.node('target').isVisible).toBe(true);
+  });
+
+  it.each(CUBE_TYPE_IDS.filter((cubeType) =>
+    !switchTriggerCases.some((entry) => entry.cubeType === cubeType)
+    && !accessGimmicks.some((type) => type === cubeType),
+  ))(
     '%s は未割り当てのため現行判定を維持する',
     (cubeType) => {
       const sim = new Sim([part('p', [conn('s', ConnectType.send, 1)], { cubeType, isTouchable: false, isAccessible: false, initialDisabled: false })]);
