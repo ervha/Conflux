@@ -113,7 +113,7 @@ describe('キューブ種別ごとの性質（現行の CubeType の関数と同
 
   it('初期状態の接触・アクセスを設定できるキューブと、判定エリア', () => {
     const ids = (pred: (id: CubeTypeId) => boolean) => CUBE_TYPE_IDS.filter(pred);
-    expect(ids((id) => !CUBE_TYPES[id].touchableSupported)).toEqual([CubeType.teleporter, CubeType.actionArea]);
+    expect(ids((id) => !CUBE_TYPES[id].touchableSupported)).toEqual([CubeType.messagePack, CubeType.teleporter, CubeType.actionArea]);
     expect(ids((id) => CUBE_TYPES[id].accessibleSupported)).toEqual([
       ...switches,
       CubeType.commonOther,
@@ -165,7 +165,7 @@ describe('選べる送信・受信の種別（現行の getSendOptions・getRece
     [CubeType.textEffect]: { send: [T.sendEffectEnd], receive: [...base, ...touch, T.playTextEffect] },
     [CubeType.soundA]: { send: [T.sendEffectEnd], receive: [...base, ...touch, T.playSoundEffect] },
     [CubeType.soundB]: { send: [T.sendEffectEnd], receive: [...base, ...touch, T.playSoundEffect] },
-    [CubeType.arksDecoy]: { send: [T.sendActionInteract], receive: [...base, ...access, T.showMessage] },
+    [CubeType.arksDecoy]: { send: [T.sendActionInteract], receive: [...base, ...touch, ...access] },
     [CubeType.messagePack]: { send: [T.sendActionInteract], receive: [...base, ...access, T.showMessage] },
     [CubeType.teleporter]: { send: [T.sendActionInteract], receive: [...base, ...access] },
     [CubeType.floatingMine]: { send: [T.sendActionInteract], receive: [...base, ...touch] },
