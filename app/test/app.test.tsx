@@ -64,7 +64,7 @@ describe('App（スモークテスト・入出力統合）', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: '設定' }));
     const dialog = await screen.findByRole('dialog', { name: '設定' });
-    expect(within(dialog).getByText('v0.1.50')).toBeInTheDocument();
+    expect(within(dialog).getByText('v0.1.51')).toBeInTheDocument();
     expect(within(dialog).getByText('0.2.0 以降の更新をここに載せます。')).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: '更新履歴を開く' })).toHaveAttribute('href', '/changelog/');
     const sitemapLink = within(dialog).getByRole('link', { name: 'サイトマップ' });
@@ -149,6 +149,8 @@ describe('App（スモークテスト・入出力統合）', () => {
       expect(useSpaceStore.getState().content.parts.size).toBe(20);
     });
     const originalSpaceId = useSpaceStore.getState().spaceId;
+
+    fireEvent.click(screen.getByRole('button', { name: 'スペースの入出力' }));
 
     // 1. 形式ごとの書き出しを確認
     let exportedName = '';
