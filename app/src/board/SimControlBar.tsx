@@ -322,7 +322,7 @@ export function SimControlBar({ compact, listOpen, onListOpenChange, onAddPart, 
       <div
         role="group"
         aria-label="パネル切替"
-        className="flex flex-wrap items-center gap-1 rounded-lg border bg-surface-subtle p-1"
+        className="flex flex-wrap items-center gap-1 rounded-lg border bg-surface-subtle p-1 md:ms-auto"
       >
         <Button
           type="button"
