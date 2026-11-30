@@ -500,6 +500,8 @@ export function summarizeChanges(
         return `タグを追加: ${command.tag}`;
       case 'bulkRemoveTag':
         return `タグを削除: ${command.tag}`;
+      case 'connectParts':
+        return 'パーツを接続';
       case 'applyChannelPlan':
         return 'チャンネルを一括変更';
       case 'shiftChannels':
