@@ -60,17 +60,19 @@ export interface AppSidebarProps {
   readonly importingFile: boolean;
   readonly onExportSpace: (extension: SpaceExportExtension) => void;
   readonly onImportFile: (e: ChangeEvent<HTMLInputElement>) => void;
-  readonly preset: PresetId;
-  readonly onChangePreset: (preset: PresetId) => void;
-  readonly previewRole: Role;
-  readonly onChangePreviewRole: (role: Role) => void;
-  readonly storageKind: StorageKind;
-  readonly onChangeStorageKind: (kind: StorageKind) => void;
+  readonly preview?: {
+    readonly preset: PresetId;
+    readonly onChangePreset: (preset: PresetId) => void;
+    readonly previewRole: Role;
+    readonly onChangePreviewRole: (role: Role) => void;
+    readonly storageKind: StorageKind;
+    readonly onChangeStorageKind: (kind: StorageKind) => void;
+    readonly onResetPreset: () => void;
+    readonly onPreviewMigration: () => void;
+    readonly onPreviewInvite: () => void;
+  };
   readonly themePreference: ThemePreference;
   readonly onChangeThemePreference: (pref: ThemePreference) => void;
-  readonly onResetPreset: () => void;
-  readonly onPreviewMigration: () => void;
-  readonly onPreviewInvite: () => void;
 }
 
 const ROLE_LABELS: Readonly<Record<Role, string>> = {
@@ -103,17 +105,9 @@ export function AppSidebar({
   importingFile,
   onExportSpace,
   onImportFile,
-  preset,
-  onChangePreset,
-  previewRole,
-  onChangePreviewRole,
-  storageKind,
-  onChangeStorageKind,
+  preview,
   themePreference,
   onChangeThemePreference,
-  onResetPreset,
-  onPreviewMigration,
-  onPreviewInvite,
 }: AppSidebarProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const setActiveDialog = useShellStore((s) => s.setActiveDialog);
@@ -288,7 +282,7 @@ export function AppSidebar({
         </div>
       </SidebarSection>
 
-      {hasPreviewControls(backend) && (
+      {import.meta.env.CONFLUX_PREVIEW && preview && hasPreviewControls(backend) && (
         <SidebarSection
           className="flex flex-1 flex-col"
           aria-label="ローカルプレビュー設定"
@@ -298,7 +292,7 @@ export function AppSidebar({
             <label htmlFor="preview-preset" className="text-xs font-medium text-foreground">
               確認用回路
             </label>
-            <Select value={preset} onValueChange={(v) => onChangePreset(v as PresetId)}>
+            <Select value={preview.preset} onValueChange={(v) => preview.onChangePreset(v as PresetId)}>
               <SelectTrigger id="preview-preset" className="w-full">
                 <SelectValue />
               </SelectTrigger>
@@ -335,7 +329,7 @@ export function AppSidebar({
             <label htmlFor="preview-role" className="text-xs font-medium text-foreground">
               権限
             </label>
-            <Select value={previewRole} onValueChange={(v) => onChangePreviewRole(v as Role)}>
+            <Select value={preview.previewRole} onValueChange={(v) => preview.onChangePreviewRole(v as Role)}>
               <SelectTrigger id="preview-role" className="w-full">
                 <SelectValue />
               </SelectTrigger>
@@ -358,8 +352,8 @@ export function AppSidebar({
               保存先 (ゲスト)
             </label>
             <Select
-              value={storageKind}
-              onValueChange={(v) => onChangeStorageKind(v as StorageKind)}
+              value={preview.storageKind}
+              onValueChange={(v) => preview.onChangeStorageKind(v as StorageKind)}
             >
               <SelectTrigger id="preview-storage" className="w-full">
                 <SelectValue />
@@ -383,10 +377,10 @@ export function AppSidebar({
           <div className="space-y-1">
             <span className="block text-xs font-medium text-foreground">画面確認ショートカット</span>
             <div className="grid grid-cols-2 gap-1">
-              <Button type="button" size="xs" variant="outline" onClick={onPreviewMigration}>
+              <Button type="button" size="xs" variant="outline" onClick={preview.onPreviewMigration}>
                 初回移行 (J1)
               </Button>
-              <Button type="button" size="xs" variant="outline" onClick={onPreviewInvite}>
+              <Button type="button" size="xs" variant="outline" onClick={preview.onPreviewInvite}>
                 招待参加画面
               </Button>
             </div>
@@ -399,7 +393,7 @@ export function AppSidebar({
               size="xs"
               variant="outline"
               className="w-full"
-              onClick={onResetPreset}
+              onClick={preview.onResetPreset}
             >
               <RotateCcw />
               回路を初期状態に戻す

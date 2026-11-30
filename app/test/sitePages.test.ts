@@ -12,7 +12,7 @@ const appRoot = new URL('..', import.meta.url);
 test('すべてのページ入口が一度ずつ登録されている', () => {
   const entries = globSync('**/index.html', {
     cwd: appRoot,
-    exclude: ['dist', 'mcp', 'node_modules', 'public', 'test'],
+    exclude: ['dist', 'dist-preview', 'mcp', 'node_modules', 'public', 'test'],
   });
   expect(sitePages.map(({ path }) => path + 'index.html').sort()).toEqual(entries.sort());
 });
