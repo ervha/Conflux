@@ -158,10 +158,7 @@ export function SettingsDialog({
           <div className="space-y-2 rounded-lg border bg-surface-subtle p-3">
             <h3 className="font-semibold text-foreground">保存と同期の方針</h3>
             <p className="leading-relaxed text-muted-foreground">
-              自動保存の切り替えはありません。ログイン中はクラウドへ自動同期し、ゲスト時は端末内（IndexedDB）へ自動保存します。
-            </p>
-            <p className="font-mono text-xs text-muted-foreground">
-              接続先: {backend.label}
+              自動保存の切り替えはありません。ログイン中はクラウドへ自動同期し、ゲスト時は端末内へ自動保存します。
             </p>
           </div>
           <section className="space-y-2 border-t pt-4">

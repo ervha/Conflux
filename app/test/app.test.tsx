@@ -47,7 +47,7 @@ describe('App（スモークテスト・入出力統合）', () => {
     expect(window.location.href).toBe(location);
     expect(within(dialog).getByRole('heading', { name: '基本操作' })).toBeInTheDocument();
     expect(within(dialog).getByRole('heading', { name: '困ったとき' })).toBeInTheDocument();
-    expect(within(dialog).getByText(/実機調査一覧のヘッダーから「問題を報告」/)).toBeInTheDocument();
+    expect(within(dialog).getByText('「問題を報告」は設定から開けます。')).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: '詳しいヘルプを開く' })).toHaveAttribute('href', '/help/');
     fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }));
     await waitFor(() => expect(helpButton).toHaveFocus());
@@ -57,7 +57,7 @@ describe('App（スモークテスト・入出力統合）', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: '設定' }));
     const dialog = await screen.findByRole('dialog', { name: '設定' });
-    expect(within(dialog).getByText('v0.1.35')).toBeInTheDocument();
+    expect(within(dialog).getByText('v0.1.36')).toBeInTheDocument();
     expect(within(dialog).getByText('0.2.0 以降の更新をここに載せます。')).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: '更新履歴を開く' })).toHaveAttribute('href', '/changelog/');
   });
