@@ -16,19 +16,21 @@ import { PART_ID, RESEARCH_KEY, researchKey } from './researchIds';
 
 export interface ResearchStore {
   uid: string;
+  readonly isAdmin?: boolean;
   subscribeRecords(read: (records: ResearchRecords) => void, fail: () => void): () => void;
   subscribeMaster(read: (items: readonly MasterItem[]) => void, fail: () => void): () => void;
   send(action: ResearchAction): Promise<void>;
   saveMaster(item: MasterItem, previousLabel?: string): Promise<void>;
 }
 
-export function createResearchStore(db: Firestore, uid: string): ResearchStore {
+export function createResearchStore(db: Firestore, uid: string, isAdmin = false): ResearchStore {
   const records = collection(db, 'researchRecords');
   const master = collection(db, 'researchMaster');
   const defaults = new Map([...initialConnectItems, ...initialSubcategoryItems].map((item) => [item.id, item]));
 
   return {
     uid,
+    isAdmin,
     subscribeRecords(read, fail) {
       return onSnapshot(records, { includeMetadataChanges: true }, (snapshot) => {
         if (snapshot.metadata.fromCache) return;
@@ -66,7 +68,7 @@ export function createResearchStore(db: Firestore, uid: string): ResearchStore {
       await runTransaction(db, async (transaction) => {
         const snapshot = await transaction.get(ref);
         const current = snapshot.exists() ? researchRecordSchema.parse(snapshot.data()) : undefined;
-        const next = advanceResearch(current, action, uid, date);
+        const next = advanceResearch(current, action, uid, date, isAdmin);
         if (next) {
           transaction.set(ref, next);
         } else {
@@ -75,6 +77,7 @@ export function createResearchStore(db: Firestore, uid: string): ResearchStore {
       });
     },
     async saveMaster(item, previousLabel) {
+      if (isAdmin) throw new Error('管理者モードではマスターを保存できません。');
       const { id, kind, label } = masterSchema.parse(item);
       const ref = doc(master, id);
       await runTransaction(db, async (transaction) => {

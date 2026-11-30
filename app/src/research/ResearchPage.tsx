@@ -27,10 +27,11 @@ const PAGE_SIZE = 50;
 const INITIAL_FILTERS: ResearchFilters = { kind: '', state: '', source: '', query: '' };
 const CELL = 'border-b border-border px-3 py-2.5 align-top';
 
-export function ResearchPage({ items: base, store, connectionError, sendReport }: {
+export function ResearchPage({ items: base, store, connectionError, accountControls, sendReport }: {
   items: readonly ResearchItem[];
   store?: ResearchStore;
   connectionError?: boolean;
+  accountControls?: React.ReactNode;
   sendReport?: SendReport;
 }) {
   const [name, setName] = useState(loadResearchName);
@@ -94,7 +95,8 @@ export function ResearchPage({ items: base, store, connectionError, sendReport }
           </ol>
         </ReferenceSection>
 
-        <ResearchIdentity name={name} onSave={setName} />
+        {!store?.isAdmin && <ResearchIdentity name={name} onSave={setName} />}
+        {accountControls}
         {(connectionError || readFailed) && (
           <p role="alert" className="text-sm">調査記録に接続できませんでした。ページを再読み込みしてください。</p>
         )}
@@ -108,8 +110,8 @@ export function ResearchPage({ items: base, store, connectionError, sendReport }
           </ReferenceSection>
         )}
 
-        <ResearchMaster kind="connect" items={master ?? INITIAL_MASTER} store={store} ready={ready && !!name} />
-        <ResearchMaster kind="category" items={master ?? INITIAL_MASTER} store={store} ready={ready && !!name} />
+        <ResearchMaster kind="connect" items={master ?? INITIAL_MASTER} store={store} ready={ready && !store?.isAdmin && !!name} />
+        <ResearchMaster kind="category" items={master ?? INITIAL_MASTER} store={store} ready={ready && !store?.isAdmin && !!name} />
 
         <ReferenceSection headingId="contributions-title" heading="協力者別の集計" className="text-sm">
           {contributions.length === 0 ? (
