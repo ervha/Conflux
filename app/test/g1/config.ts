@@ -10,6 +10,6 @@ export const STAGING = {
 
 export const EMULATOR = {
   apiKey: 'demo-api-key',
-  authDomain: 'demo-connect-app.firebaseapp.com',
-  projectId: 'demo-connect-app',
+  authDomain: 'demo-conflux-app.firebaseapp.com',
+  projectId: 'demo-conflux-app',
 };
