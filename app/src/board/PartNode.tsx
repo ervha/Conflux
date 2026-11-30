@@ -11,7 +11,7 @@ import {
   Play,
   Radio,
 } from 'lucide-react';
-import { memo, type CSSProperties } from 'react';
+import { memo, useContext, type CSSProperties } from 'react';
 import { cn } from 'cn';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -31,6 +31,7 @@ import { WIRE_HANDLE_ID, nodeHeight, rowHandleId } from '@/layout';
 import { useBoardStore } from '@/stores/useBoardStore';
 import { useSpaceStore } from '@/stores/useSpaceStore';
 import { NODE } from '@/theme/dimensions';
+import { BoardEmphasisContext } from './boardEmphasis';
 import { channelBadgeBackgroundColor, channelBadgeTextColor, channelColor } from './channelColors';
 import { CUBE_ICONS, formatCubeParamBadges } from './cubeMeta';
 import { useNodeActions } from './nodeActionsContext';
@@ -242,11 +243,14 @@ function PartNodeComponent({ id, selected }: NodeProps<PartFlowNode>) {
   const nodeState = useBoardStore((s) => s.sim.nodes.get(id));
   const isSimMode = useBoardStore((s) => s.sim.isSimulationMode);
   const highlighted = useBoardStore((s) => s.highlighted.has(id));
-  const dimmed = useBoardStore((s) => {
-    const focus = s.focusedChannel;
-    if (focus === null) return false;
-    const rows = s.circuit.rowsByPart.get(id) ?? [];
-    return !rows.some((r) => r.channel === focus);
+  const partEmphasis = useContext(BoardEmphasisContext);
+  const emphasis = useBoardStore((s) => {
+    if (s.focusedChannel !== null) {
+      return s.circuit.rowsByPart.get(id)?.some((row) => row.channel === s.focusedChannel)
+        ? 'focused' : 'dimmed';
+    }
+    if (!partEmphasis) return 'normal';
+    return partEmphasis.partIds.has(id) ? 'focused' : 'dimmed';
   });
   const canEdit = useSpaceStore((s) => s.canEdit);
   const issues = useSpaceStore((s) => s.partIssues.get(id));
@@ -267,7 +271,8 @@ function PartNodeComponent({ id, selected }: NodeProps<PartFlowNode>) {
     nodeState.isPoweredOn && nodeState.isEnabled && 'border-board-success',
     highlighted && 'outline-2 outline-board-active -outline-offset-1',
     !highlighted && selected && 'outline-2 outline-ring -outline-offset-1',
-    dimmed && 'opacity-35',
+    !highlighted && !selected && emphasis === 'focused' && 'outline-1 outline-ring -outline-offset-1',
+    emphasis === 'dimmed' && 'opacity-75',
   );
 
   if (simplified) {
