@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ChangelogPage } from '@/guide/ChangelogPage';
 import { HelpPage } from '@/guide/HelpPage';
+import { SHELL } from '@/theme/dimensions';
 import { PartsCatalogPage } from '@/parts-catalog/PartsCatalogPage';
 import { ResearchPage } from '@/research/ResearchPage';
 
@@ -62,4 +63,31 @@ it.each([
   expect(dialog.getByRole('combobox', { name: '外観テーマ' })).toBeVisible();
   expect(dialog.getByText(/^v[0-9]+\./)).toBeVisible();
   expect(dialog.getByRole('link', { name: '更新履歴を開く' })).toHaveAttribute('href', '/changelog/');
+});
+
+it('モバイルの目次は閉じた状態で始まり、共通の幅で開閉できる', () => {
+  const matchMedia = window.matchMedia;
+  const media = vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+    ...matchMedia.call(window, query),
+    matches: query === '(width < 768px)',
+  }));
+
+  try {
+    render(<HelpPage />);
+    const toggle = screen.getByRole('button', { name: '目次' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('complementary', { name: '目次' })).not.toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    const sidebar = screen.getByRole('complementary', { name: '目次' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveAttribute('aria-controls', sidebar.id);
+    expect(sidebar).toHaveStyle({ width: `${SHELL.sidebarWidth}px` });
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(sidebar).toHaveAttribute('inert');
+  } finally {
+    media.mockRestore();
+  }
 });

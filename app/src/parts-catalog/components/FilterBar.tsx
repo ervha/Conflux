@@ -1,3 +1,4 @@
+import { SidebarSection } from '@/shell/SidebarSection';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
@@ -46,7 +47,7 @@ export function FilterBar({
   const active = hasActiveFilter(filter);
 
   return (
-    <section
+    <SidebarSection
       aria-label="検索と絞り込み"
     >
       <div className="grid gap-4">
@@ -193,6 +194,6 @@ export function FilterBar({
           </Button>
         )}
       </div>
-    </section>
+    </SidebarSection>
   );
 }

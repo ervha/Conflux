@@ -1,3 +1,4 @@
+import { SidebarSection } from '@/shell/SidebarSection';
 import { Card } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { RESEARCH_KINDS } from './researchIds';
@@ -36,8 +37,7 @@ export function ResearchProgress({ items, sections }: {
   const checkedAttributes = details.filter((item) => item.record?.state === '検証済み').length;
 
   return (
-    <section aria-labelledby="research-progress-title" className="space-y-3">
-      <h2 id="research-progress-title" className="text-lg font-semibold">調査の進捗</h2>
+    <SidebarSection headingId="research-progress-title" heading="調査の進捗">
       <div className="grid gap-2">
         <ProgressCard label="検証済みのパーツ" count={verified} total={items.length} />
         {RESEARCH_KINDS.map((kind) => (
@@ -49,6 +49,6 @@ export function ResearchProgress({ items, sections }: {
           note={`追加調査の対象外（確認済み）${details.length - descriptions.length} 件`} />
         <ProgressCard label="回転・スケール・カラー" count={checkedAttributes} total={details.length} />
       </div>
-    </section>
+    </SidebarSection>
   );
 }

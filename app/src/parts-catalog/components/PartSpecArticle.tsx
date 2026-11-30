@@ -1,3 +1,4 @@
+import { ReferenceItemHeading } from '@/shell/ReferenceItemHeading';
 import { Card } from '@/components/ui/card';
 import type { ConnectOptionSpec, ParameterSpec, PartSpecEntry } from '../types';
 
@@ -92,17 +93,7 @@ export function PartSpecArticle({ part }: PartSpecArticleProps) {
         id={`part-${part.id}`}
         aria-labelledby={`heading-${part.id}`}
       >
-        <header>
-          <h3
-            id={`heading-${part.id}`}
-            className="text-lg font-semibold leading-snug text-foreground [text-wrap:balance]"
-          >
-            {part.label}
-          </h3>
-          <p className="mt-2 max-w-[68ch] text-sm leading-relaxed text-foreground [text-wrap:pretty]">
-            {part.role}
-          </p>
-        </header>
+        <ReferenceItemHeading id={`heading-${part.id}`} level={3} heading={part.label} description={part.role} />
 
         <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-md border border-border bg-surface-subtle/60 px-3.5 py-3 text-xs sm:grid-cols-3 xl:grid-cols-6">
           <div>
