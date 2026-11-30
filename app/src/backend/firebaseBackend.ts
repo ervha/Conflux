@@ -55,6 +55,7 @@ import {
   type SpaceListItem,
   type UserPreferences,
 } from '@/data';
+import { createReportSender } from '@/reports/reportStore';
 import { createEmailAuth } from '@/data/emailAuth';
 import type { AppBackend, GoogleAuthMethod, OpenSpaceOptions, OpenedSpaceContext } from './types';
 
@@ -64,6 +65,7 @@ export class FirebaseAppBackend implements AppBackend {
   readonly kind = 'firebase' as const;
   readonly label: string;
   readonly supportsSharing = true;
+  readonly sendReport: ReturnType<typeof createReportSender>;
 
   private readonly target: ResolvedFirebaseTarget;
   private readonly guestKv: KeyValueStore;
@@ -77,6 +79,7 @@ export class FirebaseAppBackend implements AppBackend {
 
   constructor(target: ResolvedFirebaseTarget) {
     this.target = target;
+    this.sendReport = createReportSender(target);
     this.label = target.targetLabel;
     this.guestKv =
       typeof indexedDB !== 'undefined' ? new IndexedDbStore('conflux-guest') : new MemoryStore();

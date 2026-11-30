@@ -11,13 +11,31 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isResearchParticipant() {
+    function isAnonymous() {
       return signedIn() && request.auth.token.firebase.sign_in_provider == 'anonymous';
     }
 
     function researchText(value, maxSize) {
       return value is string && value.size() > 0 && value.size() <= maxSize
         && value.matches('.*[^\\s　].*');
+    }
+
+    match /reports/{id} {
+      allow create: if isAnonymous()
+        && id.matches('[a-zA-Z0-9]{20}')
+        && validReport(request.resource.data);
+
+      function validReport(data) {
+        return data.keys().hasOnly(['subject', 'content', 'submittedAt'])
+          && reportText(data.subject, 120)
+          && reportText(data.content, 4000)
+          && data.submittedAt == request.time;
+      }
+
+      function reportText(value, maxSize) {
+        return value is string && value.size() <= maxSize
+          && value.matches('(?s).*[^\\s\\p{Z}\\x{FEFF}\\x{000B}].*');
+      }
     }
 
     function validResearchResult(id, result) {
@@ -38,13 +56,13 @@ service cloud.firestore {
     }
 
     match /researchRecords/{id} {
-      allow read: if isResearchParticipant();
-      allow create: if isResearchParticipant() && id.matches('(R|C)-[0-9]{4,}|R-[0-9]{4,}-(detail|connect|category)')
+      allow read: if isAnonymous();
+      allow create: if isAnonymous() && id.matches('(R|C)-[0-9]{4,}|R-[0-9]{4,}-(detail|connect|category)')
         && request.resource.data.keys().hasOnly(['state', 'assignee', 'assigneeUid'])
         && request.resource.data.state == '調査中'
         && researchText(request.resource.data.assignee, 80)
         && request.resource.data.assigneeUid == uid();
-      allow update: if isResearchParticipant() && (canSubmit() || canVerify());
+      allow update: if isAnonymous() && (canSubmit() || canVerify());
 
       function canSubmit() {
         let data = request.resource.data;
@@ -66,8 +84,8 @@ service cloud.firestore {
     }
 
     match /researchMaster/{id} {
-      allow read: if isResearchParticipant();
-      allow create, update: if isResearchParticipant() && id.matches('[a-zA-Z0-9-]{1,50}')
+      allow read: if isAnonymous();
+      allow create, update: if isAnonymous() && id.matches('[a-zA-Z0-9-]{1,50}')
         && request.resource.data.keys().hasOnly(['kind', 'label'])
         && request.resource.data.kind in ['connect', 'category']
         && researchText(request.resource.data.label, 100)
