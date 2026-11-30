@@ -14,7 +14,7 @@ export const MAX_SNAPSHOTS = 100;
 
 export interface NodeState {
   readonly partId: string;
-  readonly isEnabled: boolean;
+  readonly isConnectEnabled: boolean;
   readonly isVisible: boolean;
   readonly isTouchable: boolean;
   readonly isAccessible: boolean;
@@ -88,7 +88,7 @@ export function emptyState(): SimulationState {
 export function initialNodeState(part: Part, time: TimeRules): NodeState {
   return {
     partId: part.id,
-    isEnabled: !part.initialDisabled,
+    isConnectEnabled: !part.initialDisabled,
     isVisible: part.isVisible,
     isTouchable: part.isTouchable,
     isAccessible: part.isAccessible,
