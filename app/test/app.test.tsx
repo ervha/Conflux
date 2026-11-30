@@ -35,7 +35,7 @@ describe('App（スモークテスト・入出力統合）', () => {
     const header = screen.getByRole('banner');
     expect(within(header).getByRole('link', { name: 'ヘルプ' })).toHaveAttribute('href', '/help/');
     expect(within(header).getByRole('link', { name: '更新履歴' })).toHaveAttribute('href', '/changelog/');
-    expect(within(header).getByRole('link', { name: '更新履歴 v0.1.23' })).toHaveAttribute('href', '/changelog/');
+    expect(within(header).getByRole('link', { name: '更新履歴 v0.1.24' })).toHaveAttribute('href', '/changelog/');
     expect(screen.getByRole('main')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'パーツ仕様一覧' })).toHaveAttribute('href', '/parts/');
   });
