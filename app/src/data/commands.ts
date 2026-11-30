@@ -1,14 +1,20 @@
 // すべての編集操作を Change の列へ変換する純粋関数（評価ドキュメント P10・#31-5）。
 // 画面の操作をこの1か所に通すことで、保存漏れや経路の食い違いを防ぐ。
 import { applyChannelPlan, planReplace, planShift, type ChannelMemos, type ChannelPlan } from '@/analysis/channels';
+import { planDragConnection, type DragConnectionRequest } from '@/analysis/dragConnection';
 import {
   CubeType,
   defaultCubeParams,
   isTimerCube,
+  sortConnectRows,
+  type ConnectRow,
+  type ConnectTypeId,
   type CubeTypeId,
   type Part,
 } from '@/domain';
-import type { Positions } from '@/layout';
+import type { Point, Positions } from '@/layout';
+import type { PartTemplate } from '@/templates/schema';
+import { planTemplateApplication } from '@/templates/template';
 import { REMOVE, type Change, type FieldEdit } from './changes';
 import { orderedParts, randomId, type MemoMap, type SpaceContent } from './model';
 import { keyBetween, keysBetween } from './orderKey';
@@ -33,6 +39,13 @@ export type Command =
   | { readonly type: 'bulkDelete'; readonly ids: readonly string[] }
   | { readonly type: 'bulkAddTag'; readonly ids: readonly string[]; readonly tag: string }
   | { readonly type: 'bulkRemoveTag'; readonly ids: readonly string[]; readonly tag: string }
+  | {
+      readonly type: 'connectParts';
+      readonly request: DragConnectionRequest;
+      readonly channel: number;
+      readonly sourceType: ConnectTypeId;
+      readonly targetType: ConnectTypeId;
+    }
   | { readonly type: 'applyChannelPlan'; readonly plan: ChannelPlan; readonly memoChoices?: ReadonlyMap<number, string> }
   | {
       readonly type: 'shiftChannels';
@@ -48,6 +61,7 @@ export type Command =
       readonly memoChoices?: ReadonlyMap<number, string>;
     }
   | { readonly type: 'autoLayout'; readonly positions: Positions }
+  | { readonly type: 'applyTemplate'; readonly template: PartTemplate; readonly origin: Point }
   | { readonly type: 'importParts'; readonly parts: readonly Part[] }
   | { readonly type: 'setMemo'; readonly ch: number; readonly text: string | null; readonly debounced?: boolean }
   | { readonly type: 'renameSpace'; readonly name: string };
@@ -171,6 +185,12 @@ function reorderChanges(
   return changes;
 }
 
+function connectRowAddition(part: Part, type: ConnectTypeId, channel: number): Change {
+  const last = sortConnectRows(part.connects).at(-1);
+  const row: ConnectRow = { type, channel, label: '', order: keyBetween(last?.order ?? null, null) };
+  return { t: 'update', id: part.id, edits: [{ path: ['connects', randomId()], value: row }] };
+}
+
 export function toChanges(content: SpaceContent, spaceId: string, command: Command): Change[] {
   switch (command.type) {
     case 'addPart': {
@@ -249,6 +269,20 @@ export function toChanges(content: SpaceContent, spaceId: string, command: Comma
           return part !== undefined && part.tags[command.tag] === true;
         })
         .map((id) => ({ t: 'update', id, edits: [{ path: ['tags', command.tag], value: REMOVE }] }));
+    case 'connectParts': {
+      const { request, channel, sourceType, targetType } = command;
+      const plan = planDragConnection(content.parts, request);
+      if (plan.kind !== 'ready' || plan.channel !== channel || !plan.targetTypes.includes(targetType)) return [];
+
+      const target = content.parts.get(request.targetPartId)!;
+      if (plan.source.kind === 'existing') {
+        return plan.source.type === sourceType ? [connectRowAddition(target, targetType, channel)] : [];
+      }
+      if (!plan.source.types.includes(sourceType)) return [];
+
+      const source = content.parts.get(request.sourcePartId)!;
+      return [connectRowAddition(source, sourceType, channel), connectRowAddition(target, targetType, channel)];
+    }
     case 'applyChannelPlan':
       return channelPlanToChanges(content, command.plan, command.memoChoices);
     case 'shiftChannels': {
@@ -275,6 +309,25 @@ export function toChanges(content: SpaceContent, spaceId: string, command: Comma
         if (part.y !== pos.y) edits.push({ path: ['y'], value: pos.y });
         if (edits.length) changes.push({ t: 'update', id, edits });
       }
+      return changes;
+    }
+    case 'applyTemplate': {
+      const plan = planTemplateApplication(
+        command.template, orderedParts(content), toChannelMemos(content.memos), command.origin,
+      );
+      const orders = keysBetween(lastOrder(content), null, plan.parts.length);
+      const changes: Change[] = plan.parts.map((part, index) => {
+        const rows = sortConnectRows(part.connects);
+        const rowOrders = keysBetween(null, null, rows.length);
+        const connects = Object.fromEntries(rows.map(({ type, label, channel }, i) =>
+          [randomId(), { type, label, channel, order: rowOrders[i]! }],
+        ));
+        return {
+          t: 'create',
+          part: { ...part, id: randomId(), spaceId, order: orders[index]!, connects },
+        };
+      });
+      for (const [ch, text] of plan.memos) changes.push({ t: 'memo', ch: String(ch), text });
       return changes;
     }
     case 'importParts': {
