@@ -1,15 +1,16 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ChangelogPage } from '@/guide/ChangelogPage';
 import { HelpPage } from '@/guide/HelpPage';
-import { ReferenceHeader } from '@/guide/ReferenceHeader';
+import { PartsCatalogPage } from '@/parts-catalog/PartsCatalogPage';
+import { ResearchPage } from '@/research/ResearchPage';
 
 describe('ヘルプ', () => {
   it('指定の順に節が並び、目次とスキップリンクから移動できる', () => {
     render(<HelpPage />);
     const titles = [
       'はじめに', '基本操作', 'CH 一括変更', '配線チェックと診断の読み方', '共有と招待',
-      'データの入出力', '調査一覧の使い方', '困ったとき', 'FAQ',
+      'データの入出力', '困ったとき', 'FAQ',
     ];
     const headings = screen.getAllByRole('heading', { level: 2 });
     expect(headings.map((heading) => heading.textContent)).toEqual(titles);
@@ -42,13 +43,23 @@ describe('更新履歴', () => {
   });
 });
 
-const referencePages = ['parts/', 'research/', 'help/', 'changelog/'] as const;
+it.each([
+  { Page: PartsCatalogPage, current: '/parts/' },
+  { Page: HelpPage, current: '/help/' },
+  { Page: () => <ChangelogPage entries={[]} />, current: null },
+  { Page: () => <ResearchPage items={[]} />, current: null },
+])('案内ページで共通の移動先と設定を利用できる ($current)', ({ Page, current }) => {
+  render(<Page />);
+  const header = within(screen.getByRole('banner', { name: 'Conflux' }));
+  const nav = within(header.getByRole('navigation', { name: 'Conflux' }));
+  expect(nav.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/', '/parts/', '/help/']);
+  expect(nav.queryByRole('link', { current: 'page' })?.getAttribute('href') ?? null).toBe(current);
+  expect(header.getByRole('button', { name: '問題を報告' })).toBeVisible();
 
-it.each(referencePages)('/%s は現在地を示し、他のページへリンクする', (current) => {
-  render(<ReferenceHeader current={current} />);
-  const nav = screen.getByRole('navigation', { name: 'Conflux' });
-  expect(nav.querySelector('[aria-current="page"]')).toBeInTheDocument();
-  expect(within(nav).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
-    '/', ...referencePages.filter((page) => page !== current).map((page) => `/${page}`),
-  ]);
+  const trigger = header.getByRole('button', { name: '設定' });
+  fireEvent.click(trigger);
+  const dialog = within(screen.getByRole('dialog', { name: '設定' }));
+  expect(dialog.getByRole('combobox', { name: '外観テーマ' })).toBeVisible();
+  expect(dialog.getByText(/^v[0-9]+\./)).toBeVisible();
+  expect(dialog.getByRole('link', { name: '更新履歴を開く' })).toHaveAttribute('href', '/changelog/');
 });

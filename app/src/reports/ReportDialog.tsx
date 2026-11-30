@@ -1,3 +1,4 @@
+import { MessageSquareWarning } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
@@ -60,7 +61,11 @@ export function ReportDialog({ sendReport }: { sendReport?: SendReport }) {
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
-        <Button type="button" variant="outline" size="sm">問題を報告</Button>
+        <Button type="button" variant="outline" size="sm" className="h-10 w-10 sm:w-auto"
+          aria-label="問題を報告" title="問題を報告">
+          <MessageSquareWarning aria-hidden="true" className="sm:hidden" />
+          <span className="hidden sm:inline">問題を報告</span>
+        </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md" showCloseButton={submission !== 'sending'}>
         <DialogHeader>

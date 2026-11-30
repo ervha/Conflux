@@ -1,2 +1,2 @@
-export { AppHeader, type AppHeaderProps } from './AppHeader';
+export { EditorToolbar, type EditorToolbarProps } from './EditorToolbar';
 export { AppSidebar, type AppSidebarProps } from './AppSidebar';

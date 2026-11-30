@@ -27,7 +27,6 @@ export const NODE = {
 
 /** 画面の外枠の寸法（px）。計装図面型（Technical Schematic）の整理済み基準値。 */
 export const SHELL = {
-  headerHeight: 52,
   sidebarWidth: 256,
   drawerWidth: 368,
 } as const;
