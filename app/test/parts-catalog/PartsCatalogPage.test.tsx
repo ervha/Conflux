@@ -36,7 +36,7 @@ describe('PartsCatalogPage', () => {
 
     expect(document.querySelectorAll('[data-verification-status="verified"]')).toHaveLength(0);
     expect(screen.getByRole('status')).toHaveTextContent(
-      '全 19 種を表示中（実機確認済み 0 / 資料ベース 7 / 未確認 12）',
+      '全 19 種を表示中（実機確認済み 0 / 資料ベース 9 / 未確認 10）',
     );
   });
 

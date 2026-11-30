@@ -2,11 +2,16 @@
 // 現行（Dart 版）の挙動との違いは、各テストのコメントに書く。
 import { describe, expect, it } from 'vitest';
 import { ConnectType, CubeType, type Part } from '@/domain';
-import { displayTimerSeconds, isTimerPart, realTimeRules, STEP_MS } from '@/engine';
+import { displayTimerSeconds, isTimerPart, STEP_MS } from '@/engine';
 import { conn, part, Sim } from './helpers';
 
 /** CH1 で開始、CH3 でリセット、CH4 で加算、CH5 で減算し、満了で CH2 へ送るタイマー */
-const timer = (cubeType: 'timer_a' | 'timer_b', timerSeconds: number): Part =>
+const timer = (
+  cubeType: 'timer_a' | 'timer_b',
+  seconds: number,
+  timerAddSeconds = 5,
+  timerSubSeconds = 5,
+): Part =>
   part(
     'timer',
     [
@@ -16,7 +21,9 @@ const timer = (cubeType: 'timer_a' | 'timer_b', timerSeconds: number): Part =>
       conn('sub', ConnectType.timerSub, 5),
       conn('expire', ConnectType.sendTimerExpire, 2),
     ],
-    { cubeType, timerSeconds },
+    cubeType === CubeType.timerA
+      ? { cubeType, timerSendSeconds: seconds, timerAddSeconds, timerSubSeconds }
+      : { cubeType, timerInitialSeconds: seconds, timerAddSeconds, timerSubSeconds },
   );
 
 const circuit = (main: Part) => [
@@ -157,7 +164,7 @@ describe('ディレイ', () => {
       ...delayCircuit(2),
       part('timer', [conn('start', ConnectType.timerStart, 1), conn('expire', ConnectType.sendTimerExpire, 9)], {
         cubeType: CubeType.timerB,
-        timerSeconds: 2,
+        timerInitialSeconds: 2,
       }),
       part('timerSink', [conn('r', ConnectType.receive, 9)]),
     ]);
@@ -173,21 +180,32 @@ describe('ディレイ', () => {
 });
 
 describe('加算・減算とリセット', () => {
-  it('加算・減算は 5 秒（現行の値）。減算は 0 で止まる', () => {
-    const sim = new Sim(circuit(timer(CubeType.timerB, 10)));
+  it('B は設定した秒数で加算・減算し、0 に達すると一度だけ送信する', () => {
+    const sim = new Sim(circuit(timer(CubeType.timerB, 10, 3, 8)));
+    sim.send('start', 0);
     sim.send('add', 0);
-    expect(sim.node('timer').timerMs).toBe(15_000);
+    expect(sim.node('timer').timerMs).toBe(13_000);
     sim.send('sub', 0);
+    expect(sim.node('timer').timerMs).toBe(5000);
+    expect(sim.receivedCount('sink')).toBe(0);
     sim.send('sub', 0);
+    expect(sim.node('timer')).toMatchObject({ timerMs: 0, isTimerRunning: false });
     sim.send('sub', 0);
-    sim.send('sub', 0);
-    expect(sim.node('timer').timerMs).toBe(0);
+    expect(sim.receivedCount('sink')).toBe(1);
   });
 
-  it('加算・減算の量は時間の規則から差し替えられる（値は要判断 J9）', () => {
-    const sim = new Sim(circuit(timer(CubeType.timerA, 10)), { time: { ...realTimeRules, timerAdjustMs: 3000 } });
+  it('A は設定した秒数で加算し、送信しきい値に達すると停止して送信する', () => {
+    const sim = new Sim(circuit(timer(CubeType.timerA, 5, 3, 2)));
+    sim.send('start', 0);
     sim.send('add', 0);
     expect(sim.node('timer').timerMs).toBe(3000);
+    sim.send('sub', 0);
+    expect(sim.node('timer').timerMs).toBe(1000);
+    sim.tick(2000);
+    sim.send('add', 0);
+    expect(sim.node('timer')).toMatchObject({ timerMs: 5000, isTimerRunning: false });
+    sim.send('add', 0);
+    expect(sim.receivedCount('sink')).toBe(1);
   });
 
   it('リセットは開始前の値に戻して止める（A は 0、B は設定秒数）', () => {

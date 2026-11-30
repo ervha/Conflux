@@ -7,6 +7,7 @@ import {
   checkPart,
   sortConnectRows,
   spaceSchema,
+  upgradeLegacyTimer,
   type ConnectRow,
   type Part,
 } from '@/domain';
@@ -293,7 +294,7 @@ export function parseSpaceExport(input: unknown): ParseSpaceExportResult {
     usedPartIds.add(newPartId);
 
     const candidate = { ...rawPart, id: newPartId, spaceId: newSpaceId };
-    const checked = checkPart(candidate);
+    const checked = checkPart(upgradeLegacyTimer(candidate));
     if (!checked.ok) {
       for (const issue of checked.issues) {
         totalErrors += 1;

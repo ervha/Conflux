@@ -22,10 +22,10 @@ import {
   type Unsubscribe,
   type WriteBatch,
 } from 'firebase/firestore';
-import type { PartIssue } from '@/domain';
+import { CubeType, type PartIssue } from '@/domain';
 import { REMOVE, applyEdits, type Change, type FieldEdit } from './changes';
 import {
-  OPTIONAL_CUBE_PARAM_KEYS,
+  FIRESTORE_CUBE_PARAM_KEYS,
   decodePartFromFirestore,
   encodePartForFirestore,
   toMillis,
@@ -122,6 +122,7 @@ export function openFirestoreSpace(
   let closed = false;
 
   const partMetas = new Map<string, PartMeta>();
+  const legacyTimerIds = new Set<string>();
   const issuesByPart = new Map<string, readonly PartIssue[]>();
   const malformedByPart = new Map<string, readonly PartIssue[]>();
   const listeners = new Set<() => void>();
@@ -239,15 +240,15 @@ export function openFirestoreSpace(
             if (change.type === 'removed') {
               nextParts.delete(id);
               partMetas.delete(id);
+              legacyTimerIds.delete(id);
               issuesByPart.delete(id);
               malformedByPart.delete(id);
               continue;
             }
-            const decoded = decodePartFromFirestore(
-              spaceId,
-              id,
-              change.doc.data({ serverTimestamps: 'estimate' }),
-            );
+            const raw = change.doc.data({ serverTimestamps: 'estimate' });
+            const decoded = decodePartFromFirestore(spaceId, id, raw);
+            if ('timerSeconds' in raw) legacyTimerIds.add(id);
+            else legacyTimerIds.delete(id);
             partMetas.set(id, decoded.meta);
             if (decoded.kind === 'ok') {
               malformedByPart.delete(id);
@@ -300,10 +301,45 @@ export function openFirestoreSpace(
     ),
   );
 
+  // 秒数の変更と種別の変更は、旧フィールドの削除も同じ書き込みで行う。
+  const legacyTimerUpgradeEdits = (id: string, edits: readonly FieldEdit[]): FieldEdit[] | null => {
+    const changesTimer = edits.some(({ path: [key] }) => key === 'cubeType' || key?.startsWith('timer'));
+    const part = state.parts.get(id);
+    if (!part || !legacyTimerIds.has(id) || !changesTimer) return null;
+
+    const timerEdits = new Map<string, unknown>([
+      ['timerSeconds', REMOVE],
+      ['timerSendSeconds', part.cubeType === CubeType.timerA ? part.timerSendSeconds : REMOVE],
+    ]);
+    if (part.cubeType === CubeType.timerA || part.cubeType === CubeType.timerB) {
+      timerEdits.set('timerAddSeconds', part.timerAddSeconds);
+      timerEdits.set('timerSubSeconds', part.timerSubSeconds);
+      if (part.cubeType === CubeType.timerB) timerEdits.set('timerInitialSeconds', part.timerInitialSeconds);
+    }
+    for (const { path } of edits) {
+      if (path.length === 1 && path[0] !== undefined) timerEdits.delete(path[0]);
+    }
+    return [...Array.from(timerEdits, ([key, value]) => ({ path: [key], value })), ...edits];
+  };
+
+  const partUpdateArgs = (id: string, edits: readonly FieldEdit[]): unknown[] => {
+    const upgraded = legacyTimerUpgradeEdits(id, edits);
+    // 変換時は読み取った秒数も書くため、他のクライアントが先に編集した版への上書きを防ぐ。
+    const rev = upgraded || versionCheck === 'reject' ? (partMetas.get(id)?.rev ?? 0) + 1 : increment(1);
+    return [
+      ...updateArgs(upgraded ?? edits),
+      new FieldPath('rev'),
+      rev,
+      new FieldPath('updatedBy'),
+      uid,
+      new FieldPath('updatedAt'),
+      serverTimestamp(),
+    ];
+  };
+
   const apply = (changes: readonly Change[]): { stats: WriteStats; done: Promise<void> } => {
     const ops: Op[] = [];
     const memoChanges: Extract<Change, { t: 'memo' }>[] = [];
-    const useLiteralRev = versionCheck === 'reject';
 
     for (const c of changes) {
       switch (c.t) {
@@ -320,39 +356,23 @@ export function openFirestoreSpace(
           break;
         }
         case 'update': {
-          const rev = useLiteralRev ? (partMetas.get(c.id)?.rev ?? 0) + 1 : increment(1);
           ops.push({
             kind: 'update',
             ref: doc(partsCol, c.id),
-            pairs: [
-              ...updateArgs(c.edits),
-              new FieldPath('rev'),
-              rev,
-              new FieldPath('updatedBy'),
-              uid,
-              new FieldPath('updatedAt'),
-              serverTimestamp(),
-            ],
+            pairs: partUpdateArgs(c.id, c.edits),
           });
           break;
         }
         case 'trash': {
-          const rev = useLiteralRev ? (partMetas.get(c.id)?.rev ?? 0) + 1 : increment(1);
           ops.push({
             kind: 'update',
             ref: doc(partsCol, c.id),
             pairs: [
-              ...(c.edits?.length ? updateArgs(c.edits) : []),
+              ...partUpdateArgs(c.id, c.edits ?? []),
               new FieldPath('deletedAt'),
               serverTimestamp(),
               new FieldPath('expireAt'),
               trashExpireTimestamp(),
-              new FieldPath('rev'),
-              rev,
-              new FieldPath('updatedBy'),
-              uid,
-              new FieldPath('updatedAt'),
-              serverTimestamp(),
             ],
           });
           break;
@@ -364,7 +384,7 @@ export function openFirestoreSpace(
           for (const [key, value] of Object.entries(encoded)) {
             pairs.push(new FieldPath(key), value);
           }
-          for (const optKey of OPTIONAL_CUBE_PARAM_KEYS) {
+          for (const optKey of FIRESTORE_CUBE_PARAM_KEYS) {
             if (!(optKey in encoded)) pairs.push(new FieldPath(optKey), deleteField());
           }
           pairs.push(

@@ -60,7 +60,9 @@ export interface PartFormValues {
   connects: ConnectRowFormValue[];
   delaySeconds: string;
   targetCount: string;
-  timerSeconds: string;
+  timerInitialSeconds: string;
+  timerAddSeconds: string;
+  timerSubSeconds: string;
   timerSendSeconds: string;
   textEffect: TextEffectId;
   soundEffect: SoundEffectAId | SoundEffectBId;
@@ -90,7 +92,9 @@ const CUBE_PARAM_FIELD_KEYS = new Set<string>(OPTIONAL_CUBE_PARAM_KEYS);
 const PARAM_DEFAULTS = {
   delaySeconds: String(NUMBER_PARAMS.delaySeconds.defaultValue),
   targetCount: String(NUMBER_PARAMS.targetCount.defaultValue),
-  timerSeconds: String(NUMBER_PARAMS.timerSeconds.defaultValue),
+  timerInitialSeconds: String(NUMBER_PARAMS.timerInitialSeconds.defaultValue),
+  timerAddSeconds: String(NUMBER_PARAMS.timerAddSeconds.defaultValue),
+  timerSubSeconds: String(NUMBER_PARAMS.timerSubSeconds.defaultValue),
   timerSendSeconds: String(NUMBER_PARAMS.timerSendSeconds.defaultValue),
   textEffect: 'goal' as TextEffectId,
   soundEffect: 'correct' as SoundEffectAId | SoundEffectBId,
@@ -156,7 +160,9 @@ function applyCubeDefaultsToFormParams(
   PartFormValues,
   | 'delaySeconds'
   | 'targetCount'
-  | 'timerSeconds'
+  | 'timerInitialSeconds'
+  | 'timerAddSeconds'
+  | 'timerSubSeconds'
   | 'timerSendSeconds'
   | 'textEffect'
   | 'soundEffect'
@@ -176,15 +182,6 @@ function applyCubeDefaultsToFormParams(
     case CubeType.delay: {
       const p = defaults as ReturnType<typeof defaultCubeParams<typeof CubeType.delay>>;
       return { ...base, delaySeconds: String(p.delaySeconds) };
-    }
-    case CubeType.timerA:
-    case CubeType.timerB: {
-      const p = defaults as ReturnType<typeof defaultCubeParams<typeof CubeType.timerA>>;
-      return {
-        ...base,
-        timerSeconds: String(p.timerSeconds),
-        timerSendSeconds: String(p.timerSendSeconds),
-      };
     }
     case CubeType.textEffect: {
       const p = defaults as ReturnType<typeof defaultCubeParams<typeof CubeType.textEffect>>;
@@ -268,8 +265,10 @@ export function partToFormValues(part: Part): PartFormValues {
       break;
     case CubeType.timerA:
     case CubeType.timerB:
-      params.timerSeconds = String(part.timerSeconds);
-      params.timerSendSeconds = String(part.timerSendSeconds);
+      params.timerAddSeconds = String(part.timerAddSeconds);
+      params.timerSubSeconds = String(part.timerSubSeconds);
+      if (part.cubeType === CubeType.timerA) params.timerSendSeconds = String(part.timerSendSeconds);
+      else params.timerInitialSeconds = String(part.timerInitialSeconds);
       break;
     case CubeType.textEffect:
       params.textEffect = part.textEffect;
@@ -369,8 +368,10 @@ export function buildCandidatePart(
       break;
     case CubeType.timerA:
     case CubeType.timerB:
-      base.timerSeconds = parseNumberInput(values.timerSeconds);
-      base.timerSendSeconds = parseNumberInput(values.timerSendSeconds);
+      base.timerAddSeconds = parseNumberInput(values.timerAddSeconds);
+      base.timerSubSeconds = parseNumberInput(values.timerSubSeconds);
+      if (values.cubeType === CubeType.timerA) base.timerSendSeconds = parseNumberInput(values.timerSendSeconds);
+      else base.timerInitialSeconds = parseNumberInput(values.timerInitialSeconds);
       break;
     case CubeType.textEffect:
       base.textEffect = values.textEffect;
@@ -468,8 +469,10 @@ export function applyCubeTypeTransition(
   const preserveTimer = isTimerCube(current.cubeType) && isTimerCube(nextCubeType);
   const nextParams = applyCubeDefaultsToFormParams(nextCubeType);
   if (preserveTimer) {
-    nextParams.timerSeconds = current.timerSeconds;
-    nextParams.timerSendSeconds = current.timerSendSeconds;
+    nextParams.timerAddSeconds = current.timerAddSeconds;
+    nextParams.timerSubSeconds = current.timerSubSeconds;
+    if (nextCubeType === CubeType.timerA) nextParams.timerSendSeconds = current.timerInitialSeconds;
+    else nextParams.timerInitialSeconds = current.timerSendSeconds;
   }
 
   const sendOptions = getSelectableSendOptions(nextCubeType);

@@ -101,13 +101,13 @@ function buildShowcaseSeed(spaceId: string): PresetSeed {
       [T.timerStart, 1],
       [T.sendTimerExpire, 11],
       [T.timerReset, 20],
-    ], { timerSeconds: 10 }),
+    ], { timerSendSeconds: 10 }),
 
     makePresetPart(spaceId, 'p-timerb', orders[7]!, '制限タイマーB', C.timerB, 420, 680, [
       [T.timerStart, 2],
       [T.sendTimerExpire, 12],
       [T.timerReset, 20],
-    ], { timerSeconds: 8, timerSendSeconds: 2 }),
+    ], { timerInitialSeconds: 8 }),
 
     makePresetPart(spaceId, 'p-txt', orders[8]!, 'クリア演出', C.textEffect, 860, 1060, [
       [T.receive, 11],

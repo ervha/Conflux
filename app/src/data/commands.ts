@@ -2,6 +2,7 @@
 // 画面の操作をこの1か所に通すことで、保存漏れや経路の食い違いを防ぐ。
 import { applyChannelPlan, planReplace, planShift, type ChannelMemos, type ChannelPlan } from '@/analysis/channels';
 import {
+  CubeType,
   defaultCubeParams,
   isTimerCube,
   sortConnectRows,
@@ -195,7 +196,12 @@ export function toChanges(content: SpaceContent, spaceId: string, command: Comma
       const record = part as unknown as Record<string, unknown>;
       for (const [key, value] of Object.entries(nextDefaults)) {
         if (preserveTimer && key in record && record[key] !== undefined) continue;
-        edits.push({ path: [key], value });
+        const nextValue = key === 'timerInitialSeconds' && part.cubeType === CubeType.timerA
+          ? part.timerSendSeconds
+          : key === 'timerSendSeconds' && part.cubeType === CubeType.timerB
+            ? part.timerInitialSeconds
+            : value;
+        edits.push({ path: [key], value: nextValue });
       }
       return [{ t: 'update', id: part.id, edits }];
     }

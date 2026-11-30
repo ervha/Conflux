@@ -149,29 +149,27 @@ export const PART_SUPPLEMENTS = {
   [CubeType.timerA]: {
     role: '0 秒から増加方向にカウントし、設定秒数に達したときに送信するタイマーキューブ。',
     usageNotes: [
-      '段階 2 のエンジンでは 0 秒から開始し、設定秒数（timerSeconds）に達すると停止して送信します。',
-      '秒数加算は現在値を増やし（満了に近づく）、秒数減算は 0 秒を下限として減らします。増減幅は暫定で 5 秒です。',
-      '「送信までの秒数（timerSendSeconds）」は保存のみ対応し、シミュレーション結果には影響しません。',
+      '0 秒から開始し、「コネクトを送信する秒数」に達すると停止して送信します。',
+      'コネクトを受信すると、「秒数増加」または「秒数減少」で設定した秒数だけ現在値が変わります。',
     ],
     verification: {
       send: doc('getSendOptions に send_timer_expire（上限 1 件）が定義済み。'),
       receive: doc('getReceiveOptions に timer_start / timer_stop / timer_add / timer_sub / timer_reset 等が定義済み。'),
-      params: unv('timerSeconds と timerSendSeconds を定義。timerSendSeconds の実機上の役割は未確認（J9・#40）。'),
-      behavior: unv('現行 Flutter 実装では上限から始まって進まない食い違いを確認済み。段階 2 で 0 開始へ修正したが、実機挙動と加減算秒数は #40・J9 で未確認。'),
+      params: doc('送信までの秒数、加算する秒数、減算する秒数を設定できます（#122）。'),
+      behavior: doc('エンジンで 0 秒からのカウントアップと満了送信を実装済み。'),
     },
   },
   [CubeType.timerB]: {
     role: '設定秒数から減少方向にカウントダウンし、0 秒に達したときに送信するタイマーキューブ。',
     usageNotes: [
-      '初期状態およびリセット時は timerSeconds 秒から開始し、0 秒に達すると停止して送信します。',
-      '秒数加算は現在値を増やし、秒数減算は 0 秒を下限として減らします。増減幅は暫定で 5 秒です。',
-      '「送信までの秒数（timerSendSeconds）」はシミュレーション結果には影響しません。',
+      '「タイマーの初期秒数」から開始し、0 秒に達すると停止して送信します。リセットすると初期秒数に戻ります。',
+      'コネクトを受信すると、「秒数増加」または「秒数減少」で設定した秒数だけ現在値が変わります。',
     ],
     verification: {
       send: doc('getSendOptions に send_timer_expire（上限 1 件）が定義済み。'),
       receive: doc('getReceiveOptions に timer_start / timer_stop / timer_add / timer_sub / timer_reset 等が定義済み。'),
-      params: unv('timerSeconds と timerSendSeconds を定義。timerSendSeconds の用途は #40・J9 で未確認。'),
-      behavior: doc('エンジンで設定秒数からのカウントダウンと満了送信を実装済み。加減算秒数や満了後の扱いは #40・J9 で確認予定。'),
+      params: doc('初期秒数、加算する秒数、減算する秒数を設定できます（#122）。'),
+      behavior: doc('エンジンで初期秒数からのカウントダウンと 0 秒での送信を実装済み。'),
     },
   },
   [CubeType.textEffect]: {

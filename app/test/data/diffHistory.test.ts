@@ -51,6 +51,38 @@ describe('diffHistory (J6 差分履歴)', () => {
     expect(restored).toEqual(changes);
   });
 
+  it('旧版のタイマー差分で巻き戻すと、当時の送信しきい値に戻る', async () => {
+    const kv = new MemoryStore();
+    const store = new GuestStore(kv);
+    await store.load();
+    const now = Date.now();
+    const part = { ...makeTestPart(0, { cubeType: CubeType.timerA, spaceId: 's1' }), timerSendSeconds: 25 };
+    await store.saveAll({
+      id: 's1', name: 'テスト', parts: new Map([[part.id, part]]), memos: {}, trash: [], checks: {},
+    });
+    await kv.set('history/s1/0000000001_legacy', JSON.stringify({
+      schema: 1,
+      value: {
+        id: 'legacy', spaceId: 's1', source: 'guest', timestamp: now, seq: 1, origin: 'edit', summary: 'タイマー編集',
+        changes: [],
+        inverse: [{ t: 'update', id: part.id, edits: [
+          { path: ['timerSeconds'], value: 12 },
+          { path: ['timerSendSeconds'], value: 2 },
+        ] }],
+      },
+    }));
+
+    const session = await SpaceSession.open(openGuestSpace(store, 's1'), { historyStorage: new LocalDiffHistoryStore(kv) });
+    try {
+      const result = await session.rewindTo({ kind: 'before-oldest' });
+      await result.done;
+      expect(result.skipped).toEqual([]);
+      expect(session.view().parts.get(part.id)).toMatchObject({ timerSendSeconds: 12 });
+    } finally {
+      session.close();
+    }
+  });
+
   it('computeInverseChanges は changeCubeType やタグ削除・メモ・改名を元に戻せる逆差分を生成する', () => {
     const delayPart = makeTestPart(0, { cubeType: CubeType.delay });
     const before: SpaceContent = {

@@ -117,8 +117,8 @@ describe('buildPartCatalog', () => {
     const counts = countByVerificationStatus(catalog);
     expect(counts).toEqual({
       verified: 0,
-      documented: 7,
-      unverified: 12,
+      documented: 9,
+      unverified: 10,
     });
   });
 

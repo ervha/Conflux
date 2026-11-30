@@ -377,9 +377,11 @@ describe('パーツ管理 UI（P07 / Issue #93 受け入れ条件）', () => {
     expect(counterRows).toHaveLength(2);
     expect(counterRows.map((r) => r.type)).toEqual([ConnectType.receive, ConnectType.sendCountReached]);
 
-    // 2. 制限タイマーB (8s, 2s) -> タイマーA: 秒数を引き継ぐ
+    // 2. 制限タイマーB (8s) -> タイマーA: 秒数を引き継ぐ
     fireEvent.click(screen.getByRole('button', { name: '制限タイマーBを編集' }));
     const timerDialog = await screen.findByRole('dialog', { name: 'パーツを編集' });
+    expect(within(timerDialog).getByRole('spinbutton', { name: /タイマーの初期秒数/ })).toHaveValue(8);
+    expect(within(timerDialog).queryByRole('spinbutton', { name: /コネクトを送信する秒数/ })).toBeNull();
     fireEvent.click(within(timerDialog).getByRole('combobox', { name: 'キューブ種別' }));
     fireEvent.click(await screen.findByRole('option', { name: 'タイマーキューブ' }));
     fireEvent.click(within(timerDialog).getByRole('button', { name: '保存' }));
@@ -389,8 +391,8 @@ describe('パーツ管理 UI（P07 / Issue #93 受け入れ条件）', () => {
     });
     const convertedTimerA = useSpaceStore.getState().content.parts.get('p-timerb')!;
     if (convertedTimerA.cubeType === CubeType.timerA) {
-      expect(convertedTimerA.timerSeconds).toBe(8);
-      expect(convertedTimerA.timerSendSeconds).toBe(2);
+      expect(convertedTimerA.timerSendSeconds).toBe(8);
+      expect(convertedTimerA).not.toHaveProperty('timerInitialSeconds');
     }
 
     // 3. 経過タイマーA -> ディレイ: 不可コネクト種別が新種別の先頭（受信・送信）に置き換わり行数が維持される。
@@ -426,7 +428,8 @@ describe('パーツ管理 UI（P07 / Issue #93 受け入れ条件）', () => {
       expect(useSpaceStore.getState().content.parts.get('p-timera')!.cubeType).toBe(CubeType.delay);
     });
     const timerToDelay = useSpaceStore.getState().content.parts.get('p-timera')!;
-    expect('timerSeconds' in timerToDelay).toBe(false);
+    expect(timerToDelay).not.toHaveProperty('timerAddSeconds');
+    expect(timerToDelay).not.toHaveProperty('timerSubSeconds');
     expect('timerSendSeconds' in timerToDelay).toBe(false);
     const delayRows = sortConnectRows(timerToDelay.connects);
     expect(delayRows).toHaveLength(3);

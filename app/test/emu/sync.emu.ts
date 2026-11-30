@@ -69,6 +69,38 @@ async function openPair(partsCount = 8) {
 }
 
 describe('同期・全操作・最適化', () => {
+  it('旧タイマーは設定の更新と同時に新しい形式で保存する', async () => {
+    const sid = await createSpace(owner.db, owner.authState(), '旧タイマー');
+    const part = makeEmuPart(0, { rowCount: 0 });
+    const ref = partDocRef(owner.db, sid, part.id);
+    await setDoc(ref, {
+      ...encodePartForFirestore(part),
+      cubeType: CubeType.timerA,
+      timerSeconds: 23,
+      timerSendSeconds: 2,
+      deletedAt: null,
+      expireAt: null,
+      rev: 1,
+      updatedBy: owner.uid,
+      updatedAt: serverTimestamp(),
+    });
+    const session = await SpaceSession.open(openFirestoreSpace(owner.db, owner.uid, sid));
+    try {
+      expect(session.view().parts.get(part.id)).toMatchObject({ timerSendSeconds: 23, timerAddSeconds: 5 });
+      await session.dispatch({ type: 'editPart', id: part.id, edits: [{ path: ['timerAddSeconds'], value: 17 }] }).done;
+      const saved = (await getDoc(ref)).data();
+      expect(saved).toMatchObject({ timerSendSeconds: 23, timerAddSeconds: 17, timerSubSeconds: 5 });
+      expect(saved).not.toHaveProperty('timerSeconds');
+
+      await session.dispatch({ type: 'changeCubeType', id: part.id, cubeType: CubeType.timerB }).done;
+      const converted = (await getDoc(ref)).data();
+      expect(converted).toMatchObject({ timerInitialSeconds: 23, timerAddSeconds: 17, timerSubSeconds: 5 });
+      expect(converted).not.toHaveProperty('timerSendSeconds');
+    } finally {
+      session.close();
+    }
+  });
+
   it('すべての編集コマンドと Undo/Redo が2クライアント間で一致する', async () => {
     const { a, b, converged } = await openPair(10);
     const ids = () => orderedParts(a.view()).map((p) => p.id);
