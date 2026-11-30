@@ -26,6 +26,7 @@ import {
 import { useBoardStore } from '@/stores/useBoardStore';
 import { useShellStore } from '@/stores/useShellStore';
 import { useSpaceStore } from '@/stores/useSpaceStore';
+import { TrashDialog } from '@/spaces/TrashDialog';
 import { SHELL } from '@/theme/dimensions';
 import pkg from '../../package.json';
 
@@ -224,6 +225,7 @@ export function AppHeader({
           </TooltipTrigger>
           <TooltipContent>{syncInfo.detail}</TooltipContent>
         </Tooltip>
+        <TrashDialog />
 
         <Button
           type="button"

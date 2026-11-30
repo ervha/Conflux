@@ -391,7 +391,8 @@ service cloud.firestore {
       let exp = request.resource.data.expireAt;
       return (prev == null && next == null && exp == null)
         || (prev == null && next == request.time && exp is timestamp)
-        || (prev is timestamp && next == null && exp == null);
+        || (prev is timestamp && request.time < prev + duration.value(30, 'd')
+          && next == null && exp == null);
     }
 
     function validCubeType(cubeType) {
