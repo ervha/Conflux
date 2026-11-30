@@ -1,13 +1,8 @@
 // 盤面の上部操作バー（P06）。シミュレーション操作・チャンネルフォーカス・整列・Undo/Redo・補助パネル切替をまとめる。
 import { useReactFlow } from '@xyflow/react';
 import {
-  ArrowLeftRight,
-  Clock,
-  History,
   LayoutGrid,
-  ListChecks,
   Lock,
-  MoreHorizontal,
   Pause,
   Play,
   Plus,
@@ -15,7 +10,6 @@ import {
   RotateCcw,
   SkipForward,
   Square,
-  Stethoscope,
   Undo2,
   X,
 } from 'lucide-react';
@@ -23,12 +17,6 @@ import { useMemo } from 'react';
 import { channelMatrix } from '@/analysis';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import {
   Select,
   SelectContent,
@@ -38,12 +26,12 @@ import {
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { checkKey, orderedParts } from '@/data';
-import { formatChannel, sortConnectRows } from '@/domain';
+import { orderedParts } from '@/data';
+import { formatChannel } from '@/domain';
 import { arrangeNodes } from '@/layout';
 import { useBoardStore } from '@/stores/useBoardStore';
-import { useChecklistStore } from '@/stores/useChecklistStore';
 import { useSpaceStore } from '@/stores/useSpaceStore';
+import { MobileBoardPanelControls } from './BoardPanelRail';
 import { BoardPartSearch } from './BoardPartSearch';
 import { channelColor } from './channelColors';
 import { SIM_SPEEDS, type SimSpeed } from './types';
@@ -65,7 +53,6 @@ export function SimControlBar({ compact, listOpen, onListOpenChange, onAddPart, 
   const canEdit = useSpaceStore((s) => s.canEdit);
   const canUndo = useSpaceStore((s) => s.canUndo);
   const canRedo = useSpaceStore((s) => s.canRedo);
-  const historyCount = useSpaceStore((s) => s.history.length);
   const dispatch = useSpaceStore((s) => s.dispatch);
   const undo = useSpaceStore((s) => s.undo);
   const redo = useSpaceStore((s) => s.redo);
@@ -73,17 +60,12 @@ export function SimControlBar({ compact, listOpen, onListOpenChange, onAddPart, 
   const sim = useBoardStore((s) => s.sim);
   const speed = useBoardStore((s) => s.speed);
   const focusedChannel = useBoardStore((s) => s.focusedChannel);
-  const diagnostics = useBoardStore((s) => s.diagnostics);
-  const activeDrawer = useBoardStore((s) => s.activeDrawer);
   const toggleSimulation = useBoardStore((s) => s.toggleSimulation);
   const togglePause = useBoardStore((s) => s.togglePause);
   const resetSimulation = useBoardStore((s) => s.resetSimulation);
   const step = useBoardStore((s) => s.step);
   const setSpeed = useBoardStore((s) => s.setSpeed);
   const setFocus = useBoardStore((s) => s.setFocus);
-  const toggleDrawer = useBoardStore((s) => s.toggleDrawer);
-
-  const checked = useChecklistStore((s) => s.checked);
 
   const parts = useMemo(() => orderedParts(content), [content]);
 
@@ -95,34 +77,6 @@ export function SimControlBar({ compact, listOpen, onListOpenChange, onAddPart, 
     }
     return channelMatrix(parts, memos);
   }, [parts, content.memos]);
-
-  const { totalChecks, doneChecks } = useMemo(() => {
-    let total = 0;
-    let done = 0;
-    for (const p of parts) {
-      for (const row of sortConnectRows(p.connects)) {
-        total += 1;
-        if (checked[checkKey(p.id, row.id)] === true) done += 1;
-      }
-    }
-    return { totalChecks: total, doneChecks: done };
-  }, [parts, checked]);
-
-  const secondaryActions = [
-    {
-      drawer: 'timeline',
-      label: 'タイムライン',
-      Icon: History,
-      count: sim.history.entries.length > 1 ? sim.history.entries.length : 0,
-    },
-    { drawer: 'history', label: '編集履歴', Icon: Clock, count: historyCount },
-    { drawer: 'channels', label: 'CH 一括変更', Icon: ArrowLeftRight, count: 0 },
-  ] satisfies ReadonlyArray<{
-    drawer: Parameters<typeof toggleDrawer>[0];
-    label: string;
-    Icon: typeof History;
-    count: number;
-  }>;
 
   const handleAutoLayout = () => {
     if (!canEdit || parts.length === 0) return;
@@ -137,9 +91,9 @@ export function SimControlBar({ compact, listOpen, onListOpenChange, onAddPart, 
     <div
       role="toolbar"
       aria-label="盤面操作"
-      className="board-toolbar flex flex-wrap items-center justify-between gap-2 border-b bg-board-chrome px-3 py-2"
+      className="board-toolbar flex flex-wrap items-center justify-between gap-2 border-b bg-board-chrome px-3 py-2 md:flex-nowrap md:overflow-x-auto"
     >
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5 md:flex-nowrap">
         <div role="group" aria-label="表示切替" className="flex rounded-md border bg-surface-subtle">
           <Button type="button" size="sm" variant={listOpen ? 'ghost' : 'secondary'} aria-pressed={!listOpen} onClick={() => onListOpenChange(false)}>
             盤面
@@ -244,7 +198,7 @@ export function SimControlBar({ compact, listOpen, onListOpenChange, onAddPart, 
 
         <Separator orientation="vertical" className="mx-1 hidden h-5 sm:block" />
 
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1 md:flex-nowrap">
           {!listOpen && <BoardPartSearch key={spaceId} parts={parts} onSelectPart={onSelectPart} />}
           <Tooltip>
             <TooltipTrigger asChild>
@@ -319,88 +273,7 @@ export function SimControlBar({ compact, listOpen, onListOpenChange, onAddPart, 
         </div>
       </div>
 
-      <div
-        role="group"
-        aria-label="パネル切替"
-        className="flex flex-wrap items-center gap-1 rounded-lg border bg-surface-subtle p-1 md:ms-auto"
-      >
-        <Button
-          type="button"
-          size="sm"
-          variant={activeDrawer === 'diagnostics' ? 'secondary' : 'ghost'}
-          aria-pressed={activeDrawer === 'diagnostics'}
-          onClick={() => toggleDrawer('diagnostics')}
-        >
-          <Stethoscope />
-          <span>診断</span>
-          {diagnostics.length > 0 && (
-            <Badge variant="warning" className="rounded-sm py-0 font-mono text-xs font-semibold tabular-nums">
-              {diagnostics.length}
-            </Badge>
-          )}
-        </Button>
-
-        {!compact && secondaryActions.map(({ drawer, label, Icon, count }) => (
-          <Button
-            key={drawer}
-            type="button"
-            size="sm"
-            variant={activeDrawer === drawer ? 'secondary' : 'ghost'}
-            aria-pressed={activeDrawer === drawer}
-            onClick={() => toggleDrawer(drawer)}
-          >
-            <Icon />
-            <span>{label}</span>
-            <PanelCount count={count} />
-          </Button>
-        ))}
-
-        <Button
-          type="button"
-          size="sm"
-          variant={activeDrawer === 'checklist' ? 'secondary' : 'ghost'}
-          aria-pressed={activeDrawer === 'checklist'}
-          onClick={() => toggleDrawer('checklist')}
-        >
-          <ListChecks />
-          <span>配線チェック</span>
-          <Badge variant="secondary" className="rounded-sm py-0 font-mono text-xs font-semibold tabular-nums">
-            {doneChecks}/{totalChecks}
-          </Badge>
-        </Button>
-
-        {compact && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button type="button" size="icon-sm" variant="ghost" aria-label="その他の盤面操作">
-                <MoreHorizontal />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {secondaryActions.map(({ drawer, label, Icon, count }) => (
-                <DropdownMenuItem
-                  key={drawer}
-                  onSelect={() => toggleDrawer(drawer)}
-                >
-                  <Icon />
-                  <span>{label}</span>
-                  <PanelCount count={count} />
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-      </div>
+      {compact && <MobileBoardPanelControls parts={parts} />}
     </div>
-  );
-}
-
-function PanelCount({ count }: { readonly count: number }) {
-  if (count === 0) return null;
-
-  return (
-    <Badge variant="secondary" className="rounded-sm py-0 font-mono text-xs font-semibold tabular-nums">
-      {count}
-    </Badge>
   );
 }

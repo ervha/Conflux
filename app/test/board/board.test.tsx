@@ -88,6 +88,56 @@ describe('BoardWorkspace (P06)', () => {
     useSpaceStore.getState().closeSession();
   });
 
+  it('PC幅ではツールバーの外の右レールで補助パネルを切り替えられる', async () => {
+    await openPreviewSession('showcase', 'owner');
+    render(<BoardWorkspace />);
+
+    const toolbar = within(screen.getByRole('toolbar', { name: '盤面操作' }));
+    const rail = screen.getByRole('group', { name: 'パネル切替' });
+    expect(toolbar.queryByRole('group', { name: 'パネル切替' })).not.toBeInTheDocument();
+    const buttons = within(rail).getAllByRole('button');
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      expect.stringMatching(/^診断/),
+      'タイムライン',
+      '編集履歴',
+      'CH 一括変更',
+      expect.stringMatching(/^配線チェック\d+\/\d+$/),
+    ]);
+
+    for (const button of buttons) {
+      fireEvent.click(button);
+      expect(within(rail).getAllByRole('button', { pressed: true })).toEqual([button]);
+      const panel = screen.getByRole('complementary', { name: '補助パネル' });
+      expect(panel.nextElementSibling).toBe(rail);
+    }
+    fireEvent.click(within(rail).getByRole('button', { name: /配線チェック/ }));
+    expect(screen.queryByRole('complementary', { name: '補助パネル' })).not.toBeInTheDocument();
+  });
+
+  it('モバイル幅ではツールバーのパネル切替とその他の盤面操作を表示する', () => {
+    const matchMedia = window.matchMedia;
+    const media = vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+      ...matchMedia(query),
+      matches: query === '(width < 768px)',
+    }));
+    try {
+      render(<BoardWorkspace />);
+
+      const toolbar = within(screen.getByRole('toolbar', { name: '盤面操作' }));
+      const controls = toolbar.getByRole('group', { name: 'パネル切替' });
+      expect(screen.getAllByRole('group', { name: 'パネル切替' })).toEqual([controls]);
+      expect(within(controls).getByRole('button', { name: /診断/ })).toBeVisible();
+      expect(within(controls).getByRole('button', { name: /配線チェック/ })).toBeVisible();
+
+      const menuButton = within(controls).getByRole('button', { name: 'その他の盤面操作' });
+      fireEvent.keyDown(menuButton, { key: 'Enter' });
+      fireEvent.click(screen.getByRole('menuitem', { name: 'タイムライン' }));
+      expect(screen.getByRole('complementary', { name: '補助パネル' })).toBeVisible();
+    } finally {
+      media.mockRestore();
+    }
+  });
+
   it('一覧で選択、検索、絞り込みを行い、同じ選択に対して一括操作できる', async () => {
     await openPreviewSession('showcase', 'owner');
     const { container } = render(<BoardWorkspace />);
