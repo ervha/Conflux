@@ -1,3 +1,4 @@
+import entries from '../../changelog/entries.json';
 import { z } from 'zod';
 
 export const releaseHistory = z.array(z.object({
@@ -7,3 +8,6 @@ export const releaseHistory = z.array(z.object({
 }));
 
 export type ReleaseEntry = z.infer<typeof releaseHistory>[number];
+
+export const releaseEntries = releaseHistory.parse(entries);
+export const emptyReleaseHistoryMessage = '0.2.0 以降の更新をここに載せます。';

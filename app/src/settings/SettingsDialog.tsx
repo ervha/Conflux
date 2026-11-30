@@ -5,6 +5,7 @@ import { ThemeSelect } from '@/theme/ThemeSelect';
 // 自動保存のオンオフ設定は設けない（P16）。
 import { ReportDialog } from '@/reports/ReportDialog';
 import type { AppBackend } from '@/backend';
+import { emptyReleaseHistoryMessage, releaseEntries } from '@/guide/releaseHistory';
 import { Badge } from '@/components/ui/badge';
 import {
   Dialog,
@@ -155,12 +156,7 @@ export function SettingsDialog({
           </div>
 
           <div className="space-y-2 rounded-lg border bg-surface-subtle p-3">
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-foreground">保存と同期の方針</span>
-              <Badge variant="outline" className="font-mono text-xs">
-                v{pkg.version}
-              </Badge>
-            </div>
+            <h3 className="font-semibold text-foreground">保存と同期の方針</h3>
             <p className="leading-relaxed text-muted-foreground">
               自動保存の切り替えはありません。ログイン中はクラウドへ自動同期し、ゲスト時は端末内（IndexedDB）へ自動保存します。
             </p>
@@ -168,6 +164,22 @@ export function SettingsDialog({
               接続先: {backend.label}
             </p>
           </div>
+          <section className="space-y-2 border-t pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-semibold text-foreground">更新履歴</h3>
+              <Badge variant="outline" className="font-mono text-xs">v{pkg.version}</Badge>
+            </div>
+            {releaseEntries[0] ? (
+              <ul className="list-disc space-y-1 ps-4 leading-relaxed text-muted-foreground">
+                {releaseEntries[0].summary.map((item, index) => <li key={index}>{item}</li>)}
+              </ul>
+            ) : (
+              <p className="leading-relaxed text-muted-foreground">{emptyReleaseHistoryMessage}</p>
+            )}
+            <a href="/changelog/" className="inline-block text-primary underline underline-offset-2">
+              更新履歴を開く
+            </a>
+          </section>
           <ReportDialog sendReport={backend.sendReport} />
         </div>
       </DialogContent>
