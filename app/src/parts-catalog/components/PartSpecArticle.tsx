@@ -118,7 +118,7 @@ export function PartSpecArticle({ part }: PartSpecArticleProps) {
         <div>
           <dt className="text-cat-fg-muted">受信上限（参考）</dt>
           <dd className="mt-0.5 font-medium tabular-nums text-cat-fg">
-            {part.maxReceive} 件（エディタでは上限を適用しません）
+            {part.maxReceive} 件
           </dd>
         </div>
         <div>

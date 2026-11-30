@@ -3,6 +3,7 @@ import {
   CHOICE_PARAMS,
   CONNECT_TYPE_IDS,
   CONNECT_TYPES,
+  ConnectType,
   type ConnectTypeId,
   createPart,
   CUBE_CATEGORIES,
@@ -36,6 +37,10 @@ import type {
 } from './types';
 
 const COMMON_RECEIVE_SET: ReadonlySet<ConnectTypeId> = new Set(getReceiveOptions(CubeType.commonOther));
+
+function isCatalogConnectType(id: ConnectTypeId): boolean {
+  return id !== ConnectType.send && id !== ConnectType.receive;
+}
 
 function toConnectOption(id: ConnectTypeId): ConnectOptionSpec {
   const def = CONNECT_TYPES[id];
@@ -152,8 +157,8 @@ export function buildPartCatalog(): PartSpecEntry[] {
       order: 'a',
     });
 
-    const sendOptions = getSendOptions(cubeType).map(toConnectOption);
-    const allReceiveIds = getReceiveOptions(cubeType);
+    const sendOptions = getSendOptions(cubeType).filter(isCatalogConnectType).map(toConnectOption);
+    const allReceiveIds = getReceiveOptions(cubeType).filter(isCatalogConnectType);
     const specificReceiveOptions = allReceiveIds
       .filter((id) => !COMMON_RECEIVE_SET.has(id))
       .map(toConnectOption);
@@ -200,10 +205,11 @@ export function buildCategoryGroups(parts: readonly PartSpecEntry[]): CategoryGr
   })).filter((group) => group.parts.length > 0);
 }
 
-/** 段階 1 の定義（app/src/domain/）からすべてのコネクト種別一覧を生成する。 */
+/** 段階 1 の定義（app/src/domain/）から仕様ページ用のコネクト種別一覧を生成する。 */
 export function buildConnectTypeCatalog(): ConnectTypeEntry[] {
+  const catalogIds = CONNECT_TYPE_IDS.filter(isCatalogConnectType);
   const supportedByConnect = new Map<ConnectTypeId, CubeTypeId[]>();
-  for (const id of CONNECT_TYPE_IDS) {
+  for (const id of catalogIds) {
     supportedByConnect.set(id, []);
   }
 
@@ -217,7 +223,7 @@ export function buildConnectTypeCatalog(): ConnectTypeEntry[] {
     }
   }
 
-  return CONNECT_TYPE_IDS.map((id) => {
+  return catalogIds.map((id) => {
     const def = CONNECT_TYPES[id];
     const offeredInEditor = def.menuLabel !== null;
     return {
