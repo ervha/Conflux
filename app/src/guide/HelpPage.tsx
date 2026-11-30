@@ -1,7 +1,7 @@
 import { ReferencePageMain } from '@/shell/ReferencePageMain';
 import { ReferencePageShell } from '@/shell/ReferencePageShell';
 
-import { ReferenceSectionHeading } from '@/shell/ReferenceSectionHeading';
+import { ReferenceSection } from '@/shell/ReferenceSection';
 import { ReferenceSidebarNav } from '@/shell/ReferenceSidebarNav';
 
 const sections = [
@@ -81,17 +81,14 @@ export function HelpPage() {
     <>
       <a href="#help-main" className="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:bg-card focus:p-3">本文へ移動</a>
       <ReferencePageShell current="help/" sidebarLabel="目次" sidebar={
-        <ReferenceSidebarNav label="目次">
-          {sections.map(({ id, title }) => <li key={id}><a className="text-ring underline" href={`#${id}`}>{title}</a></li>)}
-        </ReferenceSidebarNav>
+        <ReferenceSidebarNav label="目次" links={sections.map(({ id, title }) => ({ href: `#${id}`, label: title }))} />
       }>
         <ReferencePageMain id="help-main" tabIndex={-1} heading="ヘルプ">
           <div className="max-w-3xl space-y-10">
             {sections.map(({ id, title, content }) => (
-              <section key={id} aria-labelledby={id} className="scroll-mt-20 space-y-4">
-                <ReferenceSectionHeading id={id}>{title}</ReferenceSectionHeading>
+              <ReferenceSection key={id} headingId={id} heading={title}>
                 <div className="space-y-3 text-sm leading-relaxed text-pretty">{content}</div>
-              </section>
+              </ReferenceSection>
             ))}
           </div>
         </ReferencePageMain>

@@ -1,3 +1,4 @@
+import { ReferenceSection } from '@/shell/ReferenceSection';
 import { ReferencePageMain } from '@/shell/ReferencePageMain';
 import { ReferencePageShell } from '@/shell/ReferencePageShell';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -117,15 +118,14 @@ export function ResearchPage({ items: base, store, connectionError, sendReport }
       </>
     }>
       <ReferencePageMain heading={<><span className="inline-block">クリエイティブスペース</span>{' '}<span className="inline-block">実機調査一覧</span></>}>
-        <section aria-labelledby="workflow-title" className="space-y-2 text-sm">
-          <h2 id="workflow-title" className="font-semibold">調査の進め方</h2>
+        <ReferenceSection headingId="workflow-title" heading="調査の進め方" className="text-sm">
           <ol className="ms-5 list-decimal space-y-1 text-pretty">
             <li>一覧からパーツを開き、調査区分を選んで担当を表明する。</li>
             <li>実機で調べ、結果と証跡を記録する。</li>
             <li>担当者とは別の人が結果を検証する。</li>
             <li>3区分すべてが検証済みのパーツを進捗に数える。</li>
           </ol>
-        </section>
+        </ReferenceSection>
 
         <ResearchIdentity name={name} onSave={setName} />
         {(connectionError || readFailed) && (
@@ -135,8 +135,7 @@ export function ResearchPage({ items: base, store, connectionError, sendReport }
         <ResearchMaster kind="connect" items={master ?? initialConnectItems} store={store} ready={ready && !!name} />
         <ResearchMaster kind="category" items={master ?? []} store={store} ready={ready && !!name} />
 
-        <section aria-labelledby="contributions-title" className="space-y-2 text-sm">
-          <h2 id="contributions-title" className="text-lg font-semibold">協力者別の集計</h2>
+        <ReferenceSection headingId="contributions-title" heading="協力者別の集計" className="text-sm">
           {contributions.length === 0 ? (
             <p className="text-muted-foreground">集計できる検証済みの記録はまだありません。</p>
           ) : (
@@ -164,10 +163,9 @@ export function ResearchPage({ items: base, store, connectionError, sendReport }
               </table>
             </>
           )}
-        </section>
+        </ReferenceSection>
 
-        <section aria-labelledby="items-title" className="space-y-3">
-          <h2 id="items-title" className="text-lg font-semibold">調査項目</h2>
+        <ReferenceSection headingId="items-title" heading="調査項目" className="text-sm">
 
           <p ref={resultStatus} tabIndex={-1} role="status"
             className="rounded-sm text-sm tabular-nums text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring">
@@ -203,7 +201,7 @@ export function ResearchPage({ items: base, store, connectionError, sendReport }
                 disabled={page === pageCount} onClick={() => changePage(page + 1)}>次へ</Button>
             </nav>
           )}
-        </section>
+        </ReferenceSection>
         {selectedItem && selection && (
           <ResearchDialog key={selection.version} open={selection.open} part={selectedItem} initialKind={selection.kind || RESEARCH_KINDS[0]} name={name} store={store}
             master={master ?? initialConnectItems} ready={ready}

@@ -1,3 +1,4 @@
+import { SidebarToggle } from './SidebarToggle';
 import type { Ref } from 'react';
 import {
   AlertCircle,
@@ -115,17 +116,16 @@ export function EditorToolbar({
   return (
     <div className="flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-surface-chrome px-3 py-1.5 sm:px-4">
       <div className="flex min-w-0 items-center gap-2">
-        <Button
-          variant="ghost"
+        <SidebarToggle
           size="icon-sm"
           aria-label={sidebarOpen ? 'サイドバーを閉じる' : 'サイドバーを開く'}
-          aria-expanded={sidebarOpen}
-          aria-controls="sidebar"
+          open={sidebarOpen}
+          sidebarId="sidebar"
           ref={sidebarToggleRef}
           onClick={onToggleSidebar}
         >
-          <PanelLeft />
-        </Button>
+          <PanelLeft className="hidden md:block" aria-hidden="true" />
+        </SidebarToggle>
 
         {activeSpaceName && (
           <div className="hidden min-w-0 items-center gap-1.5 sm:flex">
