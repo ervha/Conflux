@@ -200,7 +200,7 @@ export function ChannelBulkEditPanel({ onClose }: { readonly onClose: () => void
         <div className="min-w-0">
           <h2 className="text-sm font-semibold">CH 一括変更</h2>
           <p className="mt-0.5 text-[11px] text-muted-foreground">
-            チャンネル番号の範囲シフト・置換とメモ衝突の解決（開発用）
+            チャンネル番号の範囲シフト・置換とメモ衝突の解決
           </p>
         </div>
         <Button type="button" variant="ghost" size="icon-xs" aria-label="CH 一括変更を閉じる" onClick={onClose}>
