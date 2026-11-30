@@ -2,19 +2,16 @@ import { cn } from 'cn';
 import { RotateCcw, Search, X } from 'lucide-react';
 import { CUBE_CATEGORIES, CUBE_CATEGORY_IDS, type ConnectTypeId } from '@/domain';
 import { hasActiveFilter } from '../filterCatalog';
-import { VERIFICATION_STATUS_META, VERIFICATION_STATUS_ORDER } from '../supplements';
 import type {
   CatalogFilter,
   ConnectTypeEntry,
   PartSpecEntry,
-  VerificationCounts,
 } from '../types';
 
 interface FilterBarProps {
   readonly filter: CatalogFilter;
   readonly allParts: readonly PartSpecEntry[];
   readonly connectTypes: readonly ConnectTypeEntry[];
-  readonly statusCounts: VerificationCounts;
   readonly onChange: (next: CatalogFilter) => void;
   readonly onReset: () => void;
 }
@@ -23,7 +20,6 @@ export function FilterBar({
   filter,
   allParts,
   connectTypes,
-  statusCounts,
   onChange,
   onReset,
 }: FilterBarProps) {
@@ -165,58 +161,16 @@ export function FilterBar({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <span
-              id="filter-status-label"
-              className="mb-2 block text-xs font-semibold text-cat-fg-muted"
-            >
-              仕様確認状態
-            </span>
-            <div
-              role="group"
-              aria-labelledby="filter-status-label"
-              className="flex flex-wrap gap-2"
-            >
-              <button
-                type="button"
-                aria-pressed={filter.status === 'all'}
-                onClick={() => onChange({ ...filter, status: 'all' })}
-                className={chipClass(filter.status === 'all')}
-              >
-                <span>すべて</span>
-                <span className="font-mono text-xs tabular-nums text-cat-fg-muted">
-                  {allParts.length}
-                </span>
-              </button>
-              {VERIFICATION_STATUS_ORDER.map((status) => (
-                <button
-                  key={status}
-                  type="button"
-                  aria-pressed={filter.status === status}
-                  onClick={() => onChange({ ...filter, status })}
-                  className={chipClass(filter.status === status)}
-                >
-                  <span>{VERIFICATION_STATUS_META[status].label}</span>
-                  <span className="font-mono text-xs tabular-nums text-cat-fg-muted">
-                    {statusCounts[status]}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {active && (
-            <button
-              type="button"
-              onClick={onReset}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-cat-border-strong bg-cat-surface px-3 py-1.5 text-sm font-medium text-cat-fg hover:bg-cat-surface-subtle transition-colors duration-150 ease-out cursor-pointer"
-            >
-              <RotateCcw className="size-3.5" aria-hidden="true" />
-              <span>絞り込みを解除</span>
-            </button>
-          )}
-        </div>
+        {active && (
+          <button
+            type="button"
+            onClick={onReset}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-cat-border-strong bg-cat-surface px-3 py-1.5 text-sm font-medium text-cat-fg hover:bg-cat-surface-subtle transition-colors duration-150 ease-out cursor-pointer"
+          >
+            <RotateCcw className="size-3.5" aria-hidden="true" />
+            <span>絞り込みを解除</span>
+          </button>
+        )}
       </div>
     </section>
   );

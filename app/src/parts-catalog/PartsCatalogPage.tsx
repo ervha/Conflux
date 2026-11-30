@@ -11,7 +11,6 @@ import {
   buildCategoryGroups,
   buildConnectTypeCatalog,
   buildPartCatalog,
-  countByVerificationStatus,
 } from './buildCatalog';
 import { CatalogSidebar } from './components/CatalogSidebar';
 import { ConnectTypesAppendix } from './components/ConnectTypesAppendix';
@@ -27,7 +26,6 @@ function loadFuzzySearchPreference(): boolean {
 export function PartsCatalogPage() {
   const allParts = useMemo(() => buildPartCatalog(), []);
   const connectTypes = useMemo(() => buildConnectTypeCatalog(), []);
-  const statusCounts = useMemo(() => countByVerificationStatus(allParts), [allParts]);
   const partLabelsById = useMemo(
     () =>
       Object.fromEntries(
@@ -72,7 +70,6 @@ export function PartsCatalogPage() {
             filter={filter}
             allParts={allParts}
             connectTypes={connectTypes}
-            statusCounts={statusCounts}
             onChange={setFilter}
             onReset={resetFilter}
           />
@@ -90,31 +87,12 @@ export function PartsCatalogPage() {
             </h1>
             <p className="mt-2.5 max-w-[68ch] text-sm leading-relaxed text-cat-fg-muted [text-wrap:pretty]">
               パーツの種類、コネクトの送信条件と受信後の動作、パラメータの範囲と既定値を調べられます。
-              確認状態は、ゲーム内で動作を確認した「実機確認済み」、資料に基づいて整理した「資料ベース」、実機で確認が必要な「未確認」の 3 種類です。
             </p>
 
             <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2 border-y border-cat-border py-3 text-sm">
               <div className="flex items-baseline gap-2">
                 <dt className="text-cat-fg-muted">パーツ種別</dt>
                 <dd className="font-semibold tabular-nums text-cat-fg">{allParts.length} 種</dd>
-              </div>
-              <div className="flex items-baseline gap-2">
-                <dt className="text-cat-fg-muted">実機確認済み</dt>
-                <dd className="font-semibold tabular-nums text-cat-status-verified-fg">
-                  {statusCounts.verified} 種
-                </dd>
-              </div>
-              <div className="flex items-baseline gap-2">
-                <dt className="text-cat-fg-muted">資料ベース</dt>
-                <dd className="font-semibold tabular-nums text-cat-status-documented-fg">
-                  {statusCounts.documented} 種
-                </dd>
-              </div>
-              <div className="flex items-baseline gap-2">
-                <dt className="text-cat-fg-muted">未確認</dt>
-                <dd className="font-semibold tabular-nums text-cat-status-unverified-fg">
-                  {statusCounts.unverified} 種
-                </dd>
               </div>
               <div className="flex items-baseline gap-2">
                 <dt className="text-cat-fg-muted">チャンネル範囲</dt>
@@ -138,7 +116,7 @@ export function PartsCatalogPage() {
           >
             {filtering
               ? `表示中: ${filteredParts.length} / ${allParts.length} 種`
-              : `全 ${allParts.length} 種を表示中（実機確認済み ${statusCounts.verified} / 資料ベース ${statusCounts.documented} / 未確認 ${statusCounts.unverified}）`}
+              : `全 ${allParts.length} 種を表示中`}
           </div>
 
           <div className="mt-6 space-y-10">
@@ -153,7 +131,7 @@ export function PartsCatalogPage() {
                 <p className="mt-1.5 max-w-[68ch] text-sm text-cat-fg-muted">
                   {filter.query.trim() !== ''
                     ? `検索語「${filter.query.trim()}」と現在の絞り込み条件に一致するパーツが見つかりませんでした。`
-                    : '選択中の分類・確認状態・送受信動作の組み合わせに該当するパーツがありません。'}
+                    : '選択中の分類・送受信動作の組み合わせに該当するパーツがありません。'}
                 </p>
                 <button
                   type="button"
@@ -212,14 +190,6 @@ export function PartsCatalogPage() {
           </div>
         </main>
       </ReferencePageShell>
-
-      <footer className="catalog-footer mt-14 border-t border-cat-border bg-cat-surface py-6">
-        <div className="mx-auto max-w-7xl px-4 text-xs leading-relaxed text-cat-fg-muted sm:px-6 lg:px-8">
-          <p>
-            ゲーム内で動作を確認できた項目から、確認状態を順次更新します。
-          </p>
-        </div>
-      </footer>
     </div>
   );
 }

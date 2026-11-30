@@ -3,7 +3,6 @@ import type { CatalogFilter, PartSpecEntry } from './types';
 export const DEFAULT_CATALOG_FILTER: CatalogFilter = {
   query: '',
   category: 'all',
-  status: 'all',
   connectType: 'all',
 };
 
@@ -11,7 +10,6 @@ export function hasActiveFilter(filter: CatalogFilter): boolean {
   return (
     filter.query.trim() !== '' ||
     filter.category !== 'all' ||
-    filter.status !== 'all' ||
     filter.connectType !== 'all'
   );
 }
@@ -77,7 +75,7 @@ function rankSearchMatch(fragments: string[], tokens: string[]): number {
   }, 0);
 }
 
-/** 検索語・分類・確認状態・送受信動作の組み合わせでパーツ一覧を絞り込む。 */
+/** 検索語・分類・送受信動作の組み合わせでパーツ一覧を絞り込む。 */
 export function filterParts(
   parts: readonly PartSpecEntry[],
   filter: CatalogFilter,
@@ -86,7 +84,6 @@ export function filterParts(
   const tokens = tokenizeQuery(filter.query);
   const candidates = parts.filter((part) => {
     if (filter.category !== 'all' && part.category !== filter.category) return false;
-    if (filter.status !== 'all' && part.verificationStatus !== filter.status) return false;
     return filter.connectType === 'all' ||
       part.sendOptions.some((opt) => opt.id === filter.connectType) ||
       part.allReceiveOptions.some((opt) => opt.id === filter.connectType);
