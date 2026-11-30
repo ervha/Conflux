@@ -90,6 +90,30 @@ describe('PartsCatalogPage', () => {
     expect(screen.getByRole('article', { name: 'タイマーキューブ' })).toBeInTheDocument();
   });
 
+  it('あいまい検索の切り替えを検索結果に即時反映し、端末に保存する', () => {
+    const { unmount } = render(<PartsCatalogPage />);
+    const filters = screen.getByRole('region', { name: '検索と絞り込み' });
+    const toggle = within(filters).getByRole('switch', { name: 'あいまい検索' });
+    const search = within(filters).getByRole('searchbox', { name: 'キーワード検索' });
+
+    expect(toggle).toBeChecked();
+    fireEvent.change(search, { target: { value: 'たいまｷｭｰﾌﾞ' } });
+
+    fireEvent.click(toggle);
+    expect(toggle).not.toBeChecked();
+    expect(loadLocalUserPreferences().catalogFuzzySearch).toBe(false);
+    expect(screen.getByRole('region', { name: '検索結果なし' })).toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(screen.getByRole('article', { name: 'タイマーキューブ' })).toBeInTheDocument();
+    expect(loadLocalUserPreferences().catalogFuzzySearch).toBe(true);
+
+    fireEvent.click(toggle);
+    unmount();
+    render(<PartsCatalogPage />);
+    expect(screen.getByRole('switch', { name: 'あいまい検索' })).not.toBeChecked();
+  });
+
   it('分類・送受信動作による絞り込みと解除ができる', () => {
     render(<PartsCatalogPage />);
 

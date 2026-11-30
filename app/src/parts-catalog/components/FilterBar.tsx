@@ -1,5 +1,6 @@
 import { cn } from 'cn';
 import { RotateCcw, Search, X } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
 import { CUBE_CATEGORIES, CUBE_CATEGORY_IDS, type ConnectTypeId } from '@/domain';
 import { hasActiveFilter } from '../filterCatalog';
 import type {
@@ -12,6 +13,8 @@ interface FilterBarProps {
   readonly filter: CatalogFilter;
   readonly allParts: readonly PartSpecEntry[];
   readonly connectTypes: readonly ConnectTypeEntry[];
+  readonly fuzzySearch: boolean;
+  readonly onFuzzySearchChange: (checked: boolean) => void;
   readonly onChange: (next: CatalogFilter) => void;
   readonly onReset: () => void;
 }
@@ -20,6 +23,8 @@ export function FilterBar({
   filter,
   allParts,
   connectTypes,
+  fuzzySearch,
+  onFuzzySearchChange,
   onChange,
   onReset,
 }: FilterBarProps) {
@@ -80,6 +85,23 @@ export function FilterBar({
                 <X className="size-4" aria-hidden="true" />
               </button>
             )}
+          </div>
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <div>
+              <label htmlFor="catalog-fuzzy-search" className="block text-sm font-medium text-cat-fg">
+                あいまい検索
+              </label>
+              <p id="catalog-fuzzy-search-description" className="mt-0.5 text-xs text-cat-fg-muted">
+                ひらがな・カタカナや長音などの表記ゆれを含めて検索します
+              </p>
+            </div>
+            <Switch
+              id="catalog-fuzzy-search"
+              aria-describedby="catalog-fuzzy-search-description"
+              checked={fuzzySearch}
+              onCheckedChange={onFuzzySearchChange}
+              className="border-cat-border-strong bg-cat-surface-subtle focus-visible:border-cat-accent focus-visible:ring-cat-accent/50 data-[state=checked]:border-cat-accent data-[state=checked]:bg-cat-accent [&_[data-slot=switch-thumb]]:bg-cat-fg data-[state=checked]:[&_[data-slot=switch-thumb]]:bg-cat-surface"
+            />
           </div>
         </div>
 
