@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { DEFAULT_CATALOG_FUZZY_SEARCH } from '@/data/localUserPreferences';
 import { ThemeSelect } from '@/theme/ThemeSelect';
 // 設定ダイアログ（P16: 外観テーマ・盤面操作設定・保存同期方針の読み取り専用表示）。
 // 自動保存のオンオフ設定は設けない（P16）。
@@ -39,6 +41,15 @@ export function SettingsDialog({
   themePreference,
   onChangeThemePreference,
 }: SettingsDialogProps) {
+  const [catalogFuzzySearch, setCatalogFuzzySearch] = useState(
+    () => loadLocalUserPreferences().catalogFuzzySearch ?? DEFAULT_CATALOG_FUZZY_SEARCH,
+  );
+
+  const handleCatalogSearchToggle = (checked: boolean) => {
+    setCatalogFuzzySearch(checked);
+    saveLocalUserPreferences({ ...loadLocalUserPreferences(), catalogFuzzySearch: checked });
+  };
+
   const snapToGrid = useBoardStore((s) => s.snapToGrid);
   const orthogonal = useBoardStore((s) => s.orthogonal);
   const showMinimap = useBoardStore((s) => s.showMinimap);
@@ -65,7 +76,7 @@ export function SettingsDialog({
         <DialogHeader>
           <DialogTitle>設定</DialogTitle>
           <DialogDescription>
-            外観と盤面の既定表示を設定します。
+            外観、盤面の操作、パーツ仕様一覧の検索を設定します。
           </DialogDescription>
         </DialogHeader>
 
@@ -121,6 +132,24 @@ export function SettingsDialog({
                 id="setting-minimap"
                 checked={showMinimap}
                 onCheckedChange={(v) => handleBoardToggle('showMinimap', v)}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-3 border-t pt-4">
+            <span className="block font-semibold text-foreground">パーツ仕様一覧</span>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <Label htmlFor="setting-catalog-fuzzy-search">あいまい検索</Label>
+                <p id="setting-catalog-fuzzy-search-description" className="mt-0.5 text-[11px] text-muted-foreground">
+                  ひらがな・カタカナや長音などの表記ゆれを含めて検索します
+                </p>
+              </div>
+              <Switch
+                id="setting-catalog-fuzzy-search"
+                aria-describedby="setting-catalog-fuzzy-search-description"
+                checked={catalogFuzzySearch}
+                onCheckedChange={handleCatalogSearchToggle}
               />
             </div>
           </div>
