@@ -1,3 +1,4 @@
+import { ReferenceSection } from '@/shell/ReferenceSection';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useState, type FormEvent } from 'react';
@@ -17,8 +18,7 @@ export function ResearchIdentity({ name, onSave }: { name: string; onSave: (name
   }
 
   return (
-    <section aria-labelledby="research-name-title" className="space-y-2 text-sm">
-      <h2 id="research-name-title" className="font-semibold">調査で使う名前</h2>
+    <ReferenceSection headingId="research-name-title" heading="調査で使う名前" className="text-sm">
       {name ? <p>{name}</p> : (
         <form onSubmit={submitName} className="flex flex-wrap items-end gap-2">
           <label className="grid min-w-0 flex-1 gap-1 sm:max-w-xs">
@@ -30,6 +30,6 @@ export function ResearchIdentity({ name, onSave }: { name: string; onSave: (name
         </form>
       )}
       {failed && <p role="alert">名前をブラウザに保存できませんでした。</p>}
-    </section>
+    </ReferenceSection>
   );
 }

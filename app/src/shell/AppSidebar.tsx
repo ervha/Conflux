@@ -44,6 +44,8 @@ import { useBoardStore } from '@/stores/useBoardStore';
 import { useShellStore } from '@/stores/useShellStore';
 import { useSpaceStore } from '@/stores/useSpaceStore';
 import { SidebarFrame } from './SidebarFrame';
+import { SidebarSection } from './SidebarSection';
+import { SidebarLinkList } from './SidebarLinkList';
 
 export interface AppSidebarProps {
   readonly open: boolean;
@@ -143,17 +145,14 @@ export function AppSidebar({
     <SidebarFrame
       id="sidebar"
       aria-label="サイドバー"
-      aria-hidden={!open}
-      inert={!open}
-      data-state={open ? 'open' : 'closed'}
+      open={open}
       className="sidebar-motion editor-sidebar-motion absolute inset-y-0 left-0 z-30 shadow-md md:static md:z-auto md:shadow-none"
     >
       {/* スペース管理 */}
-      <section className="space-y-2" aria-label="スペース管理">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold tracking-wide text-muted-foreground">
-            スペース
-          </span>
+      <SidebarSection
+        aria-label="スペース管理"
+        heading="スペース"
+        action={
           <Button
             type="button"
             size="xs"
@@ -169,8 +168,8 @@ export function AppSidebar({
             {caps.canCreateSpace ? <Plus /> : <Lock />}
             新規作成
           </Button>
-        </div>
-
+        }
+      >
         {spaces.length > 0 ? (
           <div className="flex flex-col gap-1">
             <label htmlFor="space-switcher" className="sr-only">
@@ -225,15 +224,10 @@ export function AppSidebar({
               ? 'スペース情報・退出'
               : 'スペース管理・共有'}
         </Button>
-      </section>
-
-      <Separator />
+      </SidebarSection>
 
       {/* 入出力とツール */}
-      <section className="space-y-1.5" aria-label="スペース入出力とツール">
-        <span className="block text-xs font-semibold tracking-wide text-muted-foreground">
-          スペース入出力・ツール
-        </span>
+      <SidebarSection aria-label="スペース入出力とツール" heading="スペース入出力・ツール">
         <div className="flex flex-col gap-1.5">
           {SPACE_EXPORT_EXTENSIONS.map((extension) => (
             <Button
@@ -287,137 +281,131 @@ export function AppSidebar({
             <ArrowLeftRight />
             CH 一括変更
           </Button>
-          <Button type="button" size="xs" variant="ghost" className="w-full justify-start" asChild>
-            <a href={partsCatalogHref}>
-              <BookOpen />
-              パーツ仕様一覧
-            </a>
-          </Button>
+          <SidebarLinkList links={[{
+            href: partsCatalogHref,
+            label: <span className="flex items-center gap-2"><BookOpen className="size-4" aria-hidden="true" />パーツ仕様一覧</span>,
+          }]} />
         </div>
-      </section>
+      </SidebarSection>
 
       {hasPreviewControls(backend) && (
-        <>
-          <Separator />
+        <SidebarSection
+          className="flex flex-1 flex-col"
+          aria-label="ローカルプレビュー設定"
+          heading="確認用プリセット・権限"
+        >
+          <div className="flex flex-col gap-1">
+            <label htmlFor="preview-preset" className="text-xs font-medium text-foreground">
+              確認用回路
+            </label>
+            <Select value={preset} onValueChange={(v) => onChangePreset(v as PresetId)}>
+              <SelectTrigger id="preview-preset" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(Object.keys(PRESET_LABELS) as PresetId[]).map((id) => (
+                  <SelectItem key={id} value={id}>
+                    {PRESET_LABELS[id]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
-          <section className="flex flex-1 flex-col gap-3" aria-label="ローカルプレビュー設定">
-            <span className="text-xs font-semibold tracking-wide text-muted-foreground">
-              確認用プリセット・権限
-            </span>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="preview-auth" className="text-xs font-medium text-foreground">
+              認証状態
+            </label>
+            <Select
+              value={auth.kind}
+              onValueChange={(v) => backend.setPreviewAuthKind(v as PreviewAuthKind)}
+            >
+              <SelectTrigger id="preview-auth" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="guest">ゲスト (未ログイン)</SelectItem>
+                <SelectItem value="anonymous">匿名ログイン (招待参加)</SelectItem>
+                <SelectItem value="google">Google ログイン</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
 
-            <div className="flex flex-col gap-1">
-              <label htmlFor="preview-preset" className="text-xs font-medium text-foreground">
-                確認用回路
-              </label>
-              <Select value={preset} onValueChange={(v) => onChangePreset(v as PresetId)}>
-                <SelectTrigger id="preview-preset" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {(Object.keys(PRESET_LABELS) as PresetId[]).map((id) => (
-                    <SelectItem key={id} value={id}>
-                      {PRESET_LABELS[id]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="preview-role" className="text-xs font-medium text-foreground">
+              権限
+            </label>
+            <Select value={previewRole} onValueChange={(v) => onChangePreviewRole(v as Role)}>
+              <SelectTrigger id="preview-role" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(Object.keys(ROLE_LABELS) as Role[]).map((r) => (
+                  <SelectItem
+                    key={r}
+                    value={r}
+                    disabled={auth.kind === 'anonymous' && r === 'owner'}
+                  >
+                    {ROLE_LABELS[r]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
-            <div className="flex flex-col gap-1">
-              <label htmlFor="preview-auth" className="text-xs font-medium text-foreground">
-                認証状態
-              </label>
-              <Select
-                value={auth.kind}
-                onValueChange={(v) => backend.setPreviewAuthKind(v as PreviewAuthKind)}
-              >
-                <SelectTrigger id="preview-auth" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="guest">ゲスト (未ログイン)</SelectItem>
-                  <SelectItem value="anonymous">匿名ログイン (招待参加)</SelectItem>
-                  <SelectItem value="google">Google ログイン</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="preview-storage" className="text-xs font-medium text-foreground">
+              保存先 (ゲスト)
+            </label>
+            <Select
+              value={storageKind}
+              onValueChange={(v) => onChangeStorageKind(v as StorageKind)}
+            >
+              <SelectTrigger id="preview-storage" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="memory">メモリ (都度初期化)</SelectItem>
+                <SelectItem value="guest">IndexedDB (端末保存)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
 
-            <div className="flex flex-col gap-1">
-              <label htmlFor="preview-role" className="text-xs font-medium text-foreground">
-                権限
-              </label>
-              <Select value={previewRole} onValueChange={(v) => onChangePreviewRole(v as Role)}>
-                <SelectTrigger id="preview-role" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {(Object.keys(ROLE_LABELS) as Role[]).map((r) => (
-                    <SelectItem
-                      key={r}
-                      value={r}
-                      disabled={auth.kind === 'anonymous' && r === 'owner'}
-                    >
-                      {ROLE_LABELS[r]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-foreground">外観テーマ</span>
+            <ThemeSelect
+              value={themePreference}
+              onChange={onChangeThemePreference}
+              className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            />
+          </div>
 
-            <div className="flex flex-col gap-1">
-              <label htmlFor="preview-storage" className="text-xs font-medium text-foreground">
-                保存先 (ゲスト)
-              </label>
-              <Select
-                value={storageKind}
-                onValueChange={(v) => onChangeStorageKind(v as StorageKind)}
-              >
-                <SelectTrigger id="preview-storage" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="memory">メモリ (都度初期化)</SelectItem>
-                  <SelectItem value="guest">IndexedDB (端末保存)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-foreground">外観テーマ</span>
-              <ThemeSelect
-                value={themePreference}
-                onChange={onChangeThemePreference}
-                className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <span className="block text-xs font-medium text-foreground">画面確認ショートカット</span>
-              <div className="grid grid-cols-2 gap-1">
-                <Button type="button" size="xs" variant="outline" onClick={onPreviewMigration}>
-                  初回移行 (J1)
-                </Button>
-                <Button type="button" size="xs" variant="outline" onClick={onPreviewInvite}>
-                  招待参加画面
-                </Button>
-              </div>
-            </div>
-
-            <div className="mt-auto pt-2">
-              <Separator className="mb-3" />
-              <Button
-                type="button"
-                size="xs"
-                variant="outline"
-                className="w-full"
-                onClick={onResetPreset}
-              >
-                <RotateCcw />
-                回路を初期状態に戻す
+          <div className="space-y-1">
+            <span className="block text-xs font-medium text-foreground">画面確認ショートカット</span>
+            <div className="grid grid-cols-2 gap-1">
+              <Button type="button" size="xs" variant="outline" onClick={onPreviewMigration}>
+                初回移行 (J1)
+              </Button>
+              <Button type="button" size="xs" variant="outline" onClick={onPreviewInvite}>
+                招待参加画面
               </Button>
             </div>
-          </section>
-        </>
+          </div>
+
+          <div className="mt-auto pt-2">
+            <Separator className="mb-3" />
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              className="w-full"
+              onClick={onResetPreset}
+            >
+              <RotateCcw />
+              回路を初期状態に戻す
+            </Button>
+          </div>
+        </SidebarSection>
       )}
     </SidebarFrame>
   );

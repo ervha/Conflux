@@ -1,3 +1,4 @@
+import { ReferenceSection } from '@/shell/ReferenceSection';
 import { Toggle } from '@/components/ui/toggle';
 import { useState } from 'react';
 import type { CubeTypeId } from '@/domain';
@@ -33,22 +34,16 @@ export function ConnectTypesAppendix({
   });
 
   return (
-    <section
+    <ReferenceSection
       id="connect-types-appendix"
-      aria-labelledby="connect-types-heading"
-      className="scroll-mt-20 border-t border-border pt-8"
-    >
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2
-          id="connect-types-heading"
-          className="text-xl font-semibold text-foreground [text-wrap:balance]"
-        >
-          コネクト種別一覧
-        </h2>
+      headingId="connect-types-heading"
+      heading="コネクト種別一覧"
+      detail={
         <span className="font-mono text-xs tabular-nums text-muted-foreground">
           全 {connectTypes.length} 種
         </span>
-      </div>
+      }
+    >
 
       <p className="mt-2 max-w-[68ch] text-sm leading-relaxed text-muted-foreground [text-wrap:pretty]">
         コネクトの送信条件と受信後の動作を、対応するパーツとあわせて確認できます。
@@ -153,6 +148,6 @@ export function ConnectTypesAppendix({
           </tbody>
         </table>
       </div>
-    </section>
+    </ReferenceSection>
   );
 }

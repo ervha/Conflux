@@ -1,4 +1,4 @@
-import { ReferenceSectionHeading } from '@/shell/ReferenceSectionHeading';
+import { ReferenceSection } from '@/shell/ReferenceSection';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ReferencePageMain } from '@/shell/ReferencePageMain';
@@ -130,10 +130,7 @@ export function PartsCatalogPage() {
           <div className="space-y-10">
             {filteredGroups.length === 0 ? (
               <Card asChild className="gap-0 p-4 shadow-none sm:p-6">
-                <section aria-label="検索結果なし">
-                  <h2 className="text-base font-semibold text-foreground">
-                    条件に一致するパーツはありません
-                  </h2>
+                <ReferenceSection aria-label="検索結果なし" heading="条件に一致するパーツはありません">
                   <p className="mt-1.5 max-w-[68ch] text-sm text-muted-foreground">
                     {filter.query.trim() !== ''
                       ? `検索語「${filter.query.trim()}」と現在の絞り込み条件に一致するパーツが見つかりませんでした。`
@@ -148,7 +145,7 @@ export function PartsCatalogPage() {
                     <RotateCcw className="size-3.5" aria-hidden="true" />
                     <span>絞り込みを解除</span>
                   </Button>
-                </section>
+                </ReferenceSection>
               </Card>
             ) : rankedResults ? (
               <section aria-label="検索結果" className="space-y-4">
@@ -158,29 +155,24 @@ export function PartsCatalogPage() {
               </section>
             ) : (
               filteredGroups.map((group) => (
-                <section
+                <ReferenceSection
                   key={group.category}
                   id={`category-${group.category}`}
-                  aria-labelledby={`category-heading-${group.category}`}
-                  className="scroll-mt-20 space-y-4"
+                  headingId={`category-heading-${group.category}`}
+                  heading={group.label}
+                  detail={
+                    <span className="font-mono text-xs whitespace-nowrap tabular-nums text-muted-foreground">
+                      {group.parts.length} 種
+                    </span>
+                  }
                 >
-                  <ReferenceSectionHeading
-                    id={`category-heading-${group.category}`}
-                    detail={
-                      <span className="font-mono text-xs whitespace-nowrap tabular-nums text-muted-foreground">
-                        {group.parts.length} 種
-                      </span>
-                    }
-                  >
-                    {group.label}
-                  </ReferenceSectionHeading>
 
                   <div className="space-y-4">
                     {group.parts.map((part) => (
                       <PartSpecArticle key={part.id} part={part} />
                     ))}
                   </div>
-                </section>
+                </ReferenceSection>
               ))
             )}
 

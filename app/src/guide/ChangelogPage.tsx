@@ -7,13 +7,11 @@ import { ReferenceSidebarNav } from '@/shell/ReferenceSidebarNav';
 export function ChangelogPage({ entries }: { entries: readonly ReleaseEntry[] }) {
   return (
     <ReferencePageShell current="changelog/" sidebarLabel="版の一覧" sidebar={
-      <ReferenceSidebarNav label="版の一覧">
-        {entries.map(({ version }) => (
-          <li key={version}>
-            <a href={`#version-${version}`} className="font-mono text-ring underline">{version}</a>
-          </li>
-        ))}
-      </ReferenceSidebarNav>
+      <ReferenceSidebarNav
+        label="版の一覧"
+        monospace
+        links={entries.map(({ version }) => ({ href: `#version-${version}`, label: version }))}
+      />
     }>
       <ReferencePageMain heading="更新履歴">
         {entries.length === 0 ? <p>{emptyReleaseHistoryMessage}</p> : (

@@ -28,7 +28,9 @@ npm run build      # 本番向けビルド（conflux-ngs 接続先、dist/ へ�
 
 1. `app/<パス>/index.html` を既存の参照ページと同じ構成で作り、ページの起動モジュールを指定します。
 2. `app/src/sitePages.ts` にパス、タイトル、短い説明を登録し、ヘッダーとサイトマップへの掲載を指定します。Vite のビルド入口、ヘッダー、2 種類のサイトマップはこの登録から生成されます。
-3. ページを `ReferencePageShell` で囲み、左カラムの内容を渡します。本文には `ReferencePageMain` を使います。
+3. 共通シェルの `ReferencePageShell` でページを囲みます。本文とページ見出しには `ReferencePageMain`、本文の節には `ReferenceSection`、タイトルと説明が並ぶ一覧項目には `ReferenceItemHeading` を使います。
+4. サイドバーの節には `SidebarSection`、目次などのリンク一覧には `ReferenceSidebarNav` を使います。サイドバーの幅は `theme/dimensions.ts` の `SHELL.sidebarWidth` で管理します。
+5. 共通部品で作れない構造が必要になったら、ページ内に実装を閉じず、共通コンポーネントとして追加します。
 
 ## 機能別の実装資料
 
