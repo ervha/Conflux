@@ -1,3 +1,4 @@
+import { SidebarSection } from '@/shell/SidebarSection';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -33,7 +34,7 @@ export function ResearchFilterPanel({ filters, onChange, onReset }: {
   const hasFilters = Object.values(filters).some(Boolean);
 
   return (
-    <section aria-label="調査項目の絞り込み">
+    <SidebarSection aria-label="調査項目の絞り込み">
       <div className="grid gap-3 text-sm">
         <label className="grid gap-1">
           キーワード
@@ -52,6 +53,6 @@ export function ResearchFilterPanel({ filters, onChange, onReset }: {
           絞り込みを解除
         </Button>
       </div>
-    </section>
+    </SidebarSection>
   );
 }
