@@ -609,8 +609,8 @@ export function moveConnectRowWithOrders(
   return next.map((row, idx) => ({ ...row, order: fresh[idx]! }));
 }
 
-/** そのスペースで未使用の最小チャンネル番号を推奨として返す。 */
-export function getRecommendedAvailableChannel(spaceParts: readonly Part[]): number {
+/** そのスペースの最小の空きチャンネルを返す。空きがなければ null。 */
+export function getRecommendedAvailableChannel(spaceParts: readonly Part[]): number | null {
   return nextAvailableChannel(spaceParts);
 }
 

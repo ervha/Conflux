@@ -103,7 +103,7 @@ export function ConnectRowsSection({
     const newRow: ConnectRowFormValue = {
       rowId: randomId(),
       type: suggestedType,
-      channel: String(ch),
+      channel: ch === null ? '' : String(ch),
       label: '',
       order: newOrder,
     };
@@ -183,17 +183,21 @@ export function ConnectRowsSection({
         <span className="text-muted-foreground">
           {targetRowIndex !== null ? `行 #${targetRowIndex + 1} へ適用:` : '行を追加:'}
         </span>
-        <Button
-          type="button"
-          size="xs"
-          variant="secondary"
-          disabled={disabled}
-          onClick={() => handleApplyChannelSuggestion(recommendedChannel)}
-          className="h-6 font-mono tabular-nums"
-        >
-          <Sparkles aria-hidden="true" />
-          推奨空き: CH {formatChannel(recommendedChannel)}
-        </Button>
+        {recommendedChannel === null ? (
+          <span className="text-muted-foreground">空きチャンネルがありません</span>
+        ) : (
+          <Button
+            type="button"
+            size="xs"
+            variant="secondary"
+            disabled={disabled}
+            onClick={() => handleApplyChannelSuggestion(recommendedChannel)}
+            className="h-6 font-mono tabular-nums"
+          >
+            <Sparkles aria-hidden="true" />
+            推奨空き: CH {formatChannel(recommendedChannel)}
+          </Button>
+        )}
         {recentChannels.map((ch) => {
           const memo = memos[String(ch)]?.trim();
           return (
