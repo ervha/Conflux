@@ -29,6 +29,7 @@ import {
   planLogin,
   randomToken,
   removeMember,
+  transferSpaceOwnership,
   revokeInvite,
   saveUserPreferencesToFirestore,
   signInAnonymous,
@@ -300,6 +301,13 @@ export class FirebaseAppBackend implements AppBackend {
     role: MemberRole,
   ): Promise<MemberInviteRevocationResult> {
     return updateMemberRole(this.clients.db, spaceId, memberUid, role);
+  }
+
+  async transferSpaceOwnership(spaceId: string, memberUid: string): Promise<void> {
+    if (this.currentAuth.kind === 'guest') {
+      throw new Error('オーナーのみ譲渡できます。');
+    }
+    await transferSpaceOwnership(this.clients.db, { spaceId, memberUid, ownerUid: this.currentAuth.uid });
   }
 
   removeMember(spaceId: string, memberUid: string): Promise<MemberInviteRevocationResult> {

@@ -38,12 +38,10 @@ describe('ShareSpaceDialog（P14・J2・J4）', () => {
         spaceName="サンプル回路 (全16種)"
         onOpenAuth={vi.fn()}
         onSpaceDeleted={onSpaceDeleted}
+        onSpaceTransferred={vi.fn()}
         onSpaceLeft={vi.fn()}
       />,
     );
-
-    // 所有者移譲 UI が存在しないこと
-    expect(screen.queryByText(/移譲/)).not.toBeInTheDocument();
 
     // 招待一覧読み込み完了を待つ
     await waitFor(() => {
@@ -67,7 +65,7 @@ describe('ShareSpaceDialog（P14・J2・J4）', () => {
     fireEvent.click(membersTab);
 
     expect(await screen.findByTitle('member-editor-sample-01')).toBeInTheDocument();
-    expect(screen.queryByText(/移譲/)).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /にオーナーを譲渡/ })).toHaveLength(2);
 
     fireEvent.click(screen.getByRole('button', { name: /member-e.*を削除/ }));
     expect(await screen.findByText('参加者をスペースから削除')).toBeInTheDocument();
@@ -102,6 +100,46 @@ describe('ShareSpaceDialog（P14・J2・J4）', () => {
     });
   });
 
+  it('参加者の短縮 UID と役割を確認してからオーナーを譲渡する', async () => {
+    const backend = new LocalPreviewBackend({ initialAuth: 'google', initialRole: 'owner' });
+    await backend.ensurePresetSeed('showcase');
+    const onSpaceTransferred = vi.fn();
+    render(
+      <ShareSpaceDialog
+        open
+        onOpenChange={vi.fn()}
+        backend={backend}
+        auth={backend.getAuth()}
+        role="owner"
+        source="cloud"
+        spaceId="preview-showcase"
+        spaceName="サンプル回路"
+        onOpenAuth={vi.fn()}
+        onSpaceDeleted={vi.fn()}
+        onSpaceLeft={vi.fn()}
+        onSpaceTransferred={onSpaceTransferred}
+      />,
+    );
+
+    fireEvent.mouseDown(screen.getByRole('tab', { name: /参加者/ }), { button: 0, ctrlKey: false });
+    const target = await screen.findByRole('button', { name: 'member-v…e-02 にオーナーを譲渡' });
+    fireEvent.click(target);
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('member-v…e-02（閲覧者）');
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('元に戻すには移し返してもらう必要があります');
+    fireEvent.click(screen.getByRole('button', { name: 'キャンセル' }));
+    expect(onSpaceTransferred).not.toHaveBeenCalled();
+    expect(await backend.listSpaces()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'preview-showcase', role: 'owner' }),
+    ]));
+
+    fireEvent.click(target);
+    fireEvent.click(screen.getByRole('button', { name: '譲渡する' }));
+    await waitFor(() => expect(onSpaceTransferred).toHaveBeenCalledOnce());
+    expect(await backend.listSpaces()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'preview-showcase', role: 'editor' }),
+    ]));
+  });
+
   it('編集者（editor）には改名・招待管理・参加者管理が表示されず、退出のみ利用できる（J4）', () => {
     const backend = new LocalPreviewBackend({ initialAuth: 'anonymous', initialRole: 'editor' });
     const onSpaceLeft = vi.fn();
@@ -118,6 +156,7 @@ describe('ShareSpaceDialog（P14・J2・J4）', () => {
         spaceName="共有スペース"
         onOpenAuth={vi.fn()}
         onSpaceDeleted={vi.fn()}
+        onSpaceTransferred={vi.fn()}
         onSpaceLeft={onSpaceLeft}
       />,
     );
@@ -158,6 +197,7 @@ describe('ShareSpaceDialog（P14・J2・J4）', () => {
         spaceName="複数招待削除テスト"
         onOpenAuth={vi.fn()}
         onSpaceDeleted={vi.fn()}
+        onSpaceTransferred={vi.fn()}
         onSpaceLeft={vi.fn()}
       />,
     );
@@ -218,6 +258,7 @@ describe('ShareSpaceDialog（P14・J2・J4）', () => {
         spaceName="役割変更テスト"
         onOpenAuth={vi.fn()}
         onSpaceDeleted={vi.fn()}
+        onSpaceTransferred={vi.fn()}
         onSpaceLeft={vi.fn()}
       />,
     );
@@ -276,6 +317,7 @@ describe('ShareSpaceDialog（P14・J2・J4）', () => {
         spaceName="サンプル回路 (全16種)"
         onOpenAuth={vi.fn()}
         onSpaceDeleted={vi.fn()}
+        onSpaceTransferred={vi.fn()}
         onSpaceLeft={vi.fn()}
       />,
     );

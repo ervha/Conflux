@@ -17,8 +17,9 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   InviteRevocationError,
   SpaceSession,
@@ -43,6 +44,7 @@ import {
   revokeInvite,
   spaceDocRef,
   trashExpireTimestamp,
+  transferSpaceOwnership,
   updateMemberRole,
   type InviteInfo,
 } from '@/data';
@@ -95,6 +97,72 @@ afterAll(async () => {
   for (const c of [owner, editor, viewer, stranger, anonymous, nobody]) {
     await c.dispose();
   }
+});
+
+describe('オーナー譲渡', () => {
+  it('参加者に譲渡し、旧オーナーの編集権と招待を保つ', async () => {
+    const board = makeEmuBoard(1, 0);
+    const spaceId = await createSpace(owner.db, owner.authState(), '譲渡スペース', board);
+    const invite = await createInvite(owner.db, owner.uid, spaceId, 'viewer');
+    await joinWithInvite(anonymous.db, anonymous.uid, spaceId, invite.token, 'viewer');
+    const former = openFirestoreSpace(owner.db, owner.uid, spaceId);
+    const next = openFirestoreSpace(anonymous.db, anonymous.uid, spaceId);
+    try {
+      await Promise.all([former.ready, next.ready]);
+      await transferSpaceOwnership(owner.db, { spaceId, ownerUid: owner.uid, memberUid: anonymous.uid });
+      await vi.waitFor(() => {
+        expect(former.role()).toBe('editor');
+        expect(next.role()).toBe('owner');
+      });
+      expect(await fetchRole(owner.db, owner.uid, spaceId)).toBe('editor');
+      expect(await fetchRole(anonymous.db, anonymous.uid, spaceId)).toBe('owner');
+      expect((await listMySpaces(owner.db, owner.uid)).find((space) => space.id === spaceId)?.role).toBe('editor');
+      expect((await listMySpaces(anonymous.db, anonymous.uid)).find((space) => space.id === spaceId)?.role).toBe('owner');
+      expect(await attempt(() => getDoc(inviteDocRef(owner.db, spaceId, invite.token)))).toBe('拒否');
+      expect((await getDoc(inviteDocRef(anonymous.db, spaceId, invite.token))).data()?.revokedAt).toBeNull();
+      await joinWithInvite(stranger.db, stranger.uid, spaceId, invite.token, 'viewer');
+      expect(await fetchRole(stranger.db, stranger.uid, spaceId)).toBe('viewer');
+
+      await transferSpaceOwnership(anonymous.db, { spaceId, ownerUid: anonymous.uid, memberUid: owner.uid });
+      const formerMember = (await getDoc(memberDocRef(owner.db, spaceId, anonymous.uid))).data();
+      expect(formerMember).toMatchObject({ role: 'editor', inviteId: invite.token });
+    } finally {
+      former.close();
+      next.close();
+    }
+  });
+
+  it('譲渡と旧オーナーの編集者登録が揃い、移譲先が既存参加者の場合だけ許可する', async () => {
+    const spaceId = await createSpace(owner.db, owner.authState(), '譲渡ルール検証', makeEmuBoard(1, 0));
+    const invite = await createInvite(owner.db, owner.uid, spaceId, 'viewer');
+    await joinWithInvite(viewer.db, viewer.uid, spaceId, invite.token, 'viewer');
+
+    const change = (actor: EmuClient, ownerUid: string) => ({
+      ownerUid, rev: increment(1), updatedBy: actor.uid, updatedAt: serverTimestamp(),
+    });
+    const membership = { uid: owner.uid, role: 'editor', joinedAt: serverTimestamp() };
+    const oldMember = memberDocRef(owner.db, spaceId, owner.uid);
+    const space = spaceDocRef(owner.db, spaceId);
+
+    expect(await attempt(() => updateDoc(spaceDocRef(viewer.db, spaceId), change(viewer, viewer.uid)))).toBe('拒否');
+    expect(await attempt(() => setDoc(oldMember, membership))).toBe('拒否');
+    expect(await attempt(() => updateDoc(space, change(owner, viewer.uid)))).toBe('拒否');
+
+    for (const patch of [
+      change(owner, stranger.uid),
+      { ...change(owner, viewer.uid), name: '同時改名' },
+      { ...change(owner, viewer.uid), deletedAt: serverTimestamp() },
+      { ...change(owner, viewer.uid), rev: increment(2) },
+      { ...change(owner, viewer.uid), updatedBy: viewer.uid },
+    ]) {
+      const batch = writeBatch(owner.db);
+      batch.set(oldMember, membership);
+      batch.update(space, patch);
+      expect(await attempt(() => batch.commit())).toBe('拒否');
+    }
+    expect(await fetchRole(owner.db, owner.uid, spaceId)).toBe('owner');
+    expect((await getDoc(oldMember)).exists()).toBe(false);
+  });
 });
 
 const touchPart = (c: EmuClient, partId: string) =>

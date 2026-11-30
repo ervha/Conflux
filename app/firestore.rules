@@ -173,16 +173,27 @@ service cloud.firestore {
         && request.resource.data.deletedAt == null
         && request.resource.data.createdAt == request.time;
 
-      // 名前・状態・削除印の変更はオーナーのみ。ownerUid と createdAt は不変。
+      // 更新はオーナーのみ。createdAt は不変。
       // 削除印が付いたスペースは以後変更できない（tombstone）。
       allow update: if isOwner(sid)
         && resource.data.deletedAt == null
-        && request.resource.data.ownerUid == resource.data.ownerUid
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.rev == resource.data.rev + 1
         && (resource.data.state == 'importing' || request.resource.data.state == 'ready')
         && validSpace(request.resource.data)
-        && (request.resource.data.deletedAt == null || request.resource.data.deletedAt == request.time);
+        && (request.resource.data.ownerUid == resource.data.ownerUid
+          ? (request.resource.data.deletedAt == null || request.resource.data.deletedAt == request.time)
+          : validOwnershipTransfer());
+
+      function validOwnershipTransfer() {
+        let data = request.resource.data;
+        let target = /databases/$(database)/documents/spaces/$(sid)/members/$(data.ownerUid);
+        return data.diff(resource.data).affectedKeys().hasOnly(['ownerUid', 'rev', 'updatedBy', 'updatedAt'])
+          && exists(target)
+          && existsAfter(target)
+          && getAfter(memberPath(sid)).data.uid == uid()
+          && getAfter(memberPath(sid)).data.role == 'editor';
+      }
 
       // クライアントからの削除を禁止し、同じ ID での作り直しによる乗っ取りを構造で防ぐ。
       allow delete: if false;
@@ -195,7 +206,17 @@ service cloud.firestore {
         allow create: if signedIn()
           && memberId == uid()
           && isActiveSpace(sid)
-          && joinsWithInvite(sid);
+          && (joinsWithInvite(sid) || becomesEditorOnTransfer(sid));
+
+        function becomesEditorOnTransfer(sid) {
+          let data = request.resource.data;
+          return isOwner(sid)
+            && getAfter(spacePath(sid)).data.ownerUid != uid()
+            && data.keys().hasOnly(['uid', 'role', 'joinedAt'])
+            && data.uid == uid()
+            && data.role == 'editor'
+            && data.joinedAt == request.time;
+        }
 
         // 役割変更: オーナーによる編集、または本人が別の有効な招待で入り直す場合。
         allow update: if (isOwner(sid)
