@@ -38,7 +38,8 @@ import {
   type SoundEffectBId,
   type TextEffectId,
 } from '@/domain';
-import { GRID_SIZE } from '@/layout';
+import { GRID_SIZE, nodeHeight, type Point } from '@/layout';
+import { NODE } from '@/theme/dimensions';
 
 export interface ConnectRowFormValue {
   rowId: string;
@@ -123,34 +124,39 @@ export function isSelectableConnectType(cube: CubeTypeId, type: ConnectTypeId): 
   );
 }
 
-/**
- * 新規パーツの座標を createPart 既定の (100, 100) を土台に計算し、
- * 既存パーツと完全に重ならない位置を 40px 単位でずらして返す。
- */
-export function computeNewPartPosition(existingParts: readonly Part[]): { x: number; y: number } {
-  const baseX = 100;
-  const baseY = 100;
-  const isOccupied = (x: number, y: number) =>
-    existingParts.some((p) => Math.abs(p.x - x) < 20 && Math.abs(p.y - y) < 20);
+const NEW_PART_ORIGIN = { x: 100, y: 100 };
 
-  for (let step = 0; step < 500; step++) {
-    const col = Math.floor(step / 10);
-    const row = step % 10;
-    const x = baseX + col * 320 + row * GRID_SIZE;
-    const y = baseY + row * GRID_SIZE;
-    if (!isOccupied(x, y)) return { x, y };
+export function computeNewPartPosition(
+  existingParts: readonly Part[],
+  newPart: Pick<Part, 'connects' | 'description'>,
+): Point {
+  const height = nodeHeight(newPart);
+  const occupied = existingParts.map((part) => ({
+    left: part.x,
+    top: part.y,
+    right: part.x + NODE.width,
+    bottom: part.y + nodeHeight(part),
+  }));
+
+  // 従来の候補順で、空きが見つかるまで格子の列を右へ増やす。
+  for (let col = 0; ; col++) {
+    for (let row = 0; row < 10; row++) {
+      const x = NEW_PART_ORIGIN.x + col * 320 + row * GRID_SIZE;
+      const y = NEW_PART_ORIGIN.y + row * GRID_SIZE;
+      const overlaps = occupied.some(({ left, top, right, bottom }) =>
+        x < right && x + NODE.width > left && y < bottom && y + height > top,
+      );
+      if (!overlaps) return { x, y };
+    }
   }
-  return { x: baseX, y: baseY };
 }
 
-export function buildNewPartMeta(spaceId: string, existingParts: readonly Part[]): PartDraftMeta {
-  const pos = computeNewPartPosition(existingParts);
+export function buildNewPartMeta(spaceId: string): PartDraftMeta {
   return {
     id: randomId(),
     spaceId,
     order: keyBetween(null, null),
-    x: pos.x,
-    y: pos.y,
+    ...NEW_PART_ORIGIN,
   };
 }
 
