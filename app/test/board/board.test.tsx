@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BoardWorkspace } from '@/board';
 import {
@@ -16,11 +16,15 @@ import { useBoardStore } from '@/stores/useBoardStore';
 import { useChecklistStore } from '@/stores/useChecklistStore';
 import { useSpaceStore } from '@/stores/useSpaceStore';
 
-async function openPreviewSession(preset: PresetId, role: Role, existingKv?: MemoryStore) {
+async function openPreviewSession(
+  preset: PresetId,
+  role: Role,
+  existingKv?: MemoryStore,
+  seed = buildPresetSeed(preset),
+) {
   const kv = existingKv ?? new MemoryStore();
   const store = new GuestStore(kv);
   await store.load();
-  const seed = buildPresetSeed(preset);
   if (!existingKv) {
     await store.saveAll({
       id: seed.spaceId,
@@ -93,6 +97,36 @@ describe('BoardWorkspace (P06)', () => {
     for (const part of seed.parts) {
       expect(checkPart(part).ok).toBe(true);
     }
+  });
+
+  it('閲覧専用でも同名の検索候補から選んだパーツへ移動して選択できる', async () => {
+    const seed = buildPresetSeed('showcase');
+    await openPreviewSession('showcase', 'viewer', undefined, {
+      ...seed,
+      parts: seed.parts.map((part) =>
+        part.id === 'p-rnd' ? { ...part, name: '開始スイッチ', x: 3000 } : part,
+      ),
+    });
+    const { container } = render(<BoardWorkspace />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'パーツ検索' }));
+    const input = screen.getByRole('searchbox', { name: 'パーツ名' });
+    expect(input).toHaveFocus();
+    fireEvent.change(input, { target: { value: '存在しない名前' } });
+    expect(screen.getByText('一致するパーツがありません')).toBeVisible();
+
+    fireEvent.change(input, { target: { value: '  開始  ' } });
+    const results = within(screen.getByRole('list', { name: '検索結果' }));
+    expect(results.getAllByRole('button', { name: /開始スイッチ/ })).toHaveLength(2);
+
+    fireEvent.click(results.getByRole('button', { name: /開始スイッチ.*3000/ }));
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(container.querySelector('.react-flow__node[data-id="p-rnd"]')).toHaveClass('selected');
+      expect(container.querySelector('.react-flow__node[data-id="p-btn"].selected')).toBeNull();
+      const viewport = container.querySelector<HTMLElement>('.react-flow__viewport');
+      expect(viewport?.style.transform).toMatch(/^translate\(-\d{4}px,/);
+    });
   });
 
   it('シミュレーション実行・receivedChannels 表示・タイムライン巻き戻しと未来ログ薄表示が動く', async () => {

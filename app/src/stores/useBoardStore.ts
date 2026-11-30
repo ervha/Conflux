@@ -62,6 +62,7 @@ export interface BoardStoreState extends BoardPreferences {
   readonly highlighted: ReadonlySet<string>;
 
   syncParts: (parts: readonly Part[], options?: { readonly resetSimulation?: boolean }) => void;
+  selectPart: (partId: Part['id']) => void;
   onNodesChange: (changes: NodeChangeset<PartFlowNode>) => void;
   commitPositions: (
     ids: readonly string[],
@@ -156,6 +157,17 @@ export const useBoardStore = create<BoardStoreState>()((set, get) => {
         focusedChannel: nextFocused,
         sim: engine.syncWithParts(baseSim, circuit),
         ...(resetSim ? { highlighted: new Set<string>() } : {}),
+      });
+    },
+
+    selectPart: (partId) => {
+      const { nodes } = get();
+      if (!nodes.some((node) => node.id === partId)) return;
+      set({
+        nodes: nodes.map((node) => {
+          const selected = node.id === partId;
+          return Boolean(node.selected) === selected ? node : { ...node, selected };
+        }),
       });
     },
 
