@@ -217,7 +217,7 @@ export function SimControlBar({ onAddPart, onSelectPart }: SimControlBarProps) {
               <Button
                 type="button"
                 size="sm"
-                variant="outline"
+                variant="default"
                 disabled={!canEdit}
                 onClick={onAddPart}
               >
@@ -234,7 +234,7 @@ export function SimControlBar({ onAddPart, onSelectPart }: SimControlBarProps) {
               <Button
                 type="button"
                 size="sm"
-                variant="outline"
+                variant="ghost"
                 disabled={!canEdit || parts.length === 0}
                 onClick={handleAutoLayout}
               >
@@ -251,7 +251,7 @@ export function SimControlBar({ onAddPart, onSelectPart }: SimControlBarProps) {
               <Button
                 type="button"
                 size="icon-sm"
-                variant="outline"
+                variant="ghost"
                 aria-label="元に戻す"
                 disabled={!canEdit || !canUndo}
                 onClick={() => undo()}
@@ -266,7 +266,7 @@ export function SimControlBar({ onAddPart, onSelectPart }: SimControlBarProps) {
               <Button
                 type="button"
                 size="icon-sm"
-                variant="outline"
+                variant="ghost"
                 aria-label="やり直す"
                 disabled={!canEdit || !canRedo}
                 onClick={() => redo()}
@@ -285,18 +285,22 @@ export function SimControlBar({ onAddPart, onSelectPart }: SimControlBarProps) {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div
+        role="group"
+        aria-label="パネル切替"
+        className="flex flex-wrap items-center gap-1 rounded-lg border bg-surface-subtle p-1"
+      >
         <Button
           type="button"
           size="sm"
-          variant={activeDrawer === 'diagnostics' ? 'secondary' : 'outline'}
+          variant={activeDrawer === 'diagnostics' ? 'secondary' : 'ghost'}
           aria-pressed={activeDrawer === 'diagnostics'}
           onClick={() => toggleDrawer('diagnostics')}
         >
           <Stethoscope />
           <span>診断</span>
           {diagnostics.length > 0 && (
-            <Badge variant="warning" className="rounded-[4px] py-0 font-mono text-[10px] font-semibold tabular-nums">
+            <Badge variant="warning" className="rounded-sm py-0 font-mono text-xs font-semibold tabular-nums">
               {diagnostics.length}
             </Badge>
           )}
@@ -305,14 +309,14 @@ export function SimControlBar({ onAddPart, onSelectPart }: SimControlBarProps) {
         <Button
           type="button"
           size="sm"
-          variant={activeDrawer === 'timeline' ? 'secondary' : 'outline'}
+          variant={activeDrawer === 'timeline' ? 'secondary' : 'ghost'}
           aria-pressed={activeDrawer === 'timeline'}
           onClick={() => toggleDrawer('timeline')}
         >
           <History />
           <span>タイムライン</span>
           {sim.history.entries.length > 1 && (
-            <Badge variant="secondary" className="rounded-[4px] py-0 font-mono text-[10px] font-semibold tabular-nums">
+            <Badge variant="secondary" className="rounded-sm py-0 font-mono text-xs font-semibold tabular-nums">
               {sim.history.entries.length}
             </Badge>
           )}
@@ -321,14 +325,14 @@ export function SimControlBar({ onAddPart, onSelectPart }: SimControlBarProps) {
         <Button
           type="button"
           size="sm"
-          variant={activeDrawer === 'history' ? 'secondary' : 'outline'}
+          variant={activeDrawer === 'history' ? 'secondary' : 'ghost'}
           aria-pressed={activeDrawer === 'history'}
           onClick={() => toggleDrawer('history')}
         >
           <Clock />
           <span>編集履歴</span>
           {historyCount > 0 && (
-            <Badge variant="secondary" className="rounded-[4px] py-0 font-mono text-[10px] font-semibold tabular-nums">
+            <Badge variant="secondary" className="rounded-sm py-0 font-mono text-xs font-semibold tabular-nums">
               {historyCount}
             </Badge>
           )}
@@ -337,24 +341,24 @@ export function SimControlBar({ onAddPart, onSelectPart }: SimControlBarProps) {
         <Button
           type="button"
           size="sm"
-          variant={activeDrawer === 'channels' ? 'secondary' : 'outline'}
+          variant={activeDrawer === 'channels' ? 'secondary' : 'ghost'}
           aria-pressed={activeDrawer === 'channels'}
           onClick={() => toggleDrawer('channels')}
         >
           <ArrowLeftRight />
-          <span>CH一括変更</span>
+          <span>CH 一括変更</span>
         </Button>
 
         <Button
           type="button"
           size="sm"
-          variant={activeDrawer === 'checklist' ? 'secondary' : 'outline'}
+          variant={activeDrawer === 'checklist' ? 'secondary' : 'ghost'}
           aria-pressed={activeDrawer === 'checklist'}
           onClick={() => toggleDrawer('checklist')}
         >
           <ListChecks />
           <span>配線チェック</span>
-          <Badge variant="secondary" className="rounded-[4px] py-0 font-mono text-[10px] font-semibold tabular-nums">
+          <Badge variant="secondary" className="rounded-sm py-0 font-mono text-xs font-semibold tabular-nums">
             {doneChecks}/{totalChecks}
           </Badge>
         </Button>

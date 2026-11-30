@@ -17,6 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -315,7 +316,7 @@ function ShareSpaceBody({
 
   return (
     <>
-      <div className="space-y-4 p-5 text-xs">
+      <DialogBody>
         {errorMsg && (
           <div
             role="alert"
@@ -391,7 +392,7 @@ function ShareSpaceBody({
               <div className="flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-board-danger-subtle/30 p-3.5">
                 <div>
                   <p className="font-semibold text-foreground">端末内のスペースを削除</p>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     端末内からこのスペースと履歴を削除します。
                   </p>
                 </div>
@@ -430,7 +431,7 @@ function ShareSpaceBody({
             {tab === 'invites' && (
               <div className="space-y-3">
                 <div className="space-y-2.5 rounded-lg border bg-surface-subtle p-3.5">
-                  <p className="text-[11px] leading-relaxed text-muted-foreground">
+                  <p className="text-xs leading-relaxed text-muted-foreground">
                     役割別に招待リンクを発行できます。既定の有効期限は 7 日、利用回数の上限はなく、いつでも失効できます。
                   </p>
                   <div className="flex flex-wrap items-end gap-2">
@@ -462,13 +463,13 @@ function ShareSpaceBody({
 
                   {latestInviteUrl && (
                     <div className="space-y-1 rounded-md border bg-card p-2.5">
-                      <p className="text-[11px] font-medium text-foreground">発行した招待リンク</p>
+                      <p className="text-xs font-medium text-foreground">発行した招待リンク</p>
                       <div className="flex items-center gap-2">
                         <Input
                           aria-label="発行された招待 URL"
                           readOnly
                           value={latestInviteUrl}
-                          className="font-mono text-[11px]"
+                          className="font-mono text-xs"
                         />
                         <Button
                           type="button"
@@ -508,18 +509,18 @@ function ShareSpaceBody({
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <Badge
                                   variant={revoked ? 'danger' : expired ? 'warning' : 'success'}
-                                  className="py-0 text-[10px]"
+                                  className="py-0 text-xs"
                                 >
                                   {revoked ? '失効済み' : expired ? '期限切れ' : '有効'}
                                 </Badge>
-                                <Badge variant="outline" className="py-0 text-[10px]">
+                                <Badge variant="outline" className="py-0 text-xs">
                                   {ROLE_NAME[inv.role]}
                                 </Badge>
-                                <span className="font-mono text-[11px] text-muted-foreground">
+                                <span className="font-mono text-xs text-muted-foreground">
                                   {shortId(inv.token)}
                                 </span>
                               </div>
-                              <p className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                              <p className="font-mono text-xs tabular-nums text-muted-foreground">
                                 期限: {formatDate(inv.expiresAt)} / 回数制限なし
                               </p>
                             </div>
@@ -561,7 +562,7 @@ function ShareSpaceBody({
                 <div className="flex items-center justify-between gap-2 rounded-md border bg-surface-subtle px-3 py-2.5">
                   <div className="min-w-0">
                     <p className="font-medium text-foreground">スペースオーナー (あなた)</p>
-                    <p className="font-mono text-[11px] text-muted-foreground">
+                    <p className="font-mono text-xs text-muted-foreground">
                       UID: {auth.kind === 'guest' ? '-' : shortId(auth.uid)}
                     </p>
                   </div>
@@ -571,7 +572,7 @@ function ShareSpaceBody({
                 <div className="space-y-2">
                   <div className="space-y-0.5">
                     <h3 className="font-semibold text-foreground">招待参加メンバー</h3>
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       役割を閲覧者へ下げた場合や参加者を削除した場合、その参加者が使用した未失効の招待リンクもすべて自動で失効されます。
                     </p>
                   </div>
@@ -589,10 +590,10 @@ function ShareSpaceBody({
                           className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-background p-2.5"
                         >
                           <div className="min-w-0 space-y-0.5">
-                            <p className="font-mono text-[11.5px] font-medium text-foreground" title={m.uid}>
+                            <p className="font-mono text-xs font-medium text-foreground" title={m.uid}>
                               {shortId(m.uid)}
                             </p>
-                            <p className="font-mono text-[10.5px] text-muted-foreground">
+                            <p className="font-mono text-xs text-muted-foreground">
                               参加: {formatDate(m.joinedAt)} / 招待: {shortId(m.inviteId)}
                               {m.inviteIds.length > 1 ? `（計 ${m.inviteIds.length} 件）` : ''}
                             </p>
@@ -639,7 +640,7 @@ function ShareSpaceBody({
               <div className="space-y-4">
                 <div className="space-y-2 rounded-lg border p-3.5">
                   <Label htmlFor="cloud-space-rename">スペース名の変更</Label>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     スペース名の変更はオーナーのみ行えます（1〜100 文字）。
                   </p>
                   <div className="flex gap-2">
@@ -664,7 +665,7 @@ function ShareSpaceBody({
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/35 bg-board-danger-subtle/35 p-3.5">
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold text-foreground">スペースを削除</p>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    <p className="mt-0.5 text-xs text-muted-foreground">
                       パーツ・メモ・チェック・招待・参加者を削除し、スペースを無効化します。この操作は取り消せません。
                     </p>
                   </div>
@@ -700,7 +701,7 @@ function ShareSpaceBody({
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3.5">
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold text-foreground">共有スペースから退出</p>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  <p className="mt-0.5 text-xs text-muted-foreground">
                     自分の参加情報だけを削除して退出します。自分が所有する別スペースや端末内データは変わりません。
                   </p>
                 </div>
@@ -718,7 +719,7 @@ function ShareSpaceBody({
             )}
           </div>
         )}
-      </div>
+      </DialogBody>
 
       <AlertDialog
         open={Boolean(confirmRevokeToken)}
@@ -828,10 +829,10 @@ export function ShareSpaceDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-xl" aria-label="スペースの共有と管理">
         <DialogHeader>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <DialogTitle>スペースの共有・管理</DialogTitle>
             {role && (
-              <Badge variant={role === 'owner' ? 'info' : 'secondary'} className="py-0 text-[10.5px]">
+              <Badge variant={role === 'owner' ? 'info' : 'secondary'} className="py-0 text-xs">
                 {ROLE_NAME[role]}
               </Badge>
             )}

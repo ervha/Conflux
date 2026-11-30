@@ -199,7 +199,7 @@ export function ChannelBulkEditPanel({ onClose }: { readonly onClose: () => void
       <div className="flex items-start justify-between gap-2 border-b bg-surface-chrome px-4 py-3">
         <div className="min-w-0">
           <h2 className="text-sm font-semibold">CH 一括変更</h2>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             チャンネル番号の範囲シフト・置換とメモ衝突の解決
           </p>
         </div>
@@ -344,7 +344,7 @@ export function ChannelBulkEditPanel({ onClose }: { readonly onClose: () => void
           <div className="space-y-3 rounded-lg border bg-surface-subtle/50 p-3 text-xs">
             <div className="flex items-center justify-between border-b pb-2">
               <span className="font-semibold text-foreground">変更計画の確認</span>
-              <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums text-muted-foreground">
+              <div className="flex items-center gap-2 font-mono text-xs tabular-nums text-muted-foreground">
                 <span>{plan.rowChanges.length} 行</span>
                 <span>/</span>
                 <span>{affectedPartsCount} パーツ</span>
@@ -367,7 +367,7 @@ export function ChannelBulkEditPanel({ onClose }: { readonly onClose: () => void
                       <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
                       <span>チャンネルの統合が発生します ({plan.merges.length} 件)</span>
                     </div>
-                    <ul className="space-y-1 text-[11px] text-foreground">
+                    <ul className="space-y-1 text-xs text-foreground">
                       {plan.merges.map((merge) => (
                         <li key={merge.channel} className="flex flex-wrap items-center gap-1.5">
                           <span className="font-mono font-semibold tabular-nums">
@@ -378,7 +378,7 @@ export function ChannelBulkEditPanel({ onClose }: { readonly onClose: () => void
                             {merge.sources.map((s) => `CH ${formatChannel(s)}`).join(' + ')}
                           </span>
                           {merge.clamped && (
-                            <Badge variant="warning" className="rounded-[4px] py-0 text-[10px]">
+                            <Badge variant="warning" className="rounded-sm py-0 text-xs">
                               1〜999 丸め統合
                             </Badge>
                           )}
@@ -413,7 +413,7 @@ export function ChannelBulkEditPanel({ onClose }: { readonly onClose: () => void
                             <span className="font-mono font-semibold tabular-nums text-foreground">
                               統合先 CH {formatChannel(conflict.channel)}
                             </span>
-                            <Badge variant={hasChoice ? 'success' : 'warning'} className="py-0 text-[10px]">
+                            <Badge variant={hasChoice ? 'success' : 'warning'} className="py-0 text-xs">
                               {hasChoice ? '選択済み' : '未選択'}
                             </Badge>
                           </div>
@@ -424,7 +424,7 @@ export function ChannelBulkEditPanel({ onClose }: { readonly onClose: () => void
                                 type="button"
                                 disabled={!canEdit}
                                 onClick={() => setConflictChoice(conflict.channel, m.memo)}
-                                className={`flex items-center justify-between gap-2 rounded border px-2 py-1 text-left text-[11px] transition-colors ${
+                                className={`flex items-center justify-between gap-2 rounded border px-2 py-1 text-left text-xs transition-colors ${
                                   hasChoice && chosenValue === m.memo
                                     ? 'border-board-info bg-board-info-subtle font-medium text-foreground'
                                     : 'border-border bg-background hover:bg-muted/60'
@@ -474,14 +474,14 @@ export function ChannelBulkEditPanel({ onClose }: { readonly onClose: () => void
 
                 {plan.rowChanges.length > 0 && (
                   <div className="space-y-1">
-                    <p className="text-[11px] font-medium text-muted-foreground">対象行プレビュー</p>
+                    <p className="text-xs font-medium text-muted-foreground">対象行プレビュー</p>
                     <ul className="space-y-1">
                       {plan.rowChanges.slice(0, 8).map((rc) => {
                         const partName = content.parts.get(rc.partId)?.name ?? rc.partId;
                         return (
                           <li
                             key={`${rc.partId}-${rc.rowId}`}
-                            className="flex items-center justify-between gap-2 rounded border bg-card px-2 py-1 text-[11px]"
+                            className="flex items-center justify-between gap-2 rounded border bg-card px-2 py-1 text-xs"
                           >
                             <span className="min-w-0 truncate text-foreground">{partName}</span>
                             <span className="shrink-0 font-mono tabular-nums text-muted-foreground">
@@ -492,7 +492,7 @@ export function ChannelBulkEditPanel({ onClose }: { readonly onClose: () => void
                       })}
                     </ul>
                     {plan.rowChanges.length > 8 && (
-                      <p className="text-right font-mono text-[11px] tabular-nums text-muted-foreground">
+                      <p className="text-right font-mono text-xs tabular-nums text-muted-foreground">
                         ほか {plan.rowChanges.length - 8} 行
                       </p>
                     )}
@@ -519,7 +519,7 @@ export function ChannelBulkEditPanel({ onClose }: { readonly onClose: () => void
         <div className="space-y-2 border-t pt-3">
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-semibold text-foreground">使用中チャンネル（簡易参照）</h3>
-            <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+            <span className="font-mono text-xs tabular-nums text-muted-foreground">
               {usedChannels.length} CH
             </span>
           </div>
@@ -542,17 +542,17 @@ export function ChannelBulkEditPanel({ onClose }: { readonly onClose: () => void
                       title={`CH ${formatChannel(info.channel)} を盤面で強調`}
                     >
                       <span
-                        className="shrink-0 rounded px-1.5 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums"
+                        className="shrink-0 rounded px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums"
                         style={{ backgroundColor: bg, color: fg }}
                       >
                         CH {formatChannel(info.channel)}
                       </span>
-                      <span className="min-w-0 flex-1 truncate text-[11px] text-foreground">
+                      <span className="min-w-0 flex-1 truncate text-xs text-foreground">
                         {info.memo !== '' ? info.memo : <span className="text-muted-foreground">メモなし</span>}
                       </span>
                     </button>
                     <div className="flex shrink-0 items-center gap-1.5">
-                      <span className="font-mono text-[10.5px] tabular-nums text-muted-foreground">
+                      <span className="font-mono text-xs tabular-nums text-muted-foreground">
                         送{info.senders.length}/受{info.receivers.length}
                       </span>
                       {mode === 'replace' && (

@@ -108,7 +108,7 @@ const ZoomHud = memo(function ZoomHud() {
   return (
     <div className="board-zoom-controls absolute right-3 bottom-14 z-10 flex items-center gap-1 rounded-lg border bg-board-hud p-1 shadow-xs backdrop-blur-xs sm:bottom-10">
       {simplified && (
-        <Badge variant="secondary" className="rounded-[4px] px-1.5 py-0 text-[10px]">
+        <Badge variant="secondary" className="rounded-sm px-1.5 py-0 text-[10px]">
           簡略表示
         </Badge>
       )}
@@ -127,7 +127,7 @@ const ZoomHud = memo(function ZoomHud() {
             <Minus />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>縮小 (Ctrl+-)</TooltipContent>
+        <TooltipContent className="text-[11px]">縮小 (Ctrl+-)</TooltipContent>
       </Tooltip>
       <Tooltip>
         <TooltipTrigger asChild>
@@ -141,7 +141,7 @@ const ZoomHud = memo(function ZoomHud() {
             <Plus />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>拡大 (Ctrl+=)</TooltipContent>
+        <TooltipContent className="text-[11px]">拡大 (Ctrl+=)</TooltipContent>
       </Tooltip>
       <Tooltip>
         <TooltipTrigger asChild>
@@ -156,7 +156,7 @@ const ZoomHud = memo(function ZoomHud() {
             全体
           </Button>
         </TooltipTrigger>
-        <TooltipContent>全体を表示 (Ctrl+0)</TooltipContent>
+        <TooltipContent className="text-[11px]">全体を表示 (Ctrl+0)</TooltipContent>
       </Tooltip>
     </div>
   );
@@ -406,7 +406,7 @@ export function BoardCanvas({
                   {orthogonal ? '直角配線' : '曲線配線'}
                 </Toggle>
               </TooltipTrigger>
-              <TooltipContent>{orthogonal ? '曲線配線へ切り替え' : '直角配線へ切り替え'}</TooltipContent>
+              <TooltipContent className="text-[11px]">{orthogonal ? '曲線配線へ切り替え' : '直角配線へ切り替え'}</TooltipContent>
             </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -420,7 +420,7 @@ export function BoardCanvas({
                   40px吸着
                 </Toggle>
               </TooltipTrigger>
-              <TooltipContent>ドラッグ終了時に 40px 格子へ吸着</TooltipContent>
+              <TooltipContent className="text-[11px]">ドラッグ終了時に 40px 格子へ吸着</TooltipContent>
             </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -434,7 +434,7 @@ export function BoardCanvas({
                   ミニマップ
                 </Toggle>
               </TooltipTrigger>
-              <TooltipContent>右上のミニマップ表示を切り替え</TooltipContent>
+              <TooltipContent className="text-[11px]">右上のミニマップ表示を切り替え</TooltipContent>
             </Tooltip>
             <Separator orientation="vertical" className="mx-0.5 h-4" />
             <Tooltip>
@@ -450,7 +450,7 @@ export function BoardCanvas({
                   {exporting ? '書き出し中...' : 'PNG保存'}
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>盤面全体を PNG 画像として保存</TooltipContent>
+              <TooltipContent className="text-[11px]">盤面全体を PNG 画像として保存</TooltipContent>
             </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -465,7 +465,7 @@ export function BoardCanvas({
                   SVG保存
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>盤面全体を SVG ファイルとして保存</TooltipContent>
+              <TooltipContent className="text-[11px]">盤面全体を SVG ファイルとして保存</TooltipContent>
             </Tooltip>
           </div>
 
@@ -495,7 +495,7 @@ export function BoardCanvas({
             >
               <DropdownMenuLabel className="py-1.5">
                 <p className="truncate text-xs font-semibold text-foreground">{menuPart.name}</p>
-                <p className="truncate text-[11px] font-normal text-muted-foreground">
+                <p className="truncate text-xs font-normal text-muted-foreground">
                   {getCubeLabel(menuPart.cubeType)}
                 </p>
               </DropdownMenuLabel>
@@ -545,7 +545,7 @@ export function BoardCanvas({
               ) : (
                 <>
                   <DropdownMenuSeparator />
-                  <div className="flex items-center gap-1.5 px-2 py-1.5 text-[11px] text-muted-foreground">
+                  <div className="flex items-center gap-1.5 px-2 py-1.5 text-xs text-muted-foreground">
                     <Lock className="size-3 shrink-0" aria-hidden="true" />
                     <span>閲覧専用のため編集できません</span>
                   </div>

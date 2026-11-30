@@ -25,10 +25,10 @@ export function DiagnosticsPanel({
         <div className="min-w-0">
           <h2 className="text-sm font-semibold">回路診断</h2>
           <div className="mt-1 flex items-center gap-1.5">
-            <Badge variant={errorCount > 0 ? 'danger' : 'secondary'} className="font-mono text-[10px] tabular-nums">
+            <Badge variant={errorCount > 0 ? 'danger' : 'secondary'} className="font-mono text-xs tabular-nums">
               エラー {errorCount}件
             </Badge>
-            <Badge variant={warningCount > 0 ? 'warning' : 'secondary'} className="font-mono text-[10px] tabular-nums">
+            <Badge variant={warningCount > 0 ? 'warning' : 'secondary'} className="font-mono text-xs tabular-nums">
               警告 {warningCount}件
             </Badge>
           </div>

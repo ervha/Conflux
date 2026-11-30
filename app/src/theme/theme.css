@@ -8,12 +8,12 @@
 @import './typography.css';
 @import 'tailwindcss';
 @import 'tw-animate-css';
+@import './ui-tokens.css';
 
 @custom-variant dark (&:is(.dark *));
 
 :root {
   color-scheme: light;
-  --radius: 0.5rem;
 
   --background: oklch(0.975 0.004 248);
   --foreground: oklch(0.18 0.012 250);
@@ -29,7 +29,6 @@
   --muted-foreground: oklch(0.46 0.01 250);
   --accent: oklch(0.935 0.007 248);
   --accent-foreground: oklch(0.2 0.012 250);
-  --destructive: oklch(0.55 0.21 27);
   --border: oklch(0.885 0.006 248);
   --input: oklch(0.865 0.008 248);
   --ring: oklch(0.47 0.12 248);
@@ -59,8 +58,6 @@
   --board-warning-subtle: oklch(0.955 0.035 75);
   --board-info: oklch(0.47 0.14 248);
   --board-info-subtle: oklch(0.95 0.025 248);
-  --board-danger-ink: oklch(0.46 0.2 27);
-  --board-danger-subtle: oklch(0.955 0.03 25);
 }
 
 .dark {
@@ -79,7 +76,6 @@
   --muted-foreground: oklch(0.71 0.008 255);
   --accent: oklch(0.265 0.009 255);
   --accent-foreground: oklch(0.955 0.004 255);
-  --destructive: oklch(0.66 0.19 24);
   --border: oklch(0.285 0.009 255);
   --input: oklch(0.32 0.01 255);
   --ring: oklch(0.68 0.11 248);
@@ -107,17 +103,11 @@
   --board-warning-subtle: oklch(0.25 0.045 64);
   --board-info: oklch(0.72 0.13 245);
   --board-info-subtle: oklch(0.24 0.04 248);
-  --board-danger-ink: oklch(0.78 0.16 22);
-  --board-danger-subtle: oklch(0.24 0.05 22);
 }
 
 @theme inline {
   --font-sans: var(--conflux-font-sans);
   --font-mono: var(--conflux-font-mono);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -132,7 +122,6 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -159,8 +148,6 @@
   --color-board-warning-subtle: var(--board-warning-subtle);
   --color-board-info: var(--board-info);
   --color-board-info-subtle: var(--board-info-subtle);
-  --color-board-danger-ink: var(--board-danger-ink);
-  --color-board-danger-subtle: var(--board-danger-subtle);
 }
 
 @layer base {
@@ -237,7 +224,7 @@
   background: color-mix(in oklch, var(--board-node) 88%, transparent);
   color: var(--muted-foreground);
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   padding: 2px 6px;
   font-size: 10px;
 }

@@ -1,3 +1,4 @@
+import { Textarea } from '@/components/ui/textarea';
 import { useId, useState, type FormEvent } from 'react';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { ResearchStatusBadge } from './ResearchStatusBadge';
@@ -32,7 +33,7 @@ function ResultFields({ item, master }: { item: ResearchSection; master: readonl
         {item.detailConfirmed ? <p>説明文・従来の属性は確認済み</p> : (
           <label className="grid gap-1">
             説明文・従来の属性
-            <textarea name="description" className={FIELD} required maxLength={4000} rows={4} />
+            <Textarea name="description" className="text-sm dark:bg-background" required maxLength={4000} rows={4} />
           </label>
         )}
         <div className="grid gap-3 sm:grid-cols-3">
@@ -224,7 +225,7 @@ export function ResearchDialog({ part, initialKind, name, master, store, ready, 
                 <ResultFields item={item} master={options} />
                 <label className="grid gap-1">
                   証跡
-                  <textarea name="evidence" className={FIELD} maxLength={1000} rows={2} />
+                  <Textarea name="evidence" className="text-sm dark:bg-background" maxLength={1000} rows={2} />
                 </label>
                 <button type="submit" className={BUTTON}
                   disabled={blocked || (item.kind === 'カテゴリー確認' && !options.length)}>結果を送信</button>

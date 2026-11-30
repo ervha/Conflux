@@ -145,7 +145,7 @@ export function CreateSpaceDialog({
           <div className="flex items-center gap-2">
             <DialogTitle>新しいスペースを作成</DialogTitle>
             {caps.canCreateSpace && (
-              <Badge variant={caps.canCreateCloudSpace ? 'info' : 'outline'} className="py-0 text-[10.5px]">
+              <Badge variant={caps.canCreateCloudSpace ? 'info' : 'outline'} className="py-0 text-xs">
                 {caps.canCreateCloudSpace ? 'クラウド保存' : '端末内保存'}
               </Badge>
             )}

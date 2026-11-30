@@ -43,7 +43,7 @@ function NonSimBadge({ affectsSimulation }: { readonly affectsSimulation: boolea
   return (
     <Badge
       variant="outline"
-      className="rounded-[4px] py-0 text-[10px] font-normal text-muted-foreground"
+      className="rounded-sm py-0 text-xs font-normal text-muted-foreground"
     >
       シミュレーションに影響しない
     </Badge>
@@ -53,7 +53,7 @@ function NonSimBadge({ affectsSimulation }: { readonly affectsSimulation: boolea
 function FieldIssueList({ issues }: { readonly issues: readonly PartIssue[] | undefined }) {
   if (!issues || issues.length === 0) return null;
   return (
-    <div className="space-y-0.5 text-[11px] text-board-danger-ink">
+    <div className="space-y-0.5 text-xs text-board-danger-ink">
       {issues.map((issue, idx) => (
         <p key={idx} role="alert">
           {issue.message}
@@ -83,7 +83,7 @@ function NumberParamField({
       <div className="flex flex-wrap items-center justify-between gap-1.5">
         <Label htmlFor={inputId}>
           <span>{def.label}</span>
-          <span className="font-mono text-[10.5px] font-normal tabular-nums text-muted-foreground">
+          <span className="font-mono text-xs font-normal tabular-nums text-muted-foreground">
             ({def.min}〜{def.max}
             {def.unit})
           </span>
