@@ -34,6 +34,7 @@ import {
   Trash2,
   Workflow,
 } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 import { memo, useCallback, useMemo, useState, type MouseEvent } from 'react';
 import {
   AlertDialog,
@@ -65,6 +66,7 @@ import { GRID_SIZE, nodeHeight, parseRowHandleId } from '@/layout';
 import { useBoardStore } from '@/stores/useBoardStore';
 import { useSpaceStore } from '@/stores/useSpaceStore';
 import { NODE } from '@/theme/dimensions';
+import { BoardEmphasisContext, partSelectionEmphasis } from './boardEmphasis';
 import { channelColor } from './channelColors';
 import { categoryMinimapColor } from './cubeMeta';
 import { exportBoardPng } from './exportPng';
@@ -178,6 +180,8 @@ export function BoardCanvas({
 
   const nodes = useBoardStore((s) => s.nodes);
   const edges = useBoardStore((s) => s.edges);
+  const selectedPartIds = useBoardStore(useShallow((s) => s.nodes.filter((node) => node.selected).map((node) => node.id)));
+  const partEmphasis = useMemo(() => partSelectionEmphasis(selectedPartIds, edges), [selectedPartIds, edges]);
   const circuit = useBoardStore((s) => s.circuit);
   const isSimMode = useBoardStore((s) => s.sim.isSimulationMode);
   const snapToGrid = useBoardStore((s) => s.snapToGrid);
@@ -246,7 +250,8 @@ export function BoardCanvas({
 
   const handlePaneClick = useCallback(() => {
     setMenu(null);
-  }, []);
+    setFocus(null);
+  }, [setFocus]);
 
   const handleConnect = useCallback(
     (connection: Connection) => {
@@ -343,50 +348,52 @@ export function BoardCanvas({
         )}
 
         <div className="relative min-h-0 flex-1">
-          <ReactFlow<PartFlowNode, WireFlowEdge>
-            key={spaceId ?? 'empty'}
-            className="board-flow"
-            zoomOnPinch
-            panOnDrag
-            {...rightButtonPan}
-            onInit={onInit}
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={nodeTypes}
-            edgeTypes={edgeTypes}
-            onNodesChange={onNodesChange}
-            onNodeDragStop={handleNodeDragStop}
-            onSelectionDragStop={handleSelectionDragStop}
-            onNodeContextMenu={handleNodeContextMenu}
-            onNodeDoubleClick={handleNodeDoubleClick}
-            onPaneClick={handlePaneClick}
-            onConnect={connectable ? handleConnect : undefined}
-            connectionMode={ConnectionMode.Loose}
-            nodesConnectable={connectable}
-            nodesDraggable={canEdit}
-            edgesFocusable={false}
-            deleteKeyCode={null}
-            zoomOnDoubleClick={false}
-            onlyRenderVisibleElements={true}
-            minZoom={0.05}
-            maxZoom={4}
-            fitView
-            fitViewOptions={FIT_VIEW_OPTIONS}
-          >
-            <Background variant={BackgroundVariant.Lines} gap={GRID_SIZE} color="var(--board-grid)" />
-            {showMinimap && (
-              <MiniMap<PartFlowNode>
-                position="top-right"
-                pannable
-                zoomable
-                ariaLabel="盤面ミニマップ"
-                bgColor="var(--board-node)"
-                maskColor={theme === 'dark' ? 'rgba(15, 23, 42, 0.55)' : 'rgba(226, 232, 240, 0.65)'}
-                nodeColor={minimapNodeColor}
-                className="!rounded-lg !border !border-border !shadow-xs"
-              />
-            )}
-          </ReactFlow>
+          <BoardEmphasisContext.Provider value={partEmphasis}>
+            <ReactFlow<PartFlowNode, WireFlowEdge>
+              key={spaceId ?? 'empty'}
+              className="board-flow"
+              zoomOnPinch
+              panOnDrag
+              {...rightButtonPan}
+              onInit={onInit}
+              nodes={nodes}
+              edges={edges}
+              nodeTypes={nodeTypes}
+              edgeTypes={edgeTypes}
+              onNodesChange={onNodesChange}
+              onNodeDragStop={handleNodeDragStop}
+              onSelectionDragStop={handleSelectionDragStop}
+              onNodeContextMenu={handleNodeContextMenu}
+              onNodeDoubleClick={handleNodeDoubleClick}
+              onPaneClick={handlePaneClick}
+              onConnect={connectable ? handleConnect : undefined}
+              connectionMode={ConnectionMode.Loose}
+              nodesConnectable={connectable}
+              nodesDraggable={canEdit}
+              edgesFocusable={false}
+              deleteKeyCode={null}
+              zoomOnDoubleClick={false}
+              onlyRenderVisibleElements={true}
+              minZoom={0.05}
+              maxZoom={4}
+              fitView
+              fitViewOptions={FIT_VIEW_OPTIONS}
+            >
+              <Background variant={BackgroundVariant.Lines} gap={GRID_SIZE} color="var(--board-grid)" />
+              {showMinimap && (
+                <MiniMap<PartFlowNode>
+                  position="top-right"
+                  pannable
+                  zoomable
+                  ariaLabel="盤面ミニマップ"
+                  bgColor="var(--board-node)"
+                  maskColor={theme === 'dark' ? 'rgba(15, 23, 42, 0.55)' : 'rgba(226, 232, 240, 0.65)'}
+                  nodeColor={minimapNodeColor}
+                  className="!rounded-lg !border !border-border !shadow-xs"
+                />
+              )}
+            </ReactFlow>
+          </BoardEmphasisContext.Provider>
 
           {nodes.length === 0 && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
