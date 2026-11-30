@@ -27,6 +27,7 @@ function toFlowNode(part: Part, selected = false): PartFlowNode {
   return {
     id: part.id,
     type: 'part',
+    className: 'nokey',
     position: { x: part.x, y: part.y },
     selected,
     initialWidth: NODE.width,
@@ -39,6 +40,7 @@ function toFlowEdges(parts: readonly Part[], focusedChannel: number | null): Wir
   return deriveWires(parts, focusedChannel).map((w) => ({
     id: w.id,
     type: 'wire',
+    className: 'nokey',
     source: w.sourceId,
     target: w.targetId,
     sourceHandle: WIRE_HANDLE_ID,
