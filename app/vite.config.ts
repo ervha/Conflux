@@ -2,6 +2,8 @@ import path from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
+import { sitemapPlugin } from './sitemapPlugin.ts';
+import { sitePages } from './src/sitePages.ts';
 import { initialThemeScript } from './src/theme/initialTheme.ts';
 
 // 公開先のベースパス。専用ドメイン（conflux.reiun.com）のルートから配信する。
@@ -13,6 +15,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    sitemapPlugin(),
     {
       name: 'conflux-initial-theme',
       transformIndexHtml: {
@@ -38,13 +41,9 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     rollupOptions: {
-      input: {
-        main: editorEntry,
-        parts: path.resolve(import.meta.dirname, 'parts/index.html'),
-        help: path.resolve(import.meta.dirname, 'help/index.html'),
-        changelog: path.resolve(import.meta.dirname, 'changelog/index.html'),
-        research: path.resolve(import.meta.dirname, 'research/index.html'),
-      },
+      input: sitePages.map(({ path: pagePath }) =>
+        path.resolve(import.meta.dirname, pagePath, 'index.html'),
+      ),
     },
   },
   resolve: {
