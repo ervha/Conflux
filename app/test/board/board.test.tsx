@@ -226,6 +226,86 @@ describe('BoardWorkspace (P06)', () => {
     expect(content().parts.get('p-btn')).toEqual(part);
   });
 
+  it('Shift+クリックで選んだパーツをまとめて移動・削除し、各操作を一度で元に戻せる', async () => {
+    await openPreviewSession('showcase', 'owner');
+    render(<BoardWorkspace />);
+    const first = await screen.findByTestId('rf__node-p-btn');
+    const second = await screen.findByTestId('rf__node-p-rnd');
+    const original = useSpaceStore.getState().content.parts;
+    const historyLength = useSpaceStore.getState().history.length;
+
+    fireEvent.click(first);
+    expect(first).toHaveClass('selected');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.keyUp(window, { key: 'Escape' });
+    expect(first).not.toHaveClass('selected');
+
+    fireEvent.click(first);
+    fireEvent.keyDown(window, { key: 'Shift', shiftKey: true });
+    expect(fireEvent.pointerDown(second, {
+      pointerId: 1, pointerType: 'mouse', isPrimary: true, shiftKey: true, buttons: 1,
+    })).toBe(true);
+    fireEvent.pointerUp(second, {
+      pointerId: 1, pointerType: 'mouse', isPrimary: true, shiftKey: true,
+    });
+    fireEvent.click(second, { shiftKey: true });
+    expect(first).toHaveClass('selected');
+    expect(second).toHaveClass('selected');
+    fireEvent.click(second, { shiftKey: true });
+    expect(second).not.toHaveClass('selected');
+    fireEvent.click(second, { shiftKey: true });
+    fireEvent.keyUp(window, { key: 'Shift' });
+
+    // jsdom の MouseEvent コンストラクタは Vitest の Window プロキシを受け付けない。
+    const dragMouse = (target: Window | HTMLElement, type: string, coordinate: number, buttons: number) => {
+      const event = new MouseEvent(type, {
+        bubbles: true, clientX: coordinate, clientY: coordinate, buttons,
+      });
+      Object.defineProperty(event, 'view', { value: window });
+      fireEvent(target, event);
+    };
+    dragMouse(first, 'mousedown', 100, 1);
+    dragMouse(window, 'mousemove', 115, 1);
+    dragMouse(window, 'mousemove', 200, 1);
+    dragMouse(first, 'mouseup', 200, 0);
+
+    const moved = useSpaceStore.getState().content.parts;
+    expect(moved.get('p-btn')?.x).not.toBe(original.get('p-btn')?.x);
+    expect(moved.get('p-rnd')?.x).not.toBe(original.get('p-rnd')?.x);
+    expect(useSpaceStore.getState().history).toHaveLength(historyLength + 1);
+
+    fireEvent.keyDown(window, { key: 'Delete' });
+    expect(useSpaceStore.getState().content.parts.size).toBe(original.size - 2);
+    expect(useSpaceStore.getState().content.parts.has('p-btn')).toBe(false);
+    expect(useSpaceStore.getState().content.parts.has('p-rnd')).toBe(false);
+    expect(useSpaceStore.getState().history).toHaveLength(historyLength + 2);
+
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    expect(useSpaceStore.getState().content.parts).toEqual(moved);
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    expect(useSpaceStore.getState().content.parts).toEqual(original);
+  });
+
+  it('Shift+ドラッグで範囲選択し、空白をクリックすると解除する', async () => {
+    await openPreviewSession('showcase', 'owner');
+    const { container } = render(<BoardWorkspace />);
+    await screen.findByTestId('rf__node-p-btn');
+    const pane = container.querySelector('.react-flow__pane');
+    if (!pane) throw new Error('盤面が見つかりません');
+
+    const pointer = { pointerId: 1, pointerType: 'mouse', isPrimary: true };
+    fireEvent.keyDown(window, { key: 'Shift', shiftKey: true });
+    fireEvent.pointerDown(pane, { ...pointer, clientX: 0, clientY: 0, buttons: 1 });
+    fireEvent.pointerMove(pane, { ...pointer, clientX: 1280, clientY: 800, buttons: 1 });
+    fireEvent.pointerUp(pane, { ...pointer, clientX: 1280, clientY: 800 });
+    fireEvent.click(pane, { shiftKey: true });
+    fireEvent.keyUp(window, { key: 'Shift' });
+    expect(container.querySelectorAll('.react-flow__node.selected').length).toBeGreaterThan(1);
+
+    fireEvent.click(pane);
+    expect(container.querySelector('.react-flow__node.selected')).toBeNull();
+  });
+
   it('編集の Ctrl+Z / Ctrl+Y とシミュレーション履歴の [ / ] が混線せず独立して動く', async () => {
     await openPreviewSession('showcase', 'owner');
     render(<BoardWorkspace />);

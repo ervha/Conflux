@@ -1,7 +1,7 @@
 const shortcuts = [
   { keys: ['Ctrl+Z'], action: '編集を元に戻す' },
   { keys: ['Ctrl+Y', 'Ctrl+Shift+Z'], action: '編集をやり直す' },
-  { keys: ['Delete', 'Backspace'], action: '選択したパーツを削除（1件選択時、編集権限が必要）' },
+  { keys: ['Delete', 'Backspace'], action: '選択したパーツを削除（編集権限が必要）' },
   { keys: ['Ctrl+0'], action: '盤面全体を表示' },
   { keys: ['Ctrl+=', 'Ctrl++'], action: '拡大' },
   { keys: ['Ctrl+-'], action: '縮小' },
@@ -11,7 +11,7 @@ const shortcuts = [
   { keys: ['Enter', 'Space'], action: 'フォーカス中のパーツを選択' },
   { keys: ['矢印キー', 'Shift+矢印キー'], action: '選択したパーツを移動（Shift を押すと移動幅が広がります）' },
   { keys: ['Shift+ドラッグ'], action: '範囲を指定して複数のパーツを選択' },
-  { keys: ['Ctrl+クリック'], action: 'パーツの選択を追加・解除' },
+  { keys: ['Shift+クリック', 'Ctrl+クリック'], action: 'パーツの選択を追加・解除' },
   { keys: ['Space+スクロール'], action: '盤面の表示範囲を移動' },
   { keys: ['Enter'], action: 'パーツ編集のタグ入力欄でタグを追加' },
 ];
