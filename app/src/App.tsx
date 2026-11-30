@@ -9,6 +9,7 @@ import {
   hasPreviewControls,
   type AppBackend,
 } from '@/backend';
+import { useOwnerPreview } from '@/backend/useOwnerPreview';
 import {
   BoardWorkspace,
   type PartFlowNode,
@@ -63,8 +64,6 @@ export interface AppProps {
 
 export function App({ backend: injectedBackend }: AppProps = {}) {
   const launch = useMemo(() => readAppLaunchOptions(), []);
-  const baseUrl = useMemo(() => resolveAppBaseUrl(), []);
-
   const [ownedBackend] = useState<AppBackend>(() => {
     if (injectedBackend) return injectedBackend;
     const resolved = resolveFirebaseConfig(launch.backend);
@@ -75,7 +74,37 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
       initialStorage: launch.storage,
     });
   });
-  const backend = injectedBackend ?? ownedBackend;
+  const normalBackend = injectedBackend ?? ownedBackend;
+  const { previewBackend, onChange } = useOwnerPreview(normalBackend);
+
+  useEffect(() => {
+    if (injectedBackend) return;
+    return () => {
+      void ownedBackend.dispose();
+    };
+  }, [injectedBackend, ownedBackend]);
+
+  return (
+    <EditorWorkspace
+      key={previewBackend ? 'owner-preview' : 'default'}
+      backend={previewBackend ?? normalBackend}
+      launch={launch}
+      ownerPreview={Boolean(previewBackend)}
+      onChangeOwnerPreview={onChange}
+    />
+  );
+}
+
+function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview }: {
+  readonly backend: AppBackend;
+  readonly launch: ReturnType<typeof readAppLaunchOptions>;
+  readonly ownerPreview: boolean;
+  readonly onChangeOwnerPreview?: (enabled: boolean) => void;
+}) {
+  const baseUrl = useMemo(() => resolveAppBaseUrl(), []);
+  const previewControls = (import.meta.env.CONFLUX_PREVIEW || ownerPreview) && hasPreviewControls(backend)
+    ? backend
+    : null;
 
   const [auth, setAuth] = useState<AuthState>(() => backend.getAuth());
   const [preset, setPreset] = useState<PresetId>(launch.preset);
@@ -87,7 +116,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
   const [activeSource, setActiveSource] = useState<SpaceSource | null>(null);
   const [sessionNonce, setSessionNonce] = useState(0);
   const [inviteParams, setInviteParams] = useState<InviteParams | null>(() =>
-    typeof window !== 'undefined' ? parseInviteFromLocation(window.location, baseUrl) : null,
+    !ownerPreview && typeof window !== 'undefined' ? parseInviteFromLocation(window.location, baseUrl) : null,
   );
 
   const [spaceListRequest, setSpaceListRequest] = useState<{
@@ -136,13 +165,27 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
     resolveThemeMode(launch.theme ?? loadLocalUserPreferences().theme),
   );
 
-  // 所有するバックエンドのみ終了時に破棄する。
-  useEffect(() => {
-    if (injectedBackend) return;
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
     return () => {
-      void ownedBackend.dispose();
+      mounted.current = false;
+      useChecklistStore.getState().closeChecklist();
+      useSpaceStore.getState().closeSession();
+      useSpaceStore.getState().setSpaces([]);
     };
-  }, [injectedBackend, ownedBackend]);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!ownerPreview) return;
+    const { snapToGrid, orthogonal, showMinimap, activeDrawer, persistPreferences } = useBoardStore.getState();
+    useBoardStore.setState({ persistPreferences: false });
+    const { sidebarOpen } = useShellStore.getState();
+    return () => {
+      useBoardStore.setState({ snapToGrid, orthogonal, showMinimap, activeDrawer, persistPreferences });
+      useShellStore.setState({ sidebarOpen });
+    };
+  }, [ownerPreview]);
 
   // 起動オプション（?sidebar=0 / ?panel=... / ?theme=...）を初回描画前にストアへ反映する。
   useLayoutEffect(() => {
@@ -202,7 +245,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
       if (!canCreateCloudSpace(nextAuth)) return;
       try {
         const plan = await backend.planLoginMigration();
-        if (plan.candidates.length > 0) {
+        if (mounted.current && plan.candidates.length > 0) {
           setMigrationPlan(plan);
           setActiveDialog('migration');
         }
@@ -219,20 +262,23 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
 
   // 認証状態の購読とリダイレクトログイン結果の確認。
   useEffect(() => {
-    useSpaceStore.getState().setAuth(backend.getAuth());
-    const unsub = backend.subscribeAuth((next) => {
+    let cancelled = false;
+    const updateAuth = (next: AuthState) => {
+      if (!mounted.current) return;
       setAuth(next);
       useSpaceStore.getState().setAuth(next);
-      if (import.meta.env.CONFLUX_PREVIEW && next.kind === 'anonymous') {
+      if ((import.meta.env.CONFLUX_PREVIEW || ownerPreview) && next.kind === 'anonymous') {
         setPreviewRole((cur) => (cur === 'owner' ? 'editor' : cur));
       }
       setSessionNonce((n) => n + 1);
-    });
+    };
+    const unsub = backend.subscribeAuth(updateAuth);
+    useSpaceStore.getState().setAuth(backend.getAuth());
 
     void backend
       .checkRedirectResult()
       .then(async (redirected) => {
-        if (redirected) {
+        if (!cancelled && redirected) {
           setAuth(redirected);
           useSpaceStore.getState().setAuth(redirected);
           await checkMigrationAfterAuth(redirected);
@@ -242,8 +288,11 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
         setLoadError(err instanceof Error ? err.message : 'Google ログイン結果の取得に失敗しました。');
       });
 
-    return unsub;
-  }, [backend, checkMigrationAfterAuth]);
+    return () => {
+      cancelled = true;
+      unsub();
+    };
+  }, [backend, checkMigrationAfterAuth, ownerPreview]);
 
   const authUid = auth.kind === 'guest' ? '' : auth.uid;
 
@@ -257,7 +306,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
       const local = loadLocalUserPreferences();
       if (remote.theme && !launch.theme && !local.catalogThemeOverride && themeRevision.current === revision) {
         setThemePreference(remote.theme);
-        saveLocalUserPreferences({ ...local, theme: remote.theme });
+        if (!ownerPreview) saveLocalUserPreferences({ ...local, theme: remote.theme });
       }
       if (remote.board) {
         const boardStore = useBoardStore.getState();
@@ -269,10 +318,10 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
     return () => {
       cancelled = true;
     };
-  }, [authUid, backend, launch.theme, setThemePreference]);
+  }, [authUid, backend, launch.theme, ownerPreview, setThemePreference]);
 
   useEffect(() => {
-    if (launch.theme) return;
+    if (ownerPreview || launch.theme) return;
     const restoreCatalogTheme = (event: PageTransitionEvent) => {
       if (!event.persisted) return;
       const local = loadLocalUserPreferences();
@@ -280,7 +329,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
     };
     window.addEventListener('pageshow', restoreCatalogTheme);
     return () => window.removeEventListener('pageshow', restoreCatalogTheme);
-  }, [launch.theme, setThemePreference]);
+  }, [launch.theme, ownerPreview, setThemePreference]);
 
   // 起動時 ?dialog=... の解決。
   useEffect(() => {
@@ -328,8 +377,8 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
       let fallbackSeedId: string | null = null;
       let list: Awaited<ReturnType<AppBackend['listSpaces']>>;
       try {
-        if (import.meta.env.CONFLUX_PREVIEW && hasPreviewControls(backend)) {
-          fallbackSeedId = await backend.ensurePresetSeed(preset);
+        if (previewControls) {
+          fallbackSeedId = await previewControls.ensurePresetSeed(preset);
           if (cancelled) return;
         }
 
@@ -363,14 +412,14 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
 
       setActiveSource(ctx.source);
       await useSpaceStore.getState().openSession(ctx.handle, {
-        ...(import.meta.env.CONFLUX_PREVIEW && backend.kind === 'preview' ? { queuePolicy: { delayMs: 0 } } : {}),
+        ...(previewControls ? { queuePolicy: { delayMs: 0 } } : {}),
         historyStorage: ctx.historyStorage,
       });
       if (cancelled) return;
 
       await useChecklistStore.getState().openChecklist(targetId, ctx.checkStorage, {
         canEdit: () => useSpaceStore.getState().canEdit,
-        policy: { delayMs: import.meta.env.CONFLUX_PREVIEW && backend.kind === 'preview' ? 0 : 300, maxWaitMs: 1000 },
+        policy: { delayMs: previewControls ? 0 : 300, maxWaitMs: 1000 },
       });
     };
 
@@ -384,7 +433,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
       useChecklistStore.getState().closeChecklist();
       useSpaceStore.getState().closeSession();
     };
-  }, [backend, auth, preset, previewRole, storageKind, selectedSpaceId, sessionNonce, inviteParams]);
+  }, [backend, auth, preset, previewRole, storageKind, selectedSpaceId, sessionNonce, inviteParams, previewControls]);
 
   const handleChangeThemePreference = useCallback(
     (pref: ThemePreference) => {
@@ -400,12 +449,12 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
         },
       };
       const { catalogFuzzySearch } = loadLocalUserPreferences();
-      saveLocalUserPreferences({ ...prefs, catalogFuzzySearch });
+      if (!ownerPreview) saveLocalUserPreferences({ ...prefs, catalogFuzzySearch });
       if (auth.kind !== 'guest') {
         void backend.saveUserPreferences(prefs);
       }
     },
-    [auth.kind, backend, setThemePreference],
+    [auth.kind, backend, ownerPreview, setThemePreference],
   );
 
   const handleChangePreset = (nextPreset: PresetId) => {
@@ -414,16 +463,12 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
   };
 
   const handleChangePreviewRole = (nextRole: Role) => {
-    if (import.meta.env.CONFLUX_PREVIEW && hasPreviewControls(backend)) {
-      backend.setPreviewRoleOverride(nextRole);
-    }
+    previewControls?.setPreviewRoleOverride(nextRole);
     setPreviewRole(nextRole);
   };
 
   const handleChangeStorageKind = (nextStorage: StorageKind) => {
-    if (import.meta.env.CONFLUX_PREVIEW && hasPreviewControls(backend)) {
-      backend.setStorageKind(nextStorage);
-    }
+    previewControls?.setStorageKind(nextStorage);
     setStorageKind(nextStorage);
     setSelectedSpaceId(null);
   };
@@ -457,6 +502,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
     try {
       const bytes = await readFileBytes(file);
       const parsed = await decodeSpaceFile(bytes);
+      if (!mounted.current) return;
       if (!parsed.ok) {
         setIoError(parsed.errors.join(' / '));
         return;
@@ -464,6 +510,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
 
       const newSpaceId = await backend.importSpace(parsed.space);
       const list = await backend.listSpaces();
+      if (!mounted.current) return;
       useSpaceStore.getState().setSpaces(list);
       setSelectedSpaceId(newSpaceId);
       setEditNotice(
@@ -478,6 +525,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
 
   const handleSpaceCreated = async (newSpaceId: string) => {
     const list = await backend.listSpaces();
+    if (!mounted.current) return;
     useSpaceStore.getState().setSpaces(list);
     setSelectedSpaceId(newSpaceId);
     setSessionNonce((n) => n + 1);
@@ -485,6 +533,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
 
   const handleSpaceRemovedOrLeft = async (removedId: string) => {
     const list = await backend.listSpaces();
+    if (!mounted.current) return;
     useSpaceStore.getState().setSpaces(list);
     if (selectedSpaceId === removedId || currentSpaceId === removedId) {
       setSelectedSpaceId(list[0]?.id ?? null);
@@ -494,6 +543,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
 
   const handleMigrationCompleted = async (result: MigrationResult) => {
     const list = await backend.listSpaces();
+    if (!mounted.current) return;
     useSpaceStore.getState().setSpaces(list);
     const firstImported = result.imported[0] ?? result.alreadyImported[0];
     if (firstImported) {
@@ -510,6 +560,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
     backend.setPreviewAuthKind('google');
     await backend.seedMigrationPreviewSample();
     const plan = await backend.planLoginMigration();
+    if (!mounted.current) return;
     setMigrationPlan(plan);
     setActiveDialog('migration');
   };
@@ -535,7 +586,15 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
       settings={{
         open: activeDialog === 'settings',
         onOpenChange: (open) => setActiveDialog(open ? 'settings' : 'none'),
-        children: <EditorSettings backend={backend} auth={auth} themePreference={themePreference} />,
+        children: (
+          <EditorSettings
+            backend={backend}
+            auth={auth}
+            themePreference={themePreference}
+            ownerPreview={ownerPreview}
+            onChangeOwnerPreview={onChangeOwnerPreview}
+          />
+        ),
         themePreference,
         onChangeThemePreference: handleChangeThemePreference,
       }}
@@ -552,7 +611,8 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
             auth={auth}
             invite={inviteParams}
             onJoined={async (joinedSpaceId) => {
-              clearInviteFromHistory(baseUrl);
+              if (!mounted.current) return;
+              if (!ownerPreview) clearInviteFromHistory(baseUrl);
               setInviteParams(null);
               setSelectedSpaceId(joinedSpaceId);
               setSessionNonce((n) => n + 1);
@@ -561,7 +621,8 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
               }
             }}
             onCancel={() => {
-              clearInviteFromHistory(baseUrl);
+              if (!mounted.current) return;
+              if (!ownerPreview) clearInviteFromHistory(baseUrl);
               setInviteParams(null);
             }}
           />
@@ -620,7 +681,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
           onImportFile={(e) => void handleImportFile(e)}
           themePreference={themePreference}
           onChangeThemePreference={handleChangeThemePreference}
-          preview={import.meta.env.CONFLUX_PREVIEW ? {
+          preview={previewControls ? {
             preset,
             onChangePreset: handleChangePreset,
             previewRole,
@@ -737,6 +798,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
         onSpaceRenamed={() => {
           void backend.listSpaces().then(
             (list) => {
+              if (!mounted.current) return;
               useSpaceStore.getState().setSpaces(list);
               setSpaceListRequest({ backend, auth, status: 'ready' });
             },
