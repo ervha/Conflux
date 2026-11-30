@@ -53,7 +53,7 @@ describe('planDragConnection', () => {
     };
     const board = new Map([...parts, [fullSender.id, fullSender]]);
     expect(planDragConnection(board, { ...ports, sourcePartId: fullSender.id }))
-      .toEqual({ kind: 'no-compatible-types' });
+      .toEqual({ kind: 'no-send-types' });
   });
 
   it('新規ポートから行にドロップするときも最小の空きチャンネルを割り当てる', () => {
@@ -67,7 +67,7 @@ describe('planDragConnection', () => {
     expect(planDragConnection(parts, { ...request, sourceRowId: 'removed' })).toEqual({ kind: 'missing-endpoint' });
     expect(planDragConnection(parts, {
       sourcePartId: target.id, sourceRowId: null, targetPartId: source.id,
-    })).toEqual({ kind: 'no-compatible-types' });
+    })).toEqual({ kind: 'no-send-types' });
   });
 
   it('空き不足を返し、既存行からはチャンネルを再利用できる', () => {
@@ -82,20 +82,20 @@ describe('connectParts', () => {
   const content = { name: '接続テスト', parts, memos: {} };
   const newConnection: Command = {
     type: 'connectParts', request: ports, channel: 1,
-    sourceType: ConnectType.sendOff, targetType: ConnectType.enable,
+    sourceType: ConnectType.sendOff, targetType: ConnectType.enable, label: '開始',
   };
 
   it('既存行を再利用するときは相手側にだけ追加し、既存行を保つ', () => {
     const changes = toChanges(content, source.spaceId, {
       type: 'connectParts', request, channel: 4,
-      sourceType: ConnectType.sendOn, targetType: ConnectType.enable,
+      sourceType: ConnectType.sendOn, targetType: ConnectType.enable, label: '共有',
     });
     expect(changes).toHaveLength(1);
     const after = applyChanges(content, changes);
     expect(after.parts.get(source.id)).toEqual(source);
     expect(after.parts.get(target.id)!.connects['row-1-0']).toEqual(target.connects['row-1-0']);
     expect(Object.values(after.parts.get(target.id)!.connects)).toContainEqual(expect.objectContaining({
-      type: ConnectType.enable, channel: 4,
+      type: ConnectType.enable, channel: 4, label: '共有',
     }));
   });
 
@@ -125,10 +125,10 @@ describe('connectParts', () => {
       await result.done;
       const added = session.view().parts;
       expect(Object.values(added.get(source.id)!.connects)).toContainEqual(expect.objectContaining({
-        type: ConnectType.sendOff, channel: 1,
+        type: ConnectType.sendOff, channel: 1, label: '開始',
       }));
       expect(Object.values(added.get(target.id)!.connects)).toContainEqual(expect.objectContaining({
-        type: ConnectType.enable, channel: 1,
+        type: ConnectType.enable, channel: 1, label: '開始',
       }));
       expect(session.history()).toEqual([expect.objectContaining({
         origin: 'edit', summary: 'パーツを接続', changes: [

@@ -92,7 +92,7 @@ export function deriveWires(parts: readonly Part[], focusedChannel: number | nul
 
 export const WIRE_HANDLE_ID = 'wire';
 
-/** 将来 J8（ドラッグ接続）を有効化する際に各コネクト行へ割り当てるハンドル ID。 */
+/** ドラッグ接続で各コネクト行へ割り当てるハンドル ID。 */
 export function rowHandleId(side: Side, rowId: string): string {
   return `row:${side}:${rowId}`;
 }

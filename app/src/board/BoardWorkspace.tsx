@@ -37,7 +37,6 @@ function isTextEditingTarget(target: EventTarget | null): boolean {
 
 function BoardWorkspaceInner({
   onEditPart,
-  onConnectParts,
   theme = 'light',
   onInit,
 }: BoardWorkspaceProps & { readonly onInit?: OnInit<PartFlowNode, WireFlowEdge> }) {
@@ -260,7 +259,6 @@ function BoardWorkspaceInner({
             <BoardCanvas
               onEditPart={effectiveOnEditPart}
               onDeleteParts={requestDelete}
-              onConnectParts={onConnectParts}
               theme={theme}
               onInit={onInit}
             />
