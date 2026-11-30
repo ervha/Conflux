@@ -569,8 +569,9 @@ describe('パーツ管理 UI（P07 / Issue #93 受け入れ条件）', () => {
       expect(useSpaceStore.getState().content.parts.size).toBe(21);
     });
 
-    // 削除確認（ごみ箱へ移動）→ 消える → Ctrl+Z で戻る
-    fireEvent.click(screen.getByRole('button', { name: '全体リセット盤の操作メニュー' }));
+    // 複製と同名のため、複製元のノードに絞って削除する。
+    const originalNode = document.querySelector<HTMLElement>('.react-flow__node[data-id="p-reset"]')!;
+    fireEvent.click(within(originalNode).getByRole('button', { name: '全体リセット盤の操作メニュー' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: '削除' }));
     expect(await screen.findByText(/ごみ箱へ移動します/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'ごみ箱へ移動' }));
