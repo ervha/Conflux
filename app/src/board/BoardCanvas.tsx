@@ -77,6 +77,7 @@ import {
   type PartFlowNode,
   type WireFlowEdge,
 } from './types';
+import { useRightButtonPan } from './useRightButtonPan';
 import { WireEdge } from './WireEdge';
 
 const nodeTypes: NodeTypes = { part: PartNode };
@@ -201,6 +202,8 @@ export function BoardCanvas({
   const handleOpenMenu = useCallback((partId: string, anchor: { x: number; y: number }) => {
     setMenu({ partId, x: anchor.x, y: anchor.y });
   }, []);
+
+  const rightButtonPan = useRightButtonPan(spaceId, handleOpenMenu);
 
   const nodeActions = useMemo(
     () => ({ onOpenMenu: handleOpenMenu, onEditPart, connectable }),
@@ -345,6 +348,7 @@ export function BoardCanvas({
             className="board-flow"
             zoomOnPinch
             panOnDrag
+            {...rightButtonPan}
             onInit={onInit}
             nodes={nodes}
             edges={edges}
