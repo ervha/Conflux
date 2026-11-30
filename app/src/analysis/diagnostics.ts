@@ -65,7 +65,7 @@ export const DIAGNOSTIC_RULES = {
   missing_reset: {
     severity: 'warning',
     label: 'リセット漏れ',
-    description: '状態を持つパーツ（カウンター、タイマー、混合キューブ、初期無効、初期非表示）に、元に戻す受信がない',
+    description: 'カウンター、タイマー、混合キューブ、初期送受信 OFF または初期非表示のパーツに受信行があり、状態を戻す受信行がない',
   },
   logic_missing_condition: {
     severity: 'warning',
@@ -89,8 +89,8 @@ export const DROPPED_RULES = [
     reason: '目標 1 回のカウンターが連打で誤検知するという根拠が、コードにも文書にもない',
   },
   {
-    label: '連打耐性: ボタンの送信行が3つ以上で、自己無効化がない',
-    reason: '自己無効化の判定が送信行から受信種別 disable を探しており、常に偽だった。送信3行で混雑する根拠もない',
+    label: '連打耐性: ボタンの送信行が3つ以上で、自身のコネクト送受信を無効にする設定がない',
+    reason: '送信行から受信種別 disable を探していたため、送受信を無効にする設定を検出できなかった。送信3行で混雑する根拠もない',
   },
 ] as const;
 
@@ -201,7 +201,7 @@ export function diagnose(parts: readonly Part[]): Diagnostic[] {
       add(
         'missing_reset',
         `リセット漏れ: ${part.name}`,
-        `${part.name} は状態を持ちますが、リセット信号が設定されていません。一度起動した後に元に戻らない（詰み）可能性があります。`,
+        `${part.name}${part.isConnectEnabled ? '' : '（初期送受信 OFF）'} に、状態を戻す受信行が設定されていません。一度起動した後に元に戻らない（詰み）可能性があります。`,
         [part.id],
       );
     }

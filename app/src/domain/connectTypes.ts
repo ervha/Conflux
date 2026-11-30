@@ -65,7 +65,7 @@ export interface ConnectTypeDef {
    * 現行では getLabel と文言が違うものがある。選択肢に出ない種別は null。
    */
   readonly menuLabel: string | null;
-  /** 基本状態（有効・表示・接触・アクセス・オンオフ）を変える受信か（現行の isBasicStateReceiveType）。 */
+  /** 基本状態（送受信・表示・接触・アクセス・オンオフ）を変える受信か（現行の isBasicStateReceiveType）。 */
   readonly basicState: boolean;
 }
 

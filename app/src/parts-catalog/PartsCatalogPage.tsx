@@ -96,7 +96,7 @@ export function PartsCatalogPage() {
           id="catalog-main"
           tabIndex={-1}
           heading={<><span className="inline-block">クリエイティブスペース</span>{' '}<span className="inline-block">パーツ仕様一覧</span></>}
-          description="パーツの種類、コネクトの送信条件と受信後の動作、パラメータの範囲と既定値を調べられます。"
+          description="パーツの初期状態、コネクトの送信条件と受信後の動作、パラメータの範囲と既定値を調べられます。"
         >
           <dl className="flex flex-wrap gap-x-6 gap-y-2 border-b border-border pb-4 text-sm">
             <div className="flex items-baseline gap-2">
@@ -116,6 +116,12 @@ export function PartsCatalogPage() {
               </dd>
             </div>
           </dl>
+
+          <p className="max-w-[68ch] text-sm leading-relaxed text-muted-foreground">
+            シミュレータでは、表示、物理接触、アクセス、コネクト送受信を別々に設定できます。
+            直接操作には、種別に応じて接触またはアクセスを使います。
+            送受信 OFF の間は「動作: 有効化」だけを受信できます。
+          </p>
 
           <div
             role="status"

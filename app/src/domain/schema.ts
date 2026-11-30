@@ -367,7 +367,7 @@ export interface NewPartInit<C extends CubeTypeId> {
 }
 
 /**
- * 新しいパーツを既定値で作る。表示と初期無効の既定値は判定エリアかどうかで変わる（現行どおり）。
+ * 新しいパーツを既定値で作る。表示とコネクト送受信の初期値は判定エリアかどうかで変わる（現行どおり）。
  * 名前を省くと空のまま作るため、partSchema では name_required の違反になる。
  */
 export function createPart<C extends CubeTypeId>(init: NewPartInit<C>): PartOf<C> {
