@@ -1,4 +1,4 @@
-import { doc, getDocFromServer, setDoc, updateDoc } from 'firebase/firestore';
+import { deleteDoc, doc, getDocFromServer, setDoc, updateDoc } from 'firebase/firestore';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { researchKey } from '@/research/researchIds';
 import type { MasterItem, ResearchRecords } from '@/research/researchRecords';
@@ -49,8 +49,33 @@ it('匿名認証で競合する担当表明を処理し、結果を保持した�
     .rejects.toMatchObject({ code: 'permission-denied' });
 
   await verifier.send({ kind: 'verify', id, section, name: '検証者B' });
+  await expect(researcher.send({ kind: 'withdraw', id, section })).rejects.toThrow();
+  await expect(deleteDoc(authorRef)).rejects.toMatchObject({ code: 'permission-denied' });
   const saved = await getDocFromServer(authorRef);
   expect(saved.data()).toMatchObject({ state: '検証済み', assignee: name, verifier: '検証者B', result, evidence: '調査メモ' });
+});
+
+it.each([false, true])('担当者本人だけが担当と記録を取り下げて区分を空けられる（提出済み: %s）', async (submitted) => {
+  const researcher = createResearchStore(author.db, author.uid);
+  const other = createResearchStore(reviewer.db, reviewer.uid);
+  const target = { id: submitted ? 'R-0011' : 'R-0010', section: '詳細確認' } as const;
+  const key = researchKey(target);
+  const ref = doc(author.db, 'researchRecords', key);
+  const name = '調査者A';
+  await researcher.send({ kind: 'claim', ...target, name });
+  if (submitted) {
+    const result = { kind: '詳細確認', description: '', rotation: '対応', scale: '非対応', color: '片方のみ' } as const;
+    await researcher.send({ kind: 'submit', ...target, name, result, evidence: '調査メモ' });
+  }
+
+  const withdrawal = { kind: 'withdraw', ...target } as const;
+  await expect(other.send(withdrawal)).rejects.toThrow();
+  await expect(deleteDoc(doc(reviewer.db, 'researchRecords', key))).rejects.toMatchObject({ code: 'permission-denied' });
+  await researcher.send(withdrawal);
+  expect((await getDocFromServer(ref)).exists()).toBe(false);
+  await other.send({ kind: 'claim', ...target, name });
+  await expect(researcher.send(withdrawal)).rejects.toThrow();
+  expect((await getDocFromServer(ref)).data()).toEqual({ state: '調査中', assignee: name, assigneeUid: reviewer.uid });
 });
 
 it('共有カテゴリーを永続化し、未認証の書き込みと種別変更を拒否する', async () => {
