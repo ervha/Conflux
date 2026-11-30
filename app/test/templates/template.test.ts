@@ -21,6 +21,20 @@ function pairTemplate() {
 }
 
 describe('パーツテンプレート', () => {
+  it('旧形式のパーツを取り込み、適用先でも送受信の無効を保つ', () => {
+    const template = pairTemplate();
+    const { isConnectEnabled, ...rest } = template.parts[0]!;
+    const parsed = templateSchema.parse({
+      ...template,
+      parts: [{ ...rest, initialDisabled: isConnectEnabled }, template.parts[1]],
+    });
+    expect(parsed.parts[0]).toHaveProperty('isConnectEnabled', false);
+    expect(parsed.parts[0]).not.toHaveProperty('initialDisabled');
+
+    const plan = planTemplateApplication(parsed, [], new Map(), { x: 0, y: 0 });
+    expect(plan.parts[0]).toHaveProperty('isConnectEnabled', false);
+  });
+
   it('片側だけのコネクト行とメモも、元の並び順と相対配置を保って保存する', () => {
     const template = pairTemplate();
     expect(template.parts).toMatchObject([

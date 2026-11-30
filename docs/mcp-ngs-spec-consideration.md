@@ -116,6 +116,8 @@ flowchart LR
 
 #### パーツ・コネクト・チャンネルメモ操作
 
+MCP でパーツの初期送受信を指定・参照する項目は `isConnectEnabled`（真偽値）です。保存データの読み取りでは `isConnectEnabled` を優先し、旧項目 `initialDisabled` だけがある場合は値を反転して読み取ります。
+
 | ツール名案 | 区分 | 主な入力・出力 | 根拠となる既存実装 | 設計上の注意点 |
 |---|---|---|---|---|
 | `list_parts` | read | 入力: `spaceId`, フィルタ（`cubeType`, `channel`, `tag`, `nameContains`）, `summaryOnly`。出力: 並び順（`order`）通りのパーツ一覧 | [circuit.ts](../app/src/engine/circuit.ts) の `sortParts`, [model.ts](../app/src/data/model.ts) | コネクト行を省いた要約ビューを選べるようにし、トークン消費を抑える |

@@ -76,6 +76,7 @@ const resources = [
           id, maxSend: CUBE_TYPES[id].maxSend, maxReceive: CUBE_TYPES[id].maxReceive, ...cubeEvidence(id),
         })),
         maxReceiveValidated: false,
+        partFields: { isConnectEnabled: 'シミュレーション開始時のコネクト送受信の有効・無効（boolean）' },
         ...evidence(parameterSource),
       },
       firestore: {

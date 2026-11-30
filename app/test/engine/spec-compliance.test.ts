@@ -18,7 +18,7 @@ describe('操作とコネクトの仕様', () => {
       isTouchable: !enabled.isTouchable,
       isAccessible: !enabled.isAccessible,
     })]);
-    const connectDisabled = new Sim([part('p', [], { ...enabled, initialDisabled: true })]);
+    const connectDisabled = new Sim([part('p', [], { ...enabled, isConnectEnabled: false })]);
 
     active.userTrigger('p');
     blocked.userTrigger('p');
@@ -51,7 +51,7 @@ describe('操作とコネクトの仕様', () => {
   ))(
     '%s は未割り当てのため現行判定を維持する',
     (cubeType) => {
-      const sim = new Sim([part('p', [conn('s', ConnectType.sendActionInteract, 1)], { cubeType, isTouchable: false, isAccessible: false, initialDisabled: false })]);
+      const sim = new Sim([part('p', [conn('s', ConnectType.sendActionInteract, 1)], { cubeType, isTouchable: false, isAccessible: false, isConnectEnabled: true })]);
       expect(sim.userTrigger('p').activatedPartIds.has('p')).toBe(true);
     },
   );
@@ -77,7 +77,7 @@ describe('操作とコネクトの仕様', () => {
     const sim = new Sim([
       part('source', [conn('s', ConnectType.sendActionInteract, 1)], { isTouchable: false, isAccessible: false }),
       part('target', [conn('r', ConnectType.show, 1)], { isTouchable: false, isAccessible: false }),
-      part('disabled', [conn('r', ConnectType.show, 1), conn('s', ConnectType.sendActionInteract, 2)], { initialDisabled: true }),
+      part('disabled', [conn('r', ConnectType.show, 1), conn('s', ConnectType.sendActionInteract, 2)], { isConnectEnabled: false }),
     ]);
     sim.send('source', 0);
     expect(sim.receivedCount('target')).toBe(1);
@@ -98,7 +98,7 @@ describe('操作とコネクトの仕様', () => {
       part('source', [conn('s', ConnectType.sendOn, 1)], { cubeType: CubeType.footSwitch }),
       part('area', [conn('r', ConnectType.enable, 1), conn('s', ConnectType.sendActionInteract, 2)], {
         cubeType: CubeType.actionArea,
-        initialDisabled: true,
+        isConnectEnabled: false,
       }),
       part('target', [conn('r', ConnectType.show, 2)], { isVisible: false }),
     ]);
@@ -114,7 +114,7 @@ describe('操作とコネクトの仕様', () => {
   it.each(['', 'リセット', 'Reset', '有効化'])('メモ %s は受信時の動作に影響しない', (label) => {
     const sim = new Sim([
       part('counter', [conn('r', ConnectType.incrementCount, 1, label)], { cubeType: CubeType.counter, targetCount: 5 }),
-      part('disabled', [conn('r', ConnectType.show, 2, label)], { initialDisabled: true }),
+      part('disabled', [conn('r', ConnectType.show, 2, label)], { isConnectEnabled: false }),
     ]);
     sim.receive('counter', 0);
     sim.receive('disabled', 0);

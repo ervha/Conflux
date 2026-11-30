@@ -123,7 +123,7 @@ function isStateful(part: Part): boolean {
     part.cubeType === CubeType.timerA ||
     part.cubeType === CubeType.timerB ||
     part.cubeType === CubeType.logicAnd ||
-    part.initialDisabled ||
+    !part.isConnectEnabled ||
     !part.isVisible
   );
 }

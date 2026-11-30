@@ -88,7 +88,7 @@ export function emptyState(): SimulationState {
 export function initialNodeState(part: Part, time: TimeRules): NodeState {
   return {
     partId: part.id,
-    isConnectEnabled: !part.initialDisabled,
+    isConnectEnabled: part.isConnectEnabled,
     isVisible: part.isVisible,
     isTouchable: part.isTouchable,
     isAccessible: part.isAccessible,

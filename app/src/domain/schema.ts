@@ -114,7 +114,7 @@ const partBaseSchema = z.object({
   isVisible: z.boolean(),
   isTouchable: z.boolean(),
   isAccessible: z.boolean(),
-  initialDisabled: z.boolean(),
+  isConnectEnabled: z.boolean(),
   x: z.number().finite(),
   y: z.number().finite(),
   connects: connectRowsSchema,
@@ -186,6 +186,18 @@ const cubeVariants = [
 export const partShapeSchema = z.discriminatedUnion('cubeType', cubeVariants, {
   error: 'キューブ種別が不明です。',
 });
+
+function normalizeSavedPart(input: unknown): unknown {
+  if (typeof input === 'object' && input !== null && !Array.isArray(input)
+    && !Object.hasOwn(input, 'isConnectEnabled')
+    && 'initialDisabled' in input && typeof input.initialDisabled === 'boolean') {
+    return { ...input, isConnectEnabled: !input.initialDisabled };
+  }
+  return input;
+}
+
+/** 保存データの旧項目を読み取り、新しいパーツの形にそろえる。 */
+export const savedPartShapeSchema = z.preprocess(normalizeSavedPart, partShapeSchema);
 
 /** 検証規則の識別子。画面や受信時の「要修正」の印で、規則ごとに扱いを変えるときに使う。 */
 export type PartRule =
@@ -281,7 +293,7 @@ export type PartCheckResult = { ok: true; part: Part } | { ok: false; issues: Pa
 
 /** パーツを確かめる。編集画面の保存、取り込み、受信で共通に使う。 */
 export function checkPart(input: unknown): PartCheckResult {
-  const result = partSchema.safeParse(input);
+  const result = partSchema.safeParse(normalizeSavedPart(input));
   if (result.success) return { ok: true, part: result.data };
   return {
     ok: false,
@@ -370,7 +382,7 @@ export function createPart<C extends CubeTypeId>(init: NewPartInit<C>): PartOf<C
     isVisible: !area,
     isTouchable: init.cubeType !== CubeType.messagePack,
     isAccessible: true,
-    initialDisabled: area,
+    isConnectEnabled: !area,
     x: init.x ?? 100,
     y: init.y ?? 100,
     connects: {},

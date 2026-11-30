@@ -154,7 +154,7 @@ describe('missing_reset: リセット漏れ', () => {
   it.each([
     ['カウンター', p('x', [['increment_count', 1]], { cubeType: 'counter' })],
     ['タイマー', p('x', [['timer_start', 1]], { cubeType: 'timer_a' })],
-    ['初期無効', p('x', [['enable_touchable', 1]], { initialDisabled: true })],
+    ['初期無効', p('x', [['enable_touchable', 1]], { isConnectEnabled: false })],
     ['初期非表示', p('x', [['enable_touchable', 1]], { isVisible: false })],
   ])('%s で、元に戻す受信がなければ出す', (_, part) => {
     expect(only([sourcePart('s', 1), part], 'missing_reset').map((d) => d.partIds)).toEqual([['x']]);
