@@ -1,3 +1,4 @@
+import { ReferenceHeader } from '@/guide/ReferenceHeader';
 import { Moon, RotateCcw, Sun } from 'lucide-react';
 import { useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import {
@@ -44,10 +45,6 @@ export function PartsCatalogPage() {
   const filteredParts = useMemo(() => filterParts(allParts, filter), [allParts, filter]);
   const filteredGroups = useMemo(() => buildCategoryGroups(filteredParts), [filteredParts]);
 
-  const baseHref = import.meta.env.BASE_URL.endsWith('/')
-    ? import.meta.env.BASE_URL
-    : `${import.meta.env.BASE_URL}/`;
-
   const toggleTheme = () => {
     const root = document.documentElement;
     root.classList.add('catalog-theme-switching');
@@ -77,36 +74,21 @@ export function PartsCatalogPage() {
         本文へ移動
       </a>
 
-      <header className="catalog-header sticky top-0 z-40 border-b border-cat-border bg-cat-surface/95 backdrop-blur-xs">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 sm:gap-4 px-4 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-baseline gap-3">
-            <span className="text-base font-semibold tracking-tight text-cat-fg">Conflux</span>
-            <span className="truncate text-sm text-cat-fg-muted">パーツ仕様一覧</span>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
-            <a
-              href={baseHref}
-              className="inline-flex min-h-9 max-md:min-h-10 items-center rounded-md border border-cat-border px-3 py-1.5 text-sm font-medium text-cat-fg hover:bg-cat-surface-subtle transition-colors duration-150 ease-out"
-            >
-              エディタへ
-            </a>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={isDark ? 'ライトテーマへ切り替え' : 'ダークテーマへ切り替え'}
-              className="inline-flex min-h-9 max-md:min-h-10 items-center gap-1.5 rounded-md border border-cat-border bg-cat-surface px-3 py-1.5 text-sm font-medium text-cat-fg hover:bg-cat-surface-subtle transition-colors duration-150 ease-out cursor-pointer"
-            >
-              {isDark ? (
-                <Sun className="size-4" aria-hidden="true" />
-              ) : (
-                <Moon className="size-4" aria-hidden="true" />
-              )}
-              <span className="hidden sm:inline">{isDark ? 'ライト' : 'ダーク'}</span>
-            </button>
-          </div>
-        </div>
-      </header>
+      <ReferenceHeader current="parts/">
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label={isDark ? 'ライトテーマへ切り替え' : 'ダークテーマへ切り替え'}
+          className="inline-flex min-h-9 max-md:min-h-10 items-center gap-1.5 rounded-md border border-cat-border bg-cat-surface px-3 py-1.5 text-sm font-medium text-cat-fg hover:bg-cat-surface-subtle transition-colors duration-150 ease-out cursor-pointer"
+        >
+          {isDark ? (
+            <Sun className="size-4" aria-hidden="true" />
+          ) : (
+            <Moon className="size-4" aria-hidden="true" />
+          )}
+          <span className="hidden sm:inline">{isDark ? 'ライト' : 'ダーク'}</span>
+        </button>
+      </ReferenceHeader>
 
       <main id="catalog-main" className="catalog-main mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
         <div className="mb-6">
