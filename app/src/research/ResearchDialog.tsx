@@ -1,8 +1,11 @@
+import { NativeSelect } from '@/components/ui/native-select';
+import { Toggle } from '@/components/ui/toggle';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useId, useState, type FormEvent } from 'react';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { ResearchStatusBadge } from './ResearchStatusBadge';
-import { BUTTON, FIELD } from './controls';
 import type { ResearchItem, ResearchSection } from './researchItems';
 import {
   CAPABILITIES, COLORS, OPERATIONS, PRESENCE, resultSchema,
@@ -18,10 +21,10 @@ function Choice({ label, field, options }: {
   return (
     <label className="grid gap-1">
       {label}
-      <select name={field} className={FIELD} defaultValue="" required>
+      <NativeSelect name={field} className="min-h-10 text-base sm:text-sm" defaultValue="" required>
         <option value="" disabled>選択してください</option>
         {options.map((option) => <option key={option}>{option}</option>)}
-      </select>
+      </NativeSelect>
     </label>
   );
 }
@@ -46,7 +49,7 @@ function ResultFields({ item, master }: { item: ResearchSection; master: readonl
       return <>
         <label className="grid gap-1">
           パーツ種別
-          <input name="partType" className={FIELD} maxLength={100} required />
+          <Input name="partType" className="min-h-10 text-base sm:text-sm" maxLength={100} required />
         </label>
         <Choice label="パーツ種別のユーザー操作" field="operation" options={OPERATIONS} />
         <fieldset className="space-y-2">
@@ -58,7 +61,7 @@ function ResultFields({ item, master }: { item: ResearchSection; master: readonl
       return (
         <fieldset className="space-y-2">
           <legend className="font-medium">文献で確認したカテゴリー</legend>
-          <p className="text-cat-fg-muted">
+          <p className="text-muted-foreground">
             {master.length ? '該当するカテゴリーを選択してください。' : 'カテゴリー管理から登録してください。'}
           </p>
           {master.map(({ id, label }) => (
@@ -182,32 +185,28 @@ export function ResearchDialog({ part, initialKind, name, master, store, ready, 
   const blocked = pending || !ready || !name;
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
-      <DialogContent showCloseButton={false} className="overscroll-contain rounded-md border-cat-border bg-cat-surface text-cat-fg sm:max-w-xl"
+      <DialogContent showCloseButton={false} className="overscroll-contain rounded-md border-border bg-card text-foreground sm:max-w-xl"
         onCloseAutoFocus={(event) => { event.preventDefault(); restoreFocus(); }}>
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-cat-border bg-cat-surface-subtle p-3 sm:p-5">
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-border bg-surface-subtle p-3 sm:p-5">
           <div className="min-w-0 space-y-1">
-            <DialogTitle className="text-base wrap-anywhere text-cat-fg">{part.name}</DialogTitle>
-            <DialogDescription className="font-mono text-cat-fg-muted">{part.id}</DialogDescription>
+            <DialogTitle className="text-base wrap-anywhere text-foreground">{part.name}</DialogTitle>
+            <DialogDescription className="font-mono text-muted-foreground">{part.id}</DialogDescription>
           </div>
-          <DialogClose className={`${BUTTON} min-h-11 shrink-0 text-sm`}>閉じる</DialogClose>
+          <DialogClose asChild><Button type="button" variant="outline" className="min-h-11">閉じる</Button></DialogClose>
         </div>
         <div className="grid gap-4 p-3 text-sm sm:p-5">
           <div role="group" aria-label="調査区分" className="grid grid-cols-3 gap-1.5">
             {part.sections.map((section, index) => (
-              <button key={section.kind} type="button" aria-pressed={section.kind === kind}
+              <Toggle key={section.kind} type="button" variant="outline" pressed={section.kind === kind}
                 aria-label={section.kind} aria-describedby={`${sectionId}-${index}`}
-                className="flex min-h-16 min-w-0 flex-col items-center justify-between gap-1 rounded-md border
-                  border-cat-border bg-cat-surface-subtle px-1 py-2 text-xs leading-tight
-                  hover:border-cat-accent focus-visible:outline-2 focus-visible:outline-cat-ring
-                  aria-pressed:border-cat-accent aria-pressed:bg-cat-accent-surface aria-pressed:font-semibold
-                  aria-pressed:text-cat-accent-fg disabled:opacity-60 transition-colors motion-reduce:transition-none"
+                className="h-auto min-h-16 min-w-0 flex-col justify-between px-1 py-2 text-center leading-tight whitespace-normal text-balance"
                 disabled={pending} onClick={() => { setKind(section.kind); setError(''); }}>
                 {section.kind}
                 <ResearchStatusBadge id={`${sectionId}-${index}`} state={section.state} />
-              </button>
+              </Toggle>
             ))}
           </div>
-          <div key={kind} className="research-section-content grid min-w-0 gap-4 animate-in fade-in-0 duration-150">
+          <div key={kind} className="grid min-w-0 gap-4 animate-in fade-in-0 duration-150 motion-reduce:animate-none">
             <p>{item.method}</p>
             {item.assignee && <p>担当者 {item.assignee}</p>}
             {record && 'result' in record && <ResultSummary result={record.result} />}
@@ -217,8 +216,8 @@ export function ResearchDialog({ part, initialKind, name, master, store, ready, 
             {item.gp !== undefined && <p>GP {item.gp}</p>}
             {item.sg !== undefined && <p>SG {item.sg}</p>}
             {item.state === '未着手' && (
-              <button type="button" className={BUTTON} disabled={blocked}
-                onClick={() => void send({ kind: 'claim', ...actor })}>担当を表明</button>
+              <Button type="button" variant="outline" className="min-h-10" disabled={blocked}
+                onClick={() => void send({ kind: 'claim', ...actor })}>担当を表明</Button>
             )}
             {canSubmit && (
               <form key={kind} className="grid gap-3" onSubmit={submit}>
@@ -227,14 +226,14 @@ export function ResearchDialog({ part, initialKind, name, master, store, ready, 
                   証跡
                   <Textarea name="evidence" className="text-sm dark:bg-background" maxLength={1000} rows={2} />
                 </label>
-                <button type="submit" className={BUTTON}
-                  disabled={blocked || (item.kind === 'カテゴリー確認' && !options.length)}>結果を送信</button>
+                <Button type="submit" variant="outline" className="min-h-10"
+                  disabled={blocked || (item.kind === 'カテゴリー確認' && !options.length)}>結果を送信</Button>
               </form>
             )}
             {item.state === '検証待ち' && <p>担当者とは別の人が、自分の名前で結果を検証してください。</p>}
             {canVerify && (
-              <button type="button" className={BUTTON} disabled={blocked}
-                onClick={() => void send({ kind: 'verify', ...actor })}>検証済みにする</button>
+              <Button type="button" variant="outline" className="min-h-10" disabled={blocked}
+                onClick={() => void send({ kind: 'verify', ...actor })}>検証済みにする</Button>
             )}
             {!name && <p>送信するには一覧ページで名前を保存してください。</p>}
             {pending && <p role="status">送信中…</p>}

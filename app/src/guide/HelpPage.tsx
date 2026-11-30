@@ -1,3 +1,4 @@
+import { ReferencePageMain } from '@/shell/ReferencePageMain';
 import { ReferencePageShell } from '@/shell/ReferencePageShell';
 
 const sections = [
@@ -12,7 +13,7 @@ const sections = [
     content: <>
       <p>スペースを作成または選択します。盤面でパーツをドラッグすると配置を変えられます。空白をドラッグすると表示範囲が移動し、スクロールで拡大・縮小できます。</p>
       <p>「パーツを追加」を押してキューブ種別を選びます。追加済みのパーツは「パーツを編集」から名前や設定を変更できます。</p>
-      <p>パーツのコネクト設定で送信・受信アクションとチャンネルを指定します。同じチャンネルを設定した送信側と受信側がつながります。種類ごとの設定は<a href="/parts/" className="text-cat-accent underline">パーツ仕様一覧</a>を参照してください。</p>
+      <p>パーツのコネクト設定で送信・受信アクションとチャンネルを指定します。同じチャンネルを設定した送信側と受信側がつながります。種類ごとの設定は<a href="/parts/" className="text-ring underline">パーツ仕様一覧</a>を参照してください。</p>
     </>,
   },
   {
@@ -74,27 +75,26 @@ const sections = [
 
 export function HelpPage() {
   return (
-    <div className="min-h-dvh bg-cat-bg text-cat-fg">
-      <a href="#help-main" className="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:bg-cat-surface focus:p-3">本文へ移動</a>
+    <>
+      <a href="#help-main" className="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:bg-card focus:p-3">本文へ移動</a>
       <ReferencePageShell current="help/" sidebarLabel="目次" sidebar={
         <nav aria-label="目次" className="text-sm">
           <ul className="space-y-2">
-            {sections.map(({ id, title }) => <li key={id}><a className="text-cat-accent underline" href={`#${id}`}>{title}</a></li>)}
+            {sections.map(({ id, title }) => <li key={id}><a className="text-ring underline" href={`#${id}`}>{title}</a></li>)}
           </ul>
         </nav>
       }>
-        <main id="help-main" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-          <h1 className="mb-6 text-2xl font-bold sm:text-3xl">ヘルプ</h1>
-          <div className="max-w-3xl space-y-6">
+        <ReferencePageMain id="help-main" tabIndex={-1} heading="ヘルプ">
+          <div className="max-w-3xl divide-y divide-border">
             {sections.map(({ id, title, content }) => (
-              <section key={id} aria-labelledby={id} className="border-t border-cat-border pt-4">
+              <section key={id} aria-labelledby={id} className="py-5 first:pt-0">
                 <h2 id={id} className="mb-3 text-lg font-semibold">{title}</h2>
-                <div className="space-y-2 text-sm leading-relaxed">{content}</div>
+                <div className="space-y-3 text-sm leading-relaxed text-pretty">{content}</div>
               </section>
             ))}
           </div>
-        </main>
+        </ReferencePageMain>
       </ReferencePageShell>
-    </div>
+    </>
   );
 }

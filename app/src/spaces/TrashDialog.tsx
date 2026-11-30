@@ -146,7 +146,7 @@ export function TrashDialog() {
   return (
     <Dialog open={open} onOpenChange={(next) => setOpenedFor(next ? session : null)}>
       <DialogTrigger asChild>
-        <Button type="button" size="xs" variant="outline" aria-label="ごみ箱" disabled={!session}>
+        <Button type="button" size="sm" variant="outline" aria-label="ごみ箱" disabled={!session}>
           <Trash2 />
           <span className="hidden sm:inline">ごみ箱</span>
         </Button>

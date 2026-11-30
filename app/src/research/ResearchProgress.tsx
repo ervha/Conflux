@@ -10,17 +10,16 @@ function ProgressCard({ label, count, total, note }: {
   note?: string;
 }) {
   return (
-    <Card className="justify-between gap-3 rounded-md border-cat-border bg-cat-surface p-3 text-cat-fg shadow-none sm:p-4">
+    <Card className="justify-between gap-3 p-3 shadow-none sm:p-4">
       <h3 className="text-sm font-medium">{label}</h3>
       <div className="space-y-2">
-        <p className="text-xs text-cat-fg-muted">
-          <span className="font-mono text-lg font-semibold text-cat-fg">{count}</span>
+        <p className="text-xs text-muted-foreground">
+          <span className="font-mono text-lg font-semibold text-foreground">{count}</span>
           <span className="font-mono"> / {total}</span> 件
         </p>
         <Progress aria-label={label} aria-valuetext={`${count} / ${total} 件`}
-          value={total ? count / total * 100 : 0} className="rounded-sm bg-cat-border"
-          indicatorClassName="bg-cat-accent motion-reduce:transition-none" />
-        {note && <p className="text-xs text-cat-fg-muted">{note}</p>}
+          value={total ? count / total * 100 : 0} indicatorClassName="motion-reduce:transition-none" />
+        {note && <p className="text-xs text-muted-foreground">{note}</p>}
       </div>
     </Card>
   );

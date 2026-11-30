@@ -29,7 +29,7 @@ export function SettingsDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
-        <Button type="button" size="icon-sm" variant="ghost" className="size-10" aria-label="設定" title="設定">
+        <Button type="button" size="icon-lg" variant="outline" aria-label="設定" title="設定">
           <Settings />
         </Button>
       </DialogTrigger>
@@ -42,12 +42,12 @@ export function SettingsDialog({
         </DialogHeader>
 
         <div className="space-y-5 p-5 text-xs">
-          <div className="space-y-2">
+          <div className="grid gap-2">
             <span className="font-semibold text-foreground">外観テーマ</span>
             <ThemeSelect
               value={themePreference}
               onChange={onChangeThemePreference}
-              className="block h-9 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              className="h-10"
             />
           </div>
 

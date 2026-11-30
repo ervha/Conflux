@@ -1,9 +1,10 @@
+import { NativeSelect } from '@/components/ui/native-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { RESEARCH_KINDS } from './researchIds';
 import { RESEARCH_SOURCES, RESEARCH_STATES, type ResearchFilters } from './researchItems';
 
-const CONTROL = 'min-h-11 w-full min-w-0 rounded-md border border-cat-border-strong bg-cat-surface px-2 text-sm focus-visible:outline-2 focus-visible:outline-cat-ring';
+const CONTROL = 'min-h-11 text-base sm:text-sm';
 
 function ResearchFilter<T extends string>({ label, options, value, onChange }: {
   label: string;
@@ -14,12 +15,12 @@ function ResearchFilter<T extends string>({ label, options, value, onChange }: {
   return (
     <label className="grid min-w-0 gap-1">
       {label}
-      <select className={CONTROL} value={value} onChange={(event) => {
+      <NativeSelect className={CONTROL} value={value} onChange={(event) => {
         onChange(options.find((option) => option === event.target.value) ?? '');
       }}>
         <option value="">すべて</option>
         {options.map((option) => <option key={option}>{option}</option>)}
-      </select>
+      </NativeSelect>
     </label>
   );
 }
@@ -36,7 +37,7 @@ export function ResearchFilterPanel({ filters, onChange, onReset }: {
       <div className="grid gap-3 text-sm">
         <label className="grid gap-1">
           キーワード
-          <Input type="search" placeholder="パーツ名・ID など" className={`${CONTROL} text-cat-fg placeholder:text-cat-fg-muted`}
+          <Input type="search" placeholder="パーツ名・ID など" className={CONTROL}
             value={filters.query} onChange={(event) => onChange({ ...filters, query: event.target.value })} />
         </label>
         <ResearchFilter label="確認の種類" options={RESEARCH_KINDS} value={filters.kind}
@@ -45,7 +46,7 @@ export function ResearchFilterPanel({ filters, onChange, onReset }: {
           onChange={(state) => onChange({ ...filters, state })} />
         <ResearchFilter label="入手元カテゴリ" options={RESEARCH_SOURCES} value={filters.source}
           onChange={(source) => onChange({ ...filters, source })} />
-        <Button type="button" variant="ghost" className="min-h-11 self-end text-cat-accent hover:bg-cat-accent-surface hover:text-cat-accent-fg"
+        <Button type="button" variant="ghost" className="min-h-11 self-end"
           aria-disabled={!hasFilters}
           onClick={() => { if (hasFilters) onReset(); }}>
           絞り込みを解除

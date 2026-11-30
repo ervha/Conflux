@@ -13,7 +13,7 @@ export function QuickHelpDialog() {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button size="xs" variant="ghost">ヘルプ</Button>
+        <Button size="sm" variant="ghost">ヘルプ</Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
         <DialogHeader>

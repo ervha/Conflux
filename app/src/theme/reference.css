@@ -1,0 +1,34 @@
+@import './site-chrome.css';
+
+@layer base {
+  html {
+    scroll-padding-block-start: 1rem;
+  }
+
+  body {
+    line-height: 1.6;
+  }
+}
+
+.reference-main {
+  padding-inline: max(1rem, env(safe-area-inset-left, 0px)) max(1rem, env(safe-area-inset-right, 0px));
+}
+
+@media (width >= 640px) {
+  .reference-main {
+    padding-inline: 1.5rem;
+  }
+}
+
+@media (width >= 1024px) {
+  .reference-main {
+    padding-inline: 2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

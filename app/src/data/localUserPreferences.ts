@@ -36,7 +36,7 @@ export function sanitizeBoardPreferences(raw: unknown, fallback: UserBoardPrefer
   };
 }
 
-const SYSTEM_DARK_QUERY = '(prefers-color-scheme: dark)';
+export const SYSTEM_DARK_QUERY = '(prefers-color-scheme: dark)';
 
 export function resolveThemeMode(pref: ThemePreference): 'light' | 'dark' {
   if (pref === 'light' || pref === 'dark') return pref;
