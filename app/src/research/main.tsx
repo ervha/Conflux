@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { loadLocalUserPreferences, resolveThemeMode, watchSystemTheme } from '@/data/localUserPreferences';
+import { createReportSender } from '@/reports/reportStore';
 import { ResearchPage } from './ResearchPage';
 import { signInAnonymous } from '@/data/auth';
 import { createFirebaseClients } from '@/data/firebase';
@@ -37,16 +38,17 @@ const items = buildResearchItems(
   files['../../research/results.json'],
 );
 const view = createRoot(root);
+const target = resolveFirebaseConfig(new URLSearchParams(window.location.search).get('backend'));
+const sendReport = target ? createReportSender(target) : undefined;
 function render(store?: ResearchStore, connectionError = false) {
   view.render(
     <StrictMode>
-      <ResearchPage items={items} store={store} connectionError={connectionError} />
+      <ResearchPage items={items} store={store} connectionError={connectionError} sendReport={sendReport} />
     </StrictMode>,
   );
 }
 
 render();
-const target = resolveFirebaseConfig(new URLSearchParams(window.location.search).get('backend'));
 if (target) {
   const clients = createFirebaseClients(target.config, { name: 'research', emulator: target.emulator });
   async function connect() {

@@ -1,5 +1,6 @@
 // 設定ダイアログ（P16: 外観テーマ・盤面操作設定・保存同期方針の読み取り専用表示）。
 // 自動保存のオンオフ設定は設けない（P16）。
+import { ReportDialog } from '@/reports/ReportDialog';
 import type { AppBackend } from '@/backend';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -160,6 +161,7 @@ export function SettingsDialog({
               接続先: {backend.label}
             </p>
           </div>
+          <ReportDialog sendReport={backend.sendReport} />
         </div>
       </DialogContent>
     </Dialog>
