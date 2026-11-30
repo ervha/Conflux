@@ -1,7 +1,7 @@
 // 段階6 確認方法（評価ドキュメント 8.1）: 権限の表を画面操作で確かめる統合テスト。
 // guest / anonymous(editor/viewer) / google(owner/editor/viewer) の全6区分で、
 // 外枠・共有ダイアログ・新規作成・CH一括変更・盤面・チェックの可否を画面操作で検証する。
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '@/App';
 import { LocalPreviewBackend } from '@/backend';
@@ -146,6 +146,34 @@ describe('権限表の画面操作テスト（8.1 段階6）', () => {
     expect(screen.getByRole('button', { name: 'このスペースから退出' })).toBeEnabled();
   });
 
+  it('編集者は配線チェックから用途メモを追加・編集できる', async () => {
+    const backend = new LocalPreviewBackend({ initialAuth: 'google', initialRole: 'editor' });
+    render(<App backend={backend} />);
+
+    await waitFor(() => {
+      expect(useSpaceStore.getState().content.parts.size).toBe(20);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /配線チェック/ }));
+    const addName = 'CH 003 の用途メモを追加';
+    const editName = 'CH 003 の用途メモを編集';
+    fireEvent.click(await screen.findByRole('button', { name: addName }));
+    const addDialog = within(screen.getByRole('dialog'));
+    fireEvent.change(addDialog.getByRole('textbox', { name: '用途メモ' }), { target: { value: '照明の電源' } });
+    fireEvent.click(addDialog.getByRole('button', { name: '保存' }));
+    expect(await screen.findByText('照明の電源')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('button', { name: editName }));
+    const editDialog = within(screen.getByRole('dialog'));
+    const memo = editDialog.getByRole('textbox', { name: '用途メモ' });
+    expect(memo).toHaveValue('照明の電源');
+    fireEvent.change(memo, { target: { value: '舞台照明の電源' } });
+    fireEvent.click(editDialog.getByRole('button', { name: '保存' }));
+    expect(await screen.findByText('舞台照明の電源')).toBeInTheDocument();
+    expect(screen.queryByText('照明の電源')).not.toBeInTheDocument();
+  });
+
   it('6. Google ログイン（他者スペースの閲覧者）は編集・改名・共有管理ができず、配線チェックも読み取り専用になる', async () => {
     const backend = new LocalPreviewBackend({ initialAuth: 'google', initialRole: 'viewer' });
     render(<App backend={backend} />);
@@ -159,6 +187,8 @@ describe('権限表の画面操作テスト（8.1 段階6）', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /配線チェック/ }));
     expect(await screen.findByText('閲覧専用のためチェック状態は変更できません')).toBeInTheDocument();
+    expect(await screen.findAllByText('用途メモなし')).not.toHaveLength(0);
+    expect(screen.queryByRole('button', { name: /の用途メモを(追加|編集)$/ })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '共有' }));
     expect(await screen.findByText('現在の権限: 閲覧者')).toBeInTheDocument();
