@@ -47,6 +47,7 @@ import { InviteJoinView, ShareSpaceDialog } from '@/sharing';
 import { AppSidebar, EditorToolbar } from '@/shell';
 import { useCompactLayout } from '@/shell/useCompactLayout';
 import { CreateSpaceDialog } from '@/spaces';
+import { SpaceListFeedback, type SpaceListStatus } from '@/spaces/SpaceListFeedback';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { useBoardStore } from '@/stores/useBoardStore';
 import { useChecklistStore } from '@/stores/useChecklistStore';
@@ -89,6 +90,15 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
   const [inviteParams, setInviteParams] = useState<InviteParams | null>(() =>
     typeof window !== 'undefined' ? parseInviteFromLocation(window.location, baseUrl) : null,
   );
+
+  const [spaceListRequest, setSpaceListRequest] = useState<{
+    backend: AppBackend;
+    auth: AuthState;
+    status: Exclude<SpaceListStatus, 'idle'>;
+  } | null>(null);
+  const spaceListStatus = spaceListRequest?.backend === backend && spaceListRequest.auth === auth
+    ? spaceListRequest.status
+    : 'idle';
 
   const [loadError, setLoadError] = useState<string | null>(null);
   const [ioError, setIoError] = useState<string | null>(null);
@@ -311,15 +321,27 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
     const open = async () => {
       setLoadError(null);
 
+      setSpaceListRequest((previous) =>
+        previous?.backend === backend && previous.auth === auth && previous.status === 'ready'
+          ? previous
+          : { backend, auth, status: 'loading' },
+      );
       let fallbackSeedId: string | null = null;
-      if (import.meta.env.CONFLUX_PREVIEW && hasPreviewControls(backend)) {
-        fallbackSeedId = await backend.ensurePresetSeed(preset);
-        if (cancelled) return;
-      }
+      let list: Awaited<ReturnType<AppBackend['listSpaces']>>;
+      try {
+        if (import.meta.env.CONFLUX_PREVIEW && hasPreviewControls(backend)) {
+          fallbackSeedId = await backend.ensurePresetSeed(preset);
+          if (cancelled) return;
+        }
 
-      const list = await backend.listSpaces();
+        list = await backend.listSpaces();
+      } catch {
+        if (!cancelled) setSpaceListRequest({ backend, auth, status: 'failed' });
+        return;
+      }
       if (cancelled) return;
       useSpaceStore.getState().setSpaces(list);
+      setSpaceListRequest({ backend, auth, status: 'ready' });
 
       const targetId =
         selectedSpaceId && list.some((s) => s.id === selectedSpaceId)
@@ -586,6 +608,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
           auth={auth}
           source={activeSource}
           spaces={spaces}
+          spaceListStatus={spaceListStatus}
           selectedSpaceId={selectedSpaceId}
           onSelectSpace={(id) => {
             setSelectedSpaceId(id);
@@ -674,7 +697,11 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
                 theme={resolvedTheme}
                 onInit={handleBoardInit}
               />
-            ) : (
+            ) : spaceListStatus !== 'ready' ? (
+              <div className="flex h-full items-center justify-center bg-board-canvas p-6">
+                <SpaceListFeedback status={spaceListStatus} />
+              </div>
+            ) : spaces.length === 0 ? (
               <div className="flex h-full items-center justify-center bg-board-canvas p-6">
                 <div className="max-w-sm space-y-3 rounded-lg border bg-card p-5 text-center text-xs shadow-xs">
                   <p className="text-sm font-semibold text-foreground">開くスペースがありません</p>
@@ -692,7 +719,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
                   )}
                 </div>
               </div>
-            )}
+            ) : null}
           </div>
         </main>
       </div>
