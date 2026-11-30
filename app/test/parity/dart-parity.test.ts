@@ -27,7 +27,7 @@ describe('現行 Dart エンジンとの突き合わせ（対応する17回路�
   it('回路と期待値の件数がそろっている', () => {
     expect(cases).toHaveLength(40);
     expect(traces).toHaveLength(cases.length);
-    expect(specByName.size).toBe(22);
+    expect(specByName.size).toBe(23);
     expect(specTraces.every((trace) => cases.some((c) => c.name === trace.name))).toBe(true);
     expect(compatibleCases).toHaveLength(17);
   });

@@ -1,23 +1,55 @@
 import { describe, expect, it } from 'vitest';
 import { ConnectType, CUBE_TYPE_IDS, CubeType } from '@/domain';
-import { canUserTrigger } from '@/engine';
 import { conn, part, Sim } from './helpers';
 
+const switchTriggerCases = [
+  { cubeType: CubeType.footSwitch, isTouchable: true, isAccessible: false },
+  { cubeType: CubeType.footSwitchB, isTouchable: true, isAccessible: false },
+  { cubeType: CubeType.accessSwitch, isTouchable: false, isAccessible: true },
+];
+
 describe('操作とコネクトの仕様', () => {
-  it('割り当てた操作種別の状態を判定し、未割り当ては送受信の状態のみで判定する', () => {
-    const kinds = { [CubeType.touchArea]: 'touch', [CubeType.teleporter]: 'access' } as const;
-    const node = { isEnabled: true, isTouchable: false, isAccessible: true };
-    expect(canUserTrigger(CubeType.touchArea, node, kinds)).toBe(false);
-    expect(canUserTrigger(CubeType.teleporter, node, kinds)).toBe(true);
-    expect(canUserTrigger(CubeType.touchArea, { ...node, isTouchable: true, isAccessible: false }, kinds)).toBe(true);
-    expect(canUserTrigger(CubeType.teleporter, { ...node, isTouchable: true, isAccessible: false }, kinds)).toBe(false);
-    expect(canUserTrigger(CubeType.footSwitch, { ...node, isAccessible: false }, kinds)).toBe(true);
-    expect(canUserTrigger(CubeType.touchArea, { ...node, isEnabled: false }, kinds)).toBe(false);
+  it.each(switchTriggerCases)('$cubeType は割り当てられた操作が有効なときだけ起動する', (enabled) => {
+    const active = new Sim([part('p', [], enabled)]);
+    const blocked = new Sim([part('p', [], {
+      cubeType: enabled.cubeType,
+      isTouchable: !enabled.isTouchable,
+      isAccessible: !enabled.isAccessible,
+    })]);
+    const disabled = new Sim([part('p', [], { ...enabled, initialDisabled: true })]);
+
+    active.userTrigger('p');
+    blocked.userTrigger('p');
+    disabled.userTrigger('p');
+
+    expect(active.node('p').isPoweredOn).toBe(true);
+    expect(blocked.node('p').isPoweredOn).toBe(false);
+    expect(disabled.node('p').isPoweredOn).toBe(false);
   });
 
-  it.each(CUBE_TYPE_IDS)('%s は未割り当てのため現行判定を維持する', (cubeType) => {
-    const sim = new Sim([part('p', [conn('s', ConnectType.send, 1)], { cubeType, isTouchable: false, isAccessible: false, initialDisabled: false })]);
-    expect(sim.userTrigger('p').activatedPartIds.has('p')).toBe(true);
+  it.each(CUBE_TYPE_IDS.filter((cubeType) => !switchTriggerCases.some((entry) => entry.cubeType === cubeType)))(
+    '%s は未割り当てのため現行判定を維持する',
+    (cubeType) => {
+      const sim = new Sim([part('p', [conn('s', ConnectType.send, 1)], { cubeType, isTouchable: false, isAccessible: false, initialDisabled: false })]);
+      expect(sim.userTrigger('p').activatedPartIds.has('p')).toBe(true);
+    },
+  );
+
+  it.each(switchTriggerCases)('$cubeType は接触とアクセスが無効でもコネクトで送受信できる', ({ cubeType }) => {
+    const sim = new Sim([
+      part('switch', [conn('turn-on', ConnectType.turnOn, 1), conn('on', ConnectType.sendOn, 2)], {
+        cubeType,
+        isTouchable: false,
+        isAccessible: false,
+      }),
+      part('target', [conn('show', ConnectType.show, 2)], { isVisible: false }),
+    ]);
+
+    sim.receive('switch', 0);
+    sim.send('switch', 1);
+
+    expect(sim.node('switch').isPoweredOn).toBe(true);
+    expect(sim.node('target').isVisible).toBe(true);
   });
 
   it('コネクトの送受信は接触とアクセスの状態によらず送受信の状態で決まる', () => {
