@@ -50,13 +50,15 @@ import { SIM_SPEEDS, type SimSpeed } from './types';
 
 export interface SimControlBarProps {
   readonly compact: boolean;
+  readonly listOpen: boolean;
+  readonly onListOpenChange: (open: boolean) => void;
   readonly onAddPart?: () => void;
   readonly onSelectPart: (partId: string) => void;
 }
 
 const ALL_CHANNELS_VALUE = '__all__';
 
-export function SimControlBar({ compact, onAddPart, onSelectPart }: SimControlBarProps) {
+export function SimControlBar({ compact, listOpen, onListOpenChange, onAddPart, onSelectPart }: SimControlBarProps) {
   const { fitView } = useReactFlow();
   const content = useSpaceStore((s) => s.content);
   const spaceId = useSpaceStore((s) => s.spaceId);
@@ -138,6 +140,14 @@ export function SimControlBar({ compact, onAddPart, onSelectPart }: SimControlBa
       className="board-toolbar flex flex-wrap items-center justify-between gap-2 border-b bg-board-chrome px-3 py-2"
     >
       <div className="flex flex-wrap items-center gap-1.5">
+        <div role="group" aria-label="表示切替" className="flex rounded-md border bg-surface-subtle">
+          <Button type="button" size="sm" variant={listOpen ? 'ghost' : 'secondary'} aria-pressed={!listOpen} onClick={() => onListOpenChange(false)}>
+            盤面
+          </Button>
+          <Button type="button" size="sm" variant={listOpen ? 'secondary' : 'ghost'} aria-pressed={listOpen} onClick={() => onListOpenChange(true)}>
+            パーツ一覧
+          </Button>
+        </div>
         <Button
           type="button"
           size="sm"
@@ -235,7 +245,7 @@ export function SimControlBar({ compact, onAddPart, onSelectPart }: SimControlBa
         <Separator orientation="vertical" className="mx-1 hidden h-5 sm:block" />
 
         <div className="flex flex-wrap items-center gap-1">
-          <BoardPartSearch key={spaceId} parts={parts} onSelectPart={onSelectPart} />
+          {!listOpen && <BoardPartSearch key={spaceId} parts={parts} onSelectPart={onSelectPart} />}
           <Tooltip>
             <TooltipTrigger asChild>
               <Button

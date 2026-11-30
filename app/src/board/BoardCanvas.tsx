@@ -35,16 +35,6 @@ import {
 } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { memo, useCallback, useMemo, useState, type MouseEvent } from 'react';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -98,6 +88,7 @@ interface NodeMenuState {
 
 export interface BoardCanvasProps {
   readonly onEditPart?: (partId: string) => void;
+  readonly onDeleteParts: (partIds: readonly string[]) => void;
   readonly onConnectParts?: (request: PartConnectionRequest) => void;
   readonly theme?: 'light' | 'dark';
   readonly onInit?: OnInit<PartFlowNode, WireFlowEdge>;
@@ -168,6 +159,7 @@ const ZoomHud = memo(function ZoomHud() {
 
 export function BoardCanvas({
   onEditPart,
+  onDeleteParts,
   onConnectParts,
   theme = 'light',
   onInit,
@@ -196,18 +188,11 @@ export function BoardCanvas({
   const commitPositions = useBoardStore((s) => s.commitPositions);
 
   const [menu, setMenu] = useState<NodeMenuState | null>(null);
-  const [confirmDeleteIds, setConfirmDeleteIds] = useState<readonly string[]>([]);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
 
   const connectable = canEdit && Boolean(onConnectParts);
   const menuPart = menu ? circuit.partById.get(menu.partId) : undefined;
-  const deleteParts = confirmDeleteIds.flatMap((id) => {
-    const part = circuit.partById.get(id);
-    return part ? [part] : [];
-  });
-  const [firstDeletePart] = deleteParts;
-
   const handleOpenMenu = useCallback((partId: string, anchor: { x: number; y: number }) => {
     setMenu({ partId, x: anchor.x, y: anchor.y });
   }, []);
@@ -542,7 +527,7 @@ export function BoardCanvas({
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     variant="destructive"
-                    onSelect={() => setConfirmDeleteIds(
+                    onSelect={() => onDeleteParts(
                       selectedPartIds.includes(menuPart.id) ? selectedPartIds : [menuPart.id],
                     )}
                   >
@@ -562,42 +547,6 @@ export function BoardCanvas({
             </DropdownMenuContent>
           )}
         </DropdownMenu>
-
-        {/* 削除の確認ダイアログ（ごみ箱へ移動） */}
-        <AlertDialog
-          open={Boolean(firstDeletePart)}
-          onOpenChange={(open) => {
-            if (!open) setConfirmDeleteIds([]);
-          }}
-        >
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>パーツを削除</AlertDialogTitle>
-              <AlertDialogDescription>
-                {firstDeletePart && (deleteParts.length === 1
-                  ? `「${firstDeletePart.name}」をごみ箱へ移動します。`
-                  : `選択した ${deleteParts.length} 件のパーツをごみ箱へ移動します。`)}
-                元に戻す（Ctrl+Z）で取り消せます。
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>キャンセル</AlertDialogCancel>
-              <AlertDialogAction
-                variant="destructive"
-                onClick={() => {
-                  if (firstDeletePart) {
-                    dispatch(deleteParts.length === 1
-                      ? { type: 'deletePart', id: firstDeletePart.id }
-                      : { type: 'bulkDelete', ids: deleteParts.map((part) => part.id) });
-                  }
-                  setConfirmDeleteIds([]);
-                }}
-              >
-                ごみ箱へ移動
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
       </div>
     </NodeActionsContext.Provider>
   );
