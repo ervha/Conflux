@@ -36,13 +36,15 @@ export interface NodeState {
   readonly currentDisplayMessage: string;
 }
 
-export interface SignalEvent {
-  readonly channelNumber: number;
+export type SignalEvent = (
+  | { readonly channelNumber: number }
+  | { readonly channelNumber: null; readonly teleportNum: number }
+) & {
   readonly fromPartId: string;
   readonly toPartId: string | null;
   readonly signalType: string;
   readonly actionLabel: string;
-}
+};
 
 export interface HistoryEntry {
   readonly event: SignalEvent | null;

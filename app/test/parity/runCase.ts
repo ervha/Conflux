@@ -28,7 +28,7 @@ export const MESSAGE_FIELD = NODE_FIELDS.indexOf('currentDisplayMessage');
 
 export type NodeDump = unknown[];
 export type NodesDump = Record<string, NodeDump>;
-export type LogDump = [number, string, string | null, string, string];
+export type LogDump = [number | null, string, string | null, string, string];
 
 export interface StepDump {
   nodes: NodesDump;

@@ -47,6 +47,7 @@ export const CUBE_ICONS: Readonly<Record<CubeTypeId, LucideIcon>> = {
   [CubeType.arksDecoy]: Radio,
   [CubeType.messagePack]: Radio,
   [CubeType.teleporter]: DoorOpen,
+  [CubeType.transferGate]: DoorOpen,
   [CubeType.floatingMine]: Bomb,
   [CubeType.touchArea]: Scan,
   [CubeType.actionArea]: Zap,
@@ -66,8 +67,9 @@ export function formatCubeParamBadges(part: Part): ParamBadge[] {
       return [{ text: `SE: ${SOUND_EFFECTS_A[part.soundEffect]}`, affectsSimulation: true }];
     case CubeType.soundB:
       return [{ text: `SE: ${SOUND_EFFECTS_B[part.soundEffect]}`, affectsSimulation: true }];
+    case CubeType.transferGate:
     case CubeType.teleporter:
-      return [{ text: `転移 #${part.teleportNum}`, affectsSimulation: false }];
+      return [{ text: `転移 #${part.teleportNum}`, affectsSimulation: true }];
     case CubeType.floatingMine:
       return [
         {

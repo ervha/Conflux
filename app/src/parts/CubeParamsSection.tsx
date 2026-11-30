@@ -249,6 +249,7 @@ export function CubeParamsSection({
           />
         </div>
       );
+    case CubeType.transferGate:
     case CubeType.teleporter:
       return (
         <div className="rounded-lg border bg-surface-subtle/50 p-3">

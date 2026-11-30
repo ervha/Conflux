@@ -50,6 +50,14 @@ describe('既定値', () => {
 });
 
 describe('旧設定を含むパーツ', () => {
+  it('旧 teleporter を連動番号付きのスペース内テレポーターとして読む', () => {
+    const stored = { ...part(CubeType.teleporter), cubeType: 'teleporter', teleportNum: 8 };
+    expect(partShapeSchema.parse(stored)).toMatchObject({
+      cubeType: CubeType.teleporter,
+      teleportNum: 8,
+    });
+  });
+
   it.each([
     [CubeType.messagePack, ConnectType.enableTouchable, ConnectType.showMessage, false],
     [CubeType.messagePack, ConnectType.disableTouchable, ConnectType.showMessage, false],
@@ -76,6 +84,7 @@ describe('入力範囲', () => {
     [CubeType.timerA, 'timerAddSeconds'],
     [CubeType.timerB, 'timerSubSeconds'],
     [CubeType.teleporter, 'teleportNum'],
+    [CubeType.transferGate, 'teleportNum'],
     [CubeType.floatingMine, 'mineReturnTime'],
     [CubeType.floatingMine, 'mineDistance'],
   ] as const;
@@ -110,7 +119,7 @@ describe('入力範囲', () => {
     const unused = Object.entries(NUMBER_PARAMS)
       .filter(([, def]) => !def.affectsSimulation)
       .map(([key]) => key);
-    expect(unused).toEqual(['teleportNum', 'mineReturnTime', 'mineDistance']);
+    expect(unused).toEqual(['mineReturnTime', 'mineDistance']);
   });
 
   it('チャンネル番号は 1〜999 の整数。行ごとに現行と同じ文言で知らせる', () => {

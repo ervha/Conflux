@@ -123,6 +123,8 @@ it.each([
   CubeType.accessSwitch,
   CubeType.arksDecoy,
   CubeType.messagePack,
+  CubeType.teleporter,
+  CubeType.transferGate,
 ].map((cubeType, index) => [cubeType, 990 + index] as const))('%s を保存・更新できる', async (cubeType, index) => {
   await createRawPart(editor, index, false, cubeType);
   const ref = partDocRef(editor.db, sid, makeEmuPart(index, { spaceId: sid, cubeType }).id);

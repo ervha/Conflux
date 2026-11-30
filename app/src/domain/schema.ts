@@ -168,6 +168,7 @@ const cubeVariants = [
       omitLegacyConnects(rows, [ConnectType.enableTouchable, ConnectType.disableTouchable])),
   }),
   partBaseSchema.extend({ cubeType: z.literal(CubeType.teleporter), teleportNum: numberParam('teleportNum') }),
+  partBaseSchema.extend({ cubeType: z.literal(CubeType.transferGate), teleportNum: numberParam('teleportNum') }),
   partBaseSchema.extend({
     cubeType: z.literal(CubeType.floatingMine),
     mineDirection: z.enum(MINE_DIRECTION_IDS, { error: '移動方向が不明です。' }),
@@ -331,6 +332,7 @@ export function defaultCubeParams<C extends CubeTypeId>(cube: C): CubeParams<C> 
     [CubeType.arksDecoy]: {},
     [CubeType.messagePack]: {},
     [CubeType.teleporter]: { teleportNum: n('teleportNum') },
+    [CubeType.transferGate]: { teleportNum: n('teleportNum') },
     [CubeType.floatingMine]: {
       mineDirection: 'none',
       mineReturnTime: n('mineReturnTime'),
