@@ -1,4 +1,5 @@
 // データ層（Firebase / ローカルプレビュー）を統一して扱うバックエンド抽象境界。
+import type { SendReport } from '@/reports/reportDraft';
 import type { EmailAuth } from '@/data/emailAuth';
 import type {
   AuthState,
@@ -41,6 +42,7 @@ export interface AppBackend {
   readonly label: string;
   readonly supportsSharing: boolean;
   readonly emailAuth?: EmailAuth;
+  readonly sendReport?: SendReport;
 
   subscribeAuth(listener: (auth: AuthState) => void): () => void;
   getAuth(): AuthState;
