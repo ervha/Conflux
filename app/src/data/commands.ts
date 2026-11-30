@@ -7,11 +7,8 @@ import {
   defaultCubeParams,
   isTimerCube,
   sortConnectRows,
-<<<<<<< HEAD
-=======
   type ConnectRow,
   type ConnectTypeId,
->>>>>>> origin/main
   type CubeTypeId,
   type Part,
 } from '@/domain';
