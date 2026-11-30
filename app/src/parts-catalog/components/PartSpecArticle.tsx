@@ -119,11 +119,11 @@ export function PartSpecArticle({ part }: PartSpecArticleProps) {
             </dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">初期状態の接触</dt>
+            <dt className="text-muted-foreground">初期接触</dt>
             <dd className="mt-0.5 font-medium text-foreground">{touchableText}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">初期状態のアクセス</dt>
+            <dt className="text-muted-foreground">初期アクセス</dt>
             <dd className="mt-0.5 font-medium text-foreground">{accessibleText}</dd>
           </div>
         </dl>
@@ -157,7 +157,7 @@ export function PartSpecArticle({ part }: PartSpecArticleProps) {
           <h4 className="mb-2 text-sm font-semibold text-foreground">パラメータ（範囲・初期値）</h4>
           {part.parameters.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              固有パラメータはありません（共通の基本状態とコネクト設定を使用します）。
+              固有パラメータはありません（表示・接触・アクセス・コネクト送受信のうち、種別が対応する項目を設定できます）。
             </p>
           ) : (
             <ParameterTable parameters={part.parameters} />

@@ -69,7 +69,7 @@ export interface CubeTypeDef {
   readonly accessibleSupported: boolean;
   /** 直接操作に使う経路。未割り当ての種別では省略する。 */
   readonly userTriggerKind?: 'touch' | 'access';
-  /** 判定エリアか（現行の isArea）。新規作成時の表示・初期無効の既定値に使う。 */
+  /** 判定エリアか（現行の isArea）。新規作成時の表示とコネクト送受信の初期値に使う。 */
   readonly area: boolean;
 }
 
