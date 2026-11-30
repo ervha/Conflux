@@ -8,8 +8,10 @@
 
 | 文書 | 正本として扱う内容 | 想定する読者 | 状態 |
 |---|---|---|---|
-| [README.md](../README.md) | リポジトリ全体の概要、現在の構成、最小セットアップ、主要文書への案内 | 初見の開発者・協力者・利用者 | 現行 |
+| [README.md](../README.md) | アプリの概要、使い方と公開資料への案内 | 利用者 | 現行 |
 | [docs/README.md](README.md) | 文書一覧、用語と表記の統一基準、今後の文書の執筆・推敲ルール | 全開発者・文書作成者 | 現行 |
+| [docs/development.md](development.md) | リポジトリの構成、ローカル開発の始め方、デプロイ手順への案内 | 開発者 | 現行 |
+| [docs/roadmap.md](roadmap.md) | 開発の進捗とリリース計画 | 開発・運用担当者 | 現行 |
 | [docs/react-migration-evaluation.md](react-migration-evaluation.md) | React 移行の設計方針、パーツ別判定、同期設計、実施計画、判断事項（J1〜J13）の最新状況 | Conflux の設計・実装担当者 | 現行 |
 | [docs/firestore-rules.md](firestore-rules.md) | Firestore ルールと複合索引の権限表・運用手順（実装コードの正本は [app/firestore.rules](../app/firestore.rules) と [app/firestore.indexes.json](../app/firestore.indexes.json)） | バックエンド・運用担当者 | 現行 |
 | [docs/deployment.md](deployment.md) | 本番基盤（`conflux-ngs`）およびステージングへの反映・再デプロイ・切り戻し手順 | デプロイ・運用担当者 | 現行 |

@@ -1,0 +1,35 @@
+# Conflux の開発ガイド
+
+## リポジトリの構成
+
+| ディレクトリ | 内容 |
+|---|---|
+| [app/](../app/README.md) | Web アプリ、MCP、単体・UI テスト。技術スタックとコマンド一覧も参照 |
+| [docs/](README.md) | 設計、検証報告、Firestore ルール、デプロイ手順 |
+| [prototype/](../prototype/README.md) | 移行前の試作と検証の記録、突き合わせ用データ。[同期の検証記録](../prototype/sync/README.md) も参照 |
+
+開発の進捗とリリース順は [ロードマップ](roadmap.md)、段階 0〜7 の設計と実装範囲は [React 移行評価](react-migration-evaluation.md) を参照してください。Firestore の権限と複合索引は [Firestore ルール](firestore-rules.md) にまとめています。
+
+## Conflux の開発手順
+
+Conflux は Node.js 24 以上で動作します。ディレクトリ構成と全コマンド（型チェック、Lint、突き合わせテスト、Firestore エミュレータテスト、ビルド）は [app/README.md](../app/README.md) を参照してください。
+
+```bash
+cd app
+npm ci
+npm run dev        # 開発サーバー（http://localhost:5173/）
+npm test           # 単体・ロジック・UI テスト（Vitest）
+npm run build      # 本番向けビルド（conflux-ngs 接続先、dist/ へ出力）
+```
+
+本番基盤（`conflux-ngs`）への反映、認証プロバイダ設定との分担、および切り戻し手順の正本は [docs/deployment.md](deployment.md) を参照してください。
+
+## 機能別の実装資料
+
+| 機能 | 資料 |
+|---|---|
+| パーツ管理（P07）とコネクト種別 | [React 移行評価](react-migration-evaluation.md)のパーツ別判定と実施計画 |
+| 盤面（React Flow）、自動整列、シミュレーション、診断、配線チェック | [アプリの構成](../app/README.md)の `src/board/`、`src/engine/` と関連テスト |
+| チャンネルの集計と一括変更 | [React 移行評価](react-migration-evaluation.md)のチャンネル関連の実装計画。独立画面（P08）の実装状況は[文書索引](README.md#現在の状況)を参照 |
+| 同期、招待、権限とゲストデータの移行 | [Firestore ルール](firestore-rules.md)と[React 移行評価](react-migration-evaluation.md)の同期設計 |
+| 差分履歴、スペースの入出力、SVG・PNG 書き出し | [アプリの構成](../app/README.md)と[React 移行評価](react-migration-evaluation.md)の実施計画（P06、P15、J6） |
