@@ -41,7 +41,7 @@ describe('localStore', () => {
     expect(reloaded.spaces[0]!.checks).toEqual(guest.checks);
   });
 
-  it('旧タイマーの秒数を読み込み、種別ごとの秒数と増減の設定に変換する', async () => {
+  it('旧形式のタイマーを読み込むと不正なパーツとして報告する', async () => {
     const kv = new MemoryStore();
     const store = new GuestStore(kv);
     await store.load();
@@ -54,12 +54,8 @@ describe('localStore', () => {
     }
 
     const reloaded = await new GuestStore(kv).load();
-    expect(reloaded.problems).toEqual([]);
-    const parts = reloaded.spaces[0]!.parts;
-    expect(parts.get(timerA.id)).toMatchObject({ timerSendSeconds: 18, timerAddSeconds: 5, timerSubSeconds: 5 });
-    expect(parts.get(timerA.id)).not.toHaveProperty('timerSeconds');
-    expect(parts.get(timerB.id)).toMatchObject({ timerInitialSeconds: 24, timerAddSeconds: 5, timerSubSeconds: 5 });
-    expect(parts.get(timerB.id)).not.toHaveProperty('timerSendSeconds');
+    expect(reloaded.problems).toHaveLength(2);
+    expect(reloaded.spaces[0]!.parts.size).toBe(0);
   });
 
   it('30日を過ぎたごみ箱パーツは読み込み時と一覧取得時に自動削除される（J2）', async () => {

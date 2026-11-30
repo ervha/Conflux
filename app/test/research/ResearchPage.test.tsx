@@ -1,10 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
-import legacyIds from '../../research/legacy-ids.json';
 import roster from '../../research/roster.json';
 import { countContributions } from '@/research/contributions';
 import { ResearchPage } from '@/research/ResearchPage';
-import { RESEARCH_KINDS, researchDocumentId, researchKey, researchKeyFromDocumentId } from '@/research/researchIds';
+import { RESEARCH_KEY, RESEARCH_KINDS, researchKey } from '@/research/researchIds';
 import { buildResearchItems } from '@/research/researchItems';
 
 const sample = [
@@ -12,22 +11,16 @@ const sample = [
   { id: 'R-0002', name: 'テストパーツ B', src: ['GP'], detailConfirmed: true },
 ];
 
-it('パーツ ID は連番で、旧 ID はすべて元のパーツと区分に対応する', () => {
+it('パーツ ID は連番で、区分別の文書 ID は新形式に一致する', () => {
   expect(roster.map(({ id }) => id)).toEqual(
     Array.from({ length: 1929 }, (_, index) => `R-${String(index + 1).padStart(4, '0')}`),
   );
-  expect(Object.keys(legacyIds)).toEqual(roster.map(({ id }) => id));
-  expect(new Set(Object.values(legacyIds).flatMap(Object.values)).size).toBe(1929 * 3);
   for (const { id } of roster) {
     for (const section of RESEARCH_KINDS) {
       const target = { id, section };
-      expect(researchKeyFromDocumentId(researchDocumentId(target))).toBe(researchKey(target));
+      expect(researchKey(target)).toMatch(RESEARCH_KEY);
     }
   }
-  expect(researchKeyFromDocumentId('R-0002')).toBe('R-0001-connect');
-  expect(researchKeyFromDocumentId('C-0002')).toBe('R-0002-category');
-  expect(researchKeyFromDocumentId('R-0001-connect')).toBeUndefined();
-  expect(researchKeyFromDocumentId('R-1945-connect')).toBe('R-1945-connect');
 });
 
 it('入手元タグを正規化し、指定された9件を初期パーツにする', () => {
@@ -42,8 +35,8 @@ it('入手元タグを正規化し、指定された9件を初期パーツにす
   expect(items.every(({ sources }) => new Set(sources).size === sources.length)).toBe(true);
 });
 
-it('台帳の並べ替えや削除後も旧記録が元のパーツに対応する', () => {
-  const record = { 'R-0003': { state: '検証済み', assignee: '調査者' } };
+it('台帳の並べ替えや削除後も記録が元のパーツに対応する', () => {
+  const record = { 'R-0002-detail': { state: '検証済み', assignee: '調査者' } };
   const original = buildResearchItems(sample, record)[1];
   expect(buildResearchItems([...sample].reverse(), record)[0]).toEqual(original);
   expect(buildResearchItems([sample[1]], record)[0]).toEqual(original);
@@ -57,14 +50,14 @@ it('重複したパーツ ID を拒否する', () => {
 
 it('パーツごとに1行を表示し、区分を切り替えて結果を読み、状態と入手元で絞り込む', async () => {
   render(<ResearchPage items={buildResearchItems(sample, {
-    'R-0001': {
+    'R-0001-detail': {
       assignee: '協力者A', verifier: '協力者B', evidence: '画面記録',
       date: '2026-11-29', state: '検証済み', gp: 0, sg: 25,
     },
-    'R-0002': { state: '検証待ち' },
-    'R-0003': { state: '検証済み' },
-    'R-0004': { state: '検証済み' },
-    'C-0002': { state: '検証済み' },
+    'R-0001-connect': { state: '検証待ち' },
+    'R-0002-detail': { state: '検証済み' },
+    'R-0002-connect': { state: '検証済み' },
+    'R-0002-category': { state: '検証済み' },
   })} />);
 
   expect(screen.getByRole('progressbar', { name: '検証済みのパーツ' })).toHaveAttribute('aria-valuetext', '1 / 2 件');
@@ -120,10 +113,10 @@ it('台帳がないときは準備中と表示する', () => {
 
 it('検証済みの区分を名前ごとに数え、同じ名前が両方の役割にあっても合計では重複させない', () => {
   const items = buildResearchItems(sample, {
-    'R-0001': { state: '検証済み', assignee: ' 協力者A ', verifier: '協力者B' },
-    'R-0002': { state: '検証済み', assignee: '協力者A', verifier: '協力者A' },
-    'R-0004': { state: '検証待ち', assignee: '協力者C' },
-    'C-0002': { state: '検証済み', assignee: ' ' },
+    'R-0001-detail': { state: '検証済み', assignee: ' 協力者A ', verifier: '協力者B' },
+    'R-0001-connect': { state: '検証済み', assignee: '協力者A', verifier: '協力者A' },
+    'R-0002-connect': { state: '検証待ち', assignee: '協力者C' },
+    'R-0002-category': { state: '検証済み', assignee: ' ' },
   });
 
   expect(countContributions(items.flatMap(({ sections }) => sections))).toEqual([

@@ -52,7 +52,7 @@ describe('diffHistory (J6 差分履歴)', () => {
     expect(restored).toEqual(changes);
   });
 
-  it('旧版のタイマー差分で巻き戻すと、当時の送信しきい値に戻る', async () => {
+  it('旧形式の差分履歴を読み込むと無視する', async () => {
     const kv = new MemoryStore();
     const store = new GuestStore(kv);
     await store.load();
@@ -73,15 +73,7 @@ describe('diffHistory (J6 差分履歴)', () => {
       },
     }));
 
-    const session = await SpaceSession.open(openGuestSpace(store, 's1'), { historyStorage: new LocalDiffHistoryStore(kv) });
-    try {
-      const result = await session.rewindTo({ kind: 'before-oldest' });
-      await result.done;
-      expect(result.skipped).toEqual([]);
-      expect(session.view().parts.get(part.id)).toMatchObject({ timerSendSeconds: 12 });
-    } finally {
-      session.close();
-    }
+    expect(await new LocalDiffHistoryStore(kv).list('s1')).toEqual([]);
   });
 
   it('computeInverseChanges は changeCubeType やタグ削除・メモ・改名を元に戻せる逆差分を生成する', () => {
