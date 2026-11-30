@@ -68,6 +68,9 @@ export function SettingsDialog({
               更新履歴を開く
             </a>
           </section>
+          <a href={import.meta.env.BASE_URL + 'sitemap/'} className="inline-block text-muted-foreground underline underline-offset-2">
+            サイトマップ
+          </a>
         </div>
       </DialogContent>
     </Dialog>
