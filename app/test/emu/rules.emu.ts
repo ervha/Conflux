@@ -765,7 +765,7 @@ describe('データ検証・ソフト削除遷移・削除済みスペース', (
   });
 });
 
-describe('J3: 新規スペース作成は Google ログインに限る', () => {
+describe('新規スペース作成の認証要件', () => {
   const rawCreateSpace = (c: EmuClient, uidOverride?: string) => {
     const uid = uidOverride ?? (c.uid || 'x');
     return setDoc(spaceDocRef(c.db, randomToken()), {
@@ -780,7 +780,7 @@ describe('J3: 新規スペース作成は Google ログインに限る', () => {
     });
   };
 
-  it('Google ログインのみスペースを作成でき、匿名・未ログイン・メール認証は拒否される', async () => {
+  it('Google はスペースを作成でき、匿名・未ログイン・未確認メールは拒否される', async () => {
     expect(await attempt(() => rawCreateSpace(owner))).toBe('許可');
     expect(await attempt(() => rawCreateSpace(anonymous))).toBe('拒否');
     expect(await attempt(() => rawCreateSpace(nobody))).toBe('拒否');
@@ -794,7 +794,7 @@ describe('J3: 新規スペース作成は Google ログインに限る', () => {
     }
 
     await expect(createSpace(anonymous.db, anonymous.authState(), '匿名スペース作成')).rejects.toThrow(
-      '新規スペースの作成には Google ログインが必要です。',
+      '新規クラウドスペースの作成には Google ログインまたはメールアドレスの確認が必要です。',
     );
   });
 

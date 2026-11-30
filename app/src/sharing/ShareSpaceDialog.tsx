@@ -347,7 +347,7 @@ function ShareSpaceBody({
             <div className="space-y-2 rounded-lg border bg-surface-subtle p-3.5">
               <div className="flex items-center gap-1.5 font-semibold text-foreground">
                 <Link2 className="size-3.5 text-board-info" aria-hidden="true" />
-                <span>クラウド共有は Google ログイン後に利用できます</span>
+                <span>クラウド共有はログイン後に利用できます</span>
               </div>
               <p className="leading-relaxed text-muted-foreground">
                 ゲスト状態のスペースは端末内（ブラウザ保存）にのみ保存されています。招待リンクによる共同編集を使うには、Google アカウントでログインしてクラウドへスペースを取り込んでください。

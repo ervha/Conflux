@@ -55,6 +55,7 @@ import {
   type SpaceListItem,
   type UserPreferences,
 } from '@/data';
+import { createEmailAuth } from '@/data/emailAuth';
 import type { AppBackend, GoogleAuthMethod, OpenSpaceOptions, OpenedSpaceContext } from './types';
 
 let clientCounter = 0;
@@ -125,6 +126,13 @@ export class FirebaseAppBackend implements AppBackend {
       this.notifyAuthListeners();
     }
     return result;
+  }
+
+  get emailAuth() {
+    return createEmailAuth(this.clients.auth, (next) => {
+      this.currentAuth = next;
+      this.notifyAuthListeners();
+    });
   }
 
   async signInWithGoogle(method: GoogleAuthMethod = 'popup'): Promise<AuthState | null> {
@@ -261,7 +269,7 @@ export class FirebaseAppBackend implements AppBackend {
 
   createInvite(spaceId: string, role: MemberRole, ttlMs?: number): Promise<InviteInfo> {
     if (this.currentAuth.kind === 'guest') {
-      throw new Error('招待の作成には Google ログインが必要です。');
+      throw new Error('招待の作成にはログインが必要です。');
     }
     return createInvite(this.clients.db, this.currentAuth.uid, spaceId, role, ttlMs);
   }

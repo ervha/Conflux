@@ -155,7 +155,7 @@ export function AppSidebar({
             title={
               caps.canCreateSpace
                 ? '新しいスペースを作成'
-                : '匿名ログインでは新規スペースを作成できません（Google ログインが必要です）'
+                : 'クラウドスペースの作成には Google ログインまたはメールアドレスの確認が必要です'
             }
             onClick={() => setActiveDialog('create-space')}
           >

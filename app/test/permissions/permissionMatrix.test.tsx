@@ -59,7 +59,7 @@ describe('権限表の画面操作テスト（8.1 段階6）', () => {
     expect(screen.getByRole('button', { name: '自動整列' })).toBeEnabled();
 
     fireEvent.click(screen.getByRole('button', { name: '共有' }));
-    expect(await screen.findByText('クラウド共有は Google ログイン後に利用できます')).toBeInTheDocument();
+    expect(await screen.findByText('クラウド共有はログイン後に利用できます')).toBeInTheDocument();
     expect(screen.getByLabelText('スペース名の変更')).toBeInTheDocument();
   });
 

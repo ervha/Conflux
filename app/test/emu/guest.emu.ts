@@ -250,10 +250,10 @@ describe('取り込みの冪等性・途中終了・端末データ破損（#31-
     const local = makeGuestSpace(2, 'ローカル未移行');
     const { store } = await setupGuestStore(local);
     await expect(createSpace(anon.db, anon.authState(), '匿名不可')).rejects.toThrow(
-      '新規スペースの作成には Google ログインが必要です。',
+      '新規クラウドスペースの作成には Google ログインまたはメールアドレスの確認が必要です。',
     );
     await expect(executeLoginMigration(anon.db, anon.authState(), store, 'import')).rejects.toThrow(
-      '新規スペースの作成には Google ログインが必要です。',
+      '新規クラウドスペースの作成には Google ログインまたはメールアドレスの確認が必要です。',
     );
     await expect(
       setDoc(spaceDocRef(anon.db, randomToken()), {
