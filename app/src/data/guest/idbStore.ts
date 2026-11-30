@@ -1,5 +1,5 @@
 // ブラウザの IndexedDB を使った KeyValueStore（追加の依存なしで動く）。
-import type { KeyValueStore } from './localStore';
+import type { MutableKeyValueStore } from './localStore';
 
 export const DEFAULT_IDB_NAME = 'conflux-guest';
 export const DEFAULT_IDB_STORE = 'entries';
@@ -20,7 +20,7 @@ function promisifyTx(tx: IDBTransaction): Promise<void> {
   });
 }
 
-export class IndexedDbStore implements KeyValueStore {
+export class IndexedDbStore implements MutableKeyValueStore {
   private readonly dbName: string;
   private readonly storeName: string;
   private openPromise: Promise<IDBDatabase> | null = null;
@@ -87,6 +87,25 @@ export class IndexedDbStore implements KeyValueStore {
     const store = tx.objectStore(this.storeName);
     store.put(value, key);
     await promisifyTx(tx);
+  }
+
+  async mutate(key: string, update: (current: string | undefined) => string): Promise<void> {
+    const db = await this.open();
+    const tx = db.transaction(this.storeName, 'readwrite');
+    const store = tx.objectStore(this.storeName);
+    const done = promisifyTx(tx);
+    const request = store.get(key);
+    let updateError: unknown;
+    request.onsuccess = () => {
+      try {
+        const value: unknown = request.result;
+        store.put(update(typeof value === 'string' ? value : undefined), key);
+      } catch (error) {
+        updateError = error;
+        tx.abort();
+      }
+    };
+    await done.catch((error: unknown) => { throw updateError ?? error; });
   }
 
   async delete(key: string): Promise<void> {
