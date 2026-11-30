@@ -257,7 +257,6 @@ export function AppHeader({
           <TooltipContent>設定</TooltipContent>
         </Tooltip>
         <QuickHelpDialog />
-        <Button asChild size="xs" variant="ghost"><a href="/changelog/">更新履歴</a></Button>
       </div>
     </header>
   );
