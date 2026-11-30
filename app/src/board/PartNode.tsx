@@ -172,7 +172,7 @@ function ConnectRowView({
   return (
     <button
       type="button"
-      className="nodrag board-motion relative flex w-full items-center gap-1.5 rounded-[6px] border border-board-row-border bg-board-row text-left transition-[border-color,background-color] duration-150 ease-out hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring"
+      className="nodrag board-motion relative flex w-full items-center gap-1.5 rounded-md border border-board-row-border bg-board-row text-left transition-[border-color,background-color] duration-150 ease-out hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring"
       style={rowStyle}
       title={`${send ? '送信' : '受信'} CH ${formatChannel(row.channel)} ${fullAction}${
         unconnected ? '（未接続）' : ''
@@ -208,7 +208,7 @@ function ConnectRowView({
         style={{ backgroundColor: !send ? color : 'var(--border)' }}
       />
       <span
-        className="inline-flex shrink-0 items-center gap-1 rounded-[4px] px-1.5 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums leading-none"
+        className="inline-flex shrink-0 items-center gap-1 rounded-sm px-1.5 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums leading-none"
         style={{ backgroundColor: chipBg, color: chipFg }}
       >
         {send ? (
@@ -222,7 +222,7 @@ function ConnectRowView({
       </span>
       <span className="min-w-0 flex-1 truncate text-[11.5px] font-medium text-foreground">{fullAction}</span>
       {isSimMode && !send && received && (
-        <Badge variant="success" className="rounded-[4px] px-1 py-0 text-[9.5px] font-semibold">
+        <Badge variant="success" className="rounded-sm px-1 py-0 text-[9.5px] font-semibold">
           受信済
         </Badge>
       )}
@@ -260,7 +260,7 @@ function PartNodeComponent({ id, selected }: NodeProps<PartFlowNode>) {
   const tags = Object.keys(part.tags).sort();
 
   const frameClass = cn(
-    'board-motion box-border overflow-hidden rounded-[10px] border transition-[border-color,opacity,outline-color] duration-150 ease-out select-none',
+    'board-motion box-border overflow-hidden rounded-lg border transition-[border-color,opacity,outline-color] duration-150 ease-out select-none',
     nodeState.isEnabled
       ? 'bg-board-node border-board-node-border'
       : 'bg-board-node-disabled border-dashed border-board-node-border',
@@ -280,7 +280,7 @@ function PartNodeComponent({ id, selected }: NodeProps<PartFlowNode>) {
         data-lod="simplified"
       >
         <div className="flex items-center gap-2">
-          <span className="flex size-6 shrink-0 items-center justify-center rounded-[5px] bg-secondary text-muted-foreground">
+          <span className="flex size-6 shrink-0 items-center justify-center rounded-sm bg-secondary text-muted-foreground">
             <CubeIcon className="size-4" aria-hidden="true" />
           </span>
           <span className="min-w-0 flex-1 truncate text-base font-semibold text-foreground">{part.name}</span>
@@ -293,17 +293,17 @@ function PartNodeComponent({ id, selected }: NodeProps<PartFlowNode>) {
         </div>
         <div className="flex items-center gap-1.5">
           {!nodeState.isEnabled && (
-            <Badge variant="danger" className="rounded-[4px] py-0 text-[11px]">
+            <Badge variant="danger" className="rounded-sm py-0 text-[11px]">
               無効
             </Badge>
           )}
           {nodeState.isPoweredOn && (
-            <Badge variant="success" className="rounded-[4px] py-0 text-[11px]">
+            <Badge variant="success" className="rounded-sm py-0 text-[11px]">
               ON
             </Badge>
           )}
           {issues && issues.length > 0 && (
-            <Badge variant="danger" className="rounded-[4px] py-0 text-[11px]">
+            <Badge variant="danger" className="rounded-sm py-0 text-[11px]">
               要修正
             </Badge>
           )}
@@ -344,7 +344,7 @@ function PartNodeComponent({ id, selected }: NodeProps<PartFlowNode>) {
             variant={b.tone}
             title={b.title}
             className={cn(
-              'h-[18px] rounded-[4px] px-1.5 py-0 text-[10px] font-semibold leading-tight',
+              'h-[18px] rounded-sm px-1.5 py-0 text-[10px] font-semibold leading-tight',
               b.mono && 'font-mono tabular-nums',
             )}
           >
@@ -356,7 +356,7 @@ function PartNodeComponent({ id, selected }: NodeProps<PartFlowNode>) {
       {/* 2. タイトル行 */}
       <div className="flex items-center justify-between gap-1.5" style={{ height: NODE.titleHeight }}>
         <div className="flex min-w-0 flex-1 items-center gap-1.5">
-          <span className="flex size-5 shrink-0 items-center justify-center rounded-[5px] bg-secondary text-muted-foreground">
+          <span className="flex size-5 shrink-0 items-center justify-center rounded-sm bg-secondary text-muted-foreground">
             <CubeIcon className="size-3.5" aria-hidden="true" />
           </span>
           <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-foreground" title={part.name}>
@@ -369,7 +369,7 @@ function PartNodeComponent({ id, selected }: NodeProps<PartFlowNode>) {
               type="button"
               disabled={!canUserTrigger(part.cubeType, nodeState)}
               title={canUserTrigger(part.cubeType, nodeState) ? `${part.name} を操作` : '無効状態のため操作できません'}
-              className="inline-flex h-6 items-center gap-1 rounded-[4px] border border-board-row-border bg-secondary px-1.5 text-[10.5px] font-medium text-foreground transition-colors duration-150 hover:bg-accent disabled:opacity-40"
+              className="inline-flex h-6 items-center gap-1 rounded-sm border border-board-row-border bg-secondary px-1.5 text-[10.5px] font-medium text-foreground transition-colors duration-150 hover:bg-accent disabled:opacity-40"
               onClick={(e) => {
                 e.stopPropagation();
                 useBoardStore.getState().userTrigger(id);
@@ -384,7 +384,7 @@ function PartNodeComponent({ id, selected }: NodeProps<PartFlowNode>) {
               <button
                 type="button"
                 aria-label={`${part.name}を編集`}
-                className="inline-flex h-6 items-center gap-1 rounded-[4px] border border-board-row-border bg-secondary px-1.5 text-[10.5px] font-medium text-foreground transition-colors duration-150 hover:bg-accent"
+                className="inline-flex h-6 items-center gap-1 rounded-sm border border-board-row-border bg-secondary px-1.5 text-[10.5px] font-medium text-foreground transition-colors duration-150 hover:bg-accent"
                 onClick={(e) => {
                   e.stopPropagation();
                   onEditPart(id);
@@ -398,7 +398,7 @@ function PartNodeComponent({ id, selected }: NodeProps<PartFlowNode>) {
           <button
             type="button"
             aria-label={`${part.name}の操作メニュー`}
-            className="node-menu-trigger inline-flex size-6 items-center justify-center rounded-[4px] border border-transparent text-muted-foreground transition-colors duration-150 hover:border-board-row-border hover:bg-secondary hover:text-foreground"
+            className="node-menu-trigger inline-flex size-6 items-center justify-center rounded-sm border border-transparent text-muted-foreground transition-colors duration-150 hover:border-board-row-border hover:bg-secondary hover:text-foreground"
             onClick={(e) => {
               e.stopPropagation();
               const rect = e.currentTarget.getBoundingClientRect();
@@ -427,7 +427,7 @@ function PartNodeComponent({ id, selected }: NodeProps<PartFlowNode>) {
         {tags.length > 0 && (
           <Badge
             variant="secondary"
-            className="max-w-[110px] truncate rounded-[4px] px-1.5 py-0 text-[10px]"
+            className="max-w-[110px] truncate rounded-sm px-1.5 py-0 text-[10px]"
           >
             {tags.join(', ')}
           </Badge>
@@ -437,7 +437,7 @@ function PartNodeComponent({ id, selected }: NodeProps<PartFlowNode>) {
       {/* 5. コネクト行リスト */}
       {rows.length === 0 ? (
         <div
-          className="flex items-center justify-center rounded-[6px] border border-dashed border-board-row-border bg-board-row text-[11px] text-muted-foreground"
+          className="flex items-center justify-center rounded-md border border-dashed border-board-row-border bg-board-row text-[11px] text-muted-foreground"
           style={{ height: NODE.rowHeight }}
         >
           コネクト未設定

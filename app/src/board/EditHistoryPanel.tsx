@@ -84,7 +84,7 @@ export function EditHistoryPanel({ onClose }: { readonly onClose: () => void }) 
       <div className="flex items-start justify-between gap-2 border-b bg-board-chrome/70 px-4 py-3">
         <div className="min-w-0">
           <h2 className="text-sm font-semibold">編集履歴</h2>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Change 単位の差分を自動記録（保持期間 30 日 / {history.length} 件）
           </p>
         </div>
@@ -142,18 +142,18 @@ export function EditHistoryPanel({ onClose }: { readonly onClose: () => void }) 
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <Badge variant="outline" className="rounded-[4px] px-1.5 py-0 text-[10px]">
+                      <Badge variant="outline" className="rounded-sm px-1.5 py-0 text-xs">
                         {ORIGIN_LABEL[entry.origin]}
                       </Badge>
-                      <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                      <span className="font-mono text-xs tabular-nums text-muted-foreground">
                         #{entry.seq}
                       </span>
-                      <span className="truncate font-mono text-[11px] tabular-nums text-muted-foreground">
+                      <span className="truncate font-mono text-xs tabular-nums text-muted-foreground">
                         {formatTimestamp(entry.timestamp)}
                       </span>
                     </div>
                     {isLatest && (
-                      <Badge variant="secondary" className="shrink-0 rounded-[4px] py-0 text-[10px]">
+                      <Badge variant="secondary" className="shrink-0 rounded-sm py-0 text-xs">
                         現在の版
                       </Badge>
                     )}

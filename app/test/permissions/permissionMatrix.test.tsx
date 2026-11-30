@@ -94,7 +94,8 @@ describe('権限表の画面操作テスト（8.1 段階6）', () => {
     expect(screen.getByRole('button', { name: '新規作成' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '自動整列' })).toBeDisabled();
 
-    fireEvent.click(screen.getByRole('button', { name: /CH一括変更/ }));
+    const panelSwitches = screen.getByRole('group', { name: 'パネル切替' });
+    fireEvent.click(within(panelSwitches).getByRole('button', { name: 'CH 一括変更' }));
     expect(await screen.findByText('閲覧専用のためチャンネル ID は変更できません')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '共有' }));

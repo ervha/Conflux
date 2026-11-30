@@ -1,0 +1,22 @@
+:root {
+  --radius: 0.5rem;
+  --destructive: oklch(0.55 0.21 27);
+  --board-danger-ink: oklch(0.46 0.2 27);
+  --board-danger-subtle: oklch(0.955 0.03 25);
+}
+
+.dark {
+  --destructive: oklch(0.66 0.19 24);
+  --board-danger-ink: oklch(0.78 0.16 22);
+  --board-danger-subtle: oklch(0.24 0.05 22);
+}
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-destructive: var(--destructive);
+  --color-board-danger-ink: var(--board-danger-ink);
+  --color-board-danger-subtle: var(--board-danger-subtle);
+}

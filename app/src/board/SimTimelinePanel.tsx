@@ -158,13 +158,13 @@ export function SimTimelinePanel({ onClose }: { readonly onClose: () => void }) 
                         : 'border-border bg-background hover:bg-muted/60'
                     } ${isAfterCursor ? 'opacity-45' : ''}`}
                   >
-                    <span className="w-6 shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+                    <span className="w-6 shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
                       #{idx + 1}
                     </span>
                     {event ? (
                       <>
                         <span
-                          className="shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums"
+                          className="shrink-0 rounded px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums"
                           style={{ backgroundColor: bg, color: fg }}
                         >
                           {event.channelNumber === null ? `連動 ${event.teleportNum} 番` : `CH ${formatChannel(event.channelNumber)}`}
