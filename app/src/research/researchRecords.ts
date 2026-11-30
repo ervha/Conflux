@@ -153,18 +153,26 @@ export type ResearchRecords = ReadonlyMap<string, ResearchRecord>;
 
 export type ResearchTarget = { id: string; section: ResearchKind };
 
-export type ResearchAction = ResearchTarget & { name: string } & (
-  | { kind: 'claim' }
-  | { kind: 'submit'; result: ResearchResult; evidence: string }
-  | { kind: 'verify' }
+export type ResearchAction = ResearchTarget & (
+  | { kind: 'claim'; name: string }
+  | { kind: 'submit'; name: string; result: ResearchResult; evidence: string }
+  | { kind: 'verify'; name: string }
+  | { kind: 'withdraw' }
 );
+
+export function canWithdrawResearch(record: ResearchRecord, uid: string | undefined): boolean {
+  return record.assigneeUid === uid && record.state !== '検証済み';
+}
 
 export function advanceResearch(
   current: ResearchRecord | undefined,
   action: ResearchAction,
   uid: string,
   date: string,
-): ResearchRecord {
+): ResearchRecord | undefined {
+  if (action.kind === 'withdraw' && current && canWithdrawResearch(current, uid)) {
+    return undefined;
+  }
   if (action.kind === 'claim' && !current) {
     return researchRecordSchema.parse({ state: '調査中', assignee: action.name, assigneeUid: uid });
   }
