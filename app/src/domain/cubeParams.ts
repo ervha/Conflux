@@ -82,7 +82,7 @@ export const NUMBER_PARAMS = {
   timerInitialSeconds: { label: 'タイマーの初期秒数', unit: '秒', min: 1, max: 600, defaultValue: 10, affectsSimulation: true },
   timerAddSeconds: { label: '秒数増加', unit: '秒', min: 1, max: 600, defaultValue: 5, affectsSimulation: true },
   timerSubSeconds: { label: '秒数減少', unit: '秒', min: 1, max: 600, defaultValue: 5, affectsSimulation: true },
-  teleportNum: { label: '連動テレポーター番号', unit: '番', min: 1, max: 10, defaultValue: 1, affectsSimulation: false },
+  teleportNum: { label: '連動テレポーター番号', unit: '番', min: 1, max: 10, defaultValue: 1, affectsSimulation: true },
   mineReturnTime: { label: '復帰時間', unit: '秒', min: 0, max: 10, defaultValue: 3, affectsSimulation: false },
   mineDistance: { label: '移動距離', unit: '', min: 1, max: 30, defaultValue: 5, affectsSimulation: false },
 } as const satisfies Record<string, NumberParamDef>;

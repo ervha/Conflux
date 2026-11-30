@@ -51,7 +51,7 @@ describe('権限表の画面操作テスト（8.1 段階6）', () => {
     render(<App backend={backend} />);
 
     await waitFor(() => {
-      expect(useSpaceStore.getState().content.parts.size).toBe(19);
+      expect(useSpaceStore.getState().content.parts.size).toBe(20);
     });
 
     expect(screen.getByRole('button', { name: '新規作成' })).toBeEnabled();
@@ -68,7 +68,7 @@ describe('権限表の画面操作テスト（8.1 段階6）', () => {
     render(<App backend={backend} />);
 
     await waitFor(() => {
-      expect(useSpaceStore.getState().content.parts.size).toBe(19);
+      expect(useSpaceStore.getState().content.parts.size).toBe(20);
     });
 
     expect(screen.getByRole('button', { name: '新規作成' })).toBeDisabled();
@@ -87,7 +87,7 @@ describe('権限表の画面操作テスト（8.1 段階6）', () => {
     render(<App backend={backend} />);
 
     await waitFor(() => {
-      expect(useSpaceStore.getState().content.parts.size).toBe(19);
+      expect(useSpaceStore.getState().content.parts.size).toBe(20);
     });
 
     expect(screen.getByText('閲覧専用')).toBeInTheDocument();
@@ -107,7 +107,7 @@ describe('権限表の画面操作テスト（8.1 段階6）', () => {
     render(<App backend={backend} />);
 
     await waitFor(() => {
-      expect(useSpaceStore.getState().content.parts.size).toBe(19);
+      expect(useSpaceStore.getState().content.parts.size).toBe(20);
     });
 
     // 新規作成ダイアログでクラウド作成できる
@@ -133,7 +133,7 @@ describe('権限表の画面操作テスト（8.1 段階6）', () => {
     render(<App backend={backend} />);
 
     await waitFor(() => {
-      expect(useSpaceStore.getState().content.parts.size).toBe(19);
+      expect(useSpaceStore.getState().content.parts.size).toBe(20);
     });
 
     expect(screen.getByRole('button', { name: '新規作成' })).toBeEnabled();
@@ -151,7 +151,7 @@ describe('権限表の画面操作テスト（8.1 段階6）', () => {
     render(<App backend={backend} />);
 
     await waitFor(() => {
-      expect(useSpaceStore.getState().content.parts.size).toBe(19);
+      expect(useSpaceStore.getState().content.parts.size).toBe(20);
     });
 
     expect(screen.getByText('閲覧専用')).toBeInTheDocument();

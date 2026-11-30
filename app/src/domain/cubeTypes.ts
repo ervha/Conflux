@@ -42,7 +42,9 @@ export const CubeType = {
   soundB: 'sound_b',
   arksDecoy: 'arks_decoy',
   messagePack: 'message_pack',
+  // 保存済みの teleporter はスペース内テレポーターとして扱う。
   teleporter: 'teleporter',
+  transferGate: 'transfer_gate',
   floatingMine: 'floating_mine',
   touchArea: 'touch_area',
   actionArea: 'action_area',
@@ -86,7 +88,11 @@ export const CUBE_TYPES = {
   [CubeType.soundB]: def('サウンドキューブB (歓声・拍手・ブーイング)', CubeCategory.timerSound),
   [CubeType.arksDecoy]: def('アークスデコイ', CubeCategory.gimmick, { accessibleSupported: true }),
   [CubeType.messagePack]: def('メッセージパック', CubeCategory.gimmick, { accessibleSupported: true, touchableSupported: false }),
-  [CubeType.teleporter]: def('スペース内テレポーター・転移門', CubeCategory.gimmick, {
+  [CubeType.teleporter]: def('スペース内テレポーター', CubeCategory.gimmick, {
+    touchableSupported: false,
+    accessibleSupported: true,
+  }),
+  [CubeType.transferGate]: def('転移門', CubeCategory.gimmick, {
     touchableSupported: false,
     accessibleSupported: true,
   }),
@@ -171,6 +177,7 @@ export function getSendOptions(cube: CubeTypeId): ConnectTypeId[] {
       return [ConnectType.sendRandom];
     case CubeType.arksDecoy:
     case CubeType.messagePack:
+    case CubeType.transferGate:
     case CubeType.teleporter:
     case CubeType.floatingMine:
     case CubeType.touchArea:

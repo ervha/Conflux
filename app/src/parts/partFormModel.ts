@@ -195,8 +195,9 @@ function applyCubeDefaultsToFormParams(
       const p = defaults as ReturnType<typeof defaultCubeParams<typeof CubeType.soundB>>;
       return { ...base, soundEffect: p.soundEffect };
     }
+    case CubeType.transferGate:
     case CubeType.teleporter: {
-      const p = defaults as ReturnType<typeof defaultCubeParams<typeof CubeType.teleporter>>;
+      const p = defaultCubeParams(cubeType);
       return { ...base, teleportNum: String(p.teleportNum) };
     }
     case CubeType.floatingMine: {
@@ -277,6 +278,7 @@ export function partToFormValues(part: Part): PartFormValues {
     case CubeType.soundB:
       params.soundEffect = part.soundEffect;
       break;
+    case CubeType.transferGate:
     case CubeType.teleporter:
       params.teleportNum = String(part.teleportNum);
       break;
@@ -380,6 +382,7 @@ export function buildCandidatePart(
     case CubeType.soundB:
       base.soundEffect = values.soundEffect;
       break;
+    case CubeType.transferGate:
     case CubeType.teleporter:
       base.teleportNum = parseNumberInput(values.teleportNum);
       break;
@@ -473,6 +476,11 @@ export function applyCubeTypeTransition(
     nextParams.timerSubSeconds = current.timerSubSeconds;
     if (nextCubeType === CubeType.timerA) nextParams.timerSendSeconds = current.timerInitialSeconds;
     else nextParams.timerInitialSeconds = current.timerSendSeconds;
+  }
+
+  if ((current.cubeType === CubeType.teleporter || current.cubeType === CubeType.transferGate)
+      && (nextCubeType === CubeType.teleporter || nextCubeType === CubeType.transferGate)) {
+    nextParams.teleportNum = current.teleportNum;
   }
 
   const sendOptions = getSelectableSendOptions(nextCubeType);

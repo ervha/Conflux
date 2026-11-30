@@ -146,6 +146,20 @@ describe('partFormModel (P07 純粋関数)', () => {
     expect(toActionArea.connects[1]!.type).toBe(getSelectableSendOptions(CubeType.actionArea)[0]);
   });
 
+  it.each([
+    [CubeType.teleporter, CubeType.transferGate],
+    [CubeType.transferGate, CubeType.teleporter],
+  ])('%s から %s に変更しても連動番号を維持する', (from, to) => {
+    const form = partToFormValues({
+      ...createPart({ id: 'p1', spaceId: 's1', cubeType: from, order: 'V' }),
+      teleportNum: 8,
+    });
+    expect(applyCubeTypeTransition(form, to, { mode: 'edit' })).toMatchObject({
+      cubeType: to,
+      teleportNum: '8',
+    });
+  });
+
   it('suggestNextConnectType は送信上限未満で送信を、上限後は未使用受信を提案する', () => {
     expect(suggestNextConnectType(CubeType.footSwitch, [])).toBe(ConnectType.sendOn);
     expect(

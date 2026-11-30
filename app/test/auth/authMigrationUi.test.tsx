@@ -150,7 +150,7 @@ describe('LoginMigrationDialog（J1・3.6）', () => {
     ]);
     await ctx.handle.ready;
     expect(seedId).toBe('preview-showcase');
-    expect(ctx.handle.state().parts.size).toBe(19);
+    expect(ctx.handle.state().parts.size).toBe(20);
     ctx.handle.close();
 
     const plan = await backend.planLoginMigration();

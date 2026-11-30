@@ -560,7 +560,7 @@ describe('パーツ管理 UI（P07 / Issue #93 受け入れ条件）', () => {
     fireEvent.click(screen.getByRole('button', { name: '全体リセット盤の操作メニュー' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: '複製' }));
     await waitFor(() => {
-      expect(useSpaceStore.getState().content.parts.size).toBe(20);
+      expect(useSpaceStore.getState().content.parts.size).toBe(21);
     });
 
     // 削除確認（ごみ箱へ移動）→ 消える → Ctrl+Z で戻る

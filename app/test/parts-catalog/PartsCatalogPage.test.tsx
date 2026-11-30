@@ -14,7 +14,7 @@ describe('PartsCatalogPage', () => {
     document.documentElement.classList.remove('dark', 'catalog-theme-switching');
   });
 
-  it('全 5 分類と全 19 種のパーツ、確認状態集計が表示され、実機確認済みは 0 件になっている', () => {
+  it('全 5 分類と全 20 種のパーツ、確認状態集計が表示され、実機確認済みは 0 件になっている', () => {
     render(<PartsCatalogPage />);
 
     expect(
@@ -36,7 +36,7 @@ describe('PartsCatalogPage', () => {
 
     expect(document.querySelectorAll('[data-verification-status="verified"]')).toHaveLength(0);
     expect(screen.getByRole('status')).toHaveTextContent(
-      '全 19 種を表示中（実機確認済み 0 / 資料ベース 9 / 未確認 10）',
+      '全 20 種を表示中（実機確認済み 0 / 資料ベース 11 / 未確認 9）',
     );
   });
 
@@ -46,7 +46,7 @@ describe('PartsCatalogPage', () => {
     const searchInput = screen.getByLabelText('キーワード検索');
     fireEvent.change(searchInput, { target: { value: 'logic_and' } });
 
-    expect(screen.getByRole('status')).toHaveTextContent('表示中: 1 / 19 種');
+    expect(screen.getByRole('status')).toHaveTextContent('表示中: 1 / 20 種');
     expect(
       screen.getByRole('heading', { level: 3, name: '混合キューブ' }),
     ).toBeInTheDocument();
@@ -55,7 +55,7 @@ describe('PartsCatalogPage', () => {
     ).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '検索語をクリア' }));
-    expect(screen.getByRole('status')).toHaveTextContent('全 19 種を表示中');
+    expect(screen.getByRole('status')).toHaveTextContent('全 20 種を表示中');
   });
 
   it('分類・確認状態・送受信動作による絞り込みと解除ができる', () => {
@@ -65,12 +65,12 @@ describe('PartsCatalogPage', () => {
     const areaBtn = within(categoryGroup).getByRole('button', { name: /判定エリア/ });
     fireEvent.click(areaBtn);
     expect(areaBtn).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('status')).toHaveTextContent('表示中: 2 / 19 種');
+    expect(screen.getByRole('status')).toHaveTextContent('表示中: 2 / 20 種');
 
     const statusGroup = screen.getByRole('group', { name: '仕様確認状態' });
     const verifiedBtn = within(statusGroup).getByRole('button', { name: /実機確認済み/ });
     fireEvent.click(verifiedBtn);
-    expect(screen.getByRole('status')).toHaveTextContent('表示中: 0 / 19 種');
+    expect(screen.getByRole('status')).toHaveTextContent('表示中: 0 / 20 種');
     const emptyRegion = screen.getByRole('region', { name: '検索結果なし' });
     expect(
       within(emptyRegion).getByRole('heading', {
@@ -80,11 +80,11 @@ describe('PartsCatalogPage', () => {
     ).toBeInTheDocument();
 
     fireEvent.click(within(emptyRegion).getByRole('button', { name: '絞り込みを解除' }));
-    expect(screen.getByRole('status')).toHaveTextContent('全 19 種を表示中');
+    expect(screen.getByRole('status')).toHaveTextContent('全 20 種を表示中');
 
     const connectSelect = screen.getByLabelText('送信条件・受信動作で絞り込み');
     fireEvent.change(connectSelect, { target: { value: ConnectType.sendOn } });
-    expect(screen.getByRole('status')).toHaveTextContent('表示中: 3 / 19 種');
+    expect(screen.getByRole('status')).toHaveTextContent('表示中: 3 / 20 種');
     expect(
       screen.getByRole('heading', { level: 3, name: 'フットスイッチ' }),
     ).toBeInTheDocument();
