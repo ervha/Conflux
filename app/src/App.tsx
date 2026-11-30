@@ -535,6 +535,17 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview }
     }
   };
 
+  const refreshSpaceList = () => {
+    void backend.listSpaces().then(
+      (list) => {
+        if (!mounted.current) return;
+        useSpaceStore.getState().setSpaces(list);
+        setSpaceListRequest({ backend, auth, status: 'ready' });
+      },
+      () => setSpaceListRequest({ backend, auth, status: 'failed' }),
+    );
+  };
+
   const handleSpaceCreated = async (newSpaceId: string) => {
     const list = await backend.listSpaces();
     if (!mounted.current) return;
@@ -809,15 +820,11 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview }
         spaceId={currentSpaceId}
         spaceName={activeSpaceName}
         onOpenAuth={() => setActiveDialog('auth')}
-        onSpaceRenamed={() => {
-          void backend.listSpaces().then(
-            (list) => {
-              if (!mounted.current) return;
-              useSpaceStore.getState().setSpaces(list);
-              setSpaceListRequest({ backend, auth, status: 'ready' });
-            },
-            () => setSpaceListRequest({ backend, auth, status: 'failed' }),
-          );
+        onSpaceRenamed={refreshSpaceList}
+        onSpaceTransferred={() => {
+          if (previewControls) setSessionNonce((n) => n + 1);
+          else refreshSpaceList();
+          setEditNotice('オーナーを譲渡しました。');
         }}
         onSpaceDeleted={handleSpaceRemovedOrLeft}
         onSpaceLeft={handleSpaceRemovedOrLeft}

@@ -69,6 +69,7 @@ export interface AppBackend {
   revokeInvite(spaceId: string, token: string): Promise<void>;
   listMembers(spaceId: string): Promise<readonly MemberInfo[]>;
   updateMemberRole(spaceId: string, memberUid: string, role: MemberRole): Promise<MemberInviteRevocationResult>;
+  transferSpaceOwnership(spaceId: string, memberUid: string): Promise<void>;
   removeMember(spaceId: string, memberUid: string): Promise<MemberInviteRevocationResult>;
   joinWithInvite(spaceId: string, token: string, role: MemberRole): Promise<void>;
 

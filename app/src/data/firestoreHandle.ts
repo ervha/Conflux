@@ -8,6 +8,7 @@ import {
   disableNetwork,
   doc,
   enableNetwork,
+  getDocFromServer,
   getDocs,
   increment,
   onSnapshot,
@@ -22,6 +23,7 @@ import {
   type Firestore,
   type Unsubscribe,
 } from 'firebase/firestore';
+import { FirebaseError } from 'firebase/app';
 import type { PartIssue } from '@/domain';
 import { REMOVE, applyEdits, type Change, type FieldEdit } from './changes';
 import {
@@ -205,11 +207,30 @@ export function openFirestoreSpace(
     notify();
   };
 
+  const lacksMembership = () =>
+    spaceLoaded && memberLoaded && ownerUid !== uid && memberRole === null && cached.get('member') === false;
+
+  let checkingMembership = false;
   const checkMembershipConsistency = () => {
-    if (!spaceLoaded || !memberLoaded || fatalError !== null) return;
-    if (ownerUid !== uid && memberRole === null && cached.get('member') === false) {
-      fail(new Error('permission-denied: スペースへのアクセス権がありません。'));
-    }
+    if (checkingMembership || !lacksMembership()) return;
+
+    // 譲渡時のスペースと参加者の通知は別々に届くため、欠落はサーバーで確認する。
+    checkingMembership = true;
+    void getDocFromServer(memberDoc).then(
+      (snapshot) => {
+        const role = snapshot.data()?.role;
+        if (!closed && lacksMembership() && role !== 'editor' && role !== 'viewer') {
+          fail(new Error('permission-denied: スペースへのアクセス権がありません。'));
+        }
+      },
+      (error: unknown) => {
+        if (!closed && lacksMembership() && error instanceof FirebaseError && error.code === 'permission-denied') {
+          fail(error);
+        }
+      },
+    ).finally(() => {
+      checkingMembership = false;
+    });
   };
 
   const onSourceUpdate = (source: (typeof sources)[number], hasPendingWrites: boolean, fromCache: boolean) => {
@@ -223,7 +244,7 @@ export function openFirestoreSpace(
       localSettled = true;
       resolveLocal();
     }
-    if (!readySettled && sources.every((s) => cached.get(s) === false)) {
+    if (!readySettled && !lacksMembership() && sources.every((s) => cached.get(s) === false)) {
       readySettled = true;
       resolveReady();
     }

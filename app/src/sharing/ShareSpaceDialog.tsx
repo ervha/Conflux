@@ -1,5 +1,4 @@
 // スペース共有（招待リンク発行・一覧・失効、参加者管理、スペース改名・削除・退出）ダイアログ（P14・J2・J4）。
-// 所有者移譲の操作は設けない。権限判定は deriveSpaceCapabilities に統一する。
 import { Check, Copy, Link2, Lock, LogOut, Plus, Shield, Trash2, UserMinus, Users } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type Ref } from 'react';
 import type { AppBackend } from '@/backend';
@@ -58,6 +57,7 @@ export interface ShareSpaceDialogProps {
   readonly spaceId: string | null;
   readonly spaceName: string;
   readonly onOpenAuth: () => void;
+  readonly onSpaceTransferred: () => void;
   readonly onSpaceRenamed?: (nextName: string) => void;
   readonly onSpaceDeleted: (deletedSpaceId: string) => Promise<void> | void;
   readonly onSpaceLeft: (leftSpaceId: string) => Promise<void> | void;
@@ -100,6 +100,7 @@ function ShareSpaceBody({
   spaceName,
   onOpenAuth,
   onSpaceRenamed,
+  onSpaceTransferred,
   onSpaceDeleted,
   onSpaceLeft,
 }: Omit<ShareSpaceDialogProps, 'open' | 'source'> & { readonly caps: SpaceCapabilities; readonly deleteHeadingRef: Ref<HTMLHeadingElement> }) {
@@ -107,7 +108,8 @@ function ShareSpaceBody({
 
   const [tab, setTab] = useState<ShareTab>(focusDeleteSection ? 'manage' : 'invites');
   const [invites, setInvites] = useState<readonly InviteInfo[]>([]);
-  const [members, setMembers] = useState<readonly MemberInfo[]>([]);
+  const [allMembers, setMembers] = useState<readonly MemberInfo[]>([]);
+  const members = allMembers.filter((member) => auth.kind !== 'guest' && member.uid !== auth.uid);
   const [loading, setLoading] = useState(Boolean(spaceId && caps.canManageSharing));
   const [loadedAt, setLoadedAt] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
@@ -120,6 +122,7 @@ function ShareSpaceBody({
 
   const [renameDraft, setRenameDraft] = useState(spaceName);
   const [confirmRevokeToken, setConfirmRevokeToken] = useState<string | null>(null);
+  const [transferTarget, setTransferTarget] = useState<MemberInfo | null>(null);
   const [confirmRemoveUid, setConfirmRemoveUid] = useState<string | null>(null);
   const [confirmDeleteSpace, setConfirmDeleteSpace] = useState(false);
   const [confirmLeaveSpace, setConfirmLeaveSpace] = useState(false);
@@ -259,6 +262,24 @@ function ShareSpaceBody({
       await reloadSharingData();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : '参加者の削除に失敗しました。');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleTransferSpace = async () => {
+    if (!spaceId || !transferTarget || !caps.canManageSharing || busy) return;
+    const { uid } = transferTarget;
+    setTransferTarget(null);
+    setBusy(true);
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    try {
+      await backend.transferSpaceOwnership(spaceId, uid);
+      onOpenChange(false);
+      onSpaceTransferred();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'オーナーの譲渡に失敗しました。');
     } finally {
       setBusy(false);
     }
@@ -599,7 +620,7 @@ function ShareSpaceBody({
                               {shortId(m.uid)}
                             </p>
                             <p className="font-mono text-xs text-muted-foreground">
-                              参加: {formatDate(m.joinedAt)} / 招待: {shortId(m.inviteId)}
+                              参加: {formatDate(m.joinedAt)}{m.inviteId && ` / 招待: ${shortId(m.inviteId)}`}
                               {m.inviteIds.length > 1 ? `（計 ${m.inviteIds.length} 件）` : ''}
                             </p>
                           </div>
@@ -621,6 +642,16 @@ function ShareSpaceBody({
                                 <SelectItem value="viewer">閲覧者</SelectItem>
                               </SelectContent>
                             </Select>
+                            <Button
+                              type="button"
+                              size="xs"
+                              variant="outline"
+                              aria-label={`${shortId(m.uid)} にオーナーを譲渡`}
+                              disabled={busy}
+                              onClick={() => setTransferTarget(m)}
+                            >
+                              譲渡
+                            </Button>
                             <Button
                               type="button"
                               size="xs"
@@ -774,6 +805,29 @@ function ShareSpaceBody({
         </AlertDialogContent>
       </AlertDialog>
 
+      <AlertDialog
+        open={caps.canManageSharing && transferTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setTransferTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>オーナーを譲渡</AlertDialogTitle>
+            <AlertDialogDescription>
+              {transferTarget && `${shortId(transferTarget.uid)}（${ROLE_NAME[transferTarget.role]}）にオーナーを譲渡します。`}
+              譲渡後もあなたは編集者として残ります。元に戻すには移し返してもらう必要があります。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>キャンセル</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => void handleTransferSpace()}>
+              譲渡する
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <AlertDialog open={confirmDeleteSpace} onOpenChange={setConfirmDeleteSpace}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -823,6 +877,7 @@ export function ShareSpaceDialog({
   spaceName,
   onOpenAuth,
   onSpaceRenamed,
+  onSpaceTransferred,
   onSpaceDeleted,
   onSpaceLeft,
 }: ShareSpaceDialogProps) {
@@ -873,6 +928,7 @@ export function ShareSpaceDialog({
           spaceName={spaceName}
           onOpenAuth={onOpenAuth}
           onSpaceRenamed={onSpaceRenamed}
+          onSpaceTransferred={onSpaceTransferred}
           onSpaceDeleted={onSpaceDeleted}
           onSpaceLeft={onSpaceLeft}
         />
