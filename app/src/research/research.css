@@ -8,3 +8,22 @@
     animation: none;
   }
 }
+
+/* 共通ダイアログとフォーム部品に調査ページの配色を適用する。 */
+@theme inline {
+  --color-background: var(--cat-surface);
+  --color-foreground: var(--cat-fg);
+  --color-card: var(--cat-surface);
+  --color-card-foreground: var(--cat-fg);
+  --color-primary: var(--cat-accent);
+  --color-primary-foreground: var(--cat-on-accent);
+  --color-secondary: var(--cat-surface-subtle);
+  --color-accent: var(--cat-accent-surface);
+  --color-accent-foreground: var(--cat-accent-fg);
+  --color-muted-foreground: var(--cat-fg-muted);
+  --color-border: var(--cat-border);
+  --color-input: var(--cat-border-strong);
+  --color-ring: var(--cat-ring);
+  --color-surface-chrome: var(--cat-surface-subtle);
+  --color-surface-subtle: var(--cat-surface-subtle);
+}
