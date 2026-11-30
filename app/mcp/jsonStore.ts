@@ -5,11 +5,11 @@ import { z } from 'zod';
 import { applyChanges, applyEdits, changeTarget, coalesce } from '@/data/changes';
 import { decodeSpaceFile } from '@/data/io';
 import { DEFAULT_SPACE_NAME, isExpired, randomToken } from '@/data/model';
-import { idSchema, partShapeSchema } from '@/domain';
+import { idSchema, savedPartShapeSchema } from '@/domain';
 import { ToolError, type SpaceSnapshot, type SpaceStore, type SpaceSummary } from '@/mcp/storage';
 
 const partRecord = z.strictObject({
-  part: partShapeSchema,
+  part: savedPartShapeSchema,
   rev: z.int().positive(),
   deletedAt: z.int().nonnegative().nullable(),
 });

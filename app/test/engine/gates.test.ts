@@ -14,7 +14,7 @@ const gates = flags.flatMap((isVisible) =>
 describe.each(gates)(
   '表示=$isVisible 接触=$isTouchable アクセス=$isAccessible 送受信=$isConnectEnabled',
   ({ isConnectEnabled, ...initial }) => {
-    const settings = { ...initial, initialDisabled: !isConnectEnabled };
+    const settings = { ...initial, isConnectEnabled };
 
     it.each([
       { cubeType: CubeType.footSwitch, allowed: initial.isTouchable },

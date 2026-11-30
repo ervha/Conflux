@@ -28,10 +28,10 @@ describe('既定値', () => {
   it('判定エリアは非表示・初期無効で作る（現行どおり）', () => {
     const area = createPart({ id: 'p1', spaceId: 's1', order: 'a0', cubeType: CubeType.touchArea });
     expect(area.isVisible).toBe(false);
-    expect(area.initialDisabled).toBe(true);
+    expect(area.isConnectEnabled).toBe(false);
     const other = createPart({ id: 'p2', spaceId: 's1', order: 'a1', cubeType: CubeType.commonOther });
     expect(other.isVisible).toBe(true);
-    expect(other.initialDisabled).toBe(false);
+    expect(other.isConnectEnabled).toBe(true);
   });
 
   it('キューブ固有パラメータの既定値', () => {

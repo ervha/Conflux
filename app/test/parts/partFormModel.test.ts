@@ -53,7 +53,7 @@ describe('partFormModel (P07 純粋関数)', () => {
     expect(basic.isVisible).toBe(true);
     expect(basic.isTouchable).toBe(true);
     expect(basic.isAccessible).toBe(true);
-    expect(basic.initialDisabled).toBe(false);
+    expect(basic.isConnectEnabled).toBe(true);
     expect(basic.connects).toHaveLength(1);
     expect(basic.connects[0]!.type).toBe(getSendOptions(CubeType.footSwitch)[0]);
     expect(basic.connects[0]!.channel).toBe('1');
@@ -62,7 +62,7 @@ describe('partFormModel (P07 純粋関数)', () => {
     expect(area.isVisible).toBe(false);
     expect(area.isTouchable).toBe(true);
     expect(area.isAccessible).toBe(true);
-    expect(area.initialDisabled).toBe(true);
+    expect(area.isConnectEnabled).toBe(false);
     expect(area.connects[0]!.type).toBe(getSendOptions(CubeType.touchArea)[0]);
   });
 

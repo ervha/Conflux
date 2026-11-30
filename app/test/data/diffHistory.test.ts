@@ -24,6 +24,18 @@ import { wrapHandleWithRole } from '@/preview/roleOverrideHandle';
 import { makeTestBoard, makeTestPart } from './helpers';
 
 describe('diffHistory (J6 差分履歴)', () => {
+  it('旧項目の差分を新項目に変換して適用できる', () => {
+    const content = makeTestBoard();
+    const part = orderedParts(content)[0]!;
+    const changes = deserializeChanges([{
+      t: 'update', id: part.id, edits: [{ path: ['initialDisabled'], value: true }],
+    }]);
+    expect(applyChanges(content, changes).parts.get(part.id)).toHaveProperty('isConnectEnabled', false);
+    expect(serializeChanges(changes)).toEqual([{
+      t: 'update', id: part.id, edits: [{ path: ['isConnectEnabled'], value: false }],
+    }]);
+  });
+
   it('serializeChanges / deserializeChanges が REMOVE シンボルを含む全 Change 種別で往復する', () => {
     const part = makeTestPart(0, { cubeType: CubeType.delay });
     const changes: Change[] = [

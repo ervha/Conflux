@@ -1,7 +1,7 @@
 // 編集の差分履歴（J6）。
 // Change ごとの正方向・逆方向の差分を保持し、30 日以内の任意のポイントインタイムへ巻き戻せるようにする。
 // UndoStack（メモリ上の自分の操作取り消し）およびシミュレーションタイムラインとは独立して管理する。
-import { OPTIONAL_CUBE_PARAM_KEYS, formatChannel, partShapeSchema, type ConnectRow, type Part } from '@/domain';
+import { OPTIONAL_CUBE_PARAM_KEYS, formatChannel, partShapeSchema, savedPartShapeSchema, type ConnectRow, type Part } from '@/domain';
 import {
   REMOVE,
   applyChanges,
@@ -134,7 +134,11 @@ function deserializeEdits(raw: unknown): FieldEdit[] {
       if (typeof segment !== 'string') throw new Error('FieldEdit.path が文字列配列ではありません。');
       return segment;
     });
-    return { path, value: decodeRemovable(item.value) };
+    const value = decodeRemovable(item.value);
+    if (path.length === 1 && path[0] === 'initialDisabled' && typeof value === 'boolean') {
+      return { path: ['isConnectEnabled'], value: !value };
+    }
+    return { path, value };
   });
 }
 
@@ -173,7 +177,7 @@ export function deserializeChanges(raw: unknown): Change[] {
     }
     switch (item.t) {
       case 'create': {
-        const parsed = partShapeSchema.safeParse(item.part);
+        const parsed = savedPartShapeSchema.safeParse(item.part);
         if (!parsed.success) throw new Error('create Change のパーツが不正です。');
         return item.trashed === true
           ? { t: 'create', part: parsed.data, trashed: true }
@@ -190,7 +194,7 @@ export function deserializeChanges(raw: unknown): Change[] {
           : { t: 'trash', id: item.id };
       }
       case 'restore': {
-        const parsed = partShapeSchema.safeParse(item.part);
+        const parsed = savedPartShapeSchema.safeParse(item.part);
         if (!parsed.success) throw new Error('restore Change のパーツが不正です。');
         return item.edits === undefined
           ? { t: 'restore', part: parsed.data }
@@ -294,7 +298,7 @@ const SCALAR_PART_KEYS = [
   'isVisible',
   'isTouchable',
   'isAccessible',
-  'initialDisabled',
+  'isConnectEnabled',
   'x',
   'y',
   'cubeType',

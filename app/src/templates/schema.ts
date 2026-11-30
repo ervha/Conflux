@@ -1,13 +1,13 @@
 import { z } from 'zod';
-import { channelSchema, partShapeSchema, type Part } from '@/domain';
+import { channelSchema, savedPartShapeSchema, type Part } from '@/domain';
 
 export const MAX_TEMPLATE_PARTS = 100;
 export const MAX_TEMPLATE_BYTES = 256 * 1024;
 
 // パーツの検証を共通化し、盤面でのみ必要な ID と順序キーを取り除く。
 const templatePartSchema = z.looseObject({})
-  .transform((input) => ({ ...input, id: 'template', spaceId: 'template', order: 'template' }))
-  .pipe(partShapeSchema)
+  .transform<unknown>((input) => ({ ...input, id: 'template', spaceId: 'template', order: 'template' }))
+  .pipe(savedPartShapeSchema)
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- 盤面専用のフィールドを取り除くための分割代入。
   .transform(({ id, spaceId, order, ...part }) => part);
 
