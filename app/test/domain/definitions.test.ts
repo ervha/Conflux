@@ -83,7 +83,7 @@ describe('内部 ID と表示名', () => {
 
   it('送信かどうかは定義表の向きで決まり、現行の send / send_ の判定と一致する', () => {
     for (const id of CONNECT_TYPE_IDS) {
-      expect(isSendType(id)).toBe(id === 'send' || id.startsWith('send_'));
+      expect(isSendType(id)).toBe(id.startsWith('send_'));
     }
   });
 
@@ -96,7 +96,7 @@ describe('内部 ID と表示名', () => {
 describe('キューブ種別ごとの性質（現行の CubeType の関数と同じ）', () => {
   it('送信数の上限', () => {
     for (const id of CUBE_TYPE_IDS) {
-      const expected = id === CubeType.random ? 5 : switches.includes(id) ? 2 : 1;
+      const expected = id === CubeType.random ? 5 : switches.includes(id) ? 2 : id === CubeType.commonOther ? 0 : 1;
       expect(CUBE_TYPES[id].maxSend, id).toBe(expected);
     }
   });
@@ -105,6 +105,8 @@ describe('キューブ種別ごとの性質（現行の CubeType の関数と同
     const expected: Partial<Record<CubeTypeId, number>> = {
       [CubeType.logicAnd]: 2,
       [CubeType.counter]: 2,
+      [CubeType.delay]: 7,
+      [CubeType.random]: 7,
       [CubeType.timerA]: 3,
       [CubeType.timerB]: 3,
     };
@@ -144,30 +146,30 @@ describe('キューブ種別ごとの性質（現行の CubeType の関数と同
 
 describe('選べる送信・受信の種別（現行の getSendOptions・getReceiveOptions と同じ）', () => {
   const T = ConnectType;
-  const base = [T.receive, T.enable, T.disable, T.show, T.hide];
+  const base = [T.enable, T.disable, T.show, T.hide];
   const touch = [T.enableTouchable, T.disableTouchable];
   const access = [T.enableAccessible, T.disableAccessible];
-  const timer = [T.timerStart, T.timerStop, T.timerAdd, T.timerSub, T.timerReset];
+  const timer = [T.timerStop, T.timerAdd, T.timerSub, T.timerReset];
 
   const expected: Record<CubeTypeId, { send: ConnectTypeId[]; receive: ConnectTypeId[] }> = {
-    [CubeType.footSwitch]: { send: [T.sendOn, T.sendOff], receive: [...base, ...touch, ...access, T.turnOn, T.turnOff] },
-    [CubeType.footSwitchB]: { send: [T.sendOn, T.sendOff], receive: [...base, ...touch, ...access, T.turnOn, T.turnOff] },
-    [CubeType.accessSwitch]: { send: [T.sendOn, T.sendOff], receive: [...base, ...touch, ...access, T.turnOn, T.turnOff] },
-    [CubeType.commonOther]: { send: [T.send], receive: [...base, ...touch, ...access] },
+    [CubeType.footSwitch]: { send: [T.sendOn, T.sendOff], receive: [T.turnOn, ...base, ...touch, ...access, T.turnOff] },
+    [CubeType.footSwitchB]: { send: [T.sendOn, T.sendOff], receive: [T.turnOn, ...base, ...touch, ...access, T.turnOff] },
+    [CubeType.accessSwitch]: { send: [T.sendOn, T.sendOff], receive: [T.turnOn, ...base, ...touch, ...access, T.turnOff] },
+    [CubeType.commonOther]: { send: [], receive: [...base, ...touch, ...access] },
     [CubeType.logicAnd]: {
       send: [T.sendLogicSatisfied],
-      receive: [T.receiveCond1, T.receiveCond2, ...base.slice(1), ...touch, T.resetReceived],
+      receive: [T.receiveCond1, T.receiveCond2, ...base, ...touch, T.resetReceived],
     },
-    [CubeType.counter]: { send: [T.sendCountReached], receive: [...base, ...touch, T.incrementCount, T.resetCount] },
-    [CubeType.delay]: { send: [T.sendDelayElapsed], receive: [...base, ...touch] },
-    [CubeType.random]: { send: [T.sendRandom], receive: [...base, ...touch] },
-    [CubeType.timerA]: { send: [T.sendTimerExpire], receive: [...base, ...touch, ...timer] },
-    [CubeType.timerB]: { send: [T.sendTimerExpire], receive: [...base, ...touch, ...timer] },
-    [CubeType.textEffect]: { send: [T.sendEffectEnd], receive: [...base, ...touch, T.playTextEffect] },
-    [CubeType.soundA]: { send: [T.sendEffectEnd], receive: [...base, ...touch, T.playSoundEffect] },
-    [CubeType.soundB]: { send: [T.sendEffectEnd], receive: [...base, ...touch, T.playSoundEffect] },
+    [CubeType.counter]: { send: [T.sendCountReached], receive: [T.incrementCount, ...base, ...touch, T.resetCount] },
+    [CubeType.delay]: { send: [T.sendDelayElapsed], receive: [T.receiveDelay, ...base, ...touch] },
+    [CubeType.random]: { send: [T.sendRandom], receive: [T.receiveRandom, ...base, ...touch] },
+    [CubeType.timerA]: { send: [T.sendTimerExpire], receive: [T.timerStart, ...base, ...touch, ...timer] },
+    [CubeType.timerB]: { send: [T.sendTimerExpire], receive: [T.timerStart, ...base, ...touch, ...timer] },
+    [CubeType.textEffect]: { send: [T.sendEffectEnd], receive: [T.playTextEffect, ...base, ...touch] },
+    [CubeType.soundA]: { send: [T.sendEffectEnd], receive: [T.playSoundEffect, ...base, ...touch] },
+    [CubeType.soundB]: { send: [T.sendEffectEnd], receive: [T.playSoundEffect, ...base, ...touch] },
     [CubeType.arksDecoy]: { send: [T.sendActionInteract], receive: [...base, ...touch, ...access] },
-    [CubeType.messagePack]: { send: [T.sendActionInteract], receive: [...base, ...access, T.showMessage] },
+    [CubeType.messagePack]: { send: [T.sendActionInteract], receive: [T.showMessage, ...base, ...access] },
     [CubeType.teleporter]: { send: [T.sendActionInteract], receive: [...base, ...access] },
     [CubeType.transferGate]: { send: [T.sendActionInteract], receive: [...base, ...access] },
     [CubeType.floatingMine]: { send: [T.sendActionInteract], receive: [...base, ...touch] },

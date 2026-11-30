@@ -238,7 +238,7 @@ describe('io (P15 入出力)', () => {
             connects: {
               a: { type: ConnectType.sendOn, channel: 1, label: '', order: 'a' },
               b: { type: ConnectType.sendOff, channel: 2, label: '', order: 'b' },
-              c: { type: ConnectType.send, channel: 3, label: '', order: 'c' },
+              c: { type: ConnectType.sendActionInteract, channel: 3, label: '', order: 'c' },
             },
           },
         ],
@@ -255,8 +255,8 @@ describe('io (P15 入出力)', () => {
           {
             ...buttonPart,
             connects: {
-              a: { type: ConnectType.receive, channel: 1, label: '', order: 'a' },
-              b: { type: ConnectType.receive, channel: 2, label: '', order: 'b' },
+              a: { type: ConnectType.show, channel: 1, label: '', order: 'a' },
+              b: { type: ConnectType.show, channel: 2, label: '', order: 'b' },
             },
           },
         ],

@@ -6,7 +6,7 @@ import { MAX_LOGS, MAX_SNAPSHOTS } from '@/engine';
 import { conn, part, relay, Sim } from './helpers';
 
 const chain = (length: number) => [
-  part('source', [conn('s', ConnectType.send, 1)]),
+  part('source', [conn('s', ConnectType.sendActionInteract, 1)]),
   ...Array.from({ length }, (_, i) => relay(`r${i}`, i + 1, i + 2)),
 ];
 
@@ -43,7 +43,7 @@ describe('状態の扱い', () => {
   });
 
   it('変わらないノードは同じオブジェクトのまま残る（再描画の判定に使える）', () => {
-    const sim = new Sim([...chain(3), part('idle', [conn('i', ConnectType.receive, 900)])]);
+    const sim = new Sim([...chain(3), part('idle', [conn('i', ConnectType.show, 900)])]);
     const idle = sim.node('idle');
     sim.send('source', 0);
     expect(sim.node('idle')).toBe(idle);
@@ -62,14 +62,14 @@ describe('状態の扱い', () => {
 
   it('ランダムキューブの乱数を差し替えられる', () => {
     const parts = [
-      part('source', [conn('s', ConnectType.send, 1)]),
+      part('source', [conn('s', ConnectType.sendActionInteract, 1)]),
       part(
         'rnd',
-        [conn('in', ConnectType.receive, 1), conn('a', ConnectType.sendRandom, 2), conn('b', ConnectType.sendRandom, 3)],
+        [conn('in', ConnectType.receiveRandom, 1), conn('a', ConnectType.sendRandom, 2), conn('b', ConnectType.sendRandom, 3)],
         { cubeType: CubeType.random },
       ),
-      part('a', [conn('ra', ConnectType.receive, 2)]),
-      part('b', [conn('rb', ConnectType.receive, 3)]),
+      part('a', [conn('ra', ConnectType.show, 2)]),
+      part('b', [conn('rb', ConnectType.show, 3)]),
     ];
     for (const [pick, hit, miss] of [
       [0, 'a', 'b'],

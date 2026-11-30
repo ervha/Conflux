@@ -64,11 +64,11 @@ function buildShowcaseSeed(spaceId: string): PresetSeed {
     makePresetPart(spaceId, 'p-btn', orders[0]!, '開始スイッチ', C.footSwitch, 40, 40, [
       [T.sendOn, 1, '扉を起動'],
       [T.sendOff, 2],
-      [T.receive, 7, '達成通知'],
+      [T.turnOff, 7, '達成通知'],
     ], { tags: { '入口': true } }),
 
     makePresetPart(spaceId, 'p-rnd', orders[1]!, 'ランダム分岐', C.random, 420, 0, [
-      [T.receive, 1],
+      [T.receiveRandom, 1],
       [T.sendRandom, 3],
       [T.sendRandom, 4],
       [T.sendRandom, 5],
@@ -88,14 +88,13 @@ function buildShowcaseSeed(spaceId: string): PresetSeed {
     ], { targetCount: 3 }),
 
     makePresetPart(spaceId, 'p-dly', orders[4]!, '遅延ゲート', C.delay, 900, 740, [
-      [T.receive, 6],
+      [T.receiveDelay, 6],
       [T.sendDelayElapsed, 9],
     ], { delaySeconds: 2, description: '上の複合ゲートと同一側曲線で接続' }),
 
-    makePresetPart(spaceId, 'p-self', orders[5]!, '自己ループ中継', C.commonOther, 1320, 700, [
-      [T.receive, 9, '自己受信'],
-      [T.send, 9],
-    ], { description: '共通/その他のため自己ループを描画' }),
+    makePresetPart(spaceId, 'p-self', orders[5]!, '表示切替パーツ', C.commonOther, 1320, 700, [
+      [T.show, 9],
+    ], { isVisible: false }),
 
     makePresetPart(spaceId, 'p-timera', orders[6]!, '経過タイマーA', C.timerA, 420, 360, [
       [T.timerStart, 1],
@@ -110,35 +109,35 @@ function buildShowcaseSeed(spaceId: string): PresetSeed {
     ], { timerInitialSeconds: 8 }),
 
     makePresetPart(spaceId, 'p-txt', orders[8]!, 'クリア演出', C.textEffect, 860, 1060, [
-      [T.receive, 11],
+      [T.playTextEffect, 11],
       [T.sendEffectEnd, 13],
     ], { textEffect: 'clear', tags: { '演出': true } }),
 
     makePresetPart(spaceId, 'p-se-a', orders[9]!, '正解サウンドA', C.soundA, 1320, 1060, [
-      [T.receive, 9],
+      [T.playSoundEffect, 9],
       [T.sendEffectEnd, 14],
     ], { soundEffect: 'correct', tags: { '演出': true } }),
 
     makePresetPart(spaceId, 'p-se-b', orders[10]!, '歓声サウンドB', C.soundB, 420, 1020, [
-      [T.receive, 12],
+      [T.playSoundEffect, 12],
       [T.sendEffectEnd, 15],
     ], { soundEffect: 'applause' }),
 
     makePresetPart(spaceId, 'p-decoy', orders[11]!, '案内メッセージ', C.messagePack, 1320, 40, [
-      [T.receive, 13],
+      [T.showMessage, 13],
       [T.enable, 30],
       [T.sendActionInteract, 16],
     ], { description: '次の区画へ進めます' }),
 
     makePresetPart(spaceId, 'p-tp', orders[12]!, 'スペース内テレポーター', C.teleporter, 1740, 1020, [
-      [T.receive, 14],
+      [T.enable, 14],
       [T.show, 30],
       [T.sendActionInteract, 17],
       [T.enableAccessible, 98, '未接続受信'],
     ], { teleportNum: 2 }),
 
     makePresetPart(spaceId, 'p-mine', orders[13]!, '巡回マイン', C.floatingMine, 1740, 640, [
-      [T.receive, 15],
+      [T.enable, 15],
       [T.enableTouchable, 30],
       [T.disable, 20],
       [T.sendActionInteract, 30],
@@ -150,7 +149,7 @@ function buildShowcaseSeed(spaceId: string): PresetSeed {
     ]),
 
     makePresetPart(spaceId, 'p-action', orders[15]!, '調査アクションエリア', C.actionArea, 1740, 40, [
-      [T.receive, 16],
+      [T.enable, 16],
       [T.sendActionInteract, 99, '未接続送信'],
     ], { actionType: 'attack' }),
 
@@ -168,7 +167,7 @@ function buildShowcaseSeed(spaceId: string): PresetSeed {
     '2': '停止・時間制限',
     '6': 'ゲート条件成立',
     '7': 'カウンター到達',
-    '9': '自己ループ確認',
+    '9': '遅延後に表示・SE再生',
     '20': '全体リセット (無線)',
     '30': 'エリア一斉有効 (無線)',
   };
@@ -208,25 +207,35 @@ function buildScaleParts(kind: 'sparse' | 'dense' | 'fanout', count: number, spa
 
     if (kind === 'fanout') {
       if (i === 0) {
-        rows.push([ConnectType.send, 1]);
+        cubeType = CubeType.footSwitch;
+        rows.push([ConnectType.sendOn, 1]);
       } else {
         cubeType = CubeType.counter;
         targetCount = 30;
         rows.push([ConnectType.incrementCount, 1]);
       }
     } else if (kind === 'sparse') {
-      if (i > 0) {
+      if (i === 0) {
+        cubeType = CubeType.footSwitch;
+      } else {
         cubeType = CubeType.textEffect;
-        rows.push([ConnectType.receive, i]);
+        rows.push([ConnectType.playTextEffect, i]);
       }
       if (i < count - 1 && i + 1 <= 999) {
-        rows.push([i === 0 ? ConnectType.send : ConnectType.sendEffectEnd, i + 1]);
+        rows.push([i === 0 ? ConnectType.sendOn : ConnectType.sendEffectEnd, i + 1]);
       }
     } else {
       const layer = Math.floor(i / 3);
       const lastLayer = Math.floor((count - 1) / 3);
-      if (layer > 0) rows.push([ConnectType.receive, layer]);
-      if (layer < lastLayer) rows.push([ConnectType.send, layer + 1]);
+      if (layer === 0) {
+        cubeType = CubeType.footSwitch;
+        rows.push([ConnectType.sendOn, layer + 1]);
+      } else if (layer === lastLayer) {
+        rows.push([ConnectType.show, layer]);
+      } else {
+        cubeType = CubeType.textEffect;
+        rows.push([ConnectType.playTextEffect, layer], [ConnectType.sendEffectEnd, layer + 1]);
+      }
     }
 
     const base = createPart({

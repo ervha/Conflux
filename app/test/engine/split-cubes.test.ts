@@ -35,7 +35,7 @@ describe('分割した種別のシミュレーション', () => {
       part('message', [
         conn('access', T.sendActionInteract, 1),
         conn('message', T.showMessage, 2),
-        conn('receive', T.receive, 3),
+        conn('receive', T.enable, 3),
       ], { cubeType: CubeType.messagePack, description: '案内' }),
       part('target', [conn('hide', T.hide, 1)]),
     ]);

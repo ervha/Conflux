@@ -14,6 +14,7 @@ const fixture = (name: string) => path.join(import.meta.dirname, 'fixtures', nam
 const cases = JSON.parse(readFileSync(fixture('cases.json'), 'utf8')) as LegacyCase[];
 const traces = JSON.parse(gunzipSync(readFileSync(fixture('dart-traces.json.gz'))).toString('utf8')) as Trace[];
 const specTraces = JSON.parse(gunzipSync(readFileSync(fixture('spec-traces.json.gz'))).toString('utf8')) as Trace[];
+const explicitReceiveTrace = JSON.parse(gunzipSync(readFileSync(fixture('spec-155-case-27-22.json.gz'))).toString('utf8')) as Trace;
 const specByName = new Map(specTraces.map((trace) => [trace.name, trace]));
 
 const compatibleCases = cases
@@ -23,20 +24,22 @@ const compatibleCases = cases
     return parts.every((part) => part.connects.every((row) => !REMOVED_CONNECT_TYPES.includes(row.type)));
   });
 
-describe('現行 Dart エンジンとの突き合わせ（対応する17回路）', () => {
+describe('現行 Dart エンジンとの突き合わせ（対応する4回路）', () => {
   it('回路と期待値の件数がそろっている', () => {
     expect(cases).toHaveLength(40);
     expect(traces).toHaveLength(cases.length);
     expect(specByName.size).toBe(23);
+    expect(compatibleCases.some(({ testCase }) => testCase.name === explicitReceiveTrace.name)).toBe(true);
     expect(specTraces.every((trace) => cases.some((c) => c.name === trace.name))).toBe(true);
-    expect(compatibleCases).toHaveLength(17);
+    expect(compatibleCases).toHaveLength(4);
   });
 
   it.each(compatibleCases.map(({ testCase, index }) => [testCase.name, testCase, index] as const))('%s: 全ステップの状態・ログ・履歴が一致する', (_, testCase, index) => {
     const run = runCase(testCase);
     // Map の順序や undefined の扱いを JSON と同じにそろえる
     const actual = normalize(JSON.parse(JSON.stringify(run.trace)) as Trace, run);
-    const expected = normalize(specByName.get(testCase.name) ?? traces[index]!, run);
+    const historical = specByName.get(testCase.name) ?? traces[index]!;
+    const expected = normalize(testCase.name === explicitReceiveTrace.name ? explicitReceiveTrace : historical, run);
     expect(actual.steps).toHaveLength(expected.steps.length);
     actual.steps.forEach((step, j) => {
       expect(step, `step ${j} ${testCase.ops[j]!.op}`).toEqual(expected.steps[j]);

@@ -124,18 +124,18 @@ describe('入力範囲', () => {
 
   it('チャンネル番号は 1〜999 の整数。行ごとに現行と同じ文言で知らせる', () => {
     const p = part(CubeType.commonOther, {
-      connects: rows([ConnectType.send, 0], [ConnectType.receive, 1000], [ConnectType.enable, 999]),
+      connects: rows([ConnectType.hide, 0], [ConnectType.show, 1000], [ConnectType.enable, 999]),
     });
     expect(validatePart(p)).toEqual([
       'チャンネル番号は 001〜999 の範囲で指定してください。',
       'チャンネル番号は 001〜999 の範囲で指定してください。',
     ]);
-    expect(validatePart(part(CubeType.commonOther, { connects: rows([ConnectType.send, 1]) }))).toEqual([]);
+    expect(validatePart(part(CubeType.commonOther, { connects: rows([ConnectType.show, 1]) }))).toEqual([]);
   });
 
   it('チャンネル番号を3桁の文字列で持つ現行の形は受け付けない', () => {
     const p = part(CubeType.commonOther, {
-      connects: { r1: { type: ConnectType.send, channel: '005' as unknown as number, label: '', order: 'a0' } },
+      connects: { r1: { type: ConnectType.sendActionInteract, channel: '005' as unknown as number, label: '', order: 'a0' } },
     });
     expect(validatePart(p)).toEqual(['チャンネル番号は数値で指定してください。']);
   });
@@ -150,7 +150,7 @@ describe('キューブ種別とパラメータ（判別共用体）', () => {
 
   it('コネクト種別は定義にあるものだけ', () => {
     const p = part(CubeType.commonOther, {
-      connects: { r1: { type: 'send_unknown' as typeof ConnectType.send, channel: 1, label: '', order: 'a0' } },
+      connects: { r1: { type: 'send_unknown' as typeof ConnectType.sendActionInteract, channel: 1, label: '', order: 'a0' } },
     });
     expect(validatePart(p)).toEqual(['コネクト種別が不明です。']);
   });
@@ -211,7 +211,7 @@ describe('検証規則（現行の validatePart）', () => {
 
   it('その他のキューブの送信上限のメッセージは表示名を使う（内部 ID を出さない）', () => {
     expect(
-      validatePart(part(CubeType.delay, { connects: rows([ConnectType.send, 1], [ConnectType.send, 2]) })),
+      validatePart(part(CubeType.delay, { connects: rows([ConnectType.sendActionInteract, 1], [ConnectType.sendActionInteract, 2]) })),
     ).toEqual(['「ディレイキューブ」の送信設定は最大 1 個までです。（現在: 2 個）']);
   });
 
@@ -242,9 +242,16 @@ describe('検証規則（現行の validatePart）', () => {
     ]);
   });
 
+  it.each([
+    [CubeType.delay, ConnectType.receiveDelay],
+    [CubeType.random, ConnectType.receiveRandom],
+  ] as const)('%s のトリガー受信は1行に限る', (cubeType, type) => {
+    expect(rulesOf(part(cubeType, { connects: rows([type, 1], [type, 2]) }))).toEqual(['receive_duplicate']);
+  });
+
   it('受信数の上限（maxReceive）はまだ適用しない（要判断 J9）', () => {
     const p = part(CubeType.counter, {
-      connects: rows([ConnectType.receive, 1], [ConnectType.incrementCount, 2], [ConnectType.resetCount, 3]),
+      connects: rows([ConnectType.show, 1], [ConnectType.incrementCount, 2], [ConnectType.resetCount, 3]),
     });
     expect(validatePart(p)).toEqual([]);
   });
@@ -273,7 +280,7 @@ describe('検証規則（現行の validatePart）', () => {
 describe('コネクト行・タグ・スペース', () => {
   it('コネクト行は順序の値で並べ、同じ値なら行 ID の順（どのクライアントでも同じ並び）', () => {
     const sorted = sortConnectRows({
-      b: { type: ConnectType.receive, channel: 2, label: '', order: 'a1' },
+      b: { type: ConnectType.show, channel: 2, label: '', order: 'a1' },
       c: { type: ConnectType.show, channel: 3, label: '', order: 'a0' },
       a: { type: ConnectType.hide, channel: 4, label: '', order: 'a1' },
     });
@@ -297,7 +304,7 @@ describe('コネクト行・タグ・スペース', () => {
     expect(
       partSchema.safeParse(
         part(CubeType.commonOther, {
-          connects: { r1: { type: ConnectType.send, channel: 1, label: '', order: '' } },
+          connects: { r1: { type: ConnectType.sendActionInteract, channel: 1, label: '', order: '' } },
         }),
       ).success,
     ).toBe(false);

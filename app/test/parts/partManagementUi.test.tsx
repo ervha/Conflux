@@ -421,7 +421,7 @@ describe('パーツ管理 UI（P07 / Issue #93 受け入れ条件）', () => {
     expect('delaySeconds' in convertedCounter).toBe(false);
     const counterRows = sortConnectRows(convertedCounter.connects);
     expect(counterRows).toHaveLength(2);
-    expect(counterRows.map((r) => r.type)).toEqual([ConnectType.receive, ConnectType.sendCountReached]);
+    expect(counterRows.map((r) => r.type)).toEqual([ConnectType.incrementCount, ConnectType.sendCountReached]);
 
     // 2. 制限タイマーB (8s) -> タイマーA: 秒数を引き継ぐ
     fireEvent.click(screen.getByRole('button', { name: '制限タイマーBを編集' }));
@@ -458,7 +458,7 @@ describe('パーツ管理 UI（P07 / Issue #93 受け入れ条件）', () => {
       CONNECT_TYPES[getReceiveOptions(CubeType.delay)[0]!].menuLabel!,
     );
     expect(
-      within(timerADialog).getByText(/「受信 \(基本\)」は 1 パーツにつき最大 1 個までしか設定できません/),
+      within(timerADialog).getByText(/「動作: 指定した時間の経過後に送信する」は 1 パーツにつき最大 1 個までしか設定できません/),
     ).toBeInTheDocument();
     expect(within(timerADialog).getByRole('button', { name: '保存' })).toBeDisabled();
 
@@ -520,10 +520,10 @@ describe('パーツ管理 UI（P07 / Issue #93 受け入れ条件）', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: /推奨空き: CH 008/ }));
     expect(within(dialog).getByLabelText('コネクト行 2 のチャンネル')).toHaveValue(8);
 
-    // 3) 上限到達後の行追加は未使用受信（receive）が提案される
+    // 3) 上限到達後の行追加は未使用受信（turnOn）が提案される
     fireEvent.click(within(dialog).getByRole('button', { name: '行を追加' }));
     expect(within(dialog).getByRole('combobox', { name: 'コネクト行 3 の種別' })).toHaveTextContent(
-      CONNECT_TYPES[ConnectType.receive].menuLabel!,
+      CONNECT_TYPES[ConnectType.turnOn].menuLabel!,
     );
 
     // 4) 行の順序を変える（行 3 を上へ移動 → 行 2 の位置へ）
@@ -549,9 +549,33 @@ describe('パーツ管理 UI（P07 / Issue #93 受け入れ条件）', () => {
     expect(updated.initialDisabled).toBe(true);
     expect(sortConnectRows(updated.connects).map((r) => [r.type, r.channel])).toEqual([
       [ConnectType.sendOn, 20],
-      [ConnectType.receive, 8],
+      [ConnectType.turnOn, 8],
       [ConnectType.sendOff, 8],
     ]);
+  });
+
+  it('共通/その他は空で始まり、受信動作を使い切ると行を追加できない', async () => {
+    await openPreviewSession('showcase', 'owner');
+    render(<BoardWorkspace />);
+
+    fireEvent.click(await screen.findByRole('button', { name: '表示切替パーツを編集' }));
+    const dialog = await screen.findByRole('dialog', { name: 'パーツを編集' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'コネクト行 1 を削除' }));
+    const add = within(dialog).getByRole('button', { name: '行を追加' });
+    expect(within(dialog).queryByRole('combobox', { name: /コネクト行/ })).not.toBeInTheDocument();
+
+    for (const type of getReceiveOptions(CubeType.commonOther)) {
+      fireEvent.click(add);
+      const rows = within(dialog).getAllByRole('combobox', { name: /コネクト行/ });
+      expect(rows.at(-1)).toHaveTextContent(CONNECT_TYPES[type].menuLabel!);
+    }
+    expect(add).toBeDisabled();
+
+    const firstRow = within(dialog).getByRole('combobox', { name: 'コネクト行 1 の種別' });
+    fireEvent.click(firstRow);
+    expect(screen.queryByText('送信設定')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('option')).toHaveLength(1);
+    expect(screen.getByRole('option')).toHaveTextContent(CONNECT_TYPES[ConnectType.enable].menuLabel!);
   });
 
   it('AC6: 編集可で複製・ごみ箱削除・Undo 復元ができ、閲覧専用では追加・編集・複製・削除をすべて止める', async () => {
