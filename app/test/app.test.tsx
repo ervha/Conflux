@@ -52,6 +52,8 @@ describe('App（スモークテスト・入出力統合）', () => {
     expect(within(dialog).getByRole('heading', { name: '基本操作' })).toBeInTheDocument();
     expect(within(dialog).getByRole('heading', { name: '困ったとき' })).toBeInTheDocument();
     expect(within(dialog).getByText('ヘッダーの「問題を報告」から送信できます。')).toBeInTheDocument();
+    expect(within(dialog).getByRole('heading', { name: 'キーボードショートカット' })).toBeVisible();
+    expect(within(dialog).getByText('Backspace')).toBeVisible();
     const helpLink = within(dialog).getByRole('link', { name: '詳しいヘルプを開く' });
     expect(helpLink).toHaveAttribute('href', '/help/');
     expect(helpLink).toHaveAttribute('target', '_blank');
