@@ -60,8 +60,7 @@ export function ConnectTypesAppendix({
       </div>
 
       <p className="mt-2 max-w-[68ch] text-sm leading-relaxed text-cat-fg-muted [text-wrap:pretty]">
-        app/src/domain/connectTypes.ts に定義された全 {connectTypes.length}{' '}
-        種の送信条件・受信動作です。
+        コネクトの送信条件と受信後の動作を、対応するパーツとあわせて確認できます。
       </p>
 
       <div
@@ -112,9 +111,6 @@ export function ConnectTypesAppendix({
               <th scope="col" className="px-3 py-2.5 text-start">
                 表示名・短縮名
               </th>
-              <th scope="col" className="px-3 py-2.5 text-start">
-                内部 ID
-              </th>
               <th scope="col" className="w-36 px-3 py-2.5 text-start">
                 確認状態
               </th>
@@ -139,15 +135,12 @@ export function ConnectTypesAppendix({
                   </div>
                 </td>
                 <td className="px-3 py-2.5">
-                  <code className="font-mono text-xs text-cat-fg-muted">{entry.id}</code>
-                </td>
-                <td className="px-3 py-2.5">
                   <VerificationBadge status={entry.verificationStatus} size="sm" />
                 </td>
                 <td className="px-3 py-2.5 text-xs leading-relaxed">
                   {!entry.offeredInEditor ? (
                     <span className="text-cat-fg-muted">
-                      編集選択肢に未採用（menuLabel: null）
+                      エディタでは選択できません
                     </span>
                   ) : (
                     <div className="flex flex-wrap gap-x-2.5 gap-y-1">
