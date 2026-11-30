@@ -14,6 +14,7 @@ const rosterSchema = z.array(z.object({
   name: z.string().trim().min(1),
   src: z.array(z.enum(RESEARCH_SOURCES)).min(1),
   detailConfirmed: z.boolean(),
+  priority: z.boolean().default(false),
 })).refine((entries) => new Set(entries.map(({ id }) => id)).size === entries.length,
   '調査項目 ID が重複しています');
 
@@ -48,8 +49,8 @@ const checks = {
 export function buildResearchItems(rosterData: unknown, resultData: unknown = {}) {
   const roster = rosterSchema.parse(rosterData);
   const results = resultsSchema.parse(resultData);
-  return roster.map(({ id, name, src, detailConfirmed }) => ({
-    id, name, sources: src,
+  return roster.map(({ id, name, src, detailConfirmed, priority }) => ({
+    id, name, sources: src, priority,
     sections: RESEARCH_KINDS.map((kind): ResearchSection => {
       const check = kind === '詳細確認' && detailConfirmed
         ? { ...checks[kind], content: '回転、スケール、カラー' }
