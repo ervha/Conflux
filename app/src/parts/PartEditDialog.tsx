@@ -121,6 +121,7 @@ function PartEditFormBody({
 
   const [tagDraft, setTagDraft] = useState('');
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [duplicateCount, setDuplicateCount] = useState(0);
 
   const spaceParts = useMemo(() => orderedParts(content), [content]);
   const spaceTagSuggestions = useMemo(() => {
@@ -196,6 +197,19 @@ function PartEditFormBody({
       currentTags.filter((t) => t !== tagToRemove),
       { shouldDirty: true, shouldValidate: true },
     );
+  };
+
+  const handleDuplicate = () => {
+    const store = useSpaceStore.getState();
+    if (session.target.mode !== 'edit' || store.spaceId !== session.spaceId || !store.canEdit) return;
+    if (!store.content.parts.has(session.target.partId)) return;
+    try {
+      store.dispatch({ type: 'duplicatePart', id: session.target.partId });
+      setSubmitError(null);
+      setDuplicateCount((count) => count + 1);
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'パーツの複製に失敗しました。');
+    }
   };
 
   const onValid = (values: PartFormValues) => {
@@ -546,7 +560,17 @@ function PartEditFormBody({
         )}
       </div>
 
+      {!isCreate && duplicateCount > 0 && (
+        <p role="status" className="text-sm text-muted-foreground">
+          保存済みの設定で {duplicateCount} 件複製しました。
+        </p>
+      )}
       <DialogFooter>
+        {!isCreate && (
+          <Button type="button" variant="outline" size="sm" disabled={inputsDisabled} onClick={handleDuplicate}>
+            複製
+          </Button>
+        )}
         <Button type="button" variant="outline" size="sm" onClick={onClose}>
           キャンセル
         </Button>

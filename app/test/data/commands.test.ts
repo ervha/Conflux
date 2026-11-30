@@ -193,7 +193,15 @@ describe('commands', () => {
       cur = applyChanges(cur, toChanges(cur, 'space-1', cmd));
     }
 
-    expect(cur.parts.has('copy-0')).toBe(true);
+    const source = board.parts.get(ids[0]!)!;
+    const copy = cur.parts.get('copy-0')!;
+    expect(copy.connects).toEqual(source.connects);
+    const [rowId] = Object.keys(source.connects);
+    const changed = applyChanges(cur, toChanges(cur, 'space-1', {
+      type: 'editPart', id: copy.id, edits: [{ path: ['connects', rowId!, 'channel'], value: 42 }],
+    }));
+    expect(changed.parts.get(copy.id)?.connects[rowId!]?.channel).toBe(42);
+    expect(changed.parts.get(source.id)?.connects).toEqual(source.connects);
     expect(cur.parts.get(ids[0]!)!.tags['ボス']).toBeUndefined();
     expect(cur.parts.get(ids[1]!)!.tags['ボス']).toBe(true);
     expect(cur.parts.has(ids[2]!)).toBe(true);
