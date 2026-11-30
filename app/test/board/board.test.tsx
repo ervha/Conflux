@@ -99,6 +99,45 @@ describe('BoardWorkspace (P06)', () => {
     }
   });
 
+  it.each(['パーツ', '空白'])('%sから右ドラッグするとパーツを動かさずに盤面を移動する', async (surface) => {
+    await openPreviewSession('showcase', 'owner');
+    const { container } = render(<BoardWorkspace />);
+    const part = await waitFor(() => {
+      const node = container.querySelector<HTMLElement>('.react-flow__node[data-id="p-btn"]');
+      if (!node) throw new Error('開始スイッチが見つかりません');
+      return node;
+    });
+    const pane = container.querySelector('.react-flow__pane');
+    const viewport = container.querySelector<HTMLElement>('.react-flow__viewport');
+    if (!pane || !viewport) throw new Error('盤面が見つかりません');
+
+    const target = surface === 'パーツ' ? part : pane;
+    const partTransform = part.style.transform;
+    const before = viewport.style.transform;
+    const pointer = { pointerId: 1, pointerType: 'mouse', clientY: 10 };
+    fireEvent.pointerDown(target, { ...pointer, button: 2, buttons: 2, clientX: 10 });
+    expect(fireEvent.contextMenu(target, { button: 2 })).toBe(false);
+    expect(screen.queryByRole('menu')).toBeNull();
+
+    // Even returning to the starting point after a small movement counts as a drag.
+    fireEvent.pointerMove(window, { ...pointer, buttons: 2, clientX: 12 });
+    expect(viewport.style.transform).not.toBe(before);
+    fireEvent.pointerMove(window, { ...pointer, buttons: 2, clientX: 10 });
+    fireEvent.pointerUp(window, { ...pointer, button: 2, buttons: 0, clientX: 10 });
+    expect(fireEvent.contextMenu(target, { button: 2 })).toBe(false);
+
+    expect(part.style.transform).toBe(partTransform);
+    expect(screen.queryByRole('menu')).toBeNull();
+
+    fireEvent.pointerDown(target, { ...pointer, button: 2, buttons: 2, clientX: 10 });
+    fireEvent.pointerUp(target, { ...pointer, button: 2, buttons: 0, clientX: 10 });
+    if (surface === 'パーツ') {
+      expect(await screen.findByRole('menuitem', { name: '中央に表示' })).toBeVisible();
+    } else {
+      expect(screen.queryByRole('menu')).toBeNull();
+    }
+  });
+
   it('閲覧専用でも同名の検索候補から選んだパーツへ移動して選択できる', async () => {
     const seed = buildPresetSeed('showcase');
     await openPreviewSession('showcase', 'viewer', undefined, {
