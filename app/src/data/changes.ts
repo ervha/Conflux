@@ -163,13 +163,7 @@ function step(prev: Pending | undefined, c: PartChange): Pending | undefined {
         trashed: false,
       };
     }
-    if (prev?.w === 'purge') {
-      return {
-        w: 'create',
-        part: edits.length ? applyEdits(c.part, edits) : structuredClone(c.part),
-        trashed: false,
-      };
-    }
+    if (prev?.w === 'purge') return prev;
     return { w: 'restore', part: structuredClone(c.part), edits };
   }
   if (c.t === 'purge') {

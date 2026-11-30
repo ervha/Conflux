@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DIFF_HISTORY_RETENTION_MS,
+  TRASH_RETENTION_MS,
   GuestStore,
   LocalDiffHistoryStore,
   MemoryStore,
@@ -175,9 +176,10 @@ describe('diffHistory (J6 差分履歴)', () => {
     await session.dispatch({ type: 'deletePart', id: ids[2]! }).done;
     expect(session.view().parts.has(ids[2]!)).toBe(false);
 
-    // ごみ箱から完全削除されたパーツでも create で復元できることを確認するため追加パーツを purge する
+    // 巻き戻し先の版にあったパーツを完全削除するため、元からあるパーツもごみ箱へ移す
     await session.dispatch({ type: 'deletePart', id: added.id }).done;
-    await session.dispatch({ type: 'purgePart', id: added.id }).done;
+    await session.dispatch({ type: 'deletePart', id: ids[0]! }).done;
+    await session.dispatch({ type: 'purgePart', id: ids[0]! }).done;
     await session.settle();
 
     // 永続化ストレージから再読み込みしても全履歴が残っている
@@ -185,33 +187,65 @@ describe('diffHistory (J6 差分履歴)', () => {
     expect(persisted.length).toBe(session.history().length);
     const entry2 = persisted[1]!;
 
+    const withoutPurgedPart = (snapshot: SpaceContent): SpaceContent => {
+      const parts = new Map(snapshot.parts);
+      parts.delete(ids[0]!);
+      return { ...snapshot, parts };
+    };
+
     // #2 時点へ巻き戻し
     now += 1000;
     const rewindRes = await session.rewindTo({ kind: 'after', entryId: entry2.id });
-    expect(rewindRes.skipped).toEqual([]);
+    expect(rewindRes.skipped).toContain(`${ids[0]}: 完全削除済み`);
     await rewindRes.done;
-    expect(canonicalContent(session.view())).toBe(canonicalContent(snap2));
+    expect(canonicalContent(session.view())).toBe(canonicalContent(withoutPurgedPart(snap2)));
 
     // Ctrl+Z (UndoStack) で巻き戻し自体も取り消せる
     await session.undo()!.done;
     expect(session.view().name).toBe('変更後スペース');
     await session.redo()!.done;
-    expect(canonicalContent(session.view())).toBe(canonicalContent(snap2));
+    expect(canonicalContent(session.view())).toBe(canonicalContent(withoutPurgedPart(snap2)));
 
     // #1 時点へ巻き戻し
     const entry1 = persisted[0]!;
     now += 1000;
     const rewind1 = await session.rewindTo({ kind: 'after', entryId: entry1.id });
     await rewind1.done;
-    expect(canonicalContent(session.view())).toBe(canonicalContent(snap1));
+    expect(canonicalContent(session.view())).toBe(canonicalContent(withoutPurgedPart(snap1)));
 
     // 最古の記録開始前へ巻き戻し
     now += 1000;
     const rewind0 = await session.rewindTo({ kind: 'before-oldest' });
     await rewind0.done;
-    expect(canonicalContent(session.view())).toBe(canonicalContent(snap0));
+    expect(canonicalContent(session.view())).toBe(canonicalContent(withoutPurgedPart(snap0)));
 
     await session.settle();
+    session.close();
+  });
+
+  it.each(['manual', 'expired'] as const)('完全削除したパーツは以前の Undo でも戻らない (%s)', async (method) => {
+    const store = new GuestStore(new MemoryStore());
+    await store.load();
+    const board = makeTestBoard(1, 0, '完全削除テスト', 's1');
+    await store.saveAll({ id: 's1', ...board, trash: [], checks: {} });
+    const session = await SpaceSession.open(openGuestSpace(store, 's1'), {
+      historyStorage: new LocalDiffHistoryStore(new MemoryStore()),
+    });
+    const [part] = orderedParts(session.view());
+    await session.dispatch({ type: 'deletePart', id: part!.id }).done;
+    if (method === 'manual') {
+      await session.dispatch({ type: 'purgePart', id: part!.id }).done;
+      await session.undo()!.done;
+    } else {
+      expect(await session.purgeExpiredTrash(Date.now() + TRASH_RETENTION_MS)).toEqual([part!.id]);
+    }
+
+    const rewind = await session.rewindTo({ kind: 'before-oldest' });
+    expect(rewind.skipped).toContain(`${part!.id}: 完全削除済み`);
+    await rewind.done;
+    await expect(session.undo()!.done).rejects.toThrow('ごみ箱にないか、保持期限を過ぎています');
+    expect(session.view().parts.has(part!.id)).toBe(false);
+    expect(await session.listTrash()).toEqual([]);
     session.close();
   });
 

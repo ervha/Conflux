@@ -89,13 +89,23 @@ export function openGuestSpace(store: GuestStore, spaceId: string, options: Gues
 
   const apply = (changes: readonly Change[]): { stats: WriteStats; done: Promise<void> } => {
     if (changes.length === 0) return { stats: { docWrites: 0, commits: 0 }, done: Promise.resolve() };
+    const now = Date.now();
+    for (const change of changes) {
+      if (change.t !== 'restore') continue;
+      const item = trashMap.get(change.part.id);
+      if (!item || isExpired(item.deletedAt, now)) {
+        return {
+          stats: { docWrites: 0, commits: 0 },
+          done: Promise.reject(new Error('このパーツはごみ箱にないか、保持期限を過ぎています。')),
+        };
+      }
+    }
     const prevState = state;
     const prevTrash = new Map(trashMap);
     const nextState = applyChanges(prevState, changes);
     const touchedDocs = new Set<string>();
     const persistOps: (() => Promise<void>)[] = [];
     let touchSpaceDoc = false;
-    const now = Date.now();
 
     for (const c of changes) {
       switch (c.t) {

@@ -195,6 +195,8 @@ describe('同期・全操作・最適化', () => {
     expect(after30Days).toEqual([]);
     const snap = await getDoc(partDocRef(owner.db, sid, target.id));
     expect(snap.exists()).toBe(false);
+    await expect(a.undo()!.done).rejects.toMatchObject({ code: 'permission-denied' });
+    expect(a.view().parts.has(target.id)).toBe(false);
 
     a.close();
     b.close();
@@ -355,7 +357,7 @@ describe('同期・全操作・最適化', () => {
     importedSession.close();
   });
 
-  it('J6: クラウド SpaceSession の差分履歴記録と巻き戻し（ごみ箱復元・完全削除パーツ再作成）が同期する', async () => {
+  it('J6: クラウド SpaceSession の差分履歴記録と巻き戻し（ごみ箱から復元し、完全削除済みのパーツはスキップ）が同期する', async () => {
     const board = makeEmuBoard(3, 1);
     const sid = await createSpace(owner.db, owner.authState(), 'クラウド履歴スペース', board);
     const invite = await createInvite(owner.db, owner.uid, sid, 'editor');
@@ -397,15 +399,18 @@ describe('同期・全操作・最適化', () => {
     expect(b.view().parts.size).toBe(1);
     expect(a.history().length).toBe(5);
 
-    // 記録開始前へ巻き戻し（ごみ箱の ids[1] は restore、完全削除済みの ids[2] は create で戻る）
+    // 記録開始前へ巻き戻し（ごみ箱の ids[1] は restore、完全削除済みの ids[2] はスキップ）
     const rewindRes = await a.rewindTo({ kind: 'before-oldest' });
-    expect(rewindRes.skipped).toEqual([]);
+    expect(rewindRes.skipped).toEqual([`${ids[2]}: 完全削除済み`]);
     await rewindRes.done;
     await a.settle();
     await converged();
 
-    expect(canonicalContent(a.view())).toBe(canonicalContent(initialSnapshot));
-    expect(canonicalContent(b.view())).toBe(canonicalContent(initialSnapshot));
+    const expectedParts = new Map(initialSnapshot.parts);
+    expectedParts.delete(ids[2]!);
+    const expected = { ...initialSnapshot, parts: expectedParts };
+    expect(canonicalContent(a.view())).toBe(canonicalContent(expected));
+    expect(canonicalContent(b.view())).toBe(canonicalContent(expected));
 
     a.close();
     b.close();

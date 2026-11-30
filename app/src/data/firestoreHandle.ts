@@ -12,6 +12,7 @@ import {
   increment,
   onSnapshot,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -20,7 +21,6 @@ import {
   type DocumentReference,
   type Firestore,
   type Unsubscribe,
-  type WriteBatch,
 } from 'firebase/firestore';
 import { CubeType, type PartIssue } from '@/domain';
 import { REMOVE, applyEdits, type Change, type FieldEdit } from './changes';
@@ -55,7 +55,8 @@ export interface FirestoreSpaceOptions {
 type Op =
   | { readonly kind: 'set'; readonly ref: DocumentReference; readonly data: Record<string, unknown> }
   | { readonly kind: 'update'; readonly ref: DocumentReference; readonly pairs: readonly unknown[] }
-  | { readonly kind: 'delete'; readonly ref: DocumentReference };
+  | { readonly kind: 'delete'; readonly ref: DocumentReference }
+  | { readonly kind: 'purge'; readonly ref: DocumentReference; readonly deletedAt?: number };
 
 const fsValue = (value: unknown) => (value === REMOVE ? deleteField() : value);
 
@@ -63,7 +64,13 @@ function updateArgs(edits: readonly FieldEdit[]): unknown[] {
   return edits.flatMap((e) => [new FieldPath(...(e.path as [string, ...string[]])), fsValue(e.value)]);
 }
 
-function addOpToBatch(batch: WriteBatch, op: Op): void {
+interface WriteBuffer {
+  set(ref: DocumentReference, data: Record<string, unknown>): unknown;
+  update(ref: DocumentReference, field: FieldPath, value: unknown, ...more: unknown[]): unknown;
+  delete(ref: DocumentReference): unknown;
+}
+
+function addOpToBatch(batch: WriteBuffer, op: Exclude<Op, { kind: 'purge' }>): void {
   if (op.kind === 'set') batch.set(op.ref, op.data);
   else if (op.kind === 'delete') batch.delete(op.ref);
   else {
@@ -72,28 +79,51 @@ function addOpToBatch(batch: WriteBatch, op: Op): void {
   }
 }
 
-function runSingleOp(op: Op): Promise<void> {
-  if (op.kind === 'set') return setDoc(op.ref, op.data);
-  if (op.kind === 'delete') return deleteDoc(op.ref);
-  const [field, value, ...more] = op.pairs as [FieldPath, unknown, ...unknown[]];
-  return updateDoc(op.ref, field, value, ...more);
+async function commitChunk(chunk: readonly Op[], db: Firestore): Promise<void> {
+  const purges = chunk.filter((op) => op.kind === 'purge');
+  if (purges.length > 0) {
+    await runTransaction(db, async (transaction) => {
+      const snapshots = await Promise.all(purges.map((op) => transaction.get(op.ref)));
+      for (const [index, op] of purges.entries()) {
+        const deletedAt = toMillis(snapshots[index]?.data()?.deletedAt);
+        if (deletedAt != null && (op.deletedAt === undefined || op.deletedAt === deletedAt)) {
+          transaction.delete(op.ref);
+        } else if (op.deletedAt === undefined) {
+          throw new Error('このパーツはごみ箱にありません。');
+        }
+      }
+      for (const op of chunk) {
+        if (op.kind !== 'purge') addOpToBatch(transaction, op);
+      }
+    });
+    return;
+  }
+
+  const [first] = chunk;
+  if (chunk.length === 1 && first) {
+    if (first.kind === 'set') return setDoc(first.ref, first.data);
+    if (first.kind === 'delete') return deleteDoc(first.ref);
+    if (first.kind === 'update') {
+      const [field, value, ...more] = first.pairs as [FieldPath, unknown, ...unknown[]];
+      return updateDoc(first.ref, field, value, ...more);
+    }
+  }
+  const batch = writeBatch(db);
+  for (const op of chunk) {
+    if (op.kind !== 'purge') addOpToBatch(batch, op);
+  }
+  await batch.commit();
 }
 
 export function commitOps(ops: readonly Op[], chunkSize = DEFAULT_BATCH_CHUNK): { stats: WriteStats; done: Promise<void> } {
-  if (ops.length === 0) return { stats: { docWrites: 0, commits: 0 }, done: Promise.resolve() };
-  if (ops.length === 1) {
-    return { stats: { docWrites: 1, commits: 1 }, done: runSingleOp(ops[0]!) };
-  }
+  const [first] = ops;
+  if (!first) return { stats: { docWrites: 0, commits: 0 }, done: Promise.resolve() };
   const chunks: Op[][] = [];
   for (let i = 0; i < ops.length; i += chunkSize) {
     chunks.push(ops.slice(i, i + chunkSize));
   }
   const done = (async () => {
-    for (const chunk of chunks) {
-      const batch = writeBatch(chunks[0]![0]!.ref.firestore);
-      for (const op of chunk) addOpToBatch(batch, op);
-      await batch.commit();
-    }
+    for (const chunk of chunks) await commitChunk(chunk, first.ref.firestore);
   })();
   return { stats: { docWrites: ops.length, commits: chunks.length }, done };
 }
@@ -403,7 +433,7 @@ export function openFirestoreSpace(
           break;
         }
         case 'purge':
-          ops.push({ kind: 'delete', ref: doc(partsCol, c.id) });
+          ops.push({ kind: 'purge', ref: doc(partsCol, c.id) });
           break;
         case 'memo':
           memoChanges.push(c);
@@ -462,14 +492,14 @@ export function openFirestoreSpace(
   async function scanTrash(now: number): Promise<{ active: TrashedPart[]; expiredIds: string[] }> {
     const snap = await getDocs(query(partsCol, where('deletedAt', '!=', null)));
     const active: TrashedPart[] = [];
-    const expiredRefs: DocumentReference[] = [];
+    const expired: Extract<Op, { kind: 'purge' }>[] = [];
     const expiredIds: string[] = [];
 
     for (const d of snap.docs) {
       const raw = d.data({ serverTimestamps: 'estimate' });
       const deletedAt = toMillis(raw.deletedAt) ?? now;
       if (isExpired(deletedAt, now)) {
-        expiredRefs.push(d.ref);
+        expired.push({ kind: 'purge', ref: d.ref, deletedAt });
         expiredIds.push(d.id);
         continue;
       }
@@ -479,13 +509,10 @@ export function openFirestoreSpace(
       }
     }
 
-    if (expiredRefs.length > 0) {
+    if (expired.length > 0) {
       const role = currentRole();
       if (role && canEditWith(role)) {
-        await commitOps(
-          expiredRefs.map((ref) => ({ kind: 'delete', ref }) as const),
-          chunkSize,
-        ).done;
+        await commitOps(expired, chunkSize).done;
       }
     }
 
