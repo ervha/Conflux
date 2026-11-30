@@ -30,7 +30,7 @@ describe('App（スモークテスト・入出力統合）', () => {
   it('外枠とバージョンバッジが表示される', () => {
     render(<App />);
     expect(screen.getByRole('heading', { name: 'Conflux' })).toBeInTheDocument();
-    expect(screen.getByText('v0.1.14')).toBeInTheDocument();
+    expect(screen.getByText('v0.1.16')).toBeInTheDocument();
     expect(screen.getByRole('main')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'パーツ仕様一覧' })).toHaveAttribute('href', '/parts/');
   });
@@ -88,7 +88,7 @@ describe('App（スモークテスト・入出力統合）', () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(useSpaceStore.getState().content.parts.size).toBe(19);
+      expect(useSpaceStore.getState().content.parts.size).toBe(20);
     });
     const originalSpaceId = useSpaceStore.getState().spaceId;
 
@@ -128,7 +128,7 @@ describe('App（スモークテスト・入出力統合）', () => {
     fireEvent.change(fileInput, { target: { files: [invalidFile] } });
     expect(await screen.findByText(/入出力エラー:/)).toBeInTheDocument();
     expect(useSpaceStore.getState().spaceId).toBe(originalSpaceId);
-    expect(useSpaceStore.getState().content.parts.size).toBe(19);
+    expect(useSpaceStore.getState().content.parts.size).toBe(20);
 
     // 3. 素の JSON を読み込むと新しいスペースとして追加される（元のスペースとは別 ID）
     const plainContent: SpaceContent = {

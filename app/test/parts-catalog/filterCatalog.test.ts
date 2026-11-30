@@ -10,9 +10,9 @@ import {
 describe('filterParts', () => {
   const parts = buildPartCatalog();
 
-  it('初期状態では全 19 種を返し、hasActiveFilter は false', () => {
+  it('初期状態では全 20 種を返し、hasActiveFilter は false', () => {
     expect(hasActiveFilter(DEFAULT_CATALOG_FILTER)).toBe(false);
-    expect(filterParts(parts, DEFAULT_CATALOG_FILTER)).toHaveLength(19);
+    expect(filterParts(parts, DEFAULT_CATALOG_FILTER)).toHaveLength(20);
     expect(hasActiveFilter({ ...DEFAULT_CATALOG_FILTER, query: '   ' })).toBe(false);
   });
 
@@ -53,10 +53,10 @@ describe('filterParts', () => {
     ).toHaveLength(0);
     expect(
       filterParts(parts, { ...DEFAULT_CATALOG_FILTER, status: 'documented' }),
-    ).toHaveLength(9);
+    ).toHaveLength(11);
     expect(
       filterParts(parts, { ...DEFAULT_CATALOG_FILTER, status: 'unverified' }),
-    ).toHaveLength(10);
+    ).toHaveLength(9);
   });
 
   it('送信条件・受信動作で絞り込める', () => {

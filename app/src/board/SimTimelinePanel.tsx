@@ -142,7 +142,7 @@ export function SimTimelinePanel({ onClose }: { readonly onClose: () => void }) 
               const isCurrent = idx === currentIndex;
               const isAfterCursor = idx > currentIndex;
               const event = entry.event;
-              const bg = event ? channelColor(event.channelNumber) : undefined;
+              const bg = event?.channelNumber != null ? channelColor(event.channelNumber) : undefined;
               const fg = bg ? channelBadgeTextColor(bg) : undefined;
 
               return (
@@ -161,13 +161,13 @@ export function SimTimelinePanel({ onClose }: { readonly onClose: () => void }) 
                     <span className="w-6 shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
                       #{idx + 1}
                     </span>
-                    {event && bg && fg ? (
+                    {event ? (
                       <>
                         <span
                           className="shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums"
                           style={{ backgroundColor: bg, color: fg }}
                         >
-                          CH {formatChannel(event.channelNumber)}
+                          {event.channelNumber === null ? `連動 ${event.teleportNum} 番` : `CH ${formatChannel(event.channelNumber)}`}
                         </span>
                         <span className="min-w-0 flex-1 truncate text-foreground">{event.actionLabel}</span>
                       </>

@@ -33,8 +33,8 @@ import {
 describe('buildPartCatalog', () => {
   const catalog = buildPartCatalog();
 
-  it('段階1定義の全19種のキューブ種別を同じ順序で生成する', () => {
-    expect(catalog).toHaveLength(19);
+  it('段階1定義の全20種のキューブ種別を同じ順序で生成する', () => {
+    expect(catalog).toHaveLength(20);
     expect(catalog.map((p) => p.id)).toEqual(CUBE_TYPE_IDS);
   });
 
@@ -117,15 +117,15 @@ describe('buildPartCatalog', () => {
     const counts = countByVerificationStatus(catalog);
     expect(counts).toEqual({
       verified: 0,
-      documented: 9,
-      unverified: 10,
+      documented: 11,
+      unverified: 9,
     });
   });
 
   it('buildCategoryGroups は全 5 分類を定義順で返す', () => {
     const groups = buildCategoryGroups(catalog);
     expect(groups.map((g) => g.category)).toEqual(CUBE_CATEGORY_IDS);
-    expect(groups.reduce((sum, g) => sum + g.parts.length, 0)).toBe(19);
+    expect(groups.reduce((sum, g) => sum + g.parts.length, 0)).toBe(20);
   });
 });
 

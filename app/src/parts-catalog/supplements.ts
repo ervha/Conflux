@@ -56,6 +56,20 @@ const switchSupplement = {
   },
 };
 
+const teleporterSupplement: PartSupplement = {
+  role: 'アクセス時に信号を送信し、同種・同番号のパーツを転移先候補にする。',
+  usageNotes: [
+    'シミュレーションでは、操作時に転移先候補をすべてログに記録します。',
+    '初期状態の「接触」設定および受信での接触切り替えには対応しません。',
+  ],
+  verification: {
+    send: doc('getSendOptions に send_action_interact（上限 1 件）が定義済み。'),
+    receive: doc('getReceiveOptions に基本・表示・アクセス制御が定義済み（接触制御は対象外）。'),
+    params: doc('連動テレポーター番号は 1〜10。'),
+    behavior: doc('同種・同番号のパーツだけが連動する（#121）。'),
+  },
+};
+
 /**
  * 段階1の定義（app/src/domain/）にない文章情報（役割・使い方の要点・確認状態）。
  * 実機調査（Issue #40）が進行中のため、現時点では verified（実機確認済み）を付与しない。
@@ -63,6 +77,7 @@ const switchSupplement = {
 export const PART_SUPPLEMENTS = {
   [CubeType.footSwitch]: switchSupplement,
   [CubeType.footSwitchB]: switchSupplement,
+
   [CubeType.accessSwitch]: switchSupplement,
   [CubeType.commonOther]: {
     role: 'ドアや一般配置物など、固有の制御・演出機能を持たない汎用パーツの区分。',
@@ -217,19 +232,8 @@ export const PART_SUPPLEMENTS = {
       behavior: unv('最大15が何を制限するかは未確認。'),
     },
   },
-  [CubeType.teleporter]: {
-    role: 'アクセス時に信号を送信し、連動番号で移動先を紐づけるテレポーター・転移門の区分。',
-    usageNotes: [
-      '「連動テレポーター番号」は保存と編集のみ対応し、現在のシミュレーションには影響しません。',
-      '初期状態の「接触」設定および受信での接触切り替えには対応しません。',
-    ],
-    verification: {
-      send: doc('getSendOptions に send_action_interact（上限 1 件）が定義済み。'),
-      receive: doc('getReceiveOptions に基本・表示・アクセス制御が定義済み（接触制御は対象外）。'),
-      params: unv('teleportNumは保存のみでエンジン未使用。実機の連動条件は #40・J9 で未確認。'),
-      behavior: unv('転移先の解決方法やテレポーターと転移門の仕様差は #40 で未確認。'),
-    },
-  },
+  [CubeType.teleporter]: teleporterSupplement,
+  [CubeType.transferGate]: teleporterSupplement,
   [CubeType.floatingMine]: {
     role: '接触や動作によって信号を送信する移動型ギミック。',
     usageNotes: [
