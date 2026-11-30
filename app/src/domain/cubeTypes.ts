@@ -1,6 +1,5 @@
 // キューブ種別とその分類の定義。
-// 元データ: lib/core/constants/cube_constants.dart の CubeCategory・CubeType、
-// prototype/src/engine/constants.generated.ts・definitions.ts。
+// lib/core/constants/cube_constants.dart の CubeCategory・CubeType を基に、試作Aを経て移植。
 // 現行は日本語の表示名そのものが値だった。ここでは英数字の内部 ID を値にし、表示名は項目の1つにする。
 
 import { ConnectType, type ConnectTypeId } from './connectTypes';

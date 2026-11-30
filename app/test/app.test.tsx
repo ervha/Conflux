@@ -30,7 +30,7 @@ describe('App（スモークテスト・入出力統合）', () => {
   it('外枠とバージョンバッジが表示される', () => {
     render(<App />);
     expect(screen.getByRole('heading', { name: 'Conflux' })).toBeInTheDocument();
-    expect(screen.getByText('v0.1.12')).toBeInTheDocument();
+    expect(screen.getByText('v0.1.14')).toBeInTheDocument();
     expect(screen.getByRole('main')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'パーツ仕様一覧' })).toHaveAttribute('href', '/parts/');
   });

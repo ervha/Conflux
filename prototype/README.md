@@ -1,39 +1,31 @@
-# 試作A: 盤面とエンジン
+# 試作Aの記録
 
-[Issue #27](https://github.com/ervha/Conflux/issues/27) の完了済み試作記録です。本体（Flutter 版）からは独立していて、UI は作り込んでいません。検証結果は [REPORT-A.md](REPORT-A.md) に、最新の移行設計と決定事項は [docs/react-migration-evaluation.md](../docs/react-migration-evaluation.md) に、本採用された実装は [app/](../app/README.md) にあります。
+盤面とエンジンの検証結果は [REPORT-A.md](REPORT-A.md)、計測データは [bench/results/](bench/results/) にあります。同期の検証記録は [試作Bの README](sync/README.md) を参照してください。移行設計は [評価ドキュメント](../docs/react-migration-evaluation.md)、移行後の実装は [app/](../app/README.md) にあります。
 
-Node 24 以上で動かします（`.ts` のスクリプトを直接実行します）。
+記録と突き合わせ用のファイルは段階的に移行し、最終的に `prototype/` を廃止します。移行先と時期は未定です。
 
-```bash
-npm ci
-npm run dev        # 盤面を開く。左上の選択で、デモと計測用の盤面を切り替える
-npm test           # Vitest
-npm run build      # 型チェックと本番ビルド
-```
+## Dart エンジンとの突き合わせ
 
-## 現行の Dart エンジンとの突き合わせ
+[parity/fixtures/](parity/fixtures/) には、回路と操作列（`cases.json`）、Flutter 版の `SimulationController` でそれらを実行した結果（`dart-traces.json.gz`）があります。アプリのテストは [app/test/parity/fixtures/](../app/test/parity/fixtures/README.md) の複製を使います。テストだけを実行するときは Flutter は不要です。
 
-`parity/fixtures/` に、回路と操作列（`cases.json`）と、現行の `SimulationController` の実行結果（`dart-traces.json.gz`）を置いています。`npm test` は、固定した結果と比べるだけなので、Flutter は要りません。
+### フィクスチャの再生成
 
-作り直す場合は、次のとおりです。Flutter が必要です。
+回路と操作列の生成には Node.js 24 以上、実行結果の書き出しには Flutter が必要です。試作エンジンと Flutter 版がそろっているコミットを一時ディレクトリに展開します。以下は現在のリポジトリのルートから実行してください。
 
 ```bash
-npm run parity:cases   # node parity/generate-cases.ts [件数] [シード] [出力先]
-npm run parity:dart    # リポジトリ直下で flutter test を実行する
-npm test
+archive=$(mktemp -d)
+git archive 4ad0a7cd511fb78d6b9d3bd75de0284872338eca | tar -x -C "$archive"
+node "$archive/prototype/parity/generate-cases.ts" 40 27
+(cd "$archive" && flutter test prototype/parity/export_dart_traces_test.dart)
 ```
 
-- `flutter test` は、`pubspec.lock` などの本体のファイルを書き換えることがあります。実行後に `git status` を確認して、戻してください。
-- 件数を増やす場合は、`PARITY_CASES` と `PARITY_OUT`（絶対パス）で、別の入出力先を指定します。1回は 500 件程度にしてください。2,000 件では、Dart のテストプロセスが書き出し中に異常終了しました。
-
-## 計測
+生成したフィクスチャを現在のリポジトリに取り込み、アプリのテスト用に複製します。フィクスチャを更新した場合は、[複製先の README](../app/test/parity/fixtures/README.md) の SHA-256 も更新してください。
 
 ```bash
-npm run bench:engine                      # エンジンと配線の導出だけ（Node）
-npm run build
-CHROME_ARGS="--enable-gpu --use-angle=gl-egl" npm run bench:browser -- browser-gpu
-BENCH_RUNS=3 npm run bench:browser -- browser-software
-node bench/smoke.mjs <画像の出力先>        # デモ盤面の操作確認と画面の保存
+cp "$archive"/prototype/parity/fixtures/{cases.json,dart-traces.json.gz} prototype/parity/fixtures/
+cp prototype/parity/fixtures/{cases.json,dart-traces.json.gz} app/test/parity/fixtures/
+npm --prefix app run test:parity
 ```
 
-ブラウザの計測と操作確認は、`google-chrome` をヘッドレスで起動し、Node の WebSocket で操作します（追加の依存はありません）。`CHROME_PATH` で実行ファイル、`BENCH_PORT` で配信ポート（既定 4817）、`BENCH_PROFILE_ROOT` で一時プロファイルの置き場所を変えられます。`CHROME_ARGS` の GPU 指定は Linux 用です。使われた描画方式は、結果の `webglRenderer` で確認してください。
+- 件数を増やすときは、生成コマンドの出力先と、Dart の `PARITY_CASES` と `PARITY_OUT` に別の絶対パスを指定してください。1 回の生成は 500 件程度が目安です。2,000 件では Dart のテストプロセスが書き出し中に異常終了しました。
+- 自動整列の再生成は [app/test/layout/fixtures/](../app/test/layout/fixtures/README.md) を参照してください。Dart の書き出しは展開した Flutter 版のルートで実行します。
