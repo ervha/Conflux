@@ -41,9 +41,9 @@
 | `firestore.rules` / `firestore.indexes.json` / `firebase.json` / `.firebaserc` | Firestore セキュリティルール、複合索引、Hosting・Firestore（`asia-northeast1`）・エミュレータ設定（Auth 9099、Firestore 8089）、プロジェクトエイリアス（`production` / `staging`） |
 | `test/` | 単体テスト、Dart 突き合わせ（[test/parity/README.md](test/parity/README.md)）、自動整列比較（[test/layout/fixtures/README.md](test/layout/fixtures/README.md)）、エミュレータテスト（`emu/`）、実ブラウザ G1 検証ハーネス（`g1/`） |
 
-公開パスは `/`（`vite.config.ts` の `base`、専用ドメイン `conflux.reiun.com` のルート配信）、ビルド出力先は `dist/` です。`npm run build` の既定接続先は本番プロジェクト `conflux-ngs`（`VITE_FIREBASE_*` 環境変数で上書き可、`?backend=production / staging / emulator` で切替可）で、デプロイ・再デプロイ・切り戻し手順の正本は [docs/deployment.md](../docs/deployment.md) にあります。
+公開パスは `/`（`vite.config.ts` の `base`、専用ドメイン `conflux.reiun.com` のルート配信）、ビルド出力先は `dist/` です。`npm run build` の前に、配信先の Firebase 設定を `VITE_FIREBASE_*` 環境変数に指定します。デプロイ・再デプロイ・切り戻し手順の正本は [docs/deployment.md](../docs/deployment.md) にあります。
 
-画面確認には `npm run dev` を使います。ビルドした状態で確認する場合は `npm run build:preview` で `dist-preview/` に出力し、`npm run serve:preview` で配信します。明示的にローカルプレビューへ切り替える場合は `?backend=preview` を指定します。本番成果物の `dist/` ではこの指定を無視します。
+Firebase に接続せずに画面を確認する場合は、`npm run dev` で起動し、URL に `?backend=preview` を付けて開きます。ビルドした状態で確認する場合は `npm run build:preview` で `dist-preview/` に出力し、`npm run serve:preview` で配信します。本番成果物の `dist/` ではこの指定を無視します。
 
 ## 開発・テストコマンド
 
@@ -89,4 +89,4 @@ npm run preview       # ビルド結果のプレビュー（http://localhost:417
 
 `research/roster.json` の各パーツは固定の `id` を1つ持ちます。パーツを追加するときは、これまで割り当てた最大番号より大きい番号を使います。並べ替えの際も ID は変えず、削除したパーツの ID は再利用しません。
 
-`research/legacy-ids.json` は、統合前からあるパーツの ID と各区分の旧 Firestore 文書 ID を対応付けます。アプリは対応表を使って既存の文書を読み書きします。追加したパーツの文書 ID は、パーツ ID に `-detail`、`-connect`、`-category` のいずれかを付けたものです。
+Firestore の `researchRecords` に調査記録を保存します。文書 ID はパーツ ID に区分別の接尾辞 `-detail`、`-connect`、`-category` のいずれかを付けたものです。

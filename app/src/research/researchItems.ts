@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { foldKanaVariants, normalizeSearchText } from '../search/searchText';
 import type { ResearchKind, ResearchRecord, ResearchRecords } from './researchRecords';
 
-import { LEGACY_RESEARCH_ID, PART_ID, RESEARCH_KINDS, researchDocumentId, researchKey } from './researchIds';
+import { PART_ID, RESEARCH_KEY, RESEARCH_KINDS, researchKey } from './researchIds';
 
 export const RESEARCH_STATES = ['未着手', '調査中', '検証待ち', '検証済み'] as const;
 export const RESEARCH_SOURCES = [
@@ -18,7 +18,7 @@ const rosterSchema = z.array(z.object({
 })).refine((entries) => new Set(entries.map(({ id }) => id)).size === entries.length,
   '調査項目 ID が重複しています');
 
-const legacyResultSchema = z.object({
+const resultSchema = z.object({
   assignee: z.string().optional(),
   state: z.enum(RESEARCH_STATES).default('未着手'),
   evidence: z.string().optional(),
@@ -28,8 +28,8 @@ const legacyResultSchema = z.object({
   sg: z.number().int().nonnegative().optional(),
 });
 
-const initialResult = legacyResultSchema.parse({});
-const resultsSchema = z.record(z.string().regex(LEGACY_RESEARCH_ID), legacyResultSchema);
+const initialResult = resultSchema.parse({});
+const resultsSchema = z.record(z.string().regex(RESEARCH_KEY), resultSchema);
 
 const checks = {
   詳細確認: {
@@ -55,13 +55,13 @@ export function buildResearchItems(rosterData: unknown, resultData: unknown = {}
       const check = kind === '詳細確認' && detailConfirmed
         ? { ...checks[kind], content: '回転、スケール、カラー' }
         : checks[kind];
-      const result = results[researchDocumentId({ id, section: kind })] ?? initialResult;
+      const result = results[researchKey({ id, section: kind })] ?? initialResult;
       return { kind, detailConfirmed, ...check, ...result };
     }),
   }));
 }
 
-export type ResearchSection = z.infer<typeof legacyResultSchema> & {
+export type ResearchSection = z.infer<typeof resultSchema> & {
   kind: ResearchKind;
   detailConfirmed: boolean;
   content: string;

@@ -22,7 +22,7 @@ import {
   type Firestore,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { CubeType, type PartIssue } from '@/domain';
+import type { PartIssue } from '@/domain';
 import { REMOVE, applyEdits, type Change, type FieldEdit } from './changes';
 import {
   FIRESTORE_CUBE_PARAM_KEYS,
@@ -152,7 +152,6 @@ export function openFirestoreSpace(
   let closed = false;
 
   const partMetas = new Map<string, PartMeta>();
-  const legacyTimerIds = new Set<string>();
   const issuesByPart = new Map<string, readonly PartIssue[]>();
   const malformedByPart = new Map<string, readonly PartIssue[]>();
   const listeners = new Set<() => void>();
@@ -270,15 +269,12 @@ export function openFirestoreSpace(
             if (change.type === 'removed') {
               nextParts.delete(id);
               partMetas.delete(id);
-              legacyTimerIds.delete(id);
               issuesByPart.delete(id);
               malformedByPart.delete(id);
               continue;
             }
             const raw = change.doc.data({ serverTimestamps: 'estimate' });
             const decoded = decodePartFromFirestore(spaceId, id, raw);
-            if ('timerSeconds' in raw) legacyTimerIds.add(id);
-            else legacyTimerIds.delete(id);
             partMetas.set(id, decoded.meta);
             if (decoded.kind === 'ok') {
               malformedByPart.delete(id);
@@ -331,33 +327,10 @@ export function openFirestoreSpace(
     ),
   );
 
-  // 秒数の変更と種別の変更は、旧フィールドの削除も同じ書き込みで行う。
-  const legacyTimerUpgradeEdits = (id: string, edits: readonly FieldEdit[]): FieldEdit[] | null => {
-    const changesTimer = edits.some(({ path: [key] }) => key === 'cubeType' || key?.startsWith('timer'));
-    const part = state.parts.get(id);
-    if (!part || !legacyTimerIds.has(id) || !changesTimer) return null;
-
-    const timerEdits = new Map<string, unknown>([
-      ['timerSeconds', REMOVE],
-      ['timerSendSeconds', part.cubeType === CubeType.timerA ? part.timerSendSeconds : REMOVE],
-    ]);
-    if (part.cubeType === CubeType.timerA || part.cubeType === CubeType.timerB) {
-      timerEdits.set('timerAddSeconds', part.timerAddSeconds);
-      timerEdits.set('timerSubSeconds', part.timerSubSeconds);
-      if (part.cubeType === CubeType.timerB) timerEdits.set('timerInitialSeconds', part.timerInitialSeconds);
-    }
-    for (const { path } of edits) {
-      if (path.length === 1 && path[0] !== undefined) timerEdits.delete(path[0]);
-    }
-    return [...Array.from(timerEdits, ([key, value]) => ({ path: [key], value })), ...edits];
-  };
-
   const partUpdateArgs = (id: string, edits: readonly FieldEdit[]): unknown[] => {
-    const upgraded = legacyTimerUpgradeEdits(id, edits);
-    // 変換時は読み取った秒数も書くため、他のクライアントが先に編集した版への上書きを防ぐ。
-    const rev = upgraded || versionCheck === 'reject' ? (partMetas.get(id)?.rev ?? 0) + 1 : increment(1);
+    const rev = versionCheck === 'reject' ? (partMetas.get(id)?.rev ?? 0) + 1 : increment(1);
     return [
-      ...updateArgs(upgraded ?? edits),
+      ...updateArgs(edits),
       new FieldPath('rev'),
       rev,
       new FieldPath('updatedBy'),

@@ -59,6 +59,7 @@ export default defineConfig(({ command, mode }) => {
     },
     test: {
       environment: 'jsdom',
+      environmentOptions: { jsdom: { url: 'http://localhost:3000/?backend=preview' } },
       include: ['test/**/*.test.{ts,tsx}'],
       setupFiles: ['./test/setup.ts'],
     },

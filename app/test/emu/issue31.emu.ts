@@ -1,4 +1,5 @@
 // #31 の7項目のうち、スペース切り替え・同名スペース・改名後のメモ/チェック維持（#31-3・#31-4・#31-6）。
+import { increment, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   GuestStore,
@@ -13,6 +14,7 @@ import {
   listMySpaces,
   openFirestoreSpace,
   orderedParts,
+  spaceDocRef,
 } from '@/data';
 import { clearEmulatorData, createEmuClient, makeEmuBoard, type EmuClient } from './emulator';
 
@@ -97,6 +99,25 @@ describe('#31-4 同名のスペースに参加・退出しても自分のスペ�
     expect((await listMySpaces(bob.db, bob.uid)).map((s) => s.id)).not.toContain(theirs);
     expect((await guestStore.load()).spaces[0]!.parts.size).toBe(2);
   });
+});
+
+it('参加先のスペースを取得できないときは一覧取得を失敗として返す', async () => {
+  const sid = await createSpace(alice.db, alice.authState(), '取得できない参加先');
+  const invite = await createInvite(alice.db, alice.uid, sid, 'viewer');
+  await joinWithInvite(bob.db, bob.uid, sid, invite.token, 'viewer');
+
+  // 参加情報が残ったまま、親文書が読めなくなった状態を作る。
+  await updateDoc(spaceDocRef(alice.db, sid), {
+    deletedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    updatedBy: alice.uid,
+    rev: increment(1),
+  });
+  try {
+    await expect(listMySpaces(bob.db, bob.uid)).rejects.toMatchObject({ code: 'permission-denied' });
+  } finally {
+    await leaveSpace(bob.db, bob.uid, sid);
+  }
 });
 
 describe('#31-5・#31-6 スペース改名でメモが保たれ、スペース削除も全体に反映される', () => {
