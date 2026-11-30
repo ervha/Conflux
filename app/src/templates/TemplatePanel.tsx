@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -19,6 +19,8 @@ interface TemplatePanelProps {
   readonly notice: string | null;
   readonly onDismissError: () => void;
   readonly onClose: () => void;
+  readonly onImportFile: (file: File) => void;
+  readonly onExportFile: (entry: SavedTemplate) => void;
   readonly onCreate: () => void;
   readonly onApply: (entry: SavedTemplate, mode: 'center' | 'pointer') => void;
   readonly onChange: (entry: SavedTemplate, action: 'overwrite' | 'edit' | 'delete' | 'copy') => void;
@@ -28,8 +30,8 @@ type Listing =
   | { kind: 'ready'; entries: readonly SavedTemplate[] }
   | { kind: 'error'; message: string };
 
-function TemplateList({ storage, query, revision, scope, canEdit, hasSelection, shared, busy, onApply, onChange }: Pick<
-  TemplatePanelProps, 'revision' | 'scope' | 'canEdit' | 'hasSelection' | 'shared' | 'busy' | 'onApply' | 'onChange'
+function TemplateList({ storage, query, revision, scope, canEdit, hasSelection, shared, busy, onApply, onChange, onExportFile }: Pick<
+  TemplatePanelProps, 'revision' | 'scope' | 'canEdit' | 'hasSelection' | 'shared' | 'busy' | 'onApply' | 'onChange' | 'onExportFile'
 > & { readonly storage: TemplateStorage; readonly query: string }) {
   const [result, setResult] = useState<{ storage: TemplateStorage; listing: Listing } | null>(null);
   const listing = result?.storage === storage ? result.listing : null;
@@ -73,6 +75,7 @@ function TemplateList({ storage, query, revision, scope, canEdit, hasSelection, 
             <Button size="sm" variant="outline" onClick={() => onChange(entry, 'overwrite')} disabled={!canEdit || !hasSelection || busy}>上書き保存</Button>
             <Button size="sm" variant="outline" onClick={() => onChange(entry, 'edit')} disabled={!canEdit || busy}>編集</Button>
             <Button size="sm" variant="outline" onClick={() => onChange(entry, 'delete')} disabled={!canEdit || busy}>削除</Button>
+            <Button size="sm" variant="outline" onClick={() => onExportFile(entry)} disabled={busy}>書き出す</Button>
             {shared && (
               <Button size="sm" variant="outline" onClick={() => onChange(entry, 'copy')} disabled={busy || (scope === 'personal' && !canEdit)}>
                 {scope === 'personal' ? '共有へコピー' : '個人へコピー'}
@@ -86,6 +89,8 @@ function TemplateList({ storage, query, revision, scope, canEdit, hasSelection, 
 }
 
 export function TemplatePanel({ onClose, onCreate, onScopeChange, personal, shared, scope, ...props }: TemplatePanelProps) {
+  const fileInput = useRef<HTMLInputElement>(null);
+  const importDisabled = props.busy || (scope === 'shared' && !props.canEdit);
   const [query, setQuery] = useState('');
   return (
     <SidebarSection
@@ -100,14 +105,30 @@ export function TemplatePanel({ onClose, onCreate, onScopeChange, personal, shar
           {shared && <TabsTrigger value="shared">共有</TabsTrigger>}
         </TabsList>
         <Input type="search" aria-label="テンプレートを検索" placeholder="名前・説明・タグで検索" value={query} onChange={(event) => setQuery(event.target.value)} />
-        <div>
+        <div className="flex flex-wrap gap-1.5">
+          <Button type="button" size="sm" variant="outline" onClick={() => fileInput.current?.click()} disabled={importDisabled}>
+            読み込む
+          </Button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".json,.conflux,application/json"
+            aria-label="テンプレートファイルを選択"
+            hidden
+            disabled={importDisabled}
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = '';
+              if (file && !importDisabled) props.onImportFile(file);
+            }}
+          />
           <Button type="button" size="sm" variant="outline" onClick={onCreate} disabled={props.busy || !props.hasSelection || (scope === 'shared' && !props.canEdit)}>
             選択中のパーツから作成
           </Button>
         </div>
         {!props.hasSelection && <p className="text-muted-foreground">作成・上書き保存にはパーツの選択が必要です。</p>}
         {!props.canEdit && <p className="text-muted-foreground">
-          {TEMPLATE_READ_ONLY} {shared && '共有への保存・コピーには編集権限が必要です。'}
+          {TEMPLATE_READ_ONLY} {shared && '共有への保存・コピー・読み込みには編集権限が必要です。'}
         </p>}
         {props.error && (
           <div role="alert" className="flex items-center justify-between gap-2 rounded-md border bg-board-danger-subtle p-2 text-board-danger-ink">
