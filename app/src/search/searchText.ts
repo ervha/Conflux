@@ -4,6 +4,11 @@ export function normalizeSearchText(text: string): string {
   );
 }
 
+const FOLDED_OUT = new Set(['ー', 'っ', '\u3099', '\u309A']);
+
 export function foldKanaVariants(text: string): string {
-  return text.normalize('NFD').replace(/[ーっ\u3099\u309A]/g, '').normalize('NFC');
+  return [...text.normalize('NFD')]
+    .filter((ch) => !FOLDED_OUT.has(ch))
+    .join('')
+    .normalize('NFC');
 }
