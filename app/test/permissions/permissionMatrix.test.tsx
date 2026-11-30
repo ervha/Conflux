@@ -64,6 +64,37 @@ describe('権限表の画面操作テスト（8.1 段階6）', () => {
     expect(screen.getByLabelText('スペース名の変更')).toBeInTheDocument();
   });
 
+  it.each(['guest', 'google'] as const)('%s の削除ボタンから削除欄と確認画面に進める', async (initialAuth) => {
+    const backend = new LocalPreviewBackend({ initialAuth, initialRole: 'owner' });
+    render(<App backend={backend} />);
+
+    const sidebar = within(screen.getByRole('complementary', { name: 'サイドバー' }));
+    fireEvent.click(sidebar.getByRole('button', { name: '新規作成' }));
+    const spaceName = '削除確認用スペース';
+    fireEvent.change(await screen.findByLabelText('スペース名'), { target: { value: spaceName } });
+    fireEvent.click(screen.getByRole('button', { name: '作成する' }));
+    await waitFor(() => expect(useSpaceStore.getState().content.name).toBe(spaceName));
+
+    fireEvent.click(sidebar.getByRole('button', { name: 'スペースを削除' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'スペースの共有・管理' }));
+    const deleteButton = dialog.getByRole('button', { name: 'スペースを削除' });
+    const deleteLabel = initialAuth === 'guest' ? '端末内のスペースを削除' : 'スペースを削除';
+    expect(dialog.getByRole('heading', { name: deleteLabel })).toHaveFocus();
+
+    fireEvent.click(deleteButton);
+    let confirmation = within(await screen.findByRole('alertdialog', { name: 'スペースを削除' }));
+    expect(confirmation.getByText(`「${spaceName}」を削除します。この操作は取り消せません。`)).toBeVisible();
+    fireEvent.click(confirmation.getByRole('button', { name: 'キャンセル' }));
+    expect((await backend.listSpaces()).some((space) => space.name === spaceName)).toBe(true);
+
+    fireEvent.click(deleteButton);
+    confirmation = within(await screen.findByRole('alertdialog', { name: 'スペースを削除' }));
+    fireEvent.click(confirmation.getByRole('button', { name: '削除する' }));
+    await waitFor(async () => {
+      expect((await backend.listSpaces()).some((space) => space.name === spaceName)).toBe(false);
+    });
+  });
+
   it('2. 匿名ログイン（編集者）は編集できるが、新規スペース作成・取り込み・改名・招待管理はできない（J3・J4）', async () => {
     const backend = new LocalPreviewBackend({ initialAuth: 'anonymous', initialRole: 'editor' });
     render(<App backend={backend} />);
@@ -76,6 +107,8 @@ describe('権限表の画面操作テスト（8.1 段階6）', () => {
     fireEvent.click(screen.getByRole('button', { name: 'スペースの入出力' }));
     expect(screen.getByRole('button', { name: '読み込み (.conflux / .json)' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '自動整列' })).toBeEnabled();
+
+    expect(screen.queryByRole('button', { name: 'スペースを削除' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '共有' }));
     expect(await screen.findByText('現在の権限: 編集者')).toBeInTheDocument();
@@ -99,6 +132,8 @@ describe('権限表の画面操作テスト（8.1 段階6）', () => {
     const panelSwitches = screen.getByRole('group', { name: 'パネル切替' });
     fireEvent.click(within(panelSwitches).getByRole('button', { name: 'CH 一括変更' }));
     expect(await screen.findByText('閲覧専用のためチャンネル ID は変更できません')).toBeInTheDocument();
+
+    expect(screen.queryByRole('button', { name: 'スペースを削除' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '共有' }));
     expect(await screen.findByText('現在の権限: 閲覧者')).toBeInTheDocument();
@@ -141,6 +176,8 @@ describe('権限表の画面操作テスト（8.1 段階6）', () => {
 
     expect(screen.getByRole('button', { name: '新規作成' })).toBeEnabled();
     expect(screen.getByRole('button', { name: '自動整列' })).toBeEnabled();
+
+    expect(screen.queryByRole('button', { name: 'スペースを削除' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '共有' }));
     expect(await screen.findByText('現在の権限: 編集者')).toBeInTheDocument();
@@ -192,6 +229,8 @@ describe('権限表の画面操作テスト（8.1 段階6）', () => {
     expect(await screen.findByText('閲覧専用のためチェック状態は変更できません')).toBeInTheDocument();
     expect(await screen.findAllByText('用途メモなし')).not.toHaveLength(0);
     expect(screen.queryByRole('button', { name: /の用途メモを(追加|編集)$/ })).not.toBeInTheDocument();
+
+    expect(screen.queryByRole('button', { name: 'スペースを削除' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '共有' }));
     expect(await screen.findByText('現在の権限: 閲覧者')).toBeInTheDocument();
