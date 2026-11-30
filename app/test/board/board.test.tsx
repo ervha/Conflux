@@ -166,6 +166,10 @@ describe('BoardWorkspace (P06)', () => {
       const viewport = container.querySelector<HTMLElement>('.react-flow__viewport');
       expect(viewport?.style.transform).toMatch(/^translate\(-\d{4}px,/);
     });
+
+    fireEvent.keyDown(window, { key: 'Delete' });
+    fireEvent.keyDown(window, { key: 'Backspace' });
+    expect(useSpaceStore.getState().content.parts.has('p-rnd')).toBe(true);
   });
 
   it('シミュレーション実行・receivedChannels 表示・タイムライン巻き戻しと未来ログ薄表示が動く', async () => {
@@ -192,6 +196,34 @@ describe('BoardWorkspace (P06)', () => {
 
     const futureItems = document.querySelectorAll('[data-future="true"]');
     expect(futureItems.length).toBeGreaterThan(0);
+  });
+
+  it.each(['Delete', 'Backspace'])('%s で選択したパーツを削除し、Ctrl+Z で復元できる', async (key) => {
+    await openPreviewSession('showcase', 'owner');
+    render(<BoardWorkspace />);
+    const content = () => useSpaceStore.getState().content;
+    const part = content().parts.get('p-btn');
+
+    fireEvent.click(screen.getByRole('button', { name: 'パーツ検索' }));
+    const query = screen.getByRole('searchbox', { name: 'パーツ名' });
+    fireEvent.change(query, { target: { value: '開始スイッチ' } });
+    fireEvent.click(within(screen.getByRole('list', { name: '検索結果' }))
+      .getByRole('button', { name: /開始スイッチ/ }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'パーツ検索' }));
+    const focusedInput = screen.getByRole('searchbox', { name: 'パーツ名' });
+    expect(focusedInput).toHaveFocus();
+    expect(fireEvent.keyDown(focusedInput, { key })).toBe(true);
+    expect(content().parts.get('p-btn')).toEqual(part);
+
+    fireEvent.click(screen.getByRole('button', { name: 'パーツ検索' }));
+    fireEvent.keyDown(window, { key });
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(content().parts.has('p-btn')).toBe(false);
+    expect(content().parts.size).toBe(19);
+
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    expect(content().parts.get('p-btn')).toEqual(part);
   });
 
   it('編集の Ctrl+Z / Ctrl+Y とシミュレーション履歴の [ / ] が混線せず独立して動く', async () => {
