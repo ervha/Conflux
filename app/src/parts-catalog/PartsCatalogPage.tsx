@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   DEFAULT_CATALOG_FUZZY_SEARCH,
   loadLocalUserPreferences,
+  saveLocalUserPreferences,
   USER_PREFS_STORAGE_KEY,
 } from '@/data/localUserPreferences';
 import { CHANNEL_RANGE, CUBE_TYPES, type CubeTypeId, formatChannel } from '@/domain';
@@ -52,6 +53,11 @@ export function PartsCatalogPage() {
   const filteredParts = useMemo(() => filterParts(allParts, filter, fuzzySearch), [allParts, filter, fuzzySearch]);
   const filteredGroups = useMemo(() => buildCategoryGroups(filteredParts), [filteredParts]);
 
+  const handleFuzzySearchChange = (checked: boolean) => {
+    setFuzzySearch(checked);
+    saveLocalUserPreferences({ ...loadLocalUserPreferences(), catalogFuzzySearch: checked });
+  };
+
   const resetFilter = () => setFilter(DEFAULT_CATALOG_FILTER);
   const filtering = hasActiveFilter(filter);
 
@@ -70,6 +76,8 @@ export function PartsCatalogPage() {
             filter={filter}
             allParts={allParts}
             connectTypes={connectTypes}
+            fuzzySearch={fuzzySearch}
+            onFuzzySearchChange={handleFuzzySearchChange}
             onChange={setFilter}
             onReset={resetFilter}
           />
