@@ -1,5 +1,4 @@
 // 役割・認証状態・保存先から画面上の操作可否を一貫して導出する純粋関数（P12・P14・J3・J4）。
-// 所有者移譲に関するフラグや操作は設けず、現行の ownerUid / members/{uid}.role モデルに合わせる。
 import type { AuthState } from './auth';
 import { canCreateCloudSpace } from './auth';
 import { canEditWith, type Role } from './model';
