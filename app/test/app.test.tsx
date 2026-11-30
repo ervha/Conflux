@@ -29,12 +29,11 @@ describe('App（スモークテスト・入出力統合）', () => {
     useSpaceStore.getState().closeSession();
   });
 
-  it('外枠とヘッダーのリンクが表示される', () => {
+  it('外枠を表示し、ヘッダーには更新履歴リンクを表示しない', () => {
     render(<App />);
     expect(screen.getByRole('heading', { name: 'Conflux' })).toBeInTheDocument();
     const header = screen.getByRole('banner');
-    expect(within(header).getByRole('link', { name: '更新履歴' })).toHaveAttribute('href', '/changelog/');
-    expect(within(header).queryByRole('link', { name: /更新履歴 v/ })).not.toBeInTheDocument();
+    expect(within(header).queryByRole('link', { name: /更新履歴/ })).not.toBeInTheDocument();
     expect(screen.getByRole('main')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'パーツ仕様一覧' })).toHaveAttribute('href', '/parts/');
   });
@@ -58,7 +57,7 @@ describe('App（スモークテスト・入出力統合）', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: '設定' }));
     const dialog = await screen.findByRole('dialog', { name: '設定' });
-    expect(within(dialog).getByText('v0.1.34')).toBeInTheDocument();
+    expect(within(dialog).getByText('v0.1.35')).toBeInTheDocument();
     expect(within(dialog).getByText('0.2.0 以降の更新をここに載せます。')).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: '更新履歴を開く' })).toHaveAttribute('href', '/changelog/');
   });
