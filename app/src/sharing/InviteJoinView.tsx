@@ -146,7 +146,9 @@ export function InviteJoinView({
                 ? 'ゲスト (未ログイン)'
                 : auth.kind === 'anonymous'
                   ? `匿名ログイン (${shortId(auth.uid)})`
-                  : `Google (${auth.displayName ?? shortId(auth.uid)})`}
+                  : auth.kind === 'google'
+                    ? `Google (${auth.displayName ?? shortId(auth.uid)})`
+                    : 'メールログイン'}
             </dd>
           </dl>
 
@@ -194,7 +196,7 @@ export function InviteJoinView({
                   匿名で参加する（ログイン不要）
                 </Button>
                 <p className="text-[11px] leading-relaxed text-muted-foreground">
-                  匿名ログインは招待リンクからの参加（閲覧・編集）専用です。新規スペースを作成するには Google ログインが必要です。
+                  匿名ログインは招待リンクからの参加（閲覧・編集）専用です。新規スペースを作成するには Google ログインまたはメールアドレスの確認が必要です。
                 </p>
               </>
             )}
@@ -263,7 +265,7 @@ export function InviteJoinView({
               </>
             )}
 
-            {auth.kind === 'google' && (
+            {(auth.kind === 'google' || auth.kind === 'email') && (
               <Button
                 type="button"
                 className="w-full"

@@ -1,6 +1,7 @@
-// P12 認証の型と処理（ゲスト・匿名・Google を型で区別し、匿名→Google 紐付けとキャッシュ削除を行う）。
+// 認証状態、クラウドスペース作成権限、Google 認証とログアウトを扱う。
 import type { FirebaseError } from 'firebase/app';
 import {
+  EmailAuthProvider,
   GoogleAuthProvider,
   getRedirectResult,
   linkWithCredential,
@@ -28,25 +29,38 @@ export type AuthState =
       readonly uid: string;
       readonly email: string | null;
       readonly displayName: string | null;
+    }
+  | {
+      readonly kind: 'email';
+      readonly uid: string;
+      readonly email: string | null;
+      readonly emailVerified: boolean;
     };
 
-export type GoogleAuthState = Extract<AuthState, { readonly kind: 'google' }>;
+type CloudCreator =
+  | Extract<AuthState, { kind: 'google' }>
+  | (Extract<AuthState, { kind: 'email' }> & { readonly emailVerified: true });
 
-/** クラウドに新規スペースを作成できるか（J3: Google ログインに限る）。 */
-export function canCreateCloudSpace(auth: AuthState): auth is GoogleAuthState {
-  return auth.kind === 'google';
+export function canCreateCloudSpace(auth: AuthState): auth is CloudCreator {
+  return auth.kind === 'google' || (auth.kind === 'email' && auth.emailVerified);
 }
 
-/** 新規クラウドスペースの作成権限を検証する（J3）。 */
-export function assertCanCreateCloudSpace(auth: AuthState): asserts auth is GoogleAuthState {
+export function assertCanCreateCloudSpace(auth: AuthState): asserts auth is CloudCreator {
   if (!canCreateCloudSpace(auth)) {
-    throw new Error('新規スペースの作成には Google ログインが必要です。');
+    throw new Error('新規クラウドスペースの作成には Google ログインまたはメールアドレスの確認が必要です。');
   }
 }
 
-export function toAuthState(user: User | null): AuthState {
+export function toAuthState(user: User | null, signInProvider?: string | null): AuthState {
   if (!user) return { kind: 'guest' };
   if (user.isAnonymous) return { kind: 'anonymous', uid: user.uid };
+  const providers = user.providerData.map(({ providerId }) => providerId);
+  const provider = signInProvider ?? (
+    providers.includes(GoogleAuthProvider.PROVIDER_ID) ? GoogleAuthProvider.PROVIDER_ID : providers[0]
+  );
+  if (provider === EmailAuthProvider.PROVIDER_ID) {
+    return { kind: 'email', uid: user.uid, email: user.email, emailVerified: user.emailVerified };
+  }
   return {
     kind: 'google',
     uid: user.uid,
@@ -56,9 +70,26 @@ export function toAuthState(user: User | null): AuthState {
 }
 
 export function observeAuth(auth: Auth, listener: (state: AuthState) => void): Unsubscribe {
-  return onAuthStateChanged(auth, (user) => {
-    listener(toAuthState(user));
+  let active = true;
+  const unsubscribe = onAuthStateChanged(auth, (user) => {
+    const providers = user?.providerData.map(({ providerId }) => providerId);
+    if (!user || !providers?.includes(GoogleAuthProvider.PROVIDER_ID) || !providers.includes(EmailAuthProvider.PROVIDER_ID)) {
+      listener(toAuthState(user));
+      return;
+    }
+
+    const publish = (signInProvider: string | null) => {
+      if (active && auth.currentUser === user) listener(toAuthState(user, signInProvider));
+    };
+    void user.getIdTokenResult().then(
+      (token) => publish(token.signInProvider),
+      () => publish(EmailAuthProvider.PROVIDER_ID),
+    );
   });
+  return () => {
+    active = false;
+    unsubscribe();
+  };
 }
 
 export async function signInAnonymous(auth: Auth): Promise<AuthState> {

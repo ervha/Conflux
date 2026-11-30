@@ -21,14 +21,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { isPopupBlockedError, isPopupCancelledError, type AuthState } from '@/data';
+import { EmailAuthForm } from './EmailAuthForm';
+import type { EmailCredentials } from '@/data/emailAuth';
+import { canCreateCloudSpace, isPopupBlockedError, isPopupCancelledError, type AuthState } from '@/data';
 
 export interface AuthDialogProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly backend: AppBackend;
   readonly auth: AuthState;
-  readonly onGoogleAuthenticated: (auth: AuthState) => Promise<void> | void;
+  readonly onAuthenticated: (auth: AuthState) => Promise<void> | void;
   readonly onSignedOut: () => Promise<void> | void;
 }
 
@@ -41,11 +43,13 @@ function AuthDialogBody({
   onOpenChange,
   backend,
   auth,
-  onGoogleAuthenticated,
+  onAuthenticated,
   onRequestSignOut,
 }: Omit<AuthDialogProps, 'open' | 'onSignedOut'> & {
   readonly onRequestSignOut: () => void;
 }) {
+  const emailAuth = backend.emailAuth;
+  const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [popupBlocked, setPopupBlocked] = useState(false);
@@ -59,7 +63,7 @@ function AuthDialogBody({
       const next = await backend.signInWithGoogle(method);
       if (!next) return;
       onOpenChange(false);
-      await onGoogleAuthenticated(next);
+      await onAuthenticated(next);
     } catch (err) {
       if (isPopupBlockedError(err)) {
         setPopupBlocked(true);
@@ -87,7 +91,7 @@ function AuthDialogBody({
         return;
       }
       onOpenChange(false);
-      await onGoogleAuthenticated(res.auth);
+      await onAuthenticated(res.auth);
     } catch (err) {
       if (isPopupBlockedError(err)) {
         setPopupBlocked(true);
@@ -109,7 +113,7 @@ function AuthDialogBody({
       const next = await backend.completeAlreadyInUseSignIn(alreadyInUseError);
       setAlreadyInUseError(null);
       onOpenChange(false);
-      await onGoogleAuthenticated(next);
+      await onAuthenticated(next);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : '既存 Google アカウントでのログインに失敗しました。');
     } finally {
@@ -117,8 +121,57 @@ function AuthDialogBody({
     }
   };
 
+  const runEmailAction = async (operation: () => Promise<void>, failure: string) => {
+    setBusy(true);
+    setErrorMsg(null);
+    setStatus(null);
+    try {
+      await operation();
+    } catch {
+      setErrorMsg(failure);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const completeEmailAuth = async (next: AuthState) => {
+    if (!canCreateCloudSpace(next)) return;
+    onOpenChange(false);
+    await onAuthenticated(next);
+  };
+
+  const handleEmailSubmit = async (
+    action: 'sign-in' | 'register' | 'reset',
+    credentials: EmailCredentials,
+  ) => {
+    if (!emailAuth) return;
+    if (action === 'reset') {
+      await runEmailAction(async () => {
+        await emailAuth.resetPassword(credentials.email);
+        setStatus('パスワードを再設定できるアカウントには、再設定メールが届きます。');
+      }, '再設定の処理に失敗しました。時間をおいてお試しください。');
+      return;
+    }
+    if (action === 'register') {
+      await runEmailAction(async () => {
+        const sent = await emailAuth.register(credentials);
+        if (sent) setStatus('確認メールを送信しました。メール内のリンクを開いてください。');
+        else setErrorMsg('確認メールを送信できませんでした。確認メールを再送してください。');
+      }, auth.kind === 'anonymous'
+        ? '引き継ぎができませんでした。入力内容を確認するか、別のメールアドレスをお試しください。アカウントを切り替える場合は、ログアウトしてからログインしてください。'
+        : '登録ができませんでした。入力内容を確認するか、ログインまたはパスワード再設定をお試しください。');
+      return;
+    }
+    await runEmailAction(async () => {
+      await completeEmailAuth(await emailAuth.signIn(credentials));
+    }, 'ログインができませんでした。入力内容を確認するか、パスワード再設定をお試しください。');
+  };
+
   return (
     <div className="space-y-4 p-5 text-xs">
+      {status && (
+        <p role="status" className="rounded-md border bg-surface-subtle px-3 py-2">{status}</p>
+      )}
       {errorMsg && (
         <div
           role="alert"
@@ -138,7 +191,7 @@ function AuthDialogBody({
             <Badge variant="outline">端末内保存</Badge>
           </div>
           <p className="leading-relaxed text-muted-foreground">
-            現在はブラウザ内のストレージにのみ保存されています。クラウド同期、新規スペースの共有、招待リンクの発行には Google ログインが必要です。匿名ログインは招待リンクからの参加時のみ利用できます。
+            現在はブラウザ内のストレージにのみ保存されています。クラウドスペースの作成には Google ログインまたはメールアドレスの確認が必要です。匿名ログインは招待リンクからの参加時のみ利用できます。
           </p>
           <div className="space-y-2">
             <Button
@@ -177,7 +230,7 @@ function AuthDialogBody({
             <Badge variant="warning">参加専用</Badge>
           </div>
           <p className="leading-relaxed text-muted-foreground">
-            招待リンクからの閲覧・編集・一覧取得・退出ができます。新規スペースの作成と自分のスペースの共有には Google アカウントとの紐付けが必要です。
+            招待リンクからの閲覧・編集・一覧取得・退出ができます。アカウントを引き継ぐと、同じ参加情報を使い続けられます。
           </p>
 
           {alreadyInUseError !== null ? (
@@ -229,6 +282,7 @@ function AuthDialogBody({
             </div>
           )}
 
+          {emailAuth && <EmailAuthForm anonymous busy={busy} onSubmit={handleEmailSubmit} />}
           <Button
             type="button"
             variant="outline"
@@ -242,14 +296,18 @@ function AuthDialogBody({
         </div>
       )}
 
-      {auth.kind === 'google' && (
+      {auth.kind === 'guest' && emailAuth && (
+        <EmailAuthForm anonymous={false} busy={busy} onSubmit={handleEmailSubmit} />
+      )}
+
+      {(auth.kind === 'google' || auth.kind === 'email') && (
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2 rounded-lg border bg-surface-subtle p-3">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <ShieldCheck className="size-4 shrink-0 text-board-success" aria-hidden="true" />
                 <span className="truncate font-semibold text-foreground">
-                  {auth.displayName || 'Google ログイン中'}
+                  {auth.kind === 'google' ? auth.displayName || 'Google ログイン中' : 'メールでログイン中'}
                 </span>
               </div>
               {auth.email && (
@@ -259,11 +317,34 @@ function AuthDialogBody({
                 UID: {shortId(auth.uid)}
               </p>
             </div>
-            <Badge variant="success">Google</Badge>
+            <Badge variant={canCreateCloudSpace(auth) ? 'success' : 'warning'}>
+              {auth.kind === 'google' ? 'Google' : auth.emailVerified ? '確認済み' : '確認待ち'}
+            </Badge>
           </div>
-          <p className="leading-relaxed text-muted-foreground">
-            新規クラウドスペースの作成、招待リンクによる共有、端末間のリアルタイム同期が利用できます。
-          </p>
+          {auth.kind === 'email' && !auth.emailVerified && emailAuth ? (
+            <div className="space-y-2">
+              <p className="leading-relaxed text-muted-foreground">
+                メール内のリンクを開いてから「確認状況を更新」を押すと、クラウドスペースを作成できます。
+              </p>
+              <Button type="button" className="w-full" disabled={busy} onClick={() => {
+                void runEmailAction(async () => {
+                  const next = await emailAuth.refresh();
+                  if (!canCreateCloudSpace(next)) setStatus('メールアドレスの確認をお待ちしています。');
+                  await completeEmailAuth(next);
+                }, '確認状況を取得できませんでした。時間をおいてお試しください。');
+              }}>確認状況を更新</Button>
+              <Button type="button" variant="outline" className="w-full" disabled={busy} onClick={() => {
+                void runEmailAction(async () => {
+                  await emailAuth.resendVerification();
+                  setStatus('確認メールを送信しました。');
+                }, '確認メールを送信できませんでした。時間をおいてお試しください。');
+              }}>確認メールを再送</Button>
+            </div>
+          ) : (
+            <p className="leading-relaxed text-muted-foreground">
+              新規クラウドスペースの作成、招待リンクによる共有、端末間のリアルタイム同期が利用できます。
+            </p>
+          )}
           <Button
             type="button"
             variant="outline"
@@ -285,7 +366,7 @@ export function AuthDialog({
   onOpenChange,
   backend,
   auth,
-  onGoogleAuthenticated,
+  onAuthenticated,
   onSignedOut,
 }: AuthDialogProps) {
   const [confirmSignOut, setConfirmSignOut] = useState(false);
@@ -300,7 +381,7 @@ export function AuthDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-md" aria-label="アカウント管理">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" aria-label="アカウント管理">
           <DialogHeader>
             <DialogTitle>アカウント・ログイン状態</DialogTitle>
             <DialogDescription>
@@ -313,7 +394,7 @@ export function AuthDialog({
               onOpenChange={onOpenChange}
               backend={backend}
               auth={auth}
-              onGoogleAuthenticated={onGoogleAuthenticated}
+              onAuthenticated={onAuthenticated}
               onRequestSignOut={() => setConfirmSignOut(true)}
             />
           )}

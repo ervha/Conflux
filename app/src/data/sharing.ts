@@ -96,7 +96,7 @@ export interface InitialSpaceSeed {
   readonly state?: SpaceState;
 }
 
-/** 新しいスペースを作成する（J3: Google ログインに限る）。ルールの参照順序に従い、親文書を先に作成する。 */
+/** 新しいクラウドスペースを作成する。ルールの参照順序に従い、親文書を先に作成する。 */
 export async function createSpace(
   db: Firestore,
   auth: AuthState,
