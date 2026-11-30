@@ -17,7 +17,20 @@
   }
 }
 
+.sidebar-section-panel {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+.sidebar-section-panel[aria-hidden='true'] {
+  grid-template-rows: 0fr;
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .sidebar-section-panel {
+    transition: grid-template-rows var(--motion-panel) var(--motion-ease);
+  }
+
   .control-motion {
     transition: color var(--motion-fast) var(--motion-ease),
       background-color var(--motion-fast) var(--motion-ease),

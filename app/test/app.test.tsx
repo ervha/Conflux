@@ -150,6 +150,8 @@ describe('App（スモークテスト・入出力統合）', () => {
     });
     const originalSpaceId = useSpaceStore.getState().spaceId;
 
+    fireEvent.click(screen.getByRole('button', { name: 'スペースの入出力' }));
+
     // 1. 形式ごとの書き出しを確認
     let exportedName = '';
     const createUrlSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:space-export');
