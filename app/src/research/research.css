@@ -1,9 +1,0 @@
-@import '../parts-catalog/catalog.css';
-
-@media (prefers-reduced-motion: reduce) {
-  [data-slot="dialog-overlay"],
-  [data-slot="dialog-content"],
-  .research-section-content {
-    animation: none;
-  }
-}

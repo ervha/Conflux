@@ -1,5 +1,6 @@
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { useState, type FormEvent } from 'react';
-import { BUTTON, FIELD } from './controls';
 import { labelSchema, type MasterItem } from './researchRecords';
 import type { ResearchStore } from './researchStore';
 
@@ -43,27 +44,27 @@ export function ResearchMaster({ kind, items, store, ready }: {
   }
 
   return (
-    <details className="rounded border border-cat-border px-3 py-2 text-sm">
+    <details className="rounded border border-border px-3 py-2 text-sm">
       <summary className="cursor-pointer font-medium">{title}</summary>
       <form className="my-3 flex flex-wrap items-end gap-2" onSubmit={(event) => void save(event)}>
-        <label className="grid gap-1">
+        <label className="grid min-w-0 flex-1 basis-36 gap-1 sm:max-w-xs">
           {kind === 'connect' ? '項目名' : 'カテゴリー名'}
-          <input className={FIELD} value={draft} maxLength={100} required disabled={!ready || pending}
+          <Input className="min-h-10 text-base sm:text-sm" value={draft} maxLength={100} required disabled={!ready || pending}
             onChange={(event) => setDraft(event.target.value)} />
         </label>
-        <button type="submit" className={BUTTON} disabled={!ready || pending || !draft.trim()}>
+        <Button type="submit" variant="outline" className="min-h-10" disabled={!ready || pending || !draft.trim()}>
           {editing ? '変更を保存' : '追加'}
-        </button>
-        {editing && <button type="button" className={BUTTON} onClick={reset} disabled={pending}>キャンセル</button>}
+        </Button>
+        {editing && <Button type="button" variant="outline" className="min-h-10" onClick={reset} disabled={pending}>キャンセル</Button>}
       </form>
       {error && <p role="alert">{error}</p>}
       <ul className="grid gap-1">
         {list.map((item) => (
           <li key={item.id} className="flex items-baseline gap-3">
-            <span>{item.label}</span>
-            <button type="button" className="text-cat-accent underline disabled:opacity-50"
+            <span className="min-w-0 wrap-anywhere">{item.label}</span>
+            <Button type="button" variant="link" size="sm" className="text-ring"
               aria-label={`${item.label}を編集`} disabled={!ready || pending}
-              onClick={() => { setEditing(item); setDraft(item.label); setError(''); }}>編集</button>
+              onClick={() => { setEditing(item); setDraft(item.label); setError(''); }}>編集</Button>
           </li>
         ))}
       </ul>

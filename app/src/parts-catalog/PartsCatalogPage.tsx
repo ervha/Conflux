@@ -1,3 +1,6 @@
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { ReferencePageMain } from '@/shell/ReferencePageMain';
 import { ReferencePageShell } from '@/shell/ReferencePageShell';
 import { RotateCcw } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -62,10 +65,10 @@ export function PartsCatalogPage() {
   const filtering = hasActiveFilter(filter);
 
   return (
-    <div className="min-h-dvh bg-cat-bg text-cat-fg">
+    <>
       <a
         href="#catalog-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-md focus:border focus:border-cat-border-strong focus:bg-cat-surface focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-cat-fg"
+        className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-md focus:border focus:border-border-strong focus:bg-card focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground"
       >
         本文へ移動
       </a>
@@ -88,68 +91,64 @@ export function PartsCatalogPage() {
           />
         </>
       }>
-        <main id="catalog-main" className="catalog-main mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-          <div className="mb-6">
-            <h1 className="text-2xl font-bold tracking-tight text-cat-fg sm:text-3xl [text-wrap:balance]">
-              クリエイティブスペース パーツ仕様一覧
-            </h1>
-            <p className="mt-2.5 max-w-[68ch] text-sm leading-relaxed text-cat-fg-muted [text-wrap:pretty]">
-              パーツの種類、コネクトの送信条件と受信後の動作、パラメータの範囲と既定値を調べられます。
-            </p>
-
-            <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2 border-y border-cat-border py-3 text-sm">
-              <div className="flex items-baseline gap-2">
-                <dt className="text-cat-fg-muted">パーツ種別</dt>
-                <dd className="font-semibold tabular-nums text-cat-fg">{allParts.length} 種</dd>
-              </div>
-              <div className="flex items-baseline gap-2">
-                <dt className="text-cat-fg-muted">チャンネル範囲</dt>
-                <dd className="font-mono text-xs font-medium tabular-nums text-cat-fg">
-                  {formatChannel(CHANNEL_RANGE.min)}〜{formatChannel(CHANNEL_RANGE.max)}
-                </dd>
-              </div>
-              <div className="flex items-baseline gap-2">
-                <dt className="text-cat-fg-muted">コネクト定義</dt>
-                <dd className="font-semibold tabular-nums text-cat-fg">
-                  {connectTypes.length} 種
-                </dd>
-              </div>
-            </dl>
-          </div>
+        <ReferencePageMain
+          id="catalog-main"
+          tabIndex={-1}
+          heading={<><span className="inline-block">クリエイティブスペース</span>{' '}<span className="inline-block">パーツ仕様一覧</span></>}
+          description="パーツの種類、コネクトの送信条件と受信後の動作、パラメータの範囲と既定値を調べられます。"
+        >
+          <dl className="flex flex-wrap gap-x-6 gap-y-2 border-b border-border pb-4 text-sm">
+            <div className="flex items-baseline gap-2">
+              <dt className="text-muted-foreground">パーツ種別</dt>
+              <dd className="font-semibold tabular-nums text-foreground">{allParts.length} 種</dd>
+            </div>
+            <div className="flex items-baseline gap-2">
+              <dt className="text-muted-foreground">チャンネル範囲</dt>
+              <dd className="font-mono text-xs font-medium tabular-nums text-foreground">
+                {formatChannel(CHANNEL_RANGE.min)}〜{formatChannel(CHANNEL_RANGE.max)}
+              </dd>
+            </div>
+            <div className="flex items-baseline gap-2">
+              <dt className="text-muted-foreground">コネクト定義</dt>
+              <dd className="font-semibold tabular-nums text-foreground">
+                {connectTypes.length} 種
+              </dd>
+            </div>
+          </dl>
 
           <div
             role="status"
             aria-live="polite"
-            className="mt-4 text-sm font-medium text-cat-fg-muted tabular-nums"
+            className="text-sm font-medium text-muted-foreground tabular-nums"
           >
             {filtering
               ? `表示中: ${filteredParts.length} / ${allParts.length} 種`
               : `全 ${allParts.length} 種を表示中`}
           </div>
 
-          <div className="mt-6 space-y-10">
+          <div className="space-y-10">
             {filteredGroups.length === 0 ? (
-              <section
-                aria-label="検索結果なし"
-                className="rounded-lg border border-cat-border bg-cat-surface p-6"
-              >
-                <h2 className="text-base font-semibold text-cat-fg">
-                  条件に一致するパーツはありません
-                </h2>
-                <p className="mt-1.5 max-w-[68ch] text-sm text-cat-fg-muted">
-                  {filter.query.trim() !== ''
-                    ? `検索語「${filter.query.trim()}」と現在の絞り込み条件に一致するパーツが見つかりませんでした。`
-                    : '選択中の分類・送受信動作の組み合わせに該当するパーツがありません。'}
-                </p>
-                <button
-                  type="button"
-                  onClick={resetFilter}
-                  className="mt-4 inline-flex min-h-9 max-md:min-h-10 items-center gap-1.5 rounded-md border border-cat-border-strong bg-cat-surface px-3 py-1.5 text-sm font-medium text-cat-fg hover:bg-cat-surface-subtle transition-colors duration-150 ease-out cursor-pointer"
-                >
-                  <RotateCcw className="size-3.5" aria-hidden="true" />
-                  <span>絞り込みを解除</span>
-                </button>
-              </section>
+              <Card asChild className="gap-0 p-4 shadow-none sm:p-6">
+                <section aria-label="検索結果なし">
+                  <h2 className="text-base font-semibold text-foreground">
+                    条件に一致するパーツはありません
+                  </h2>
+                  <p className="mt-1.5 max-w-[68ch] text-sm text-muted-foreground">
+                    {filter.query.trim() !== ''
+                      ? `検索語「${filter.query.trim()}」と現在の絞り込み条件に一致するパーツが見つかりませんでした。`
+                      : '選択中の分類・送受信動作の組み合わせに該当するパーツがありません。'}
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={resetFilter}
+                    className="mt-4 min-h-10 self-start"
+                  >
+                    <RotateCcw className="size-3.5" aria-hidden="true" />
+                    <span>絞り込みを解除</span>
+                  </Button>
+                </section>
+              </Card>
             ) : rankedResults ? (
               <section aria-label="検索結果" className="space-y-4">
                 {filteredParts.map((part) => (
@@ -164,14 +163,14 @@ export function PartsCatalogPage() {
                   aria-labelledby={`category-heading-${group.category}`}
                   className="scroll-mt-20 space-y-4"
                 >
-                  <div className="flex items-baseline justify-between border-b border-cat-border pb-2">
+                  <div className="flex items-baseline justify-between gap-2 border-b border-border pb-2">
                     <h2
                       id={`category-heading-${group.category}`}
-                      className="text-xl font-semibold text-cat-fg"
+                      className="text-xl font-semibold text-foreground"
                     >
                       {group.label}
                     </h2>
-                    <span className="font-mono text-xs tabular-nums text-cat-fg-muted">
+                    <span className="font-mono text-xs whitespace-nowrap tabular-nums text-muted-foreground">
                       {group.parts.length} 種
                     </span>
                   </div>
@@ -196,8 +195,8 @@ export function PartsCatalogPage() {
               }}
             />
           </div>
-        </main>
+        </ReferencePageMain>
       </ReferencePageShell>
-    </div>
+    </>
   );
 }
