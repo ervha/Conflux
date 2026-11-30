@@ -1,9 +1,12 @@
 // チャンネルの集計と一括操作（評価ドキュメント P08 のロジック）。
 import { describe, expect, it } from 'vitest';
 import {
+  allocateFreeChannels,
+  allocateRelativeChannels,
   applyChannelPlan,
   channelMatrix,
   channelStatus,
+  InsufficientFreeChannelsError,
   nextAvailableChannel,
   planReplace,
   planShift,
@@ -42,11 +45,41 @@ describe('集計', () => {
     expect(stats.cubeCounts.get('timer_a')).toBe(1);
   });
 
-  it('空きチャンネルは最小の未使用番号。すべて使っていれば 1（現行どおり）', () => {
+  it('空きチャンネルは最小の未使用番号。すべて使っていれば null', () => {
     expect(nextAvailableChannel(parts)).toBe(1);
     expect(nextAvailableChannel([p('x', [['send_action_interact', 1], ['show', 3]])])).toBe(2);
     const full = Array.from({ length: 999 }, (_, i) => p(`p${i}`, [['show', i + 1]]));
-    expect(nextAvailableChannel(full)).toBe(1);
+    expect(nextAvailableChannel(full)).toBeNull();
+  });
+});
+
+describe('空きチャンネルの割り当て', () => {
+  const parts = [p('a', [['send_action_interact', 1]]), p('b', [['show', 3]])];
+
+  it('盤面全体の空き番号を昇順に返す', () => {
+    expect(allocateFreeChannels(parts, 3)).toEqual([2, 4, 5]);
+    expect(allocateFreeChannels(parts, 0)).toEqual([]);
+  });
+
+  it('同じ相対チャンネルを同じ実チャンネルに対応させる', () => {
+    expect(allocateRelativeChannels(parts, [9, 2, 9])).toEqual(new Map([[2, 2], [9, 4]]));
+  });
+
+  it('空きが足りなければ必要数と空き数を持つエラーを投げる', () => {
+    const almostFull = Array.from({ length: 998 }, (_, i) => p(`p${i}`, [['show', i + 1]]));
+    const before = channelsOf(almostFull);
+
+    expect(() => allocateFreeChannels(almostFull, 2)).toThrow(InsufficientFreeChannelsError);
+    expect(() => allocateFreeChannels(almostFull, 2)).toThrow(
+      expect.objectContaining({ requested: 2, available: 1 }),
+    );
+    expect(() => allocateRelativeChannels(almostFull, [1, 2])).toThrow(InsufficientFreeChannelsError);
+    expect(channelsOf(almostFull)).toEqual(before);
+    expect(allocateFreeChannels(almostFull, 1)).toEqual([999]);
+  });
+
+  it.each([-1, 1.5, NaN, Infinity])('無効な必要数 %s を受け付けない', (count) => {
+    expect(() => allocateFreeChannels(parts, count)).toThrow(RangeError);
   });
 });
 
