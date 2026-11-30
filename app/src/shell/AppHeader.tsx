@@ -121,7 +121,9 @@ export function AppHeader({
   const authButtonLabel =
     auth.kind === 'google'
       ? auth.displayName || 'Google'
-      : auth.kind === 'anonymous'
+      : auth.kind === 'email'
+        ? 'メールログイン'
+        : auth.kind === 'anonymous'
         ? '匿名ログイン'
         : 'ゲスト';
 
@@ -235,7 +237,7 @@ export function AppHeader({
           type="button"
           size="xs"
           aria-label={authButtonLabel}
-          variant={auth.kind === 'google' ? 'secondary' : 'outline'}
+          variant={auth.kind === 'google' || auth.kind === 'email' ? 'secondary' : 'outline'}
           onClick={() => setActiveDialog('auth')}
         >
           <User />

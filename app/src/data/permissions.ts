@@ -17,9 +17,9 @@ export interface SpaceCapabilities {
   readonly canManageSharing: boolean;
   /** スペースからの退出可否（P12・P14: クラウド参加中の編集者・閲覧者のみ）。 */
   readonly canLeaveSpace: boolean;
-  /** クラウドへの新規スペース作成可否（J3: Google ログインのみ）。 */
+  /** クラウドへの新規スペース作成可否。 */
   readonly canCreateCloudSpace: boolean;
-  /** 新規スペース作成可否（ゲストは端末内、Google はクラウド。匿名は不可）。 */
+  /** 端末内またはクラウドでの新規スペース作成可否。 */
   readonly canCreateSpace: boolean;
   /** ファイルからの新規スペース取り込み可否（匿名は新規スペース作成を伴うため不可）。 */
   readonly canImportSpace: boolean;
@@ -35,7 +35,8 @@ export interface DeriveCapabilitiesInput {
 export function deriveSpaceCapabilities(input: DeriveCapabilitiesInput): SpaceCapabilities {
   const hasSpace = input.role !== null && input.source !== null;
   const isOwner = hasSpace && input.role === 'owner';
-  const isAnonymous = input.auth.kind === 'anonymous';
+  const canCreateCloud = canCreateCloudSpace(input.auth);
+  const canCreate = input.auth.kind === 'guest' || canCreateCloud;
 
   return {
     canEditContent: hasSpace && canEditWith(input.role!),
@@ -43,8 +44,8 @@ export function deriveSpaceCapabilities(input: DeriveCapabilitiesInput): SpaceCa
     canDeleteSpace: isOwner,
     canManageSharing: isOwner && input.supportsSharing && input.source === 'cloud',
     canLeaveSpace: input.source === 'cloud' && hasSpace && input.role !== 'owner',
-    canCreateCloudSpace: canCreateCloudSpace(input.auth),
-    canCreateSpace: !isAnonymous,
-    canImportSpace: !isAnonymous,
+    canCreateCloudSpace: canCreateCloud,
+    canCreateSpace: canCreate,
+    canImportSpace: canCreate,
   };
 }

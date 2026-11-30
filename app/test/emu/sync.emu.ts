@@ -300,7 +300,7 @@ describe('同期・全操作・最適化', () => {
     // 匿名ログインは新規クラウドスペース作成が拒否される（J3）
     const anonClient = await createEmuClient('io-anon');
     await expect(importSpaceToCloud(anonClient.db, anonClient.authState(), decoded.space)).rejects.toThrow(
-      'Google ログインが必要',
+      'Google ログインまたはメールアドレスの確認が必要',
     );
     await anonClient.dispose();
 

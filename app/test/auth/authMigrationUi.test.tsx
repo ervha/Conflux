@@ -18,7 +18,7 @@ describe('AuthDialog（P12・論点 3）', () => {
         onOpenChange={vi.fn()}
         backend={backend}
         auth={backend.getAuth()}
-        onGoogleAuthenticated={vi.fn()}
+        onAuthenticated={vi.fn()}
         onSignedOut={vi.fn()}
       />,
     );
@@ -35,7 +35,7 @@ describe('AuthDialog（P12・論点 3）', () => {
       initialAuth: 'anonymous',
       simulateAlreadyInUse: true,
     });
-    const onGoogleAuthenticated = vi.fn();
+    const onAuthenticated = vi.fn();
 
     render(
       <AuthDialog
@@ -43,7 +43,7 @@ describe('AuthDialog（P12・論点 3）', () => {
         onOpenChange={vi.fn()}
         backend={backend}
         auth={backend.getAuth()}
-        onGoogleAuthenticated={onGoogleAuthenticated}
+        onAuthenticated={onAuthenticated}
         onSignedOut={vi.fn()}
       />,
     );
@@ -55,7 +55,7 @@ describe('AuthDialog（P12・論点 3）', () => {
     fireEvent.click(screen.getByRole('button', { name: '既存の Google アカウントでログインし直す' }));
 
     await waitFor(() => {
-      expect(onGoogleAuthenticated).toHaveBeenCalledTimes(1);
+      expect(onAuthenticated).toHaveBeenCalledTimes(1);
     });
     expect(backend.getAuth().kind).toBe('google');
   });

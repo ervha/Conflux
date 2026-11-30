@@ -1,4 +1,4 @@
-// 新規スペース作成ダイアログ（J3: クラウド作成は Google ログイン限定、匿名ログインは作成不可）。
+// 新規スペース作成ダイアログ（J3: 権限に応じて端末内またはクラウドに作成）。
 import { Lock, Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { AppBackend } from '@/backend';
@@ -145,8 +145,8 @@ export function CreateSpaceDialog({
           <div className="flex items-center gap-2">
             <DialogTitle>新しいスペースを作成</DialogTitle>
             {caps.canCreateSpace && (
-              <Badge variant={auth.kind === 'google' ? 'info' : 'outline'} className="py-0 text-[10.5px]">
-                {auth.kind === 'google' ? 'クラウド保存' : '端末内保存'}
+              <Badge variant={caps.canCreateCloudSpace ? 'info' : 'outline'} className="py-0 text-[10.5px]">
+                {caps.canCreateCloudSpace ? 'クラウド保存' : '端末内保存'}
               </Badge>
             )}
           </div>

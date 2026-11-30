@@ -74,10 +74,12 @@ service cloud.firestore {
         && (resource == null || resource.data.kind == request.resource.data.kind);
     }
 
-    function isGoogleSignedIn() {
+    function canCreateCloudSpace() {
       return signedIn()
         && 'firebase' in request.auth.token
-        && request.auth.token.firebase.sign_in_provider == 'google.com';
+        && (request.auth.token.firebase.sign_in_provider == 'google.com'
+          || (request.auth.token.firebase.sign_in_provider == 'password'
+            && request.auth.token.email_verified == true));
     }
 
     function uid() {
@@ -138,8 +140,8 @@ service cloud.firestore {
         && resource.data.ownerUid == uid()
         && resource.data.deletedAt == null;
 
-      // J3: 新規スペースの作成は Google ログインに限る（匿名ログインは不可）。
-      allow create: if isGoogleSignedIn()
+      // Google または確認済みメールアドレスで新規スペースを作成できる。
+      allow create: if canCreateCloudSpace()
         && request.resource.data.ownerUid == uid()
         && validSpace(request.resource.data)
         && request.resource.data.rev == 1
