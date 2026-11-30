@@ -20,6 +20,7 @@ export interface WiringChecklistPanelProps {
   readonly error?: unknown | null;
   readonly onToggle: (partId: string, rowId: string) => void;
   readonly onSetMany: (entries: readonly CheckRowEntry[]) => void;
+  readonly onSaveMemo: (channel: number, text: string) => void;
   readonly onFocusChannel?: (channel: number) => void;
   readonly onClose: () => void;
 }
