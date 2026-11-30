@@ -72,7 +72,7 @@ export function FilterBar({
               type="search"
               value={filter.query}
               onChange={(event) => onChange({ ...filter, query: event.target.value })}
-              placeholder="例: タイマー、delay、送信、目標"
+              placeholder="例: タイマー、ディレイ、送信、目標"
               className="min-h-10 w-full rounded-md border border-cat-border-strong bg-cat-surface py-2 ps-9 pe-9 text-base text-cat-fg placeholder:text-cat-fg-muted sm:text-sm"
             />
             {filter.query !== '' && (

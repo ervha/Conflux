@@ -96,10 +96,8 @@ export function PartsCatalogPage() {
             クリエイティブスペース パーツ仕様一覧
           </h1>
           <p className="mt-2.5 max-w-[68ch] text-sm leading-relaxed text-cat-fg-muted [text-wrap:pretty]">
-            段階 1 のドメイン定義（app/src/domain/）から生成した、キューブ{' '}
-            {allParts.length} 種・コネクト定義 {connectTypes.length}{' '}
-            種・パラメータ範囲と既定値の参照ページです。ゲーム実機との整合は Issue #40
-            で調査中のため、確認状態は「資料ベース」または「未確認」として区別しています。
+            パーツの種類、コネクトの送信条件と受信後の動作、パラメータの範囲と既定値を調べられます。
+            確認状態は、資料に基づいて整理した「資料ベース」と、実機で確認が必要な「未確認」に分けて表示しています。
           </p>
 
           <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2 border-y border-cat-border py-3 text-sm">
@@ -236,7 +234,7 @@ export function PartsCatalogPage() {
       <footer className="catalog-footer mt-14 border-t border-cat-border bg-cat-surface py-6">
         <div className="mx-auto max-w-7xl px-4 text-xs leading-relaxed text-cat-fg-muted sm:px-6 lg:px-8">
           <p>
-            掲載データは app/src/domain/ の型・定数定義から自動生成しています。ゲーム実機での仕様確認状態は Issue #40 の調査結果を正本とし、確認完了後に順次更新します。
+            ゲーム内で動作を確認できた項目から、確認状態を順次更新します。
           </p>
         </div>
       </footer>

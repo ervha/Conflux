@@ -16,11 +16,11 @@ export const VERIFICATION_STATUS_META: Readonly<
   },
   documented: {
     label: '資料ベース',
-    description: '現行実装と移行評価資料に基づき整理済み（実機調査は Issue #40 で予定）',
+    description: '資料とシミュレータの仕様をもとに整理した項目。実機での確認は今後行います。',
   },
   unverified: {
     label: '未確認',
-    description: 'ゲーム仕様との差異や未接続パラメータを含み、Issue #40 で実機確認が必要',
+    description: 'ゲーム内での動作を確認する必要がある項目。シミュレーションに反映されない設定も含みます。',
   },
 };
 
@@ -46,13 +46,13 @@ const switchSupplement = {
   usageNotes: [
     'オン時とオフ時で送信先チャンネルを分けられます。',
     '「オンになる時」と「オフになる時」はそれぞれ最大 1 件に制限されます。',
-    '同一チャンネルに ON 送信と OFF 送信を混在させると競合警告（on_off_mixed）の対象になります。',
+    'オン時とオフ時の送信先を同じチャンネルにすると、回路診断で競合の警告が出ます。',
   ],
   verification: {
-    send: unv('getSendOptions に send_on / send_off、上限 2 件の検証規則が定義済み。'),
-    receive: unv('getReceiveOptions に基本状態制御と turn_on / turn_off が定義済み。'),
+    send: unv('オンになる時とオフになる時の送信を、合計 2 件まで設定できます。'),
+    receive: unv('基本状態の切り替えに加え、受信でオン・オフを切り替えられます。'),
     params: unv('固有パラメータなし（基本状態のみ）。'),
-    behavior: unv('エンジンで ON / OFF 状態反転と送信を確認済み。長押しや再操作間隔は #40 で確認予定。'),
+    behavior: unv('シミュレータではオン・オフの切り替えと送信を確認しています。実機での長押しや、次の操作までに必要な間隔は未確認です。'),
   },
 };
 
@@ -63,10 +63,10 @@ const teleporterSupplement: PartSupplement = {
     '初期状態の「接触」設定および受信での接触切り替えには対応しません。',
   ],
   verification: {
-    send: doc('getSendOptions に send_action_interact（上限 1 件）が定義済み。'),
-    receive: doc('getReceiveOptions に基本・表示・アクセス制御が定義済み（接触制御は対象外）。'),
+    send: doc('「動作・操作・接触時」の送信を 1 件まで設定できます。'),
+    receive: doc('受信で有効・無効、表示、アクセスを切り替えられます。接触の切り替えには対応しません。'),
     params: doc('連動テレポーター番号は 1〜10。'),
-    behavior: doc('同種・同番号のパーツだけが連動する（#121）。'),
+    behavior: doc('同じ種類で、同じ番号のパーツだけが連動します。'),
   },
 };
 
@@ -83,14 +83,14 @@ export const PART_SUPPLEMENTS = {
     role: 'ドアや一般配置物など、固有の制御・演出機能を持たない汎用パーツの区分。',
     usageNotes: [
       '表示・非表示や接触・アクセスの切り替え先として使う場合の標準区分です。',
-      '現行エンジンでは、この区分だけが自分で送信した信号を同じチャンネルで受信できます。',
+      'シミュレータでは、この区分のパーツだけが自分で送信した信号を同じチャンネルで受信できます。',
       '操作時は「送信 (基本)」のチャンネルへ発信します。',
     ],
     verification: {
-      send: doc('getSendOptions に send（上限 1 件）が定義済み。'),
-      receive: doc('getReceiveOptions に基本状態制御一式が定義済み。'),
+      send: doc('「送信 (基本)」を 1 件まで設定できます。'),
+      receive: doc('受信で有効・無効、表示、接触、アクセスを切り替えられます。'),
       params: doc('固有パラメータなし（基本状態のみ）。'),
-      behavior: unv('現行エンジンではこの区分のみ自己受信を許可するが、実機の対象範囲と自己ループ可否は #40・J9 で未確認。'),
+      behavior: unv('シミュレータでは、この区分のパーツだけが自分の信号を受信できます。実機でどの種類が自己受信できるかや、自分への配線だけで信号を繰り返せるかは未確認です。'),
     },
   },
   [CubeType.logicAnd]: {
@@ -101,10 +101,10 @@ export const PART_SUPPLEMENTS = {
       '条件1・2の不足やリセット未設定は回路診断で警告対象になります。',
     ],
     verification: {
-      send: doc('getSendOptions に send_logic_satisfied（上限 1 件）が定義済み。'),
-      receive: doc('getReceiveOptions に receive_cond1 / receive_cond2 / reset_received 等が定義済み。'),
+      send: doc('条件1・2の両方が成立したときの送信を 1 件まで設定できます。'),
+      receive: doc('条件1・条件2の受信と、受信条件のリセットなどを設定できます。'),
       params: doc('固有パラメータなし（基本状態のみ）。'),
-      behavior: doc('エンジンで条件1・2の保持、1回送信（hasSentOnce）、リセット動作を移植済み。条件種別や成立持続の実機仕様は #40 で確認予定。'),
+      behavior: doc('シミュレータでは条件1・2の成立を記録し、両方がそろうと 1 回だけ送信します。受信条件をリセットすると再び判定できます。実機で使える条件の種類や成立が続く時間は未確認です。'),
     },
   },
   [CubeType.counter]: {
@@ -112,39 +112,39 @@ export const PART_SUPPLEMENTS = {
     usageNotes: [
       '通常の受信（または「カウント数 +1」）ごとに現在値が 1 増え、目標回数到達で 1 回だけ送信します。',
       '到達後に再びカウントを機能させるには「動作: カウントリセット」の受信が必要です。',
-      '受信行の上限（maxReceive: 2）は定義のみ存在し、現在の検証規則では強制していません。',
+      '受信上限の参考値は 2 件です。エディタでは 3 件以上も設定できます。',
     ],
     verification: {
-      send: doc('getSendOptions に send_count_reached（上限 1 件）が定義済み。'),
-      receive: doc('getReceiveOptions に increment_count / reset_count と基本状態制御が定義済み。'),
-      params: doc('targetCount が domain/cubeParams.ts に定義済み。'),
-      behavior: doc('エンジンでカウント加算・1回送信・リセットを実装済み。上限超過時や到達後の再カウントは #40 で確認予定。'),
+      send: doc('目標カウント数に達したときの送信を 1 件まで設定できます。'),
+      receive: doc('受信でカウントを 1 増やす、リセットする、基本状態を切り替えるといった操作ができます。'),
+      params: doc('目標カウント数を設定できます。'),
+      behavior: doc('シミュレータではカウントを加算し、目標に達すると 1 回だけ送信します。カウントのリセットにも対応しています。実機で上限を超えた場合や、目標に達した後に再びカウントする場合の動作は未確認です。'),
     },
   },
   [CubeType.delay]: {
     role: '受信してから設定秒数だけ待機したあとに送信する遅延キューブ。',
     usageNotes: [
-      '現在のエンジンでは整数ミリ秒で経過時間を計測し、待機中の再受信で経過時間が 0 に戻ります。',
+      'シミュレータでは経過時間を 1 ミリ秒単位で測ります。待機中に再受信すると、待機時間を最初から数え直します。',
       'ディレイなしの循環回路（無限ループ）を断ち切る用途にも使います。',
     ],
     verification: {
-      send: doc('getSendOptions に send_delay_elapsed（上限 1 件）が定義済み。'),
-      receive: doc('getReceiveOptions に receive と基本状態制御（アクセス除く）が定義済み。'),
-      params: doc('delaySeconds が domain/cubeParams.ts に定義済み。'),
-      behavior: doc('エンジンで実時間ベースの待機と再受信リセットを実装済み。実機での秒数刻みや多重受信の扱いは #40 で確認予定。'),
+      send: doc('指定時間が経過したときの送信を 1 件まで設定できます。'),
+      receive: doc('基本受信と、アクセスを除く基本状態の切り替えを設定できます。'),
+      params: doc('遅延時間を設定できます。'),
+      behavior: doc('シミュレータでは実際に経過した時間を測り、再受信すると待機時間を数え直します。実機で設定できる時間の刻み幅や、複数回受信したときの動作は未確認です。'),
     },
   },
   [CubeType.random]: {
     role: '受信すると設定した送信行の中からランダムに 1 つだけ選んで送信する制御キューブ。',
     usageNotes: [
       '受信ごとに登録された送信行の 1 件だけが発火します。',
-      '現在の定義とエンジンでは登録された送信行の間で均等に抽選します。',
+      'シミュレータでは登録した送信設定の中から等しい確率で選びます。',
     ],
     verification: {
-      send: doc('getSendOptions に send_random（上限 5 件）が定義済み。'),
-      receive: doc('getReceiveOptions に receive と基本状態制御（アクセス除く）が定義済み。'),
-      params: unv('現行モデルには確率パラメータの定義がない。実機での重み付けや確率設定の有無は #40 で未確認。'),
-      behavior: unv('現行エンジンでは登録行から等確率で 1 件選択する実装。実機での抽選タイミングや偏りの仕様は #40 で未確認。'),
+      send: doc('ランダム送信を 5 件まで設定できます。'),
+      receive: doc('基本受信と、アクセスを除く基本状態の切り替えを設定できます。'),
+      params: unv('エディタでは抽選の確率を設定できません。実機で重み付けや確率の設定ができるかは未確認です。'),
+      behavior: unv('シミュレータでは登録した送信設定から等しい確率で 1 件を選びます。実機でいつ抽選するかや、抽選に偏りがあるかは未確認です。'),
     },
   },
   [CubeType.timerA]: {
@@ -154,10 +154,10 @@ export const PART_SUPPLEMENTS = {
       'コネクトを受信すると、「秒数増加」または「秒数減少」で設定した秒数だけ現在値が変わります。',
     ],
     verification: {
-      send: doc('getSendOptions に send_timer_expire（上限 1 件）が定義済み。'),
-      receive: doc('getReceiveOptions に timer_start / timer_stop / timer_add / timer_sub / timer_reset 等が定義済み。'),
-      params: doc('送信までの秒数、加算する秒数、減算する秒数を設定できます（#122）。'),
-      behavior: doc('エンジンで 0 秒からのカウントアップと満了送信を実装済み。'),
+      send: doc('タイマーが目標の秒数に達したときの送信を 1 件まで設定できます。'),
+      receive: doc('受信でカウントの開始・停止、秒数の加算・減算、タイマーのリセットなどができます。'),
+      params: doc('送信までの秒数、加算する秒数、減算する秒数を設定できます。'),
+      behavior: doc('シミュレータでは 0 秒から数え始め、設定した秒数に達すると送信します。'),
     },
   },
   [CubeType.timerB]: {
@@ -167,10 +167,10 @@ export const PART_SUPPLEMENTS = {
       'コネクトを受信すると、「秒数増加」または「秒数減少」で設定した秒数だけ現在値が変わります。',
     ],
     verification: {
-      send: doc('getSendOptions に send_timer_expire（上限 1 件）が定義済み。'),
-      receive: doc('getReceiveOptions に timer_start / timer_stop / timer_add / timer_sub / timer_reset 等が定義済み。'),
-      params: doc('初期秒数、加算する秒数、減算する秒数を設定できます（#122）。'),
-      behavior: doc('エンジンで初期秒数からのカウントダウンと 0 秒での送信を実装済み。'),
+      send: doc('タイマーが 0 秒に達したときの送信を 1 件まで設定できます。'),
+      receive: doc('受信でカウントの開始・停止、秒数の加算・減算、タイマーのリセットなどができます。'),
+      params: doc('初期秒数、加算する秒数、減算する秒数を設定できます。'),
+      behavior: doc('シミュレータでは初期秒数から数え始め、0 秒に達すると送信します。'),
     },
   },
   [CubeType.textEffect]: {
@@ -180,10 +180,10 @@ export const PART_SUPPLEMENTS = {
       '「動作: テキスト演出再生」または基本受信を受けると演出メッセージを表示し、そのまま送信を実行します。',
     ],
     verification: {
-      send: doc('getSendOptions に send_effect_end（上限 1 件）が定義済み。'),
-      receive: doc('getReceiveOptions に play_text_effect と基本状態制御が定義済み。'),
-      params: doc('textEffect が domain/cubeParams.ts に定義済み。'),
-      behavior: doc('エンジンでメッセージ表示と演出終了送信を実装済み。実機での表示秒数・重ねがけ・送信タイミングは #40 で確認予定。'),
+      send: doc('演出再生が終わったときの送信を 1 件まで設定できます。'),
+      receive: doc('受信でテキスト演出を再生したり、基本状態を切り替えたりできます。'),
+      params: doc('テキスト演出の種類を選べます。'),
+      behavior: doc('シミュレータではメッセージの表示と演出終了時の送信に対応しています。実機での表示時間、演出が重なったときの動作、送信のタイミングは未確認です。'),
     },
   },
   [CubeType.soundA]: {
@@ -193,10 +193,10 @@ export const PART_SUPPLEMENTS = {
       '送信条件は「演出再生完了後」で、SE の後に別ギミックを繋げられます。',
     ],
     verification: {
-      send: doc('getSendOptions に send_effect_end（上限 1 件）が定義済み。'),
-      receive: doc('getReceiveOptions に play_sound_effect と基本状態制御が定義済み。'),
-      params: doc('soundEffect が定義済み。'),
-      behavior: doc('エンジンで SE 表示と再生完了送信を実装済み。実機での再生重複や送信タイミングは #40 で確認予定。'),
+      send: doc('演出再生が終わったときの送信を 1 件まで設定できます。'),
+      receive: doc('受信で効果音を再生したり、基本状態を切り替えたりできます。'),
+      params: doc('効果音の種類を選べます。'),
+      behavior: doc('シミュレータでは効果音の名前を表示し、そのまま送信します。実機で再生が重なったときの動作や、送信のタイミングは未確認です。'),
     },
   },
   [CubeType.soundB]: {
@@ -206,19 +206,19 @@ export const PART_SUPPLEMENTS = {
       'サウンドキューブと同じく「演出再生完了後」で次のチャンネルへ送信できます。',
     ],
     verification: {
-      send: doc('getSendOptions に send_effect_end（上限 1 件）が定義済み。'),
-      receive: doc('getReceiveOptions に play_sound_effect と基本状態制御が定義済み。'),
-      params: doc('soundEffect が定義済み。'),
-      behavior: doc('エンジンで SE 表示と再生完了送信を実装済み。実機での再生重複や送信タイミングは #40 で確認予定。'),
+      send: doc('演出再生が終わったときの送信を 1 件まで設定できます。'),
+      receive: doc('受信で効果音を再生したり、基本状態を切り替えたりできます。'),
+      params: doc('効果音の種類を選べます。'),
+      behavior: doc('シミュレータでは効果音の名前を表示し、そのまま送信します。実機で再生が重なったときの動作や、送信のタイミングは未確認です。'),
     },
   },
   [CubeType.arksDecoy]: {
     role: 'アクセス時に信号を送信するパーツ。',
     usageNotes: ['接触判定とアクセス機能は、基本設定とコネクト受信で切り替えられます。'],
     verification: {
-      send: doc('アクセス時の送信を実装済み。'),
-      receive: doc('接触判定とアクセス判定の有効・無効を実装済み。'),
-      params: doc('接触判定とアクセス機能の基本設定を実装済み。'),
+      send: doc('シミュレータではパーツにアクセスすると送信します。'),
+      receive: doc('シミュレータでは受信で接触判定とアクセス判定を切り替えられます。'),
+      params: doc('接触判定とアクセス機能の初期状態を設定できます。'),
       behavior: unv('最大20が何を制限するかは未確認。'),
     },
   },
@@ -226,9 +226,9 @@ export const PART_SUPPLEMENTS = {
     role: 'アクセス時に信号を送信し、コネクト受信でメッセージを表示するパーツ。',
     usageNotes: ['「メッセージを表示する」を受信すると、パーツの説明文を表示します。説明文が空の場合はパーツ名を表示します。'],
     verification: {
-      send: doc('アクセス時の送信を実装済み。'),
-      receive: doc('メッセージ表示とアクセス判定の有効・無効を実装済み。'),
-      params: doc('表示・アクセス機能・送受信の基本設定を実装済み。'),
+      send: doc('シミュレータではパーツにアクセスすると送信します。'),
+      receive: doc('シミュレータでは受信でメッセージを表示したり、アクセス判定を切り替えたりできます。'),
+      params: doc('表示とアクセス機能の初期状態や、送受信を設定できます。'),
       behavior: unv('最大15が何を制限するかは未確認。'),
     },
   },
@@ -241,37 +241,37 @@ export const PART_SUPPLEMENTS = {
       'アクセス機能（初期状態・受信制御）には対応しません。',
     ],
     verification: {
-      send: doc('getSendOptions に send_action_interact（上限 1 件）が定義済み。'),
-      receive: doc('getReceiveOptions に基本・表示・接触制御が定義済み（アクセス制御は対象外）。'),
-      params: unv('mineDirection、mineReturnTime、mineDistanceはいずれもエンジン未使用。実機仕様は #40・J9 で未確認。'),
-      behavior: unv('移動距離の単位、起爆条件、復帰中の判定可否は #40 で未確認。'),
+      send: doc('「動作・操作・接触時」の送信を 1 件まで設定できます。'),
+      receive: doc('受信で有効・無効、表示、接触を切り替えられます。アクセスの切り替えには対応しません。'),
+      params: unv('移動方向、復帰時間、移動距離はシミュレーションに反映されません。実機での動作は未確認です。'),
+      behavior: unv('実機での移動距離の単位、起爆条件、復帰中に判定するかどうかは未確認です。'),
     },
   },
   [CubeType.touchArea]: {
     role: 'プレイヤーが判定範囲に接触したときに信号を送信する判定エリア。',
     usageNotes: [
-      '新規作成時は初期状態が「非表示（isVisible: false）」かつ「初期無効（initialDisabled: true）」になります。',
+      '新規作成時は初期状態が非表示かつ無効です。',
       '初期無効のまま使う場合は、他パーツから「動作: 有効化」を受信させる配線が必要です。',
     ],
     verification: {
-      send: doc('getSendOptions に send_action_interact（上限 1 件）が定義済み。'),
-      receive: doc('getReceiveOptions に基本・表示・接触制御が定義済み。'),
-      params: doc('固有パラメータなし（新規作成時の初期非表示・初期無効フラグは domain/schema.ts で定義済み）。'),
-      behavior: doc('エンジンで操作時送信と初期非表示・初期無効を実装済み。実機での入退場検知や再入場条件は #40 で確認予定。'),
+      send: doc('「動作・操作・接触時」の送信を 1 件まで設定できます。'),
+      receive: doc('受信で有効・無効、表示、接触を切り替えられます。'),
+      params: doc('固有パラメータはありません。新規作成時は非表示かつ無効です。'),
+      behavior: doc('シミュレータでは操作時の送信に対応しています。新規作成時は非表示かつ無効です。実機で判定範囲に入ったり出たりしたときの検知や、入り直したときに再び判定される条件は未確認です。'),
     },
   },
   [CubeType.actionArea]: {
     role: '判定範囲内で特定のアクションを行ったときに信号を送信する判定エリア。',
     usageNotes: [
-      '新規作成時は初期状態が「非表示（isVisible: false）」かつ「初期無効（initialDisabled: true）」になります。',
+      '新規作成時は初期状態が非表示かつ無効です。',
       '「送信条件になるアクション」は現在のシミュレーションには影響せず、編集時のメモとして保持します。',
       '接触設定およびアクセス設定には対応しません。',
     ],
     verification: {
-      send: doc('getSendOptions に send_action_interact（上限 1 件）が定義済み。'),
-      receive: doc('getReceiveOptions に基本・有効/無効・表示制御のみ定義済み。'),
-      params: unv('actionTypeはエンジン未使用。実機での選択肢網羅は #40・J9 で未確認。'),
-      behavior: unv('エリアサイズ設定、アクション判定条件、連続発火の制限は #40 で未確認。'),
+      send: doc('「動作・操作・接触時」の送信を 1 件まで設定できます。'),
+      receive: doc('設定できる受信動作は基本受信、有効・無効の切り替え、表示の切り替えです。'),
+      params: unv('「送信条件になるアクション」はシミュレーションに反映されません。実機で選べるアクションの全種類は未確認です。'),
+      behavior: unv('実機でのエリアの大きさの設定、アクションを検知する条件、連続して送信するときの制限は未確認です。'),
     },
   },
 } as const satisfies Record<CubeTypeId, PartSupplement>;
