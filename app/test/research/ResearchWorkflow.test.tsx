@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it } from 'vitest';
 import { ResearchPage } from '@/research/ResearchPage';
 import { researchKey } from '@/research/researchIds';
@@ -11,7 +11,7 @@ import {
 import type { ResearchStore } from '@/research/researchStore';
 
 const items = buildResearchItems([
-  { id: 'R-0001', name: 'テストパーツ', src: ['GP'], detailConfirmed: true },
+  { id: 'R-0001', name: 'テストパーツ', src: ['GP'], detailConfirmed: true, priority: true },
 ]);
 let records: Map<string, ResearchRecord>;
 let master: MasterItem[];
@@ -55,8 +55,9 @@ function visit(uid: string, name: string) {
   return render(<ResearchPage items={items} store={store} />);
 }
 
-function openItem(section: ResearchKind = '詳細確認') {
-  fireEvent.click(screen.getByRole('button', { name: 'テストパーツ' }));
+function openItem(section: ResearchKind = '詳細確認', table = '調査項目の表') {
+  const rows = within(screen.getByRole('region', { name: table }));
+  fireEvent.click(rows.getByRole('button', { name: 'テストパーツ' }));
   const dialog = within(screen.getByRole('dialog', { name: 'テストパーツ' }));
   fireEvent.click(dialog.getByRole('button', { name: section }));
   return dialog;
@@ -70,22 +71,26 @@ function select(label: string, value: string) {
   fireEvent.change(within(screen.getByRole('dialog')).getByLabelText(label), { target: { value } });
 }
 
-it('行から担当表明・属性の結果送信を行い、別の名前で検証すると進捗と集計を更新する', async () => {
+it('優先調査の行から担当表明・属性の結果送信を行い、別の名前で検証すると進捗と集計を更新する', async () => {
   const author = visit('author', '調査者A');
-  const claim = openItem();
+  const openPriorityItem = () => openItem('詳細確認', '優先調査の表');
+  const claim = openPriorityItem();
   expect(claim.queryByLabelText('回転')).toBeNull();
   await clickInDialog('担当を表明');
   expect(screen.queryByRole('dialog')).toBeNull();
-  expect(screen.getByRole('row', { name: /^R-0001 / })).toHaveTextContent('調査中');
+  const regularTable = within(screen.getByRole('region', { name: '調査項目の表' }));
+  const priorityTable = within(screen.getByRole('region', { name: '優先調査の表' }));
+  expect(regularTable.getByRole('row', { name: /^R-0001 / })).toHaveTextContent('調査中');
+  await waitFor(() => expect(priorityTable.getByRole('button', { name: 'テストパーツ' })).toHaveFocus());
 
-  const entry = openItem();
+  const entry = openPriorityItem();
   expect(entry.queryByRole('textbox', { name: '説明文・従来の属性' })).toBeNull();
   expect(entry.getByText('説明文・従来の属性は確認済み')).toBeInTheDocument();
   select('回転', '対応');
   select('スケール', '非対応');
   select('カラー', '片方のみ');
   await clickInDialog('結果を送信');
-  const submitted = openItem();
+  const submitted = openPriorityItem();
   expect(submitted.getByText('片方のみ')).toBeInTheDocument();
   expect(submitted.queryByRole('button', { name: '検証済みにする' })).toBeNull();
   fireEvent.click(submitted.getByRole('button', { name: 'コネクト対応チェック' }));
@@ -93,11 +98,14 @@ it('行から担当表明・属性の結果送信を行い、別の名前で検�
   author.unmount();
 
   const sameName = visit('another-device', '調査者A');
-  expect(openItem().queryByRole('button', { name: '検証済みにする' })).toBeNull();
+  expect(openPriorityItem().queryByRole('button', { name: '検証済みにする' })).toBeNull();
   sameName.unmount();
   visit('another-device', '検証者B');
-  expect(openItem().getByText('片方のみ')).toBeInTheDocument();
+  expect(openPriorityItem().getByText('片方のみ')).toBeInTheDocument();
   await clickInDialog('検証済みにする');
+  const priority = within(screen.getByRole('region', { name: '優先調査' }));
+  expect(priority.getByRole('progressbar', { name: '詳細確認の検証済み' })).toHaveAttribute('aria-valuetext', '1 / 1 件');
+  expect(priority.getByRole('progressbar', { name: '検証済みのパーツ' })).toHaveAttribute('aria-valuetext', '0 / 1 件');
   expect(screen.getByRole('progressbar', { name: '回転・スケール・カラー' })).toHaveAttribute('aria-valuetext', '1 / 1 件');
   expect(screen.getByRole('row', { name: '検証者B 1 0 1' })).toBeInTheDocument();
 });
@@ -146,7 +154,8 @@ it('仮振り分けを変更して提出し、検証時に提出内容を確認�
   expect(submitted.queryByText('仮')).toBeNull();
   expect(submitted.queryByText('家具類')).toBeNull();
   await clickInDialog('検証済みにする');
-  expect(screen.getByRole('row', { name: /^R-0001 / })).toHaveTextContent('検証済み');
+  const regularTable = within(screen.getByRole('region', { name: '調査項目の表' }));
+  expect(regularTable.getByRole('row', { name: /^R-0001 / })).toHaveTextContent('検証済み');
 });
 
 
