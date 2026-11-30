@@ -212,7 +212,7 @@ function PartEditFormBody({
     try {
       if (isCreate) {
         const latestParts = [...storeState.content.parts.values()];
-        const pos = computeNewPartPosition(latestParts);
+        const pos = computeNewPartPosition(latestParts, checked.part);
         dispatch({
           type: 'addPart',
           part: {
