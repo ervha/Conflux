@@ -51,7 +51,7 @@ describe('PartsCatalogPage', () => {
 
     expect(container).not.toHaveTextContent(/確認状態|実機確認済み|資料ベース|未確認|根拠|文献/);
     expect(main).toHaveTextContent(/パーツ種別\s*20 種/);
-    expect(main).toHaveTextContent(/コネクト定義\s*32 種/);
+    expect(main).toHaveTextContent(/コネクト定義\s*34 種/);
     expect(main).toHaveTextContent('チャンネル範囲');
     expect(screen.getByRole('status')).toHaveTextContent(/^全 20 種を表示中$/);
   });
@@ -147,18 +147,18 @@ describe('PartsCatalogPage', () => {
     ).toBeInTheDocument();
   });
 
-  it('コネクト種別一覧セクションで全 32 種を表示し、方向フィルタが動作する', () => {
+  it('コネクト種別一覧セクションで全 34 種を表示し、方向フィルタが動作する', () => {
     render(<PartsCatalogPage />);
 
     const appendix = screen.getByRole('region', { name: 'コネクト種別一覧' });
-    expect(within(appendix).getAllByRole('row')).toHaveLength(33); // header + 32 rows
+    expect(within(appendix).getAllByRole('row')).toHaveLength(35); // header + 34 rows
 
     const group = within(appendix).getByRole('group', { name: 'コネクト種別の表示切替' });
     fireEvent.click(within(group).getByRole('button', { name: /送信/ }));
     expect(within(appendix).getAllByRole('row')).toHaveLength(10);
 
     fireEvent.click(within(group).getByRole('button', { name: /受信/ }));
-    expect(within(appendix).getAllByRole('row')).toHaveLength(24);
+    expect(within(appendix).getAllByRole('row')).toHaveLength(26);
   });
 
   it('本体の保存テーマを表示し、切り替えを盤面設定と同じキーに保存する', () => {

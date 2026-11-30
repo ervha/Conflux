@@ -9,7 +9,7 @@ describe('現行の検証テスト（移植）', () => {
     const errors = validatePart(
       part(CubeType.delay, {
         name: 'ディレイパーツ',
-        connects: rows([ConnectType.send, 1], [ConnectType.send, 2]),
+        connects: rows([ConnectType.sendActionInteract, 1], [ConnectType.sendActionInteract, 2]),
       }),
     );
     expect(errors.length).toBeGreaterThan(0);

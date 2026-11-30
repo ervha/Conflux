@@ -359,6 +359,6 @@ describe('diffHistory (J6 差分履歴)', () => {
     expect(await kv.get('quarantine/history/guest-1/0000000001_broken')).toBe('{invalid-json');
 
     // サニティ: ConnectType が利用可能
-    expect(ConnectType.send).toBe('send');
+    expect(ConnectType.sendActionInteract).toBe('send_action_interact');
   });
 });

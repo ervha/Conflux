@@ -147,6 +147,7 @@ it('publishes supported connect types and leaves game constraints unverified', a
   if (!content) throw new Error('仕様リソースが空です。');
   const entries = z.array(z.object({ id: z.string() })).parse(JSON.parse(content.text));
   expect(entries).toHaveLength(34);
+  expect(entries).toEqual(expect.arrayContaining([{ id: 'receive_delay' }, { id: 'receive_random' }]));
   for (const id of REMOVED_CONNECT_TYPES) expect(entries).not.toContainEqual({ id });
   expect((await tool('check_game_constraints', {})).result).toMatchObject({ verified: [], unknown: expect.any(Array) });
 });

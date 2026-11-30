@@ -9,7 +9,7 @@ function makeXmlSpecialPart(): Part {
     id: 'xml-1',
     spaceId: 's',
     name: '<Test & "Quoted">',
-    cubeType: CubeType.commonOther,
+    cubeType: CubeType.touchArea,
     order: 'a',
     x: 0,
     y: 0,
@@ -18,19 +18,19 @@ function makeXmlSpecialPart(): Part {
     ...base,
     description: "line & <tag> 'quote'",
     connects: {
-      r0: { type: ConnectType.send, channel: 9, label: 'A&B', order: 'a' },
-      r1: { type: ConnectType.receive, channel: 9, label: 'C<D', order: 'b' },
+      r0: { type: ConnectType.sendActionInteract, channel: 9, label: 'A&B', order: 'a' },
+      r1: { type: ConnectType.show, channel: 9, label: 'C<D', order: 'b' },
     },
   };
 }
 
 describe('exportSvg', () => {
-  it('全 20 種キューブの盤面から有効な SVG を生成し、自己ループとワイヤレスは省略する', () => {
+  it('全 20 種キューブの盤面から有効な SVG を生成し、ワイヤレスのチャンネルを表示する', () => {
     const seed = buildPresetSeed('showcase');
     const svg = renderBoardSvg(seed.parts, { orthogonal: false, theme: 'light' });
     expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
     expect(svg).toContain('開始スイッチ');
-    expect(svg).toContain('自己ループ中継');
+    expect(svg).toContain('表示切替パーツ');
     expect(svg).toContain('調査アクションエリア');
     expect(svg).toContain('CH 020 無線');
   });

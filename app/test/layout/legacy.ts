@@ -34,7 +34,8 @@ export const orderKey = (index: number) => `k${String(index).padStart(6, '0')}`;
 function layoutConnectType(type: string): ConnectTypeId {
   if (isConnectTypeId(type)) return type;
   // 自動整列で使うのは方向とチャンネル。廃止した受信行もフィクスチャの配線に残す。
-  if (REMOVED_CONNECT_TYPES.includes(type)) return ConnectType.receive;
+  if (type === 'send') return ConnectType.sendActionInteract;
+  if (REMOVED_CONNECT_TYPES.includes(type)) return ConnectType.show;
   throw new Error(`unknown connect type: ${type}`);
 }
 
