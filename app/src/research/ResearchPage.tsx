@@ -1,4 +1,4 @@
-import { ReferencePageHeader } from '@/shell/ReferencePageHeader';
+import { ReferencePageShell } from '@/shell/ReferencePageShell';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import type { SendReport } from '@/reports/reportDraft';
@@ -111,105 +111,109 @@ export function ResearchPage({ items: base, store, connectionError, sendReport }
 
   return (
     <>
-      <ReferencePageHeader current="research/" sendReport={sendReport} />
-      <main className="mx-auto max-w-7xl space-y-5 px-4 py-6">
-        <h1 className="text-2xl font-bold sm:text-3xl">クリエイティブスペース 実機調査一覧</h1>
-        <section aria-labelledby="workflow-title" className="border-y border-cat-border py-3 text-sm">
-          <h2 id="workflow-title" className="mb-2 font-semibold">調査の進め方</h2>
-          <ol className="ms-5 list-decimal space-y-1">
-            <li>一覧からパーツを開き、調査区分を選んで担当を表明する。</li>
-            <li>実機で調べ、結果と証跡を記録する。</li>
-            <li>担当者とは別の人が結果を検証する。</li>
-            <li>3区分すべてが検証済みのパーツを進捗に数える。</li>
-          </ol>
-        </section>
-        <ResearchProgress items={items} sections={sections} />
-
-        <ResearchIdentity name={name} onSave={setName} />
-        {(connectionError || readFailed) && (
-          <p role="alert" className="text-sm">調査記録に接続できませんでした。ページを再読み込みしてください。</p>
-        )}
-        {store && !ready && !readFailed && <p className="text-sm">調査記録を読み込み中…</p>}
-        <ResearchMaster kind="connect" items={master ?? initialConnectItems} store={store} ready={ready && !!name} />
-        <ResearchMaster kind="category" items={master ?? []} store={store} ready={ready && !!name} />
-
-        <section aria-labelledby="contributions-title" className="space-y-2 text-sm">
-          <h2 id="contributions-title" className="text-lg font-semibold">協力者別の集計</h2>
-          {contributions.length === 0 ? (
-            <p className="text-cat-fg-muted">集計できる検証済みの記録はまだありません。</p>
-          ) : (
-            <>
-              <p className="text-cat-fg-muted">検証済みの項目を、記録にある自己申告の名前ごとに集計しています。</p>
-              <table className="w-full max-w-xl tabular-nums">
-                <thead role="rowgroup" className="sr-only bg-cat-surface-subtle lg:not-sr-only">
-                  <tr role="row">
-                    <th scope="col" className={`${CELL} text-start`}>名前</th>
-                    <th scope="col" className={`${CELL} text-end`}>検証済み</th>
-                    <th scope="col" className={`${CELL} text-end`}>調査</th>
-                    <th scope="col" className={`${CELL} text-end`}>検証</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {contributions.map(({ name, verified, researched, reviewed }) => (
-                    <tr key={name}>
-                      <th scope="row" className={`${CELL} text-start wrap-anywhere`}>{name}</th>
-                      <td className={`${CELL} text-end font-semibold`}>{verified}</td>
-                      <td className={`${CELL} text-end`}>{researched}</td>
-                      <td className={`${CELL} text-end`}>{reviewed}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </>
-          )}
-        </section>
-
-        <section aria-labelledby="items-title" className="space-y-3">
-          <h2 id="items-title" className="text-lg font-semibold">調査項目</h2>
+      <ReferencePageShell current="research/" sendReport={sendReport} sidebarLabel="調査の絞り込みと進捗" sidebar={
+        <>
           <ResearchFilterPanel filters={filters} onChange={updateFilters} onReset={() => updateFilters(INITIAL_FILTERS)} />
+          <ResearchProgress items={items} sections={sections} />
+        </>
+      }>
+        <main className="mx-auto max-w-7xl space-y-5 px-4 py-6">
+          <h1 className="text-2xl font-bold sm:text-3xl">クリエイティブスペース 実機調査一覧</h1>
+          <section aria-labelledby="workflow-title" className="border-y border-cat-border py-3 text-sm">
+            <h2 id="workflow-title" className="mb-2 font-semibold">調査の進め方</h2>
+            <ol className="ms-5 list-decimal space-y-1">
+              <li>一覧からパーツを開き、調査区分を選んで担当を表明する。</li>
+              <li>実機で調べ、結果と証跡を記録する。</li>
+              <li>担当者とは別の人が結果を検証する。</li>
+              <li>3区分すべてが検証済みのパーツを進捗に数える。</li>
+            </ol>
+          </section>
 
-          <p ref={resultStatus} tabIndex={-1} role="status"
-            className="rounded-sm text-sm tabular-nums text-cat-fg-muted focus-visible:outline-2 focus-visible:outline-cat-ring">
-            {filtered.length > 0
-              ? `${filtered.length} 件中 ${start + 1}〜${Math.min(start + PAGE_SIZE, filtered.length)} 件を表示`
-              : items.length ? '条件に一致する調査項目がありません。' : '調査台帳は準備中です。'}
-          </p>
+          <ResearchIdentity name={name} onSave={setName} />
+          {(connectionError || readFailed) && (
+            <p role="alert" className="text-sm">調査記録に接続できませんでした。ページを再読み込みしてください。</p>
+          )}
+          {store && !ready && !readFailed && <p className="text-sm">調査記録を読み込み中…</p>}
+          <ResearchMaster kind="connect" items={master ?? initialConnectItems} store={store} ready={ready && !!name} />
+          <ResearchMaster kind="category" items={master ?? []} store={store} ready={ready && !!name} />
 
-          {filtered.length > 0 && (
-            <div role="region" aria-label="調査項目の表"
-              className="overflow-hidden rounded-md border border-cat-border bg-cat-surface">
-              <table role="table" className="block w-full text-start text-sm lg:table">
-                <thead role="rowgroup" className="sr-only bg-cat-surface-subtle lg:not-sr-only">
-                  <tr role="row">
-                    {COLUMNS.map((column) => (
-                      <th role="columnheader" key={column} scope="col" className={`${CELL} whitespace-nowrap text-start`}>{column}</th>
+          <section aria-labelledby="contributions-title" className="space-y-2 text-sm">
+            <h2 id="contributions-title" className="text-lg font-semibold">協力者別の集計</h2>
+            {contributions.length === 0 ? (
+              <p className="text-cat-fg-muted">集計できる検証済みの記録はまだありません。</p>
+            ) : (
+              <>
+                <p className="text-cat-fg-muted">検証済みの項目を、記録にある自己申告の名前ごとに集計しています。</p>
+                <table className="w-full max-w-xl tabular-nums">
+                  <thead role="rowgroup" className="sr-only bg-cat-surface-subtle lg:not-sr-only">
+                    <tr role="row">
+                      <th scope="col" className={`${CELL} text-start`}>名前</th>
+                      <th scope="col" className={`${CELL} text-end`}>検証済み</th>
+                      <th scope="col" className={`${CELL} text-end`}>調査</th>
+                      <th scope="col" className={`${CELL} text-end`}>検証</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {contributions.map(({ name, verified, researched, reviewed }) => (
+                      <tr key={name}>
+                        <th scope="row" className={`${CELL} text-start wrap-anywhere`}>{name}</th>
+                        <td className={`${CELL} text-end font-semibold`}>{verified}</td>
+                        <td className={`${CELL} text-end`}>{researched}</td>
+                        <td className={`${CELL} text-end`}>{reviewed}</td>
+                      </tr>
                     ))}
-                  </tr>
-                </thead>
-                <tbody role="rowgroup" className="block lg:table-row-group">
-                  {filtered.slice(start, start + PAGE_SIZE).map((item) => <ResearchRow key={item.id} item={item} onOpen={openItem} />)}
-                </tbody>
-              </table>
-            </div>
-          )}
+                  </tbody>
+                </table>
+              </>
+            )}
+          </section>
 
-          {pageCount > 1 && (
-            <nav aria-label="調査項目のページ" className="flex items-center gap-3 text-sm">
-              <Button type="button" variant="outline" className="min-h-11 border-cat-border-strong bg-cat-surface text-cat-fg hover:bg-cat-accent-surface hover:text-cat-accent-fg"
-                disabled={page === 1} onClick={() => changePage(page - 1)}>前へ</Button>
-              <span className="tabular-nums">{page} / {pageCount} ページ</span>
-              <Button type="button" variant="outline" className="min-h-11 border-cat-border-strong bg-cat-surface text-cat-fg hover:bg-cat-accent-surface hover:text-cat-accent-fg"
-                disabled={page === pageCount} onClick={() => changePage(page + 1)}>次へ</Button>
-            </nav>
+          <section aria-labelledby="items-title" className="space-y-3">
+            <h2 id="items-title" className="text-lg font-semibold">調査項目</h2>
+
+            <p ref={resultStatus} tabIndex={-1} role="status"
+              className="rounded-sm text-sm tabular-nums text-cat-fg-muted focus-visible:outline-2 focus-visible:outline-cat-ring">
+              {filtered.length > 0
+                ? `${filtered.length} 件中 ${start + 1}〜${Math.min(start + PAGE_SIZE, filtered.length)} 件を表示`
+                : items.length ? '条件に一致する調査項目がありません。' : '調査台帳は準備中です。'}
+            </p>
+
+            {filtered.length > 0 && (
+              <div role="region" aria-label="調査項目の表"
+                className="overflow-hidden rounded-md border border-cat-border bg-cat-surface">
+                <table role="table" className="block w-full text-start text-sm lg:table">
+                  <thead role="rowgroup" className="sr-only bg-cat-surface-subtle lg:not-sr-only">
+                    <tr role="row">
+                      {COLUMNS.map((column) => (
+                        <th role="columnheader" key={column} scope="col" className={`${CELL} whitespace-nowrap text-start`}>{column}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody role="rowgroup" className="block lg:table-row-group">
+                    {filtered.slice(start, start + PAGE_SIZE).map((item) => <ResearchRow key={item.id} item={item} onOpen={openItem} />)}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {pageCount > 1 && (
+              <nav aria-label="調査項目のページ" className="flex items-center gap-3 text-sm">
+                <Button type="button" variant="outline" className="min-h-11 border-cat-border-strong bg-cat-surface text-cat-fg hover:bg-cat-accent-surface hover:text-cat-accent-fg"
+                  disabled={page === 1} onClick={() => changePage(page - 1)}>前へ</Button>
+                <span className="tabular-nums">{page} / {pageCount} ページ</span>
+                <Button type="button" variant="outline" className="min-h-11 border-cat-border-strong bg-cat-surface text-cat-fg hover:bg-cat-accent-surface hover:text-cat-accent-fg"
+                  disabled={page === pageCount} onClick={() => changePage(page + 1)}>次へ</Button>
+              </nav>
+            )}
+          </section>
+          {selectedItem && selection && (
+            <ResearchDialog key={selection.version} open={selection.open} part={selectedItem} initialKind={selection.kind || RESEARCH_KINDS[0]} name={name} store={store}
+              master={master ?? initialConnectItems} ready={ready}
+              onClose={() => setSelection((current) => current === selection ? { ...current, open: false } : current)}
+              restoreFocus={() => (document.getElementById(`research-row-${selectedItem.id}`) ?? resultStatus.current)?.focus({ preventScroll: true })} />
           )}
-        </section>
-        {selectedItem && selection && (
-          <ResearchDialog key={selection.version} open={selection.open} part={selectedItem} initialKind={selection.kind || RESEARCH_KINDS[0]} name={name} store={store}
-            master={master ?? initialConnectItems} ready={ready}
-            onClose={() => setSelection((current) => current === selection ? { ...current, open: false } : current)}
-            restoreFocus={() => (document.getElementById(`research-row-${selectedItem.id}`) ?? resultStatus.current)?.focus({ preventScroll: true })} />
-        )}
-      </main>
+        </main>
+      </ReferencePageShell>
     </>
   );
 }

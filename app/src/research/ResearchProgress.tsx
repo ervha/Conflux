@@ -39,7 +39,7 @@ export function ResearchProgress({ items, sections }: {
   return (
     <section aria-labelledby="research-progress-title" className="space-y-3">
       <h2 id="research-progress-title" className="text-lg font-semibold">調査の進捗</h2>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
+      <div className="grid gap-2">
         <ProgressCard label="検証済みのパーツ" count={verified} total={items.length} />
         {RESEARCH_KINDS.map((kind) => (
           <ProgressCard key={kind} label={`${kind}の検証済み`}
