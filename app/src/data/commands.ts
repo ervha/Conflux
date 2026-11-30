@@ -5,8 +5,6 @@ import {
   CubeType,
   defaultCubeParams,
   isTimerCube,
-  sortConnectRows,
-  type ConnectRow,
   type CubeTypeId,
   type Part,
 } from '@/domain';
@@ -226,19 +224,12 @@ export function toChanges(content: SpaceContent, spaceId: string, command: Comma
     case 'duplicatePart': {
       const source = content.parts.get(command.id);
       if (!source) return [];
-      const newId = command.newId ?? randomId();
-      const connects: Record<string, ConnectRow> = {};
-      for (const row of sortConnectRows(source.connects)) {
-        connects[randomId()] = { type: row.type, channel: row.channel, label: row.label, order: row.order };
-      }
       const part: Part = {
         ...structuredClone(source),
-        id: newId,
+        id: command.newId ?? randomId(),
         spaceId,
-        name: `${source.name} (複製)`,
         order: keyBetween(lastOrder(content), null),
         x: source.x + 350,
-        connects,
       };
       return [{ t: 'create', part }];
     }

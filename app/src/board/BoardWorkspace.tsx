@@ -136,7 +136,9 @@ function BoardWorkspaceInner({
         void zoomOut();
         return;
       }
-      if (!mod && !e.altKey && !e.shiftKey && (e.key === 'Delete' || e.key === 'Backspace')) {
+      const isDuplicate = mod && lower === 'd';
+      const isDelete = !mod && (e.key === 'Delete' || e.key === 'Backspace');
+      if (!e.altKey && !e.shiftKey && (isDuplicate || isDelete)) {
         if (e.defaultPrevented || e.isComposing || e.repeat) return;
         if (e.target instanceof Element && e.target.closest('[role="dialog"], [role="alertdialog"]')) return;
 
@@ -149,9 +151,13 @@ function BoardWorkspaceInner({
         if (!id) return;
 
         e.preventDefault();
-        space.dispatch(selectedIds.length === 1
-          ? { type: 'deletePart', id }
-          : { type: 'bulkDelete', ids: selectedIds });
+        if (isDuplicate) {
+          if (selectedIds.length === 1) space.dispatch({ type: 'duplicatePart', id });
+        } else if (selectedIds.length === 1) {
+          space.dispatch({ type: 'deletePart', id });
+        } else {
+          space.dispatch({ type: 'bulkDelete', ids: selectedIds });
+        }
         return;
       }
       if (e.key === 'Escape') {
