@@ -141,6 +141,10 @@
   touch-action: none;
 }
 
+.board-flow .react-flow__nodesselection-rect {
+  pointer-events: none;
+}
+
 @media (width < 768px) {
   :root {
     --safe-top: env(safe-area-inset-top, 0px);

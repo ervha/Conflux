@@ -144,14 +144,20 @@ function BoardWorkspaceInner({
 
         const space = useSpaceStore.getState();
         if (!space.canEdit) return;
-        const selectedParts = useBoardStore.getState().nodes.filter(
-          (node) => node.selected && space.content.parts.has(node.id),
-        );
-        const [part] = selectedParts;
-        if (selectedParts.length !== 1 || !part) return;
+        const selectedIds = useBoardStore.getState().nodes
+          .filter((node) => node.selected && space.content.parts.has(node.id))
+          .map((node) => node.id);
+        const [id] = selectedIds;
+        if (!id) return;
 
         e.preventDefault();
-        space.dispatch({ type: isDuplicate ? 'duplicatePart' : 'deletePart', id: part.id });
+        if (isDuplicate) {
+          if (selectedIds.length === 1) space.dispatch({ type: 'duplicatePart', id });
+        } else if (selectedIds.length === 1) {
+          space.dispatch({ type: 'deletePart', id });
+        } else {
+          space.dispatch({ type: 'bulkDelete', ids: selectedIds });
+        }
         return;
       }
       if (e.key === 'Escape') {
