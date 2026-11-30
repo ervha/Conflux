@@ -40,6 +40,7 @@ describe('WiringChecklistPanel (P09 / J7・案A)', () => {
         canEdit={true}
         onToggle={vi.fn()}
         onSetMany={vi.fn()}
+        onSaveMemo={vi.fn()}
         onFocusChannel={vi.fn()}
         onClose={vi.fn()}
       />,
@@ -85,6 +86,7 @@ describe('WiringChecklistPanel (P09 / J7・案A)', () => {
         canEdit={true}
         onToggle={(partId, rowId) => ctrl.toggle(partId, rowId)}
         onSetMany={(entries) => ctrl.setMany(entries)}
+        onSaveMemo={vi.fn()}
         onClose={vi.fn()}
       />,
     );
@@ -106,6 +108,7 @@ describe('WiringChecklistPanel (P09 / J7・案A)', () => {
         canEdit={true}
         onToggle={(partId, rowId) => ctrl.toggle(partId, rowId)}
         onSetMany={(entries) => ctrl.setMany(entries)}
+        onSaveMemo={vi.fn()}
         onClose={vi.fn()}
       />,
     );
@@ -136,6 +139,7 @@ describe('WiringChecklistPanel (P09 / J7・案A)', () => {
         canEdit={false}
         onToggle={onToggle}
         onSetMany={vi.fn()}
+        onSaveMemo={vi.fn()}
         onClose={vi.fn()}
       />,
     );

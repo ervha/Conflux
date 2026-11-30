@@ -222,6 +222,7 @@ function BoardWorkspaceInner({
           >
             {activeDrawer === 'checklist' && (
               <WiringChecklistPanel
+                key={spaceId}
                 spaceName={content.name}
                 parts={parts}
                 memos={content.memos}
@@ -231,6 +232,9 @@ function BoardWorkspaceInner({
                 error={checklistError}
                 onToggle={(partId, rowId) => toggleCheck(partId, rowId)}
                 onSetMany={(entries) => setManyChecks(entries)}
+                onSaveMemo={(ch, text) => {
+                  useSpaceStore.getState().dispatch({ type: 'setMemo', ch, text, debounced: false });
+                }}
                 onFocusChannel={(ch) => setFocus(ch)}
                 onClose={() => setActiveDrawer('none')}
               />
