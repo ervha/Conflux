@@ -7,6 +7,7 @@ import {
   LayoutGrid,
   ListChecks,
   Lock,
+  MoreHorizontal,
   Pause,
   Play,
   Plus,
@@ -22,6 +23,12 @@ import { useMemo } from 'react';
 import { channelMatrix } from '@/analysis';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {
   Select,
   SelectContent,
@@ -42,13 +49,14 @@ import { channelColor } from './channelColors';
 import { SIM_SPEEDS, type SimSpeed } from './types';
 
 export interface SimControlBarProps {
+  readonly compact: boolean;
   readonly onAddPart?: () => void;
   readonly onSelectPart: (partId: string) => void;
 }
 
 const ALL_CHANNELS_VALUE = '__all__';
 
-export function SimControlBar({ onAddPart, onSelectPart }: SimControlBarProps) {
+export function SimControlBar({ compact, onAddPart, onSelectPart }: SimControlBarProps) {
   const { fitView } = useReactFlow();
   const content = useSpaceStore((s) => s.content);
   const spaceId = useSpaceStore((s) => s.spaceId);
@@ -97,6 +105,22 @@ export function SimControlBar({ onAddPart, onSelectPart }: SimControlBarProps) {
     }
     return { totalChecks: total, doneChecks: done };
   }, [parts, checked]);
+
+  const secondaryActions = [
+    {
+      drawer: 'timeline',
+      label: 'タイムライン',
+      Icon: History,
+      count: sim.history.entries.length > 1 ? sim.history.entries.length : 0,
+    },
+    { drawer: 'history', label: '編集履歴', Icon: Clock, count: historyCount },
+    { drawer: 'channels', label: 'CH 一括変更', Icon: ArrowLeftRight, count: 0 },
+  ] satisfies ReadonlyArray<{
+    drawer: Parameters<typeof toggleDrawer>[0];
+    label: string;
+    Icon: typeof History;
+    count: number;
+  }>;
 
   const handleAutoLayout = () => {
     if (!canEdit || parts.length === 0) return;
@@ -306,48 +330,20 @@ export function SimControlBar({ onAddPart, onSelectPart }: SimControlBarProps) {
           )}
         </Button>
 
-        <Button
-          type="button"
-          size="sm"
-          variant={activeDrawer === 'timeline' ? 'secondary' : 'ghost'}
-          aria-pressed={activeDrawer === 'timeline'}
-          onClick={() => toggleDrawer('timeline')}
-        >
-          <History />
-          <span>タイムライン</span>
-          {sim.history.entries.length > 1 && (
-            <Badge variant="secondary" className="rounded-sm py-0 font-mono text-xs font-semibold tabular-nums">
-              {sim.history.entries.length}
-            </Badge>
-          )}
-        </Button>
-
-        <Button
-          type="button"
-          size="sm"
-          variant={activeDrawer === 'history' ? 'secondary' : 'ghost'}
-          aria-pressed={activeDrawer === 'history'}
-          onClick={() => toggleDrawer('history')}
-        >
-          <Clock />
-          <span>編集履歴</span>
-          {historyCount > 0 && (
-            <Badge variant="secondary" className="rounded-sm py-0 font-mono text-xs font-semibold tabular-nums">
-              {historyCount}
-            </Badge>
-          )}
-        </Button>
-
-        <Button
-          type="button"
-          size="sm"
-          variant={activeDrawer === 'channels' ? 'secondary' : 'ghost'}
-          aria-pressed={activeDrawer === 'channels'}
-          onClick={() => toggleDrawer('channels')}
-        >
-          <ArrowLeftRight />
-          <span>CH 一括変更</span>
-        </Button>
+        {!compact && secondaryActions.map(({ drawer, label, Icon, count }) => (
+          <Button
+            key={drawer}
+            type="button"
+            size="sm"
+            variant={activeDrawer === drawer ? 'secondary' : 'ghost'}
+            aria-pressed={activeDrawer === drawer}
+            onClick={() => toggleDrawer(drawer)}
+          >
+            <Icon />
+            <span>{label}</span>
+            <PanelCount count={count} />
+          </Button>
+        ))}
 
         <Button
           type="button"
@@ -362,7 +358,39 @@ export function SimControlBar({ onAddPart, onSelectPart }: SimControlBarProps) {
             {doneChecks}/{totalChecks}
           </Badge>
         </Button>
+
+        {compact && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" size="icon-sm" variant="ghost" aria-label="その他の盤面操作">
+                <MoreHorizontal />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {secondaryActions.map(({ drawer, label, Icon, count }) => (
+                <DropdownMenuItem
+                  key={drawer}
+                  onSelect={() => toggleDrawer(drawer)}
+                >
+                  <Icon />
+                  <span>{label}</span>
+                  <PanelCount count={count} />
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </div>
     </div>
+  );
+}
+
+function PanelCount({ count }: { readonly count: number }) {
+  if (count === 0) return null;
+
+  return (
+    <Badge variant="secondary" className="rounded-sm py-0 font-mono text-xs font-semibold tabular-nums">
+      {count}
+    </Badge>
   );
 }

@@ -231,7 +231,7 @@ function BoardWorkspaceInner({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <SimControlBar onAddPart={handleOpenAddPicker} onSelectPart={handleSelectPart} />
+      <SimControlBar compact={compact} onAddPart={handleOpenAddPicker} onSelectPart={handleSelectPart} />
       <div className="relative flex min-h-0 flex-1">
         <div inert={compact && activeDrawer !== 'none'} className="min-w-0 flex-1">
           <BoardCanvas
