@@ -1,5 +1,4 @@
 // React Flow 13 による盤面キャンバス（P06）。
-// 段階4ではドラッグ接続は入れない（J8）が、onConnectParts コールバックで後から接続規則を差し込める構造にしておく。
 import {
   Background,
   BackgroundVariant,
@@ -8,7 +7,7 @@ import {
   ReactFlow,
   useReactFlow,
   useViewportStore,
-  type Connection,
+  type OnConnectEnd,
   type EdgeTypes,
   type NodeTypes,
   type OnInit,
@@ -58,13 +57,14 @@ import { NODE } from '@/theme/dimensions';
 import { BoardEmphasisContext, partSelectionEmphasis } from './boardEmphasis';
 import { channelColor } from './channelColors';
 import { categoryMinimapColor } from './cubeMeta';
+import { NEW_CONNECTION_HANDLE_ID } from './dragConnectionOptions';
+import { DragConnectionPopover, type ConnectionDrop } from './DragConnectionPopover';
 import { exportBoardPng } from './exportPng';
 import { exportBoardSvg } from './exportSvg';
 import { NodeActionsContext } from './nodeActionsContext';
 import { PartNode } from './PartNode';
 import {
   LOD_ZOOM_THRESHOLD,
-  type PartConnectionRequest,
   type PartFlowNode,
   type WireFlowEdge,
 } from './types';
@@ -89,7 +89,6 @@ interface NodeMenuState {
 export interface BoardCanvasProps {
   readonly onEditPart?: (partId: string) => void;
   readonly onDeleteParts: (partIds: readonly string[]) => void;
-  readonly onConnectParts?: (request: PartConnectionRequest) => void;
   readonly theme?: 'light' | 'dark';
   readonly onInit?: OnInit<PartFlowNode, WireFlowEdge>;
 }
@@ -160,11 +159,10 @@ const ZoomHud = memo(function ZoomHud() {
 export function BoardCanvas({
   onEditPart,
   onDeleteParts,
-  onConnectParts,
   theme = 'light',
   onInit,
 }: BoardCanvasProps) {
-  const { setCenter } = useReactFlow<PartFlowNode, WireFlowEdge>();
+  const { getZoom, setCenter } = useReactFlow<PartFlowNode, WireFlowEdge>();
 
   const spaceId = useSpaceStore((s) => s.spaceId);
   const content = useSpaceStore((s) => s.content);
@@ -191,7 +189,13 @@ export function BoardCanvas({
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
 
-  const connectable = canEdit && Boolean(onConnectParts);
+  const simplified = useViewportStore(selectSimplified);
+  const connectable = canEdit && !isSimMode && !simplified;
+  const [drop, setDrop] = useState<(ConnectionDrop & {
+    readonly spaceId: typeof spaceId;
+    readonly parts: typeof content.parts;
+  }) | null>(null);
+  if (drop && (!connectable || drop.spaceId !== spaceId)) setDrop(null);
   const menuPart = menu ? circuit.partById.get(menu.partId) : undefined;
   const handleOpenMenu = useCallback((partId: string, anchor: { x: number; y: number }) => {
     setMenu({ partId, x: anchor.x, y: anchor.y });
@@ -232,22 +236,34 @@ export function BoardCanvas({
     setFocus(null);
   }, [setFocus]);
 
-  const handleConnect = useCallback(
-    (connection: Connection) => {
-      if (!canEdit || !onConnectParts) return;
-      const src = parseRowHandleId(connection.sourceHandle);
-      const tgt = parseRowHandleId(connection.targetHandle);
-      onConnectParts({
-        sourcePartId: connection.source,
-        sourceRowId: src?.rowId ?? null,
-        sourceSide: src?.side ?? null,
-        targetPartId: connection.target,
-        targetRowId: tgt?.rowId ?? null,
-        targetSide: tgt?.side ?? null,
-      });
-    },
-    [canEdit, onConnectParts],
-  );
+  const canConnectNow = useCallback(() => (
+    useSpaceStore.getState().spaceId === spaceId &&
+    useSpaceStore.getState().canEdit &&
+    !useBoardStore.getState().sim.isSimulationMode &&
+    getZoom() >= LOD_ZOOM_THRESHOLD
+  ), [getZoom, spaceId]);
+
+  const handleConnectEnd = useCallback<OnConnectEnd>((event, { fromNode, fromHandle }) => {
+    if (!canConnectNow() || !fromNode || !fromHandle || event.type === 'touchcancel') return;
+    const sourceRow = parseRowHandleId(fromHandle.id);
+    if (!sourceRow && fromHandle.id !== NEW_CONNECTION_HANDLE_ID) return;
+    const point = 'changedTouches' in event ? event.changedTouches[0] : event;
+    if (!point) return;
+    const element = 'changedTouches' in event
+      ? document.elementFromPoint(point.clientX, point.clientY)
+      : event.target;
+    const targetPartId = element instanceof Element
+      ? element.closest<HTMLElement>('[data-connection-part]')?.dataset.connectionPart
+      : undefined;
+    if (!targetPartId) return;
+    setDrop({
+      spaceId,
+      parts: useSpaceStore.getState().content.parts,
+      request: { sourcePartId: fromNode.id, sourceRowId: sourceRow?.rowId ?? null, targetPartId },
+      x: point.clientX,
+      y: point.clientY,
+    });
+  }, [canConnectNow, spaceId]);
 
   const minimapNodeColor = useCallback(
     (n: PartFlowNode) => {
@@ -327,6 +343,14 @@ export function BoardCanvas({
         )}
 
         <div className="relative min-h-0 flex-1">
+          {connectable && drop && drop.spaceId === spaceId && (
+            <DragConnectionPopover
+              drop={drop}
+              parts={drop.parts}
+              onClose={() => setDrop(null)}
+              onConnect={(command) => canConnectNow() && dispatch(command).stats.docWrites > 0}
+            />
+          )}
           <BoardEmphasisContext.Provider value={partEmphasis}>
             <ReactFlow<PartFlowNode, WireFlowEdge>
               key={spaceId ?? 'empty'}
@@ -344,7 +368,8 @@ export function BoardCanvas({
               onNodeContextMenu={handleNodeContextMenu}
               onNodeDoubleClick={handleNodeDoubleClick}
               onPaneClick={handlePaneClick}
-              onConnect={connectable ? handleConnect : undefined}
+              onConnectEnd={connectable ? handleConnectEnd : undefined}
+              connectOnClick={false}
               connectionMode={ConnectionMode.Loose}
               nodesConnectable={connectable}
               nodesDraggable={canEdit}

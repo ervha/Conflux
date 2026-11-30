@@ -1,17 +1,18 @@
 // 盤面のパーツ 1 つ分のノード（P06）。
 // 寸法は src/theme/dimensions.ts（NODE）の固定値に合わせ、配線の端点と一致させる。
 // 低倍率（LOD_ZOOM_THRESHOLD 未満）ではコネクト行を描かず簡略表示に切り替え、300 パーツ全体表示を軽くする。
-import { Handle, Position, useViewportStore, type NodeProps, type ViewportStore } from '@xyflow/react';
+import { Handle, Position, useUpdateNodeInternals, useViewportStore, type NodeProps, type ViewportStore } from '@xyflow/react';
 import {
   AlertCircle,
   ArrowDown,
   ArrowUp,
   MoreHorizontal,
   Pencil,
+  Plug,
   Play,
   Radio,
 } from 'lucide-react';
-import { memo, useContext, type CSSProperties } from 'react';
+import { memo, useContext, useEffect, useEffectEvent, type CSSProperties } from 'react';
 import { cn } from 'cn';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -34,6 +35,7 @@ import { NODE } from '@/theme/dimensions';
 import { BoardEmphasisContext } from './boardEmphasis';
 import { channelBadgeBackgroundColor, channelBadgeTextColor, channelColor } from './channelColors';
 import { CUBE_ICONS, formatCubeParamBadges } from './cubeMeta';
+import { NEW_CONNECTION_HANDLE_ID } from './dragConnectionOptions';
 import { useNodeActions } from './nodeActionsContext';
 import { LOD_ZOOM_THRESHOLD, type PartFlowNode } from './types';
 
@@ -183,21 +185,22 @@ function ConnectRowView({
         useBoardStore.getState().tapRow(partId, row.id, send, row.channel);
       }}
     >
-      {/* 将来 J8 有効時はこの位置に対話ハンドルを重ねる（段階4では描画しない） */}
       {connectable && (
         <>
           <Handle
             type="source"
             id={rowHandleId('left', row.id)}
             position={Position.Left}
-            className="part-row-handle"
+            className="part-row-handle nopan"
+            title="ドラッグして接続"
             style={LEFT_ROW_HANDLE_STYLE}
           />
           <Handle
             type="source"
             id={rowHandleId('right', row.id)}
             position={Position.Right}
-            className="part-row-handle"
+            className="part-row-handle nopan"
+            title="ドラッグして接続"
             style={RIGHT_ROW_HANDLE_STYLE}
           />
         </>
@@ -256,6 +259,13 @@ function PartNodeComponent({ id, selected }: NodeProps<PartFlowNode>) {
   const issues = useSpaceStore((s) => s.partIssues.get(id));
   const { onOpenMenu, onEditPart, connectable } = useNodeActions();
 
+  const updateNodeInternals = useUpdateNodeInternals();
+  const updateHandles = useEffectEvent(() => updateNodeInternals(id));
+  const interactiveRows = connectable ? part?.connects : undefined;
+  useEffect(() => {
+    updateHandles();
+  }, [connectable, interactiveRows]);
+
   if (!part || !nodeState) return null;
 
   const height = nodeHeight(part);
@@ -313,7 +323,7 @@ function PartNodeComponent({ id, selected }: NodeProps<PartFlowNode>) {
             </Badge>
           )}
         </div>
-        <Handle type="source" id={WIRE_HANDLE_ID} position={Position.Right} className="part-wire-handle" />
+        <Handle type="source" id={WIRE_HANDLE_ID} position={Position.Right} className="part-wire-handle" isConnectable={false} />
       </div>
     );
   }
@@ -337,6 +347,7 @@ function PartNodeComponent({ id, selected }: NodeProps<PartFlowNode>) {
         boxShadow: 'var(--board-node-shadow)',
       }}
       data-lod="full"
+      data-connection-part={connectable ? id : undefined}
     >
       {/* 1. 状態・パラメータバッジ帯（実状態がある場合のみ中身を表示） */}
       <div
@@ -369,6 +380,19 @@ function PartNodeComponent({ id, selected }: NodeProps<PartFlowNode>) {
           </span>
         </div>
         <div className="nodrag nopan flex shrink-0 items-center gap-1">
+          {connectable && (
+            <div className="relative size-6">
+              <Handle
+                type="source"
+                id={NEW_CONNECTION_HANDLE_ID}
+                position={Position.Right}
+                className="part-new-connection-handle"
+                title="新規接続ポート（ドラッグして接続）"
+              >
+                <Plug className="pointer-events-none size-3.5" aria-hidden="true" />
+              </Handle>
+            </div>
+          )}
           {isSimMode ? (
             <button
               type="button"
@@ -475,7 +499,7 @@ function PartNodeComponent({ id, selected }: NodeProps<PartFlowNode>) {
       )}
 
       {/* 固定ハンドル: 実際の左右端点は WireEdge が wireGeometry で計算する */}
-      <Handle type="source" id={WIRE_HANDLE_ID} position={Position.Right} className="part-wire-handle" />
+      <Handle type="source" id={WIRE_HANDLE_ID} position={Position.Right} className="part-wire-handle" isConnectable={false} />
     </div>
   );
 }
