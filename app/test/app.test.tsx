@@ -1,4 +1,4 @@
-import { fireEvent, within, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, within, render, screen, waitFor } from '@testing-library/react';
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
 import { LocalPreviewBackend } from '@/backend';
@@ -42,6 +42,41 @@ describe('App（スモークテスト・入出力統合）', () => {
     expect(within(header).getByRole('link', { name: 'パーツ仕様一覧' })).toHaveAttribute('href', '/parts/');
   });
 
+  it.each(['guest', 'google'] as const)('%s の一覧を取得中は空表示を出さず、0件なら作成を案内する', async (initialAuth) => {
+    const backend = new LocalPreviewBackend({ initialAuth });
+    let finishRequest!: () => void;
+    const request = new Promise<Awaited<ReturnType<typeof backend.listSpaces>>>((resolve) => {
+      finishRequest = () => resolve([]);
+    });
+    vi.spyOn(backend, 'listSpaces').mockReturnValue(request);
+    render(<App backend={backend} />);
+
+    const main = within(screen.getByRole('main'));
+    const sidebar = within(screen.getByRole('complementary', { name: 'サイドバー' }));
+    expect(main.getByText('スペース一覧を読み込み中…')).toBeVisible();
+    expect(sidebar.getByText('スペース一覧を読み込み中…')).toBeVisible();
+    expect(main.queryByText('開くスペースがありません')).not.toBeInTheDocument();
+    expect(sidebar.queryByText('表示できるスペースがありません')).not.toBeInTheDocument();
+
+    await act(async () => finishRequest());
+    expect(await main.findByText('開くスペースがありません')).toBeVisible();
+    expect(main.getByRole('button', { name: '新しいスペースを作成' })).toBeVisible();
+    expect(sidebar.getByText('表示できるスペースがありません')).toBeVisible();
+  });
+
+  it('一覧の取得に失敗するとメインとサイドバーに失敗を表示する', async () => {
+    const backend = new LocalPreviewBackend({ initialAuth: 'google' });
+    vi.spyOn(backend, 'listSpaces').mockRejectedValue(new Error('unavailable'));
+    render(<App backend={backend} />);
+
+    const main = within(screen.getByRole('main'));
+    const sidebar = within(screen.getByRole('complementary', { name: 'サイドバー' }));
+    expect(await main.findByRole('alert')).toHaveTextContent('スペース一覧を読み込めませんでした');
+    expect(sidebar.getByRole('alert')).toHaveTextContent('スペース一覧を読み込めませんでした');
+    expect(main.queryByText('開くスペースがありません')).not.toBeInTheDocument();
+    expect(sidebar.queryByText('表示できるスペースがありません')).not.toBeInTheDocument();
+  });
+
   it('エディタの操作列からページ遷移せずに簡易ヘルプを開く', async () => {
     render(<App />);
     const location = window.location.href;
@@ -66,7 +101,7 @@ describe('App（スモークテスト・入出力統合）', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: '設定' }));
     const dialog = await screen.findByRole('dialog', { name: '設定' });
-    expect(within(dialog).getByText('v0.1.61')).toBeInTheDocument();
+    expect(within(dialog).getByText('v0.1.62')).toBeInTheDocument();
     expect(within(dialog).getByText('0.2.0 以降の更新をここに載せます。')).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: '更新履歴を開く' })).toHaveAttribute('href', '/changelog/');
     const sitemapLink = within(dialog).getByRole('link', { name: 'サイトマップ' });
