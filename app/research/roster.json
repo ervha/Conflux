@@ -51,8 +51,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "M404ロケットランチャー",
@@ -117,8 +117,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "PUNI☆MOFUマオアクスタ",
@@ -128,8 +128,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "es光チップ背景ボックス",
@@ -436,8 +436,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "アイアンメーデン",
@@ -480,8 +480,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "アウトゥムミニモ",
@@ -821,8 +821,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "アフタル水着ウォーターガン",
@@ -1041,8 +1041,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "イドラ：背景ポスターB",
@@ -1052,8 +1052,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "イド・ラッピーのフィギュア",
@@ -1712,8 +1712,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "エアル：サイネージ",
@@ -2350,8 +2350,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "エアル：観葉植物",
@@ -3626,8 +3626,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "オールドガスポンプ",
@@ -4077,8 +4077,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "カラーフェンス/5",
@@ -4088,8 +4088,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "カレーライス",
@@ -4220,8 +4220,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "ギルプリ：エルフィーナポスター",
@@ -4231,8 +4231,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "ギルプリ：クオンポスター",
@@ -4242,8 +4242,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "ギルプリ：クロエポスター",
@@ -4253,8 +4253,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "ギルプリ：ミャオポスター",
@@ -4264,8 +4264,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "クイックフードサーバー",
@@ -6156,8 +6156,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "ジャックランタン",
@@ -7261,8 +7261,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "ソルトブルーチェア",
@@ -8097,8 +8097,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "ネオネム：ドア",
@@ -10473,8 +10473,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "ブルーライト",
@@ -10517,8 +10517,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "ブロックベース：壁面パネル",
@@ -10990,8 +10990,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "ホールケーキ",
@@ -11738,8 +11738,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "ユー・エムエー",
@@ -13091,8 +13091,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "ルナールブラン",
@@ -14532,8 +14532,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "五月人形",
@@ -14587,8 +14587,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "冷やし野菜",
@@ -15247,8 +15247,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "歩行者用信号機",
@@ -15368,8 +15368,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "清夏のジェネ水着フラッグ",
@@ -15401,8 +15401,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "潮騒のアネット水着ビーチボール",
@@ -15467,8 +15467,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "番傘",
@@ -15489,8 +15489,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "皇巫アマテラス日蝕アクスタ",
@@ -15500,8 +15500,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "矢印板",
@@ -15555,8 +15555,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "立体図形：キング",
@@ -15643,8 +15643,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "立体図形：三角柱",
@@ -15654,8 +15654,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "立体図形：中空円柱",
@@ -15665,8 +15665,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "立体図形：丸枠",
@@ -16039,8 +16039,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "立体図形：円柱",
@@ -16050,8 +16050,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "立体図形：円環体",
@@ -16061,8 +16061,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "立体図形：半球",
@@ -16072,8 +16072,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "立体図形：四角枠",
@@ -16292,8 +16292,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "立体図形：発光カプセル形状",
@@ -16655,8 +16655,8 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "立体図形：薄型直方体",
@@ -17304,7 +17304,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false,
+  "detailConfirmed": true,
   "wikiOnly": false
  },
  {
@@ -20835,7 +20835,7 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
+  "detailConfirmed": true,
   "wikiOnly": false
  },
  {
@@ -21209,7 +21209,7 @@
   ],
   "price": "-",
   "rarity": "★1",
-  "detailConfirmed": false,
+  "detailConfirmed": true,
   "wikiOnly": false
  },
  {
@@ -21220,7 +21220,7 @@
   ],
   "price": "-",
   "rarity": "★5",
-  "detailConfirmed": false,
+  "detailConfirmed": true,
   "wikiOnly": false
  }
 ]
