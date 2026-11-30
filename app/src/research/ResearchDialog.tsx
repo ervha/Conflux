@@ -9,7 +9,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 import { ResearchStatusBadge } from './ResearchStatusBadge';
 import type { ResearchItem, ResearchSection } from './researchItems';
 import {
-  CAPABILITIES, COLORS, OPERATIONS, PRESENCE, resultSchema,
+  CAPABILITIES, COLORS, OPERATIONS, PRESENCE, canWithdrawResearch, resultSchema,
   type MasterItem, type ResearchAction, type ResearchResult,
 } from './researchRecords';
 import { getProvisionalSubcategories } from './provisionalSubcategories';
@@ -163,7 +163,7 @@ export function ResearchDialog({ part, initialKind, name, master, store, ready, 
     : undefined;
 
   async function send(action: ResearchAction) {
-    if (!store || !ready || !name || pending) return;
+    if (!store || !ready || pending || (action.kind !== 'withdraw' && !name)) return;
     setPending(true);
     setError('');
     try {
@@ -248,6 +248,17 @@ export function ResearchDialog({ part, initialKind, name, master, store, ready, 
                 <Button type="submit" variant="outline" className="min-h-10"
                   disabled={blocked || (item.kind === 'カテゴリー確認' && !options.length)}>結果を送信</Button>
               </form>
+            )}
+            {record && record.assigneeUid === store?.uid && (
+              <div className="grid gap-2">
+                {record.state === '検証待ち' && <p>担当表明を取り消すと、提出した記録も取り下げます。</p>}
+                {record.state === '検証済み' && <p>検証が始まったため、担当表明は取り消せません。</p>}
+                <Button type="button" variant="outline" className="min-h-10"
+                  disabled={pending || !ready || !canWithdrawResearch(record, store?.uid)}
+                  onClick={() => void send({ kind: 'withdraw', id: part.id, section: item.kind })}>
+                  担当表明を取り消す
+                </Button>
+              </div>
             )}
             {item.state === '検証待ち' && <p>担当者とは別の人が、自分の名前で結果を検証してください。</p>}
             {canVerify && (

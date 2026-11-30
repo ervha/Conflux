@@ -66,7 +66,12 @@ export function createResearchStore(db: Firestore, uid: string): ResearchStore {
       await runTransaction(db, async (transaction) => {
         const snapshot = await transaction.get(ref);
         const current = snapshot.exists() ? researchRecordSchema.parse(snapshot.data()) : undefined;
-        transaction.set(ref, advanceResearch(current, action, uid, date));
+        const next = advanceResearch(current, action, uid, date);
+        if (next) {
+          transaction.set(ref, next);
+        } else {
+          transaction.delete(ref);
+        }
       });
     },
     async saveMaster(item, previousLabel) {

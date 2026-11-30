@@ -63,6 +63,9 @@ service cloud.firestore {
         && researchText(request.resource.data.assignee, 80)
         && request.resource.data.assigneeUid == uid();
       allow update: if isAnonymous() && (canSubmit() || canVerify());
+      allow delete: if isAnonymous() && id.matches('R-[0-9]{4,}-(detail|connect|category)')
+        && resource.data.assigneeUid == uid()
+        && resource.data.state in ['調査中', '検証待ち'];
 
       function canSubmit() {
         let data = request.resource.data;
