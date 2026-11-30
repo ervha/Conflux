@@ -152,12 +152,17 @@ describe('zero_delay_loop: ディレイなしの循環（P03 の伝播規則に�
 
 describe('missing_reset: リセット漏れ', () => {
   it.each([
-    ['カウンター', p('x', [['increment_count', 1]], { cubeType: 'counter' })],
-    ['タイマー', p('x', [['timer_start', 1]], { cubeType: 'timer_a' })],
-    ['初期無効', p('x', [['enable_touchable', 1]], { isConnectEnabled: false })],
-    ['初期非表示', p('x', [['enable_touchable', 1]], { isVisible: false })],
-  ])('%s で、元に戻す受信がなければ出す', (_, part) => {
-    expect(only([sourcePart('s', 1), part], 'missing_reset').map((d) => d.partIds)).toEqual([['x']]);
+    ['カウンター', p('x', [['increment_count', 1]], { cubeType: 'counter' }), 'x'],
+    ['タイマー', p('x', [['timer_start', 1]], { cubeType: 'timer_a' }), 'x'],
+    ['初期送受信 OFF', p('x', [['enable_touchable', 1]], { isConnectEnabled: false }), 'x（初期送受信 OFF）'],
+    ['初期非表示', p('x', [['enable_touchable', 1]], { isVisible: false }), 'x'],
+  ])('%s で、元に戻す受信がなければ出す', (_, part, displayedName) => {
+    expect(only([sourcePart('s', 1), part], 'missing_reset')).toMatchObject([
+      {
+        partIds: ['x'],
+        message: `${displayedName} に、状態を戻す受信行が設定されていません。一度起動した後に元に戻らない（詰み）可能性があります。`,
+      },
+    ]);
   });
 
   it('元に戻す受信があれば出ない。受信行がないパーツも出ない', () => {

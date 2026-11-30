@@ -1,5 +1,5 @@
 // 受信をきっかけに、その場で送信しうる経路を表す。
-// カウント数、混合キューブの条件、無効状態は静的には判定しない。
+// カウント数、混合キューブの条件、コネクト送受信の有効・無効は静的には判定しない。
 import { ConnectType, CubeType, type OrderedConnectRow, type Part } from '@/domain';
 import { type Circuit, rowsOf } from '@/engine';
 
