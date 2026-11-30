@@ -99,7 +99,7 @@ function buildStateBadges(part: Part, state: NodeState, issues?: readonly PartIs
       list.push({ text: '達成', tone: 'info' });
     }
   }
-  if (!state.isEnabled) list.push({ text: '無効', tone: 'danger' });
+  if (!state.isConnectEnabled) list.push({ text: '無効', tone: 'danger' });
   if (!state.isVisible) list.push({ text: '非表示', tone: 'warning' });
   if (!state.isTouchable) list.push({ text: '接触OFF', tone: 'secondary' });
   if (!state.isAccessible) list.push({ text: '操作OFF', tone: 'secondary' });
@@ -275,10 +275,10 @@ function PartNodeComponent({ id, selected }: NodeProps<PartFlowNode>) {
 
   const frameClass = cn(
     'board-motion box-border overflow-hidden rounded-lg border transition-[border-color,opacity,outline-color] duration-150 ease-out select-none',
-    nodeState.isEnabled
+    nodeState.isConnectEnabled
       ? 'bg-board-node border-board-node-border'
       : 'bg-board-node-disabled border-dashed border-board-node-border',
-    nodeState.isPoweredOn && nodeState.isEnabled && 'border-board-success',
+    nodeState.isPoweredOn && nodeState.isConnectEnabled && 'border-board-success',
     highlighted && 'outline-2 outline-board-active -outline-offset-1',
     !highlighted && selected && 'outline-2 outline-ring -outline-offset-1',
     !highlighted && !selected && emphasis === 'focused' && 'outline-1 outline-ring -outline-offset-1',
@@ -307,7 +307,7 @@ function PartNodeComponent({ id, selected }: NodeProps<PartFlowNode>) {
           </span>
         </div>
         <div className="flex items-center gap-1.5">
-          {!nodeState.isEnabled && (
+          {!nodeState.isConnectEnabled && (
             <Badge variant="danger" className="rounded-sm py-0 text-[11px]">
               無効
             </Badge>

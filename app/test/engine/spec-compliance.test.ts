@@ -18,15 +18,15 @@ describe('操作とコネクトの仕様', () => {
       isTouchable: !enabled.isTouchable,
       isAccessible: !enabled.isAccessible,
     })]);
-    const disabled = new Sim([part('p', [], { ...enabled, initialDisabled: true })]);
+    const connectDisabled = new Sim([part('p', [], { ...enabled, initialDisabled: true })]);
 
     active.userTrigger('p');
     blocked.userTrigger('p');
-    disabled.userTrigger('p');
+    connectDisabled.userTrigger('p');
 
     expect(active.node('p').isPoweredOn).toBe(true);
     expect(blocked.node('p').isPoweredOn).toBe(false);
-    expect(disabled.node('p').isPoweredOn).toBe(false);
+    expect(connectDisabled.node('p').isPoweredOn).toBe(true);
   });
 
   it.each(accessGimmicks)('%s はアクセスが無効なときに操作で送信しない', (cubeType) => {
@@ -104,7 +104,7 @@ describe('操作とコネクトの仕様', () => {
     ]);
 
     sim.send('source', 0);
-    expect(sim.node('area').isEnabled).toBe(true);
+    expect(sim.node('area').isConnectEnabled).toBe(true);
     expect(sim.node('target').isVisible).toBe(false);
 
     sim.userTrigger('area');

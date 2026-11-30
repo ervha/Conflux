@@ -50,6 +50,7 @@ export function readNode(n: engine.NodeState): NodeDump {
   return NODE_FIELDS.map((f) => {
     if (f === 'currentTimerSeconds') return n.timerMs / 1000;
     if (f === 'delayProgress') return n.delayElapsedMs / 1000;
+    if (f === 'isEnabled') return n.isConnectEnabled;
     return n[f];
   });
 }
