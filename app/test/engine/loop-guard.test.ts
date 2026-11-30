@@ -6,7 +6,7 @@ import { conn, part, relay, Sim } from './helpers';
 
 /** CH 001 を1回送ると count 個のカウンターが1件ずつ受信する回路 */
 const fanOut = (count: number): Part[] => [
-  part('source', [conn('s', ConnectType.send, 1)]),
+  part('source', [conn('s', ConnectType.sendActionInteract, 1)]),
   ...Array.from({ length: count }, (_, i) =>
     part(`counter${i}`, [conn(`c${i}_r`, ConnectType.incrementCount, 1)], {
       cubeType: CubeType.counter,
@@ -35,7 +35,7 @@ describe('ゼロ遅延ループの打ち切り', () => {
   });
 
   it('演出終了送信を挟むループでも伝播が終了する', () => {
-    const effect = part('effect', [conn('e_r', ConnectType.receive, 1), conn('e_s', ConnectType.sendEffectEnd, 2)], {
+    const effect = part('effect', [conn('e_r', ConnectType.playTextEffect, 1), conn('e_s', ConnectType.sendEffectEnd, 2)], {
       cubeType: CubeType.textEffect,
     });
     const sim = new Sim([effect, relay('back', 2, 1)]);
@@ -52,11 +52,11 @@ describe('ゼロ遅延ループの打ち切り', () => {
 
   it('同じパーツでも別の受信設定からの再入は通す', () => {
     const a = part('a', [
-      conn('a_r1', ConnectType.receive, 1),
-      conn('a_r3', ConnectType.receive, 3),
-      conn('a_s', ConnectType.send, 2),
-    ]);
-    const sim = new Sim([part('source', [conn('s', ConnectType.send, 1)]), a, relay('b', 2, 3)]);
+      conn('a_r1', ConnectType.playTextEffect, 1),
+      conn('a_r3', ConnectType.show, 3),
+      conn('a_s', ConnectType.sendEffectEnd, 2),
+    ], { cubeType: CubeType.textEffect });
+    const sim = new Sim([part('source', [conn('s', ConnectType.sendActionInteract, 1)]), a, relay('b', 2, 3)]);
     sim.send('source', 0);
     // a は ch1 と ch3 の2回受信してから打ち切られる
     expect(sim.receivedCount('a')).toBe(2);
@@ -92,8 +92,8 @@ describe('1回の伝播あたりの上限', () => {
   it('打ち切りは次の伝播に持ち越さない', () => {
     const sim = new Sim([
       ...eightRelays(),
-      part('source', [conn('s', ConnectType.send, 9)]),
-      part('target', [conn('t', ConnectType.receive, 9)]),
+      part('source', [conn('s', ConnectType.sendActionInteract, 9)]),
+      part('target', [conn('t', ConnectType.show, 9)]),
     ]);
     sim.send('relay0', 1);
     sim.send('source', 0);
@@ -108,7 +108,7 @@ describe('ループでない回路の挙動は変えない', () => {
       targetCount: 5,
     });
     const sim = new Sim([
-      part('source', [conn('s', ConnectType.send, 1)]),
+      part('source', [conn('s', ConnectType.sendActionInteract, 1)]),
       relay('left', 1, 2),
       relay('right', 1, 2),
       counter,
@@ -128,18 +128,18 @@ describe('ループでない回路の挙動は変えない', () => {
       { cubeType: CubeType.logicAnd },
     );
     const sim = new Sim([
-      part('source', [conn('s', ConnectType.send, 1)]),
+      part('source', [conn('s', ConnectType.sendActionInteract, 1)]),
       relay('left', 1, 2),
       relay('right', 1, 3),
       and,
-      part('goal', [conn('g_r', ConnectType.receive, 4)]),
+      part('goal', [conn('g_r', ConnectType.show, 4)]),
     ]);
     sim.send('source', 0);
     expect(sim.receivedCount('goal')).toBe(1);
   });
 
   it('ディレイを挟むループは遅延が明けるたびに回り続ける', () => {
-    const delay = part('delay', [conn('d_r', ConnectType.receive, 1), conn('d_s', ConnectType.sendDelayElapsed, 2)], {
+    const delay = part('delay', [conn('d_r', ConnectType.receiveDelay, 1), conn('d_s', ConnectType.sendDelayElapsed, 2)], {
       cubeType: CubeType.delay,
     });
     const sim = new Sim([delay, relay('back', 2, 1)]);

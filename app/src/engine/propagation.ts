@@ -1,6 +1,6 @@
 // lib/providers/simulation_controller.dart の伝播規則の移植（試作A の propagation.ts を本採用）。
 // 処理の順序（深さ優先・パーツ順）とログを出す位置は、結果が変わるため Dart 版に合わせている。
-import { ConnectType, CubeType, getConnectLabel, isEnableType, isMessageCube, isSendType, type OrderedConnectRow, type Part } from '@/domain';
+import { ConnectType, CubeType, getConnectLabel, isEnableType, isSendType, type ConnectTypeId, type OrderedConnectRow, type Part } from '@/domain';
 import { type Circuit, rowsOf } from './circuit';
 import { soundEffectLabel, textEffectLabel } from './labels';
 import type { NodeState } from './state';
@@ -43,26 +43,19 @@ export class Propagator {
     return { id: ++this.tx.lastPropagationId, activeReceives: new Set(), receiveCount: 0, isTruncated: false };
   }
 
-  triggerSendConnects(sender: Part, propagation: Propagation, specificType?: string): void {
+  triggerSendConnects(sender: Part, propagation: Propagation, specificType?: ConnectTypeId): void {
     const state = this.tx.node(sender.id);
     if (state && !state.isEnabled) return;
 
-    const sends = rowsOf(this.circuit, sender.id).filter((c) => isSendType(c.type));
-    if (sends.length === 0) return;
-
-    if (sender.cubeType === CubeType.random) {
-      this.dispatch(sender, sends[this.env.randomInt(sends.length)]!, propagation);
-      return;
+    const sendType = specificType ?? (sender.cubeType === CubeType.random ? ConnectType.sendRandom : undefined);
+    const sends = rowsOf(this.circuit, sender.id).filter((row) =>
+      sendType === undefined ? isSendType(row.type) : row.type === sendType,
+    );
+    if (sender.cubeType === CubeType.random && sendType === ConnectType.sendRandom) {
+      if (sends.length > 0) this.dispatch(sender, sends[this.env.randomInt(sends.length)]!, propagation);
+    } else {
+      for (const row of sends) this.dispatch(sender, row, propagation);
     }
-
-    if (specificType !== undefined) {
-      let targets = sends.filter((s) => s.type === specificType);
-      if (targets.length === 0) targets = sends.filter((s) => s.type === ConnectType.send);
-      for (const row of targets) this.dispatch(sender, row, propagation);
-      return;
-    }
-
-    for (const row of sends) this.dispatch(sender, row, propagation);
   }
 
   dispatch(sender: Part, sendRow: OrderedConnectRow, propagation: Propagation): void {
@@ -143,14 +136,17 @@ export class Propagator {
     const text = textEffectLabel(receiver);
     const sound = soundEffectLabel(receiver);
 
-    if (receiver.cubeType === CubeType.delay) {
+    if (receiver.cubeType === CubeType.delay && recvRow.type === ConnectType.receiveDelay) {
       this.tx.write(id, { isDelayPending: true, delayElapsedMs: 0 });
       logReceive(`遅延開始 (${receiver.delaySeconds}秒)`);
+    } else if (receiver.cubeType === CubeType.random && recvRow.type === ConnectType.receiveRandom) {
+      logReceive(getConnectLabel(recvRow.type));
+      this.triggerSendConnects(receiver, propagation, ConnectType.sendRandom);
     } else if (receiver.cubeType === CubeType.counter) {
       if (recvRow.type === ConnectType.resetCount) {
         this.tx.write(id, { currentCount: 0, hasSentOnce: false, receivedChannels: [] });
         logReceive(`カウントリセット (0/${receiver.targetCount})`);
-      } else {
+      } else if (recvRow.type === ConnectType.incrementCount) {
         this.tx.write(id, { currentCount: state().currentCount + 1 });
         logReceive(`カウント+1 (${state().currentCount}/${receiver.targetCount})`);
         if (state().currentCount >= receiver.targetCount && !state().hasSentOnce) {
@@ -181,29 +177,26 @@ export class Propagator {
     } else if (receiver.cubeType === CubeType.timerA || receiver.cubeType === CubeType.timerB) {
       // Dart 版と同じく、タイマーの受信はログを残さない
       this.applyTimerControl(receiver, recvRow.type, propagation);
-    } else if (text !== null) {
+    } else if (recvRow.type === ConnectType.playTextEffect && text !== null) {
       this.showMessage(id, text);
       logReceive(`[${text}] 演出再生`);
       this.triggerSendConnects(receiver, propagation, ConnectType.sendEffectEnd);
-    } else if (sound !== null) {
+    } else if (recvRow.type === ConnectType.playSoundEffect && sound !== null) {
       this.showMessage(id, `SE: ${sound}`);
       logReceive(`SE [${sound}] 再生`);
       this.triggerSendConnects(receiver, propagation, ConnectType.sendEffectEnd);
-    } else if (isMessageCube(receiver.cubeType)) {
+    } else {
       if (receiver.cubeType === CubeType.messagePack && recvRow.type === ConnectType.showMessage) {
         this.showMessage(id, receiver.description !== '' ? receiver.description : receiver.name);
       }
       logReceive(getConnectLabel(recvRow.type));
-    } else {
-      logReceive(getConnectLabel(recvRow.type));
-      this.triggerSendConnects(receiver, propagation);
     }
 
     this.tx.markChanged();
   }
 
   /** 状態を変えるだけの受信を処理する。処理したら true（そこで止まり、先へ伝播しない）。 */
-  private applyStateChange(id: string, type: string, logReceive: (actionLabel: string) => void): boolean {
+  private applyStateChange(id: string, type: ConnectTypeId, logReceive: (actionLabel: string) => void): boolean {
     const set = (change: Partial<NodeState>, label: string): true => {
       this.tx.write(id, change);
       logReceive(label);
@@ -236,7 +229,7 @@ export class Propagator {
     }
   }
 
-  private applyTimerControl(receiver: TimerPart, type: string, propagation: Propagation): void {
+  private applyTimerControl(receiver: TimerPart, type: ConnectTypeId, propagation: Propagation): void {
     const state = this.tx.node(receiver.id)!;
     const { time } = this.env;
     let change: Partial<NodeState>;
@@ -254,7 +247,7 @@ export class Propagator {
       if (adjusted.expired) this.triggerSendConnects(receiver, propagation, ConnectType.sendTimerExpire);
       return;
     } else {
-      change = { isTimerRunning: true };
+      return;
     }
     this.tx.write(receiver.id, change);
   }

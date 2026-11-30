@@ -21,14 +21,14 @@ async function setupChannelSession(role: Role) {
     ...createPart({ id: 'p1', spaceId: 's1', name: 'スイッチA', cubeType: CubeType.footSwitch, order: 'a' }),
     connects: {
       r1: { type: ConnectType.sendOn, channel: 1, label: '扉1', order: 'a' },
-      r2: { type: ConnectType.receive, channel: 2, label: '解除', order: 'b' },
+      r2: { type: ConnectType.show, channel: 2, label: '解除', order: 'b' },
     },
   };
   const p2 = {
     ...createPart({ id: 'p2', spaceId: 's1', name: '境界パーツ', cubeType: CubeType.commonOther, order: 'b' }),
     connects: {
-      r3: { type: ConnectType.send, channel: 998, label: '', order: 'a' },
-      r4: { type: ConnectType.receive, channel: 999, label: '', order: 'b' },
+      r3: { type: ConnectType.sendActionInteract, channel: 998, label: '', order: 'a' },
+      r4: { type: ConnectType.show, channel: 999, label: '', order: 'b' },
     },
   };
 

@@ -76,11 +76,11 @@ export const CUBE_TYPES = {
   [CubeType.footSwitch]: def('フットスイッチ', CubeCategory.basic, { maxSend: 2, accessibleSupported: true }),
   [CubeType.footSwitchB]: def('フットスイッチB', CubeCategory.basic, { maxSend: 2, accessibleSupported: true }),
   [CubeType.accessSwitch]: def('アクセススイッチ', CubeCategory.basic, { maxSend: 2, accessibleSupported: true }),
-  [CubeType.commonOther]: def('共通/その他', CubeCategory.basic, { accessibleSupported: true }),
+  [CubeType.commonOther]: def('共通/その他', CubeCategory.basic, { maxSend: 0, accessibleSupported: true }),
   [CubeType.logicAnd]: def('混合キューブ', CubeCategory.logic, { maxReceive: 2 }),
   [CubeType.counter]: def('カウントアップキューブ', CubeCategory.logic, { maxReceive: 2 }),
-  [CubeType.delay]: def('ディレイキューブ', CubeCategory.logic),
-  [CubeType.random]: def('ランダムキューブ', CubeCategory.logic, { maxSend: 5 }),
+  [CubeType.delay]: def('ディレイキューブ', CubeCategory.logic, { maxReceive: 7 }),
+  [CubeType.random]: def('ランダムキューブ', CubeCategory.logic, { maxSend: 5, maxReceive: 7 }),
   [CubeType.timerA]: def('タイマーキューブ', CubeCategory.timerSound, { maxReceive: 3 }),
   [CubeType.timerB]: def('タイマーキューブB (減少)', CubeCategory.timerSound, { maxReceive: 3 }),
   [CubeType.textEffect]: def('テキスト演出キューブ', CubeCategory.timerSound),
@@ -184,14 +184,22 @@ export function getSendOptions(cube: CubeTypeId): ConnectTypeId[] {
     case CubeType.actionArea:
       return [ConnectType.sendActionInteract];
     case CubeType.commonOther:
-      return [ConnectType.send];
+      return [];
   }
 }
 
 /** 選べる受信種別（現行の getReceiveOptions）。先頭が新しい行の既定値。 */
 export function getReceiveOptions(cube: CubeTypeId): ConnectTypeId[] {
-  const list: ConnectTypeId[] =
-    cube === CubeType.logicAnd ? [ConnectType.receiveCond1, ConnectType.receiveCond2] : [ConnectType.receive];
+  const list: ConnectTypeId[] = [];
+  if (cube === CubeType.logicAnd) list.push(ConnectType.receiveCond1, ConnectType.receiveCond2);
+  else if (cube === CubeType.delay) list.push(ConnectType.receiveDelay);
+  else if (cube === CubeType.random) list.push(ConnectType.receiveRandom);
+  else if (cube === CubeType.counter) list.push(ConnectType.incrementCount);
+  else if (isTimerCube(cube)) list.push(ConnectType.timerStart);
+  else if (isSwitchCube(cube)) list.push(ConnectType.turnOn);
+  else if (cube === CubeType.textEffect) list.push(ConnectType.playTextEffect);
+  else if (isSoundCube(cube)) list.push(ConnectType.playSoundEffect);
+  else if (cube === CubeType.messagePack) list.push(ConnectType.showMessage);
 
   list.push(ConnectType.enable, ConnectType.disable, ConnectType.show, ConnectType.hide);
 
@@ -202,27 +210,20 @@ export function getReceiveOptions(cube: CubeTypeId): ConnectTypeId[] {
     list.push(ConnectType.enableAccessible, ConnectType.disableAccessible);
   }
   if (isSwitchCube(cube)) {
-    list.push(ConnectType.turnOn, ConnectType.turnOff);
+    list.push(ConnectType.turnOff);
   }
 
   if (isTimerCube(cube)) {
     list.push(
-      ConnectType.timerStart,
       ConnectType.timerStop,
       ConnectType.timerAdd,
       ConnectType.timerSub,
       ConnectType.timerReset,
     );
-  } else if (cube === CubeType.textEffect) {
-    list.push(ConnectType.playTextEffect);
-  } else if (isSoundCube(cube)) {
-    list.push(ConnectType.playSoundEffect);
   } else if (cube === CubeType.logicAnd) {
     list.push(ConnectType.resetReceived);
   } else if (cube === CubeType.counter) {
-    list.push(ConnectType.incrementCount, ConnectType.resetCount);
-  } else if (cube === CubeType.messagePack) {
-    list.push(ConnectType.showMessage);
+    list.push(ConnectType.resetCount);
   }
 
   return list;

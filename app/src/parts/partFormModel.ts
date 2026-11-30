@@ -236,7 +236,7 @@ export function buildNewPartFormValues(
     order: keyBetween(null, null),
   });
   const sendOptions = getSelectableSendOptions(cubeType);
-  const firstType = sendOptions[0] ?? getSendOptions(cubeType)[0]!;
+  const firstType = sendOptions[0] ?? getSendOptions(cubeType)[0];
 
   return {
     name: initial.name,
@@ -247,7 +247,7 @@ export function buildNewPartFormValues(
     isTouchable: initial.isTouchable,
     isAccessible: initial.isAccessible,
     initialDisabled: initial.initialDisabled,
-    connects: [
+    connects: firstType === undefined ? [] : [
       {
         rowId: firstRowId,
         type: firstType,
@@ -461,7 +461,8 @@ export function createPartFormResolver(meta: PartDraftMeta): Resolver<PartFormVa
 /**
  * キューブ種別変更時のフォーム値遷移。
  * - タイマー A⇔B の間だけタイマー秒数を引き継ぎ、その他は新しい種別の既定値へ置き換える。
- * - 新しい種別で選べないコネクト種別は、行を残したまま新しい種別で選べる先頭の選択肢へ置き換える。
+ * - 新しい種別で選べないコネクト種別は、その方向の先頭の選択肢へ置き換える。
+ * - 送信できない種別への変更では、置換が必要な行を未使用の受信種別へ移す。空きがなければ行を除く。
  * - 新規作成時のみ、未編集の表示・初期無効を判定エリアの既定値に合わせる。
  */
 export function applyCubeTypeTransition(
@@ -492,15 +493,19 @@ export function applyCubeTypeTransition(
   const sendOptions = getSelectableSendOptions(nextCubeType);
   const receiveOptions = getSelectableReceiveOptions(nextCubeType);
   const validTypes = new Set<ConnectTypeId>([...sendOptions, ...receiveOptions]);
-  const fallbackSend = sendOptions[0] ?? getSendOptions(nextCubeType)[0]!;
-  const fallbackReceive = receiveOptions[0] ?? getReceiveOptions(nextCubeType)[0]!;
-
-  const connects = current.connects.map((row) => {
-    if (validTypes.has(row.type)) return row;
-    return {
-      ...row,
-      type: isSendType(row.type) ? fallbackSend : fallbackReceive,
-    };
+  const usedReceives = new Set(
+    current.connects.map((row) => row.type).filter((type) => receiveOptions.includes(type)),
+  );
+  const connects = current.connects.flatMap((row) => {
+    if (validTypes.has(row.type)) return [row];
+    if (sendOptions.length > 0) {
+      const type = (isSendType(row.type) ? sendOptions : receiveOptions)[0];
+      return type === undefined ? [] : [{ ...row, type }];
+    }
+    const receive = receiveOptions.find((type) => !usedReceives.has(type));
+    if (receive === undefined) return [];
+    usedReceives.add(receive);
+    return [{ ...row, type: receive }];
   });
 
   const area = CUBE_TYPES[nextCubeType].area;
@@ -522,22 +527,23 @@ export function applyCubeTypeTransition(
 /**
  * コネクト行を追加するときの提案種別。
  * 送信数が種別の上限未満なら未使用の送信種別（なければ先頭）を、
- * 上限に達したあとは未使用の受信種別（なければ先頭）を提案する。
+ * 送信行を追加できなければ未使用の受信種別を提案する。受信も使い切っていれば null。
  */
 export function suggestNextConnectType(
   cubeType: CubeTypeId,
   existingRows: readonly Pick<ConnectRowFormValue, 'type'>[],
-): ConnectTypeId {
+): ConnectTypeId | null {
   const sendOptions = getSelectableSendOptions(cubeType);
   const receiveOptions = getSelectableReceiveOptions(cubeType);
   const maxSend = CUBE_TYPES[cubeType].maxSend;
   const sendCount = existingRows.filter((r) => isSendType(r.type)).length;
   const used = new Set<ConnectTypeId>(existingRows.map((r) => r.type));
 
-  if (sendCount < maxSend) {
-    return sendOptions.find((t) => !used.has(t)) ?? sendOptions[0] ?? getSendOptions(cubeType)[0]!;
+  const firstSend = sendOptions[0];
+  if (sendCount < maxSend && firstSend !== undefined) {
+    return sendOptions.find((t) => !used.has(t)) ?? firstSend;
   }
-  return receiveOptions.find((t) => !used.has(t)) ?? receiveOptions[0] ?? getReceiveOptions(cubeType)[0]!;
+  return receiveOptions.find((t) => !used.has(t)) ?? null;
 }
 
 /** 末尾に新しいコネクト行を追加するための order キーを返す。 */
