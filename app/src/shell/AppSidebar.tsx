@@ -40,6 +40,7 @@ import {
   type PreviewAuthKind,
   type StorageKind,
 } from '@/routing';
+import { SpaceListFeedback, type SpaceListStatus } from '@/spaces/SpaceListFeedback';
 import { useBoardStore } from '@/stores/useBoardStore';
 import { useShellStore } from '@/stores/useShellStore';
 import { useSpaceStore } from '@/stores/useSpaceStore';
@@ -53,6 +54,7 @@ export interface AppSidebarProps {
   readonly auth: AuthState;
   readonly source: SpaceSource | null;
   readonly spaces: readonly SpaceListItem[];
+  readonly spaceListStatus: SpaceListStatus;
   readonly selectedSpaceId: string | null;
   readonly onSelectSpace: (spaceId: string) => void;
   readonly onOpenChannels?: () => void;
@@ -98,6 +100,7 @@ export function AppSidebar({
   auth,
   source,
   spaces,
+  spaceListStatus,
   selectedSpaceId,
   onSelectSpace,
   onOpenChannels,
@@ -164,7 +167,11 @@ export function AppSidebar({
           </Button>
         }
       >
-        {spaces.length > 0 ? (
+        {spaceListStatus !== 'ready' ? (
+          <div className="rounded-md border border-dashed px-2.5 py-2">
+            <SpaceListFeedback status={spaceListStatus} />
+          </div>
+        ) : spaces.length > 0 ? (
           <div className="flex flex-col gap-1">
             <label htmlFor="space-switcher" className="sr-only">
               スペース切替
