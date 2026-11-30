@@ -36,7 +36,7 @@ export function QuickHelpDialog() {
         </DialogBody>
         <DialogFooter>
           <Button asChild size="sm" variant="outline">
-            <a href="/help/">詳しいヘルプを開く</a>
+            <a href="/help/" target="_blank" rel="noopener">詳しいヘルプを開く</a>
           </Button>
         </DialogFooter>
       </DialogContent>

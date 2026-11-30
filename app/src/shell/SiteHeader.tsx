@@ -28,17 +28,22 @@ export function SiteHeader({ current, sendReport, settings }: {
           Conflux
         </Brand>
         <nav aria-label="Conflux" className="col-span-2 row-start-2 flex flex-wrap gap-1 pb-1 md:pb-0">
-          {headerPages.map(({ path, title }) => (
-            <Button asChild key={path} variant="ghost" size="sm" className="min-h-10 max-md:px-2.5">
-              <a
-                href={import.meta.env.BASE_URL + path}
-                aria-current={path === current ? 'page' : undefined}
-                className="aria-[current=page]:bg-accent aria-[current=page]:font-semibold"
-              >
-                {title}
-              </a>
-            </Button>
-          ))}
+          {headerPages.map(({ path, title }) => {
+            const opensInNewTab = current === '' && path === 'help/';
+            return (
+              <Button asChild key={path} variant="ghost" size="sm" className="min-h-10 max-md:px-2.5">
+                <a
+                  href={import.meta.env.BASE_URL + path}
+                  target={opensInNewTab ? '_blank' : undefined}
+                  rel={opensInNewTab ? 'noopener' : undefined}
+                  aria-current={path === current ? 'page' : undefined}
+                  className="aria-[current=page]:bg-accent aria-[current=page]:font-semibold"
+                >
+                  {title}
+                </a>
+              </Button>
+            );
+          })}
         </nav>
         <div className="col-start-2 row-start-1 flex items-center gap-1.5 md:ms-auto sm:gap-2">
           <ThemeSelect
