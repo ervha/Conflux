@@ -64,7 +64,7 @@ const sections = [
   {
     id: 'support',
     title: '困ったとき',
-    content: <p>エディタの「設定」または実機調査一覧のヘッダーから「問題を報告」を開けます。</p>,
+    content: <p>「問題を報告」は設定から開けます。</p>,
   },
   {
     id: 'faq',
