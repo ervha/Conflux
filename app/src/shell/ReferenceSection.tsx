@@ -8,7 +8,7 @@ export function ReferenceSection({ heading, headingId, detail, children, classNa
   detail?: ReactNode;
 }) {
   return (
-    <section {...props} aria-labelledby={headingId ?? props['aria-labelledby']} className={cn('scroll-mt-20 space-y-4', className)}>
+    <section {...props} aria-labelledby={headingId ?? props['aria-labelledby']} className={cn('reference-section', className)}>
       <ReferenceSectionHeading id={headingId} detail={detail}>{heading}</ReferenceSectionHeading>
       {children}
     </section>

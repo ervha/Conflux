@@ -24,7 +24,7 @@ const sections = [
     title: 'CH 一括変更',
     content: <>
       <p>「スペース入出力・ツール」の「CH 一括変更」から、編集中のスペースで使っているチャンネル番号をまとめて変更できます。</p>
-      <ul className="list-disc space-y-1 ps-5">
+      <ul className="reference-prose-list">
         <li>「範囲シフト」では、開始 CH から終了 CH までのチャンネル番号をシフト量の分だけ増減します。</li>
         <li>「番号置換」では、変更元 CH を指定した変更先 CH に置き換えます。</li>
       </ul>
@@ -44,7 +44,7 @@ const sections = [
     title: '共有と招待',
     content: <>
       <p>クラウドに保存したスペースは、ヘッダーの「共有」から招待できます。オーナーが編集者用または閲覧者用のリンクを発行し、招待された人がリンクを開いてログインすると参加できます。</p>
-      <ul className="list-disc space-y-1 ps-5">
+      <ul className="reference-prose-list">
         <li>オーナーは内容の編集、スペース名の変更や削除、招待リンクの発行・失効、参加者の管理ができます。</li>
         <li>編集者はパーツ・配線・メモ・配線チェックを編集できます。</li>
         <li>閲覧者はスペースの内容を閲覧できます。</li>
@@ -68,10 +68,10 @@ const sections = [
   {
     id: 'faq',
     title: 'FAQ',
-    content: <dl className="space-y-3">
-      <div><dt className="font-medium">ログインしなくても使えますか？</dt><dd>使えます。ゲストのスペースは端末内の IndexedDB に保存されます。</dd></div>
-      <div><dt className="font-medium">閲覧者は編集できますか？</dt><dd>スペースの内容を編集する権限はありません。</dd></div>
-      <div><dt className="font-medium">.conflux と JSON の違いは何ですか？</dt><dd>.conflux は圧縮形式で、JSON は同じ内容を圧縮せずに保存する形式です。どちらも読み込むと新しいスペースとして追加されます。</dd></div>
+    content: <dl className="reference-definitions">
+      <div><dt>ログインしなくても使えますか？</dt><dd>使えます。ゲストのスペースは端末内の IndexedDB に保存されます。</dd></div>
+      <div><dt>閲覧者は編集できますか？</dt><dd>スペースの内容を編集する権限はありません。</dd></div>
+      <div><dt>.conflux と JSON の違いは何ですか？</dt><dd>.conflux は圧縮形式で、JSON は同じ内容を圧縮せずに保存する形式です。どちらも読み込むと新しいスペースとして追加されます。</dd></div>
     </dl>,
   },
 ];
@@ -81,13 +81,13 @@ export function HelpPage() {
     <>
       <a href="#help-main" className="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:bg-card focus:p-3">本文へ移動</a>
       <ReferencePageShell current="help/" sidebarLabel="目次" sidebar={
-        <ReferenceSidebarNav label="目次" links={sections.map(({ id, title }) => ({ href: `#${id}`, label: title }))} />
+        <ReferenceSidebarNav label="目次" trackSections links={sections.map(({ id, title }) => ({ href: `#${id}`, label: title }))} />
       }>
         <ReferencePageMain id="help-main" tabIndex={-1} heading="ヘルプ">
-          <div className="max-w-3xl space-y-10">
+          <div className="reference-stack">
             {sections.map(({ id, title, content }) => (
               <ReferenceSection key={id} headingId={id} heading={title}>
-                <div className="space-y-3 text-sm leading-relaxed text-pretty">{content}</div>
+                <div className="reference-prose">{content}</div>
               </ReferenceSection>
             ))}
           </div>

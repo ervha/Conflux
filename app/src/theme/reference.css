@@ -32,3 +32,123 @@
     animation-duration: 0.01ms !important;
   }
 }
+
+.reference-main {
+  --reference-group-gap: --spacing(6);
+  --reference-body-gap: --spacing(3);
+  --reference-inset: --spacing(4);
+  --reference-leading: var(--leading-relaxed);
+  padding-block: var(--reference-group-gap);
+}
+
+@media (width >= 640px) {
+  .reference-main {
+    --reference-inset: --spacing(6);
+    padding-block: --spacing(8);
+  }
+}
+
+.reference-main > * + * {
+  margin-block-start: var(--reference-group-gap);
+}
+
+.reference-page-heading {
+  border-block-end: 1px solid var(--border);
+  padding-block-end: var(--reference-inset);
+}
+
+.reference-title {
+  @apply font-bold tracking-tight text-3xl leading-tight text-balance sm:text-4xl;
+}
+
+.reference-stack {
+  @apply max-w-3xl;
+  display: grid;
+  gap: var(--reference-group-gap);
+}
+
+.reference-section,
+.reference-stack > li {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--reference-inset);
+}
+
+.reference-section {
+  scroll-margin-block-start: --spacing(20);
+}
+
+.reference-section > * + * {
+  margin-block-start: var(--reference-body-gap);
+}
+
+.reference-heading {
+  @apply flex flex-wrap items-baseline justify-between gap-2;
+}
+
+.reference-section > .reference-heading {
+  border-block-end: 1px solid var(--border);
+  padding-block-end: var(--reference-body-gap);
+}
+
+.reference-heading h2 {
+  @apply text-xl leading-snug font-semibold;
+}
+
+.reference-heading h3,
+.reference-item-heading h2,
+.reference-definitions dt {
+  @apply text-base leading-snug font-semibold;
+}
+
+.reference-description,
+.reference-prose {
+  max-inline-size: 68ch;
+  line-height: var(--reference-leading);
+  text-wrap: pretty;
+}
+
+.reference-description {
+  @apply mt-2 text-sm text-muted-foreground;
+  line-height: var(--reference-leading);
+}
+
+.reference-prose > * + *,
+.reference-definitions > * + * {
+  margin-block-start: var(--reference-body-gap);
+}
+
+.reference-prose-list {
+  @apply list-disc space-y-1 ps-5;
+}
+
+.reference-definitions dd {
+  @apply mt-1;
+}
+
+.reference-item-link {
+  @apply flex items-center justify-between gap-3 text-ring underline underline-offset-4;
+}
+
+.reference-item-heading .reference-heading:has(.reference-item-link),
+.reference-item-heading h2:has(.reference-item-link) {
+  display: block;
+}
+
+.reference-item-link svg {
+  @apply size-4 shrink-0;
+}
+
+.reference-nav a {
+  @apply rounded-sm border-s-2 border-transparent px-2 py-1.5 underline-offset-4;
+}
+
+.reference-nav a:hover {
+  background: var(--surface-subtle);
+}
+
+.reference-nav a[aria-current="location"],
+.reference-nav a[aria-current="page"] {
+  @apply border-ring bg-surface-subtle font-semibold text-foreground;
+}
