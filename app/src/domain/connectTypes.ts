@@ -1,6 +1,5 @@
 // コネクト種別（送信・受信の動作）の定義。
-// 元データ: lib/core/constants/cube_constants.dart の ConnectDefinitions、
-// prototype/src/engine/constants.generated.ts の ConnectType・CONNECT_LABELS・CONNECT_SHORT_LABELS。
+// lib/core/constants/cube_constants.dart の ConnectDefinitions を基に、試作Aを経て移植。
 // 内部 ID は現行の値（英数字）をそのまま使う。表示名は ID と分けて持ち、データや判定には使わない。
 
 /** コネクト種別の内部 ID。保存・同期・判定にはこの値だけを使う。 */
