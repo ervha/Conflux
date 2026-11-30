@@ -6,7 +6,7 @@ import { createFirebaseClients } from '@/data/firebase';
 import { resolveFirebaseConfig } from '@/data/firebaseConfig';
 import { createResearchStore, type ResearchStore } from './researchStore';
 import { buildResearchItems } from './researchItems';
-import './research.css';
+import '@/theme/reference.css';
 
 const files = import.meta.glob<unknown>([
   '../../research/roster.json',

@@ -1,4 +1,4 @@
-import { cn } from 'cn';
+import { Toggle } from '@/components/ui/toggle';
 import { useState } from 'react';
 import type { CubeTypeId } from '@/domain';
 import type { ConnectTypeEntry } from '../types';
@@ -32,33 +32,25 @@ export function ConnectTypesAppendix({
     }
   });
 
-  const tabClass = (active: boolean) =>
-    cn(
-      'inline-flex min-h-9 items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium transition-colors duration-150 ease-out cursor-pointer',
-      active
-        ? 'border-cat-accent bg-cat-accent-surface text-cat-accent-fg'
-        : 'border-cat-border bg-cat-surface text-cat-fg hover:bg-cat-surface-subtle',
-    );
-
   return (
     <section
       id="connect-types-appendix"
       aria-labelledby="connect-types-heading"
-      className="scroll-mt-20 border-t border-cat-border pt-8"
+      className="scroll-mt-20 border-t border-border pt-8"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2
           id="connect-types-heading"
-          className="text-xl font-semibold text-cat-fg [text-wrap:balance]"
+          className="text-xl font-semibold text-foreground [text-wrap:balance]"
         >
           コネクト種別一覧
         </h2>
-        <span className="font-mono text-xs tabular-nums text-cat-fg-muted">
+        <span className="font-mono text-xs tabular-nums text-muted-foreground">
           全 {connectTypes.length} 種
         </span>
       </div>
 
-      <p className="mt-2 max-w-[68ch] text-sm leading-relaxed text-cat-fg-muted [text-wrap:pretty]">
+      <p className="mt-2 max-w-[68ch] text-sm leading-relaxed text-muted-foreground [text-wrap:pretty]">
         コネクトの送信条件と受信後の動作を、対応するパーツとあわせて確認できます。
       </p>
 
@@ -67,76 +59,79 @@ export function ConnectTypesAppendix({
         aria-label="コネクト種別の表示切替"
         className="mt-4 flex flex-wrap gap-2"
       >
-        <button
+        <Toggle
           type="button"
-          aria-pressed={mode === 'all'}
+          variant="outline"
+          pressed={mode === 'all'}
           onClick={() => setMode('all')}
-          className={tabClass(mode === 'all')}
+          className="min-h-10"
         >
           <span>すべて</span>
-          <span className="font-mono text-xs tabular-nums text-cat-fg-muted">
+          <span className="font-mono text-xs tabular-nums text-muted-foreground">
             {connectTypes.length}
           </span>
-        </button>
-        <button
+        </Toggle>
+        <Toggle
           type="button"
-          aria-pressed={mode === 'send'}
+          variant="outline"
+          pressed={mode === 'send'}
           onClick={() => setMode('send')}
-          className={tabClass(mode === 'send')}
+          className="min-h-10"
         >
           <span>送信</span>
-          <span className="font-mono text-xs tabular-nums text-cat-fg-muted">{sendCount}</span>
-        </button>
-        <button
+          <span className="font-mono text-xs tabular-nums text-muted-foreground">{sendCount}</span>
+        </Toggle>
+        <Toggle
           type="button"
-          aria-pressed={mode === 'receive'}
+          variant="outline"
+          pressed={mode === 'receive'}
           onClick={() => setMode('receive')}
-          className={tabClass(mode === 'receive')}
+          className="min-h-10"
         >
           <span>受信</span>
-          <span className="font-mono text-xs tabular-nums text-cat-fg-muted">
+          <span className="font-mono text-xs tabular-nums text-muted-foreground">
             {receiveCount}
           </span>
-        </button>
+        </Toggle>
       </div>
 
-      <div className="mt-4 overflow-x-auto rounded-lg border border-cat-border bg-cat-surface">
-        <table className="w-full min-w-[42rem] border-collapse text-start text-sm">
-          <thead className="bg-cat-surface-subtle text-xs font-semibold text-cat-fg-muted">
-            <tr className="border-b border-cat-border">
-              <th scope="col" className="w-20 px-3 py-2.5 text-start">
+      <div className="mt-4 rounded-lg border border-border bg-card">
+        <table className="w-full table-fixed border-collapse text-start text-sm">
+          <thead className="bg-surface-subtle text-xs font-semibold text-muted-foreground">
+            <tr className="border-b border-border">
+              <th scope="col" className="w-12 px-2 py-2.5 text-start sm:w-16 sm:px-3">
                 方向
               </th>
-              <th scope="col" className="px-3 py-2.5 text-start">
+              <th scope="col" className="w-[36%] px-2 py-2.5 text-start sm:px-3">
                 表示名・短縮名
               </th>
-              <th scope="col" className="px-3 py-2.5 text-start">
+              <th scope="col" className="px-2 py-2.5 sm:px-3 text-start">
                 対応パーツ
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-cat-border">
+          <tbody className="divide-y divide-border">
             {visibleRows.map((entry) => (
-              <tr key={entry.id} className="align-top">
-                <td className="px-3 py-2.5 text-xs font-medium text-cat-fg whitespace-nowrap">
+              <tr key={entry.id} className="align-top wrap-anywhere">
+                <td className="px-2 py-2.5 sm:px-3 text-xs font-medium text-foreground whitespace-nowrap">
                   {entry.direction === 'send' ? '送信' : '受信'}
                 </td>
-                <td className="px-3 py-2.5">
-                  <div className="font-medium text-cat-fg">{entry.label}</div>
-                  <div className="mt-0.5 text-xs text-cat-fg-muted">
+                <td className="px-2 py-2.5 sm:px-3">
+                  <div className="font-medium text-foreground">{entry.label}</div>
+                  <div className="mt-0.5 text-xs text-muted-foreground">
                     短縮: {entry.shortLabel}
                     {entry.menuLabel !== null && entry.menuLabel !== entry.label
                       ? ` / 選択肢: ${entry.menuLabel}`
                       : ''}
                   </div>
                 </td>
-                <td className="px-3 py-2.5 text-xs leading-relaxed">
+                <td className="px-2 py-2.5 sm:px-3 text-xs leading-relaxed">
                   {!entry.offeredInEditor ? (
-                    <span className="text-cat-fg-muted">
+                    <span className="text-muted-foreground">
                       エディタでは選択できません
                     </span>
                   ) : (
-                    <div className="flex flex-wrap gap-x-2.5 gap-y-1">
+                    <div className="flex flex-wrap gap-x-2.5 gap-y-1 [&_a]:max-w-full">
                       {entry.supportedCubeTypes.map((cubeId) => (
                         <a
                           key={cubeId}
@@ -145,7 +140,7 @@ export function ConnectTypesAppendix({
                             event.preventDefault();
                             onPartSelect(cubeId);
                           }}
-                          className="text-cat-accent underline decoration-cat-border underline-offset-2 hover:decoration-cat-accent"
+                          className="text-ring underline decoration-border underline-offset-2 hover:decoration-ring"
                         >
                           {partLabelsById[cubeId]}
                         </a>

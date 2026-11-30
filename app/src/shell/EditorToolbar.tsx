@@ -41,40 +41,28 @@ const SYNC_META: Readonly<
     {
       readonly label: string;
       readonly detail: string;
-      readonly badgeVariant: 'secondary' | 'info' | 'warning' | 'danger';
-      readonly dotClass: string;
     }
   >
 > = {
   saved: {
     label: '保存済み',
     detail: 'すべての変更が保存されています',
-    badgeVariant: 'secondary',
-    dotClass: 'bg-board-success',
   },
   saving: {
     label: '保存中',
     detail: '変更を同期しています',
-    badgeVariant: 'info',
-    dotClass: 'bg-board-info',
   },
   reconnecting: {
     label: '再接続中',
     detail: 'サーバーとの接続を復帰しています',
-    badgeVariant: 'warning',
-    dotClass: 'bg-board-warning',
   },
   offline: {
     label: 'オフライン',
     detail: 'オフライン状態です。オンライン復帰時に同期されます',
-    badgeVariant: 'warning',
-    dotClass: 'bg-board-warning',
   },
   error: {
     label: '保存エラー',
     detail: '同期または保存に失敗しました。クリックして詳細確認・エラー解除ができます',
-    badgeVariant: 'danger',
-    dotClass: 'bg-destructive',
   },
 };
 
@@ -87,15 +75,15 @@ const ROLE_LABEL: Readonly<Record<Role, string>> = {
 function SyncStatusIcon({ status }: { readonly status: SyncStatus }) {
   switch (status) {
     case 'saved':
-      return <CheckCircle2 className="size-3 shrink-0 text-board-success" aria-hidden="true" />;
+      return <CheckCircle2 className="size-4 shrink-0 text-board-success" aria-hidden="true" />;
     case 'saving':
-      return <Loader2 className="size-3 shrink-0 animate-spin text-board-info" aria-hidden="true" />;
+      return <Loader2 className="size-4 shrink-0 animate-spin text-board-info" aria-hidden="true" />;
     case 'reconnecting':
-      return <RefreshCw className="size-3 shrink-0 animate-spin text-board-warning" aria-hidden="true" />;
+      return <RefreshCw className="size-4 shrink-0 animate-spin text-board-warning" aria-hidden="true" />;
     case 'offline':
-      return <WifiOff className="size-3 shrink-0 text-board-warning" aria-hidden="true" />;
+      return <WifiOff className="size-4 shrink-0 text-board-warning" aria-hidden="true" />;
     case 'error':
-      return <AlertCircle className="size-3 shrink-0 text-board-danger-ink" aria-hidden="true" />;
+      return <AlertCircle className="size-4 shrink-0 text-board-danger-ink" aria-hidden="true" />;
   }
 }
 
@@ -125,7 +113,7 @@ export function EditorToolbar({
         : 'ゲスト';
 
   return (
-    <div className="flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-x-2 border-b bg-surface-chrome px-3 py-1 sm:px-4">
+    <div className="flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-surface-chrome px-3 py-1.5 sm:px-4">
       <div className="flex min-w-0 items-center gap-2">
         <Button
           variant="ghost"
@@ -164,33 +152,32 @@ export function EditorToolbar({
         )}
       </div>
 
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-1 sm:gap-1.5">
         <span className="hidden font-mono text-xs tabular-nums text-muted-foreground lg:inline">
           {partsCount} パーツ / {edgeCount} 本
         </span>
 
         <Tooltip>
           <TooltipTrigger asChild>
-            <button
+            <Button
+              size="sm"
+              variant="outline"
               type="button"
               aria-label={`同期状態: ${syncInfo.label}`}
               onClick={() => {
                 if (saveStatus === 'error') clearError();
               }}
-              className="mobile-touch-target inline-flex h-7 items-center gap-1.5 rounded-md border bg-surface-subtle px-2 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+              className="px-2 text-xs"
             >
-              <span className={`size-1.5 shrink-0 rounded-full ${syncInfo.dotClass}`} aria-hidden="true" />
               <SyncStatusIcon status={saveStatus} />
               <span className="hidden min-[420px]:inline">{syncInfo.label}</span>
-            </button>
+            </Button>
           </TooltipTrigger>
           <TooltipContent>{syncInfo.detail}</TooltipContent>
         </Tooltip>
-        <TrashDialog />
-
         <Button
           type="button"
-          size="xs"
+          size="sm"
           variant="outline"
           aria-label="共有"
           disabled={!spaceId}
@@ -202,7 +189,7 @@ export function EditorToolbar({
 
         <Button
           type="button"
-          size="xs"
+          size="sm"
           aria-label={authButtonLabel}
           variant={auth.kind === 'google' || auth.kind === 'email' ? 'secondary' : 'outline'}
           onClick={() => setActiveDialog('auth')}
@@ -211,6 +198,7 @@ export function EditorToolbar({
           <span className="hidden max-w-[96px] truncate sm:inline">{authButtonLabel}</span>
         </Button>
 
+        <TrashDialog />
         <QuickHelpDialog />
       </div>
     </div>

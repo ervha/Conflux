@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { SettingsDialog, type SettingsDialogProps } from '@/settings';
 import { ReportDialog } from '@/reports/ReportDialog';
 import type { SendReport } from '@/reports/reportDraft';
@@ -20,7 +21,7 @@ export function SiteHeader({ current, sendReport, settings }: {
 
   return (
     <header aria-label="Conflux" className="site-header shrink-0 border-b bg-surface-chrome text-foreground">
-      <div className="grid min-h-14 grid-cols-[1fr_auto] items-center gap-x-2 md:flex md:gap-x-4">
+      <div className="grid min-h-14 grid-cols-[1fr_auto] items-center gap-x-2 md:flex md:gap-x-3">
         <Brand className="flex min-h-12 items-center gap-1.5 text-sm font-semibold tracking-tight sm:text-base">
           <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0" fill="none">
             <rect x="2" y="2" width="20" height="20" rx="4" className="fill-secondary stroke-border-strong" strokeWidth="1.5" />
@@ -30,23 +31,24 @@ export function SiteHeader({ current, sendReport, settings }: {
           </svg>
           Conflux
         </Brand>
-        <nav aria-label="Conflux" className="col-span-2 row-start-2 flex flex-wrap gap-x-3 text-sm sm:gap-x-4">
+        <nav aria-label="Conflux" className="col-span-2 row-start-2 flex flex-wrap gap-1 pb-1 md:pb-0">
           {pages.map(({ path, label }) => (
-            <a
-              key={path}
-              href={import.meta.env.BASE_URL + path}
-              aria-current={path === current ? 'page' : undefined}
-              className="inline-flex min-h-10 items-center rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:font-semibold aria-[current=page]:underline"
-            >
-              {label}
-            </a>
+            <Button asChild key={path} variant="ghost" size="sm" className="min-h-10 max-md:px-2.5">
+              <a
+                href={import.meta.env.BASE_URL + path}
+                aria-current={path === current ? 'page' : undefined}
+                className="aria-[current=page]:bg-accent aria-[current=page]:font-semibold"
+              >
+                {label}
+              </a>
+            </Button>
           ))}
         </nav>
         <div className="col-start-2 row-start-1 flex items-center gap-1.5 md:ms-auto sm:gap-2">
           <ThemeSelect
             value={settings.themePreference}
             onChange={settings.onChangeThemePreference}
-            className="h-10 rounded-md border border-input bg-background px-1.5 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            className="h-10"
           />
           <ReportDialog sendReport={sendReport} />
           <SettingsDialog {...settings} />

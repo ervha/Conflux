@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@/parts-catalog/catalog.css';
+import '@/theme/reference.css';
 
 export function mountGuide(page: ReactNode) {
   const root = document.getElementById('root');
