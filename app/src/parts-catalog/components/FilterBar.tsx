@@ -52,9 +52,8 @@ export function FilterBar({
   return (
     <section
       aria-label="検索と絞り込み"
-      className="rounded-lg border border-cat-border bg-cat-surface p-4 sm:p-5"
     >
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4">
         <div className="min-w-0">
           <label
             htmlFor="catalog-search"
