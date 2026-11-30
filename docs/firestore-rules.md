@@ -2,9 +2,9 @@
 
 この文書はバックエンドおよび運用担当者を対象に、Conflux で用いる Firestore セキュリティルールと複合索引の権限モデルおよび運用手順をまとめます。
 
-React 版（`app/`）の実装コードにおける正本は [app/firestore.rules](../app/firestore.rules) と [app/firestore.indexes.json](../app/firestore.indexes.json) にあります。この文書では二重管理を避けるためルールの全文を複写せず、権限の設計方針、コレクションごとの制約、および検証・適用手順をまとめました。
+`app/` の実装コードにおける正本は [app/firestore.rules](../app/firestore.rules) と [app/firestore.indexes.json](../app/firestore.indexes.json) にあります。この文書では二重管理を避けるためルールの全文を複写せず、権限の設計方針、コレクションごとの制約、および検証・適用手順をまとめました。
 
-## React 版のセキュリティルール（現行）
+## Conflux のセキュリティルール（現行）
 
 設計上の経緯は [docs/react-migration-evaluation.md](react-migration-evaluation.md#37-役割ルールの方針22-への入力)（[#22](https://github.com/ervha/Conflux/issues/22)・[#44](https://github.com/ervha/Conflux/issues/44)・[#52](https://github.com/ervha/Conflux/issues/52)）にあります。
 
