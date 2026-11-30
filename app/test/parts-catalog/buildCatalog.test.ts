@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ACTION_TYPES,
   CONNECT_TYPE_IDS,
+  ConnectType,
   createPart,
   CUBE_CATEGORIES,
   CUBE_CATEGORY_IDS,
@@ -38,7 +39,7 @@ describe('buildPartCatalog', () => {
     expect(catalog.map((p) => p.id)).toEqual(CUBE_TYPE_IDS);
   });
 
-  it('各パーツの基本定義・送受信選択肢・初期状態が domain の定義と一致する', () => {
+  it('各パーツの基本定義と初期状態は domain に従い、送受信の基本種別は表示対象から外す', () => {
     for (const entry of catalog) {
       const def = CUBE_TYPES[entry.id];
       const template = createPart({
@@ -63,8 +64,12 @@ describe('buildPartCatalog', () => {
         isAccessible: template.isAccessible,
       });
 
-      expect(entry.sendOptions.map((o) => o.id)).toEqual(getSendOptions(entry.id));
-      expect(entry.allReceiveOptions.map((o) => o.id)).toEqual(getReceiveOptions(entry.id));
+      expect(entry.sendOptions.map((o) => o.id)).toEqual(
+        getSendOptions(entry.id).filter((id) => id !== ConnectType.send),
+      );
+      expect(entry.allReceiveOptions.map((o) => o.id)).toEqual(
+        getReceiveOptions(entry.id).filter((id) => id !== ConnectType.receive),
+      );
 
       const specificIds = entry.specificReceiveOptions.map((o) => o.id);
       const commonIds = entry.commonReceiveOptions.map((o) => o.id);
@@ -167,16 +172,18 @@ describe('summarizeVerificationStatus', () => {
 describe('buildConnectTypeCatalog', () => {
   const connectCatalog = buildConnectTypeCatalog();
 
-  it('段階1定義の全34種のコネクト種別を網羅する', () => {
-    expect(connectCatalog).toHaveLength(34);
-    expect(connectCatalog.map((c) => c.id)).toEqual(CONNECT_TYPE_IDS);
-    expect(connectCatalog.filter((c) => c.direction === 'send')).toHaveLength(10);
-    expect(connectCatalog.filter((c) => c.direction === 'receive')).toHaveLength(24);
+  it('基本種別を除いた全32種のコネクト種別を掲載する', () => {
+    expect(connectCatalog).toHaveLength(32);
+    expect(connectCatalog.map((c) => c.id)).toEqual(
+      CONNECT_TYPE_IDS.filter((id) => id !== ConnectType.send && id !== ConnectType.receive),
+    );
+    expect(connectCatalog.filter((c) => c.direction === 'send')).toHaveLength(9);
+    expect(connectCatalog.filter((c) => c.direction === 'receive')).toHaveLength(23);
   });
 
   it('全種別が編集画面の選択肢に含まれる', () => {
     const offered = connectCatalog.filter((c) => c.offeredInEditor);
-    expect(offered).toHaveLength(34);
+    expect(offered).toHaveLength(32);
     for (const entry of offered) {
       expect(entry.supportedCubeTypes.length).toBeGreaterThan(0);
       expect(entry.verificationStatus).toBe('documented');
