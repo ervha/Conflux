@@ -19,7 +19,7 @@ const discrepancies = [
   ['wireless-count', 'ワイヤレス判定で数える受信行', 'prototype/REPORT-A.md §3.4'],
   ['timer-adjust', 'タイマー加減算と送信秒数', 'app/src/engine/time.ts'],
   ['unused-params', 'シミュレーションで未使用の固有パラメータ', 'app/src/domain/cubeParams.ts'],
-  ['interaction', '接触・アクセス無効時の操作', 'app/src/engine/engine.ts'],
+  ['interaction', '直接操作の経路と接触・アクセス設定の関係', 'app/src/engine/engine.ts'],
   ['max-receive', '受信行上限の適用', 'app/src/domain/cubeTypes.ts'],
   ['decoy-touchable', 'アークスデコイとメッセージパックの接触設定', 'app/src/domain/cubeTypes.ts'],
   ['diagnostics', '診断規則が実機で検出する問題', 'app/src/analysis/diagnostics.ts'],
@@ -50,6 +50,17 @@ const resources = [
     read: () => ({
       confirmationStatuses,
       terminology: { cube: 'パーツの種別', connect: 'チャンネルを介した送信・受信の設定' },
+      partStates: {
+        isVisible: '盤面での表示。接触・アクセス・送受信はそれぞれの状態で判定します。',
+        isTouchable: '物理接触。接触経由の直接操作に使います。',
+        isAccessible: 'アクセス。アクセス経由の直接操作に使います。',
+        isConnectEnabled: 'コネクト送受信。OFF の間は送信を止め、「動作: 有効化」だけを受信できます。直接操作の可否は操作経路に対応する状態で判定します。',
+      },
+      userTriggerKind: {
+        touch: '接触経由の直接操作。isTouchable が true のとき操作できます。',
+        access: 'アクセス経由の直接操作。isAccessible が true のとき操作できます。',
+        omitted: '直接操作の経路が未割り当てです。シミュレーション中の盤面に操作ボタンは表示されません。simulate_circuit の userTriggerPart は接触・アクセスによる制限をかけません。',
+      },
       guidance: '実機で未確認の項目は推測で補わず、現行コードの定義はシミュレーターの挙動として扱います。',
       ...evidence('docs/mcp-ngs-spec-consideration.md §3', '未確認'),
     }),
@@ -76,7 +87,12 @@ const resources = [
           id, maxSend: CUBE_TYPES[id].maxSend, maxReceive: CUBE_TYPES[id].maxReceive, ...cubeEvidence(id),
         })),
         maxReceiveValidated: false,
-        partFields: { isConnectEnabled: 'シミュレーション開始時のコネクト送受信の有効・無効（boolean）' },
+        partFields: {
+          isVisible: 'シミュレーション開始時の表示（boolean）',
+          isTouchable: 'シミュレーション開始時の物理接触の有効・無効（boolean）',
+          isAccessible: 'シミュレーション開始時のアクセスの有効・無効（boolean）',
+          isConnectEnabled: 'シミュレーション開始時のコネクト送受信の有効・無効（boolean）。新規作成時の既定値は判定エリアで false、その他で true です。',
+        },
         ...evidence(parameterSource),
       },
       firestore: {
