@@ -1,7 +1,7 @@
 {
   "name": "connect-app",
   "private": true,
-  "version": "0.1.48",
+  "version": "0.1.49",
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -11,6 +11,8 @@
     "build": "vite build",
     "build:mcp": "vite build --config mcp/vite.config.ts",
     "preview": "vite preview",
+    "build:preview": "vite build --mode local-preview",
+    "serve:preview": "vite preview --mode local-preview",
     "typecheck": "tsc -b --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
