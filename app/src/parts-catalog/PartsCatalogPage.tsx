@@ -1,4 +1,4 @@
-import { ReferencePageHeader } from '@/shell/ReferencePageHeader';
+import { ReferencePageShell } from '@/shell/ReferencePageShell';
 import { RotateCcw } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -13,7 +13,7 @@ import {
   buildPartCatalog,
   countByVerificationStatus,
 } from './buildCatalog';
-import { CatalogSidebar, CompactCatalogContents } from './components/CatalogSidebar';
+import { CatalogSidebar } from './components/CatalogSidebar';
 import { ConnectTypesAppendix } from './components/ConnectTypesAppendix';
 import { FilterBar } from './components/FilterBar';
 import { PartSpecArticle } from './components/PartSpecArticle';
@@ -66,85 +66,82 @@ export function PartsCatalogPage() {
         本文へ移動
       </a>
 
-      <ReferencePageHeader current="parts/" />
-
-      <main id="catalog-main" className="catalog-main mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold tracking-tight text-cat-fg sm:text-3xl [text-wrap:balance]">
-            クリエイティブスペース パーツ仕様一覧
-          </h1>
-          <p className="mt-2.5 max-w-[68ch] text-sm leading-relaxed text-cat-fg-muted [text-wrap:pretty]">
-            パーツの種類、コネクトの送信条件と受信後の動作、パラメータの範囲と既定値を調べられます。
-            確認状態は、ゲーム内で動作を確認した「実機確認済み」、資料に基づいて整理した「資料ベース」、実機で確認が必要な「未確認」の 3 種類です。
-          </p>
-
-          <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2 border-y border-cat-border py-3 text-sm">
-            <div className="flex items-baseline gap-2">
-              <dt className="text-cat-fg-muted">パーツ種別</dt>
-              <dd className="font-semibold tabular-nums text-cat-fg">{allParts.length} 種</dd>
-            </div>
-            <div className="flex items-baseline gap-2">
-              <dt className="text-cat-fg-muted">実機確認済み</dt>
-              <dd className="font-semibold tabular-nums text-cat-status-verified-fg">
-                {statusCounts.verified} 種
-              </dd>
-            </div>
-            <div className="flex items-baseline gap-2">
-              <dt className="text-cat-fg-muted">資料ベース</dt>
-              <dd className="font-semibold tabular-nums text-cat-status-documented-fg">
-                {statusCounts.documented} 種
-              </dd>
-            </div>
-            <div className="flex items-baseline gap-2">
-              <dt className="text-cat-fg-muted">未確認</dt>
-              <dd className="font-semibold tabular-nums text-cat-status-unverified-fg">
-                {statusCounts.unverified} 種
-              </dd>
-            </div>
-            <div className="flex items-baseline gap-2">
-              <dt className="text-cat-fg-muted">チャンネル範囲</dt>
-              <dd className="font-mono text-xs font-medium tabular-nums text-cat-fg">
-                {formatChannel(CHANNEL_RANGE.min)}〜{formatChannel(CHANNEL_RANGE.max)}
-              </dd>
-            </div>
-            <div className="flex items-baseline gap-2">
-              <dt className="text-cat-fg-muted">コネクト定義</dt>
-              <dd className="font-semibold tabular-nums text-cat-fg">
-                {connectTypes.length} 種
-              </dd>
-            </div>
-          </dl>
-        </div>
-
-        <CompactCatalogContents groups={filteredGroups} rankedResults={rankedResults} totalConnectTypes={connectTypes.length} />
-
-        <FilterBar
-          filter={filter}
-          allParts={allParts}
-          connectTypes={connectTypes}
-          statusCounts={statusCounts}
-          onChange={setFilter}
-          onReset={resetFilter}
-        />
-
-        <div
-          role="status"
-          aria-live="polite"
-          className="mt-4 text-sm font-medium text-cat-fg-muted tabular-nums"
-        >
-          {filtering
-            ? `表示中: ${filteredParts.length} / ${allParts.length} 種`
-            : `全 ${allParts.length} 種を表示中（実機確認済み ${statusCounts.verified} / 資料ベース ${statusCounts.documented} / 未確認 ${statusCounts.unverified}）`}
-        </div>
-
-        <div className="mt-6 lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start lg:gap-8">
+      <ReferencePageShell current="parts/" sidebarLabel="絞り込みと目次" sidebar={
+        <>
+          <FilterBar
+            filter={filter}
+            allParts={allParts}
+            connectTypes={connectTypes}
+            statusCounts={statusCounts}
+            onChange={setFilter}
+            onReset={resetFilter}
+          />
           <CatalogSidebar
             groups={filteredGroups}
             rankedResults={rankedResults}
             totalConnectTypes={connectTypes.length}
           />
+        </>
+      }>
+        <main id="catalog-main" className="catalog-main mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+          <div className="mb-6">
+            <h1 className="text-2xl font-bold tracking-tight text-cat-fg sm:text-3xl [text-wrap:balance]">
+              クリエイティブスペース パーツ仕様一覧
+            </h1>
+            <p className="mt-2.5 max-w-[68ch] text-sm leading-relaxed text-cat-fg-muted [text-wrap:pretty]">
+              パーツの種類、コネクトの送信条件と受信後の動作、パラメータの範囲と既定値を調べられます。
+              確認状態は、ゲーム内で動作を確認した「実機確認済み」、資料に基づいて整理した「資料ベース」、実機で確認が必要な「未確認」の 3 種類です。
+            </p>
 
-          <div className="min-w-0 space-y-10">
+            <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2 border-y border-cat-border py-3 text-sm">
+              <div className="flex items-baseline gap-2">
+                <dt className="text-cat-fg-muted">パーツ種別</dt>
+                <dd className="font-semibold tabular-nums text-cat-fg">{allParts.length} 種</dd>
+              </div>
+              <div className="flex items-baseline gap-2">
+                <dt className="text-cat-fg-muted">実機確認済み</dt>
+                <dd className="font-semibold tabular-nums text-cat-status-verified-fg">
+                  {statusCounts.verified} 種
+                </dd>
+              </div>
+              <div className="flex items-baseline gap-2">
+                <dt className="text-cat-fg-muted">資料ベース</dt>
+                <dd className="font-semibold tabular-nums text-cat-status-documented-fg">
+                  {statusCounts.documented} 種
+                </dd>
+              </div>
+              <div className="flex items-baseline gap-2">
+                <dt className="text-cat-fg-muted">未確認</dt>
+                <dd className="font-semibold tabular-nums text-cat-status-unverified-fg">
+                  {statusCounts.unverified} 種
+                </dd>
+              </div>
+              <div className="flex items-baseline gap-2">
+                <dt className="text-cat-fg-muted">チャンネル範囲</dt>
+                <dd className="font-mono text-xs font-medium tabular-nums text-cat-fg">
+                  {formatChannel(CHANNEL_RANGE.min)}〜{formatChannel(CHANNEL_RANGE.max)}
+                </dd>
+              </div>
+              <div className="flex items-baseline gap-2">
+                <dt className="text-cat-fg-muted">コネクト定義</dt>
+                <dd className="font-semibold tabular-nums text-cat-fg">
+                  {connectTypes.length} 種
+                </dd>
+              </div>
+            </dl>
+          </div>
+
+          <div
+            role="status"
+            aria-live="polite"
+            className="mt-4 text-sm font-medium text-cat-fg-muted tabular-nums"
+          >
+            {filtering
+              ? `表示中: ${filteredParts.length} / ${allParts.length} 種`
+              : `全 ${allParts.length} 種を表示中（実機確認済み ${statusCounts.verified} / 資料ベース ${statusCounts.documented} / 未確認 ${statusCounts.unverified}）`}
+          </div>
+
+          <div className="mt-6 space-y-10">
             {filteredGroups.length === 0 ? (
               <section
                 aria-label="検索結果なし"
@@ -213,8 +210,8 @@ export function PartsCatalogPage() {
               }}
             />
           </div>
-        </div>
-      </main>
+        </main>
+      </ReferencePageShell>
 
       <footer className="catalog-footer mt-14 border-t border-cat-border bg-cat-surface py-6">
         <div className="mx-auto max-w-7xl px-4 text-xs leading-relaxed text-cat-fg-muted sm:px-6 lg:px-8">

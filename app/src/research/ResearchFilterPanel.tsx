@@ -1,5 +1,4 @@
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { RESEARCH_KINDS } from './researchIds';
 import { RESEARCH_SOURCES, RESEARCH_STATES, type ResearchFilters } from './researchItems';
@@ -33,10 +32,9 @@ export function ResearchFilterPanel({ filters, onChange, onReset }: {
   const hasFilters = Object.values(filters).some(Boolean);
 
   return (
-    <Card role="group" aria-label="調査項目の絞り込み"
-      className="gap-2 rounded-md border-cat-border bg-cat-surface p-3 text-cat-fg shadow-none sm:p-4">
-      <div className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-4">
-        <label className="col-span-2 grid gap-1 lg:col-span-1">
+    <section aria-label="調査項目の絞り込み">
+      <div className="grid gap-3 text-sm">
+        <label className="grid gap-1">
           キーワード
           <Input type="search" placeholder="パーツ名・ID など" className={`${CONTROL} text-cat-fg placeholder:text-cat-fg-muted`}
             value={filters.query} onChange={(event) => onChange({ ...filters, query: event.target.value })} />
@@ -47,12 +45,12 @@ export function ResearchFilterPanel({ filters, onChange, onReset }: {
           onChange={(state) => onChange({ ...filters, state })} />
         <ResearchFilter label="入手元カテゴリ" options={RESEARCH_SOURCES} value={filters.source}
           onChange={(source) => onChange({ ...filters, source })} />
-        <Button type="button" variant="ghost" className="min-h-11 self-end text-cat-accent hover:bg-cat-accent-surface hover:text-cat-accent-fg lg:col-start-4 lg:justify-self-end"
+        <Button type="button" variant="ghost" className="min-h-11 self-end text-cat-accent hover:bg-cat-accent-surface hover:text-cat-accent-fg"
           aria-disabled={!hasFilters}
           onClick={() => { if (hasFilters) onReset(); }}>
           絞り込みを解除
         </Button>
       </div>
-    </Card>
+    </section>
   );
 }

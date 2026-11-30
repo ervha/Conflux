@@ -1,4 +1,4 @@
-import { ReferencePageHeader } from '@/shell/ReferencePageHeader';
+import { ReferencePageShell } from '@/shell/ReferencePageShell';
 
 const sections = [
   {
@@ -76,15 +76,15 @@ export function HelpPage() {
   return (
     <div className="min-h-dvh bg-cat-bg text-cat-fg">
       <a href="#help-main" className="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:bg-cat-surface focus:p-3">本文へ移動</a>
-      <ReferencePageHeader current="help/" />
-      <main id="help-main" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        <h1 className="mb-6 text-2xl font-bold sm:text-3xl">ヘルプ</h1>
-        <div className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
-          <nav aria-label="目次" className="self-start border border-cat-border bg-cat-surface p-4 text-sm lg:sticky lg:top-4">
-            <ul className="flex flex-wrap gap-x-4 gap-y-2 lg:flex-col">
-              {sections.map(({ id, title }) => <li key={id}><a className="text-cat-accent underline" href={`#${id}`}>{title}</a></li>)}
-            </ul>
-          </nav>
+      <ReferencePageShell current="help/" sidebarLabel="目次" sidebar={
+        <nav aria-label="目次" className="text-sm">
+          <ul className="space-y-2">
+            {sections.map(({ id, title }) => <li key={id}><a className="text-cat-accent underline" href={`#${id}`}>{title}</a></li>)}
+          </ul>
+        </nav>
+      }>
+        <main id="help-main" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+          <h1 className="mb-6 text-2xl font-bold sm:text-3xl">ヘルプ</h1>
           <div className="max-w-3xl space-y-6">
             {sections.map(({ id, title, content }) => (
               <section key={id} aria-labelledby={id} className="border-t border-cat-border pt-4">
@@ -93,8 +93,8 @@ export function HelpPage() {
               </section>
             ))}
           </div>
-        </div>
-      </main>
+        </main>
+      </ReferencePageShell>
     </div>
   );
 }

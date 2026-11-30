@@ -43,7 +43,7 @@ import {
 import { useBoardStore } from '@/stores/useBoardStore';
 import { useShellStore } from '@/stores/useShellStore';
 import { useSpaceStore } from '@/stores/useSpaceStore';
-import { SHELL } from '@/theme/dimensions';
+import { SidebarFrame } from './SidebarFrame';
 
 export interface AppSidebarProps {
   readonly backend: AppBackend;
@@ -138,11 +138,10 @@ export function AppSidebar({
   const activeSelectSpaceId = selectedSpaceId ?? currentSpaceId ?? spaces[0]?.id ?? '';
 
   return (
-    <aside
+    <SidebarFrame
       id="sidebar"
       aria-label="サイドバー"
-      className="app-sidebar absolute inset-y-0 left-0 z-30 flex shrink-0 flex-col gap-4 overflow-y-auto overscroll-contain border-r bg-surface-chrome p-3.5 shadow-md md:static md:z-auto md:shadow-none"
-      style={{ width: SHELL.sidebarWidth }}
+      className="absolute inset-y-0 left-0 z-30 shadow-md md:static md:z-auto md:shadow-none"
     >
       {/* スペース管理 */}
       <section className="space-y-2" aria-label="スペース管理">
@@ -415,6 +414,6 @@ export function AppSidebar({
           </section>
         </>
       )}
-    </aside>
+    </SidebarFrame>
   );
 }
