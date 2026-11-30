@@ -4,13 +4,9 @@ import { ReportDialog } from '@/reports/ReportDialog';
 import type { SendReport } from '@/reports/reportDraft';
 import { ThemeSelect } from '@/theme/ThemeSelect';
 
-const pages = [
-  { path: '', label: 'エディタ' },
-  { path: 'parts/', label: 'パーツ仕様一覧' },
-  { path: 'help/', label: 'ヘルプ' },
-] as const;
+import { sitePages, type SitePage } from '@/sitePages';
 
-export type SitePage = (typeof pages)[number]['path'] | 'changelog/' | 'research/';
+const headerPages = sitePages.filter((page) => page.showInHeader);
 
 export function SiteHeader({ current, sendReport, settings }: {
   current: SitePage;
@@ -32,14 +28,14 @@ export function SiteHeader({ current, sendReport, settings }: {
           Conflux
         </Brand>
         <nav aria-label="Conflux" className="col-span-2 row-start-2 flex flex-wrap gap-1 pb-1 md:pb-0">
-          {pages.map(({ path, label }) => (
+          {headerPages.map(({ path, title }) => (
             <Button asChild key={path} variant="ghost" size="sm" className="min-h-10 max-md:px-2.5">
               <a
                 href={import.meta.env.BASE_URL + path}
                 aria-current={path === current ? 'page' : undefined}
                 className="aria-[current=page]:bg-accent aria-[current=page]:font-semibold"
               >
-                {label}
+                {title}
               </a>
             </Button>
           ))}

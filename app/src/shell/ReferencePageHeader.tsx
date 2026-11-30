@@ -10,7 +10,8 @@ import {
 
 import { resolveFirebaseConfig } from '@/data/firebaseConfig';
 import type { SendReport } from '@/reports/reportDraft';
-import { SiteHeader, type SitePage } from './SiteHeader';
+import type { SitePage } from '@/sitePages';
+import { SiteHeader } from './SiteHeader';
 
 export function ReferencePageHeader({ current, sendReport }: {
   current: Exclude<SitePage, ''>;
