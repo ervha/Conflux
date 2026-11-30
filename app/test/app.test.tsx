@@ -1,12 +1,14 @@
 import { fireEvent, within, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
 import { LocalPreviewBackend } from '@/backend';
 import {
   encodeConfluxFile,
   exportSpaceJson,
   loadLocalUserPreferences,
+  readFileBytes,
   saveLocalUserPreferences,
+  serializeSpaceExport,
   USER_PREFS_STORAGE_KEY,
   type SpaceContent,
 } from '@/data';
@@ -33,7 +35,7 @@ describe('App（スモークテスト・入出力統合）', () => {
     const header = screen.getByRole('banner');
     expect(within(header).getByRole('link', { name: 'ヘルプ' })).toHaveAttribute('href', '/help/');
     expect(within(header).getByRole('link', { name: '更新履歴' })).toHaveAttribute('href', '/changelog/');
-    expect(within(header).getByRole('link', { name: '更新履歴 v0.1.22' })).toHaveAttribute('href', '/changelog/');
+    expect(within(header).getByRole('link', { name: '更新履歴 v0.1.23' })).toHaveAttribute('href', '/changelog/');
     expect(screen.getByRole('main')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'パーツ仕様一覧' })).toHaveAttribute('href', '/parts/');
   });
@@ -87,7 +89,7 @@ describe('App（スモークテスト・入出力統合）', () => {
     }
   });
 
-  it('スペース入出力で .conflux 書き出し・.conflux と素の JSON の読み込みができ、不正ファイルでは既存スペースを置き換えない', async () => {
+  it('スペース入出力で .conflux と JSON の書き出し・読み込みができ、不正ファイルでは既存スペースを置き換えない', async () => {
     render(<App />);
 
     await waitFor(() => {
@@ -95,13 +97,9 @@ describe('App（スモークテスト・入出力統合）', () => {
     });
     const originalSpaceId = useSpaceStore.getState().spaceId;
 
-    // 1. .conflux 書き出しボタンの動作確認
-    let exportedBlob: Blob | null = null;
+    // 1. 形式ごとの書き出しを確認
     let exportedName = '';
-    const createUrlSpy = vi.spyOn(URL, 'createObjectURL').mockImplementation((obj) => {
-      exportedBlob = obj as Blob;
-      return 'blob:app-conflux';
-    });
+    const createUrlSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:space-export');
     const revokeUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
     const origAppend = document.body.appendChild.bind(document.body);
@@ -116,7 +114,22 @@ describe('App（スモークテスト・入出力統合）', () => {
         expect(clickSpy).toHaveBeenCalledTimes(1);
       });
       expect(exportedName).toMatch(/\.conflux$/);
-      expect(exportedBlob).not.toBeNull();
+      expect(createUrlSpy).toHaveBeenCalledTimes(1);
+
+      fireEvent.click(screen.getByRole('button', { name: '書き出し (.json)' }));
+      await waitFor(() => {
+        expect(clickSpy).toHaveBeenCalledTimes(2);
+      });
+      expect(exportedName).toMatch(/\.json$/);
+      const jsonBlob = createUrlSpy.mock.calls[1]?.[0];
+      assert(jsonBlob instanceof Blob);
+      expect(jsonBlob.type).toBe('application/json');
+      const jsonFile = new File([jsonBlob], exportedName, { type: jsonBlob.type });
+      const json = new TextDecoder().decode(await readFileBytes(jsonFile));
+      expect(JSON.parse(json)).toEqual({
+        ...serializeSpaceExport(useSpaceStore.getState().content),
+        exportedAt: expect.any(String),
+      });
     } finally {
       appendSpy.mockRestore();
       clickSpy.mockRestore();
