@@ -56,7 +56,7 @@ describe('buildPartCatalog', () => {
       expect(entry.isArea).toBe(def.area);
       expect(entry.initialStates).toEqual({
         isVisible: template.isVisible,
-        initialDisabled: template.initialDisabled,
+        isConnectEnabled: template.isConnectEnabled,
         isTouchable: template.isTouchable,
         isAccessible: template.isAccessible,
       });

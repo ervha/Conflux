@@ -115,7 +115,7 @@ export function PartSpecArticle({ part }: PartSpecArticleProps) {
           <div>
             <dt className="text-muted-foreground">初期有効</dt>
             <dd className="mt-0.5 font-medium text-foreground">
-              {part.initialStates.initialDisabled ? '無効（要有効化）' : '有効'}
+              {!part.initialStates.isConnectEnabled ? '無効（要有効化）' : '有効'}
             </dd>
           </div>
           <div>

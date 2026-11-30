@@ -57,7 +57,7 @@ export interface PartFormValues {
   isVisible: boolean;
   isTouchable: boolean;
   isAccessible: boolean;
-  initialDisabled: boolean;
+  isConnectEnabled: boolean;
   connects: ConnectRowFormValue[];
   delaySeconds: string;
   targetCount: string;
@@ -246,7 +246,7 @@ export function buildNewPartFormValues(
     isVisible: initial.isVisible,
     isTouchable: initial.isTouchable,
     isAccessible: initial.isAccessible,
-    initialDisabled: initial.initialDisabled,
+    isConnectEnabled: initial.isConnectEnabled,
     connects: firstType === undefined ? [] : [
       {
         rowId: firstRowId,
@@ -306,7 +306,7 @@ export function partToFormValues(part: Part): PartFormValues {
     isVisible: part.isVisible,
     isTouchable: part.isTouchable,
     isAccessible: part.isAccessible,
-    initialDisabled: part.initialDisabled,
+    isConnectEnabled: part.isConnectEnabled,
     connects: sortConnectRows(part.connects).map((row) => ({
       rowId: row.id,
       type: row.type,
@@ -360,7 +360,7 @@ export function buildCandidatePart(
     isVisible: values.isVisible,
     isTouchable: values.isTouchable,
     isAccessible: values.isAccessible,
-    initialDisabled: values.initialDisabled,
+    isConnectEnabled: values.isConnectEnabled,
     x: meta.x,
     y: meta.y,
     connects,
@@ -471,7 +471,7 @@ export function applyCubeTypeTransition(
   options: {
     readonly mode: 'create' | 'edit';
     readonly visibleDirty?: boolean;
-    readonly initialDisabledDirty?: boolean;
+    readonly isConnectEnabledDirty?: boolean;
   },
 ): PartFormValues {
   if (current.cubeType === nextCubeType) return current;
@@ -511,14 +511,14 @@ export function applyCubeTypeTransition(
   const area = CUBE_TYPES[nextCubeType].area;
   const isVisible =
     options.mode === 'create' && !options.visibleDirty ? !area : current.isVisible;
-  const initialDisabled =
-    options.mode === 'create' && !options.initialDisabledDirty ? area : current.initialDisabled;
+  const isConnectEnabled =
+    options.mode === 'create' && !options.isConnectEnabledDirty ? !area : current.isConnectEnabled;
 
   return {
     ...current,
     cubeType: nextCubeType,
     isVisible,
-    initialDisabled,
+    isConnectEnabled,
     connects,
     ...nextParams,
   };
@@ -701,7 +701,7 @@ function fieldLabelForPath(topKey: string | undefined): string {
     case 'isVisible':
     case 'isTouchable':
     case 'isAccessible':
-    case 'initialDisabled':
+    case 'isConnectEnabled':
       return '基本状態';
     default:
       return topKey && CUBE_PARAM_FIELD_KEYS.has(topKey) ? '固有パラメータ' : 'その他の項目';

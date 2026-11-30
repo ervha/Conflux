@@ -272,7 +272,7 @@ describe('パーツ管理 UI（P07 / Issue #93 受け入れ条件）', () => {
       first.y + nodeHeight(first) <= second.y,
     ).toBe(true);
     expect(second.isVisible).toBe(false);
-    expect(second.initialDisabled).toBe(true);
+    expect(second.isConnectEnabled).toBe(false);
   });
 
   it('AC2: 既存パーツの名前だけを変えると editPart で変更項目だけが保存され、他項目は不変である', async () => {
@@ -546,7 +546,7 @@ describe('パーツ管理 UI（P07 / Issue #93 受け入れ条件）', () => {
     expect(updated.isVisible).toBe(false);
     expect(updated.isTouchable).toBe(false);
     expect(updated.isAccessible).toBe(false);
-    expect(updated.initialDisabled).toBe(true);
+    expect(updated.isConnectEnabled).toBe(false);
     expect(sortConnectRows(updated.connects).map((r) => [r.type, r.channel])).toEqual([
       [ConnectType.sendOn, 20],
       [ConnectType.turnOn, 8],

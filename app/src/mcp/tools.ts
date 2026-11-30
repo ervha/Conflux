@@ -50,7 +50,7 @@ const channelMove = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('replace'), from: channelSchema, to: channelSchema }),
 ]);
 const patch = z.record(z.string(), z.json()).describe(
-  '変更する項目。名前、説明、座標、初期状態、固有パラメータ、tags、connects を指定できます。tags と connects はマップ全体を指定します。'
+  '変更する項目。名前、説明、座標、初期状態（送受信の有効・無効は isConnectEnabled）、固有パラメータ、tags、connects を指定できます。tags と connects はマップ全体を指定します。'
 );
 
 function partView(part: Part, summaryOnly: boolean) {

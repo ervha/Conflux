@@ -57,7 +57,7 @@ export interface ConnectOptionSpec {
 
 export interface InitialStatesSpec {
   readonly isVisible: boolean;
-  readonly initialDisabled: boolean;
+  readonly isConnectEnabled: boolean;
   readonly isTouchable: boolean;
   readonly isAccessible: boolean;
 }
