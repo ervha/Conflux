@@ -463,7 +463,7 @@ export function diffSpaceContent(
     if (options.trashedIds.has(id)) {
       changes.push({ t: 'restore', part: structuredClone(tgtPart) });
     } else {
-      changes.push({ t: 'create', part: structuredClone(tgtPart) });
+      skipped.push(`${id}: 完全削除済み`);
     }
   }
 
