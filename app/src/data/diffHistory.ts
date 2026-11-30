@@ -508,6 +508,8 @@ export function summarizeChanges(
         return `CH ${formatChannel(command.from)} を CH ${formatChannel(command.to)} に置換`;
       case 'autoLayout':
         return `自動整列 (${changes.length}件)`;
+      case 'applyTemplate':
+        return `テンプレートを適用（パーツ ${command.template.parts.length} 個）`;
       case 'importParts':
         return `パーツを取り込み (${command.parts.length}件)`;
       case 'setMemo':
