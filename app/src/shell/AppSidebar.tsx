@@ -306,7 +306,7 @@ export function AppSidebar({
         </div>
       </SidebarSection>
 
-      {import.meta.env.CONFLUX_PREVIEW && preview && hasPreviewControls(backend) && (
+      {preview && hasPreviewControls(backend) && (
         <SidebarSection
           className="flex flex-1 flex-col"
           aria-label="ローカルプレビュー設定"
