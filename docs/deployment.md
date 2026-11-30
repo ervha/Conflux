@@ -25,11 +25,11 @@ Firestore セキュリティルールと複合索引の権限仕様は [docs/fir
 ### ビルド出力と Hosting 配信構成
 
 - 配信ベースパスは `/` です（[app/vite.config.ts](../app/vite.config.ts)、専用ドメイン `conflux.reiun.com` のルート配信）。
-- `npm run build` は `app/dist/` に本番バンドルを出力します。`index.html` に加えてパーツ仕様一覧ページ（`parts/index.html`）も同じ配下に出力されます。
+- `npm run build` は `app/dist/` に本番バンドルを出力します。エディタ（`index.html`）、パーツ仕様一覧（`parts/index.html`）、実機調査一覧（`research/index.html`）、ヘルプ（`help/index.html`）、更新履歴（`changelog/index.html`）が出力されます。
 - [app/firebase.json](../app/firebase.json) では `hosting.public` を `dist` に設定し、次のルールで配信します。
   - `/` へのアクセスはリダイレクトなしで `dist/index.html` を直接配信する。
-  - `**` は `/index.html` へリライトし、招待 URL（`/invite`）などのクライアント側ルートに対応する。実ファイルが存在する `/parts/` や `/assets/**`、`/favicon.svg` は静的ファイルがそのまま配信される。
-  - `/assets/**` には `Cache-Control: public, max-age=31536000, immutable` を付与し、HTML（`**/*.html`）および主要エントリパス（`/`、`/parts/`、`/invite`）には `Cache-Control: no-cache` を付与する。
+  - `**` は `/index.html` へリライトし、招待 URL（`/invite`）などのクライアント側ルートに対応する。実ファイルが存在する `/parts/`、`/research/`、`/help/`、`/changelog/` や `/assets/**`、`/favicon.svg` は静的ファイルがそのまま配信される。
+  - `/assets/**` には `Cache-Control: public, max-age=31536000, immutable` を付与し、HTML（`**/*.html`）および主要エントリパス（`/`、`/parts/`、`/research/`、`/help/`、`/changelog/`、`/invite`）には `Cache-Control: no-cache` を付与する。
 - [app/.firebaserc](../app/.firebaserc) には誤操作を防ぐため `default` を設定せず、`production` と `staging` のエイリアスだけを定義しています。CLI 実行時は必ず `--project conflux-ngs` のように対象を明示してください。
 
 ## 2. CLI 操作とコンソール操作の分担
@@ -55,6 +55,8 @@ Firestore セキュリティルールと複合索引の権限仕様は [docs/fir
 3. デプロイ前に `app/package.json` の `version` が予定どおりか確認してください（0.x の準備・テスト段階では `0.1.0` などの 0.x 系を維持し、正式リリース切り替え時に `1.0.0` へ上げます）。
 
 ### 手順
+
+0.2.0 以降でバージョンを上げるときは、デプロイ前に `app/changelog/entries.json` の先頭に1件追加します。`version` にリリースするバージョン、`date` に日付（`YYYY-MM-DD`）、`summary` に変更の要約（1件以上の文字列の配列）を書きます。追記を終えてからリリースしてください。0.2.0 より前のバージョンは追記対象外です。
 
 まずローカルの依存導入、静的解析、テスト、エミュレータテスト、本番ビルドを順に実行します。メモリが限られる環境では `JAVA_TOOL_OPTIONS="-Xmx768m"` を指定してください。
 
@@ -95,9 +97,14 @@ firebase firestore:indexes --project conflux-ngs
 ```bash
 curl -sI https://conflux.reiun.com/
 curl -sI https://conflux.reiun.com/parts/
+curl -sI https://conflux.reiun.com/research/
+curl -sI https://conflux.reiun.com/help/
+curl -sI https://conflux.reiun.com/changelog/
 curl -sI "https://conflux.reiun.com/invite?space=sample&token=sampletoken&role=editor"
 curl -sI https://conflux.reiun.com/favicon.svg
 ```
+
+`/help/` と `/changelog/` では、HTTP 200、HTML の `Content-Type`、`Cache-Control: no-cache` を確認します。
 
 あわせて `/` の HTML が参照する `/assets/*.js` と `/assets/*.css` に `curl -sI` でアクセスし、HTTP 200、`content-type` が JavaScript / CSS であること（リライトで `text/html` が返っていないこと）、および `cache-control: public, max-age=31536000, immutable` が付いていることを確認してください。
 
@@ -121,7 +128,7 @@ curl -sI https://conflux.reiun.com/favicon.svg
 2. 3 章と同じ直列検証（`typecheck`、`lint`、`test`、`test:emu`、`build`）を通します。
 3. `firebase deploy --only firestore,hosting --project conflux-ngs` を実行し、ルール・複合索引と Hosting を同時に元の版へ揃えます。
 
-HTML（`/`、`/parts/`、`/invite`）は `no-cache`、静的バンドル（`/assets/**`）はハッシュ付きファイル名で配信しているため、再デプロイ後はブラウザの再読み込みで新しい HTML と対応アセットが取得されます。
+HTML（`/`、`/parts/`、`/research/`、`/help/`、`/changelog/`、`/invite`）は `no-cache`、静的バンドル（`/assets/**`）はハッシュ付きファイル名で配信しているため、再デプロイ後はブラウザの再読み込みで新しい HTML と対応アセットが取得されます。
 
 ### 4.2 緊急時の Hosting ロールバック
 

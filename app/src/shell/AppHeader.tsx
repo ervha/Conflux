@@ -13,7 +13,7 @@ import {
   User,
   WifiOff,
 } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { Badge, badgeVariants } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
@@ -168,9 +168,13 @@ export function AppHeader({
           <h1 className="text-sm font-semibold tracking-tight sm:text-base">Conflux</h1>
         </div>
 
-        <Badge variant="outline" className="hidden rounded-[4px] font-mono text-[10.5px] sm:inline-flex tabular-nums">
+        <a
+          href="/changelog/"
+          aria-label={`更新履歴 v${pkg.version}`}
+          className={badgeVariants({ variant: 'outline', className: 'max-sm:hidden rounded-[4px] font-mono text-[10.5px] tabular-nums' })}
+        >
           v{pkg.version}
-        </Badge>
+        </a>
 
         {activeSpaceName && (
           <div className="hidden min-w-0 items-center gap-1.5 sm:flex">
@@ -198,7 +202,7 @@ export function AppHeader({
         )}
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
         <span className="hidden font-mono text-[11px] tabular-nums text-muted-foreground lg:inline">
           {partsCount} パーツ / {edgeCount} 本
         </span>
@@ -258,6 +262,8 @@ export function AppHeader({
           </TooltipTrigger>
           <TooltipContent>設定</TooltipContent>
         </Tooltip>
+        <Button asChild size="xs" variant="ghost"><a href="/help/">ヘルプ</a></Button>
+        <Button asChild size="xs" variant="ghost"><a href="/changelog/">更新履歴</a></Button>
       </div>
     </header>
   );
