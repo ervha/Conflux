@@ -1,3 +1,4 @@
+import { ReferenceSectionHeading } from '@/shell/ReferenceSectionHeading';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ReferencePageMain } from '@/shell/ReferencePageMain';
@@ -163,17 +164,16 @@ export function PartsCatalogPage() {
                   aria-labelledby={`category-heading-${group.category}`}
                   className="scroll-mt-20 space-y-4"
                 >
-                  <div className="flex items-baseline justify-between gap-2 border-b border-border pb-2">
-                    <h2
-                      id={`category-heading-${group.category}`}
-                      className="text-xl font-semibold text-foreground"
-                    >
-                      {group.label}
-                    </h2>
-                    <span className="font-mono text-xs whitespace-nowrap tabular-nums text-muted-foreground">
-                      {group.parts.length} 種
-                    </span>
-                  </div>
+                  <ReferenceSectionHeading
+                    id={`category-heading-${group.category}`}
+                    detail={
+                      <span className="font-mono text-xs whitespace-nowrap tabular-nums text-muted-foreground">
+                        {group.parts.length} 種
+                      </span>
+                    }
+                  >
+                    {group.label}
+                  </ReferenceSectionHeading>
 
                   <div className="space-y-4">
                     {group.parts.map((part) => (

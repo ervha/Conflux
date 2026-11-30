@@ -2,18 +2,18 @@ import { ReferencePageMain } from '@/shell/ReferencePageMain';
 import { emptyReleaseHistoryMessage, type ReleaseEntry } from './releaseHistory';
 import { ReferencePageShell } from '@/shell/ReferencePageShell';
 
+import { ReferenceSidebarNav } from '@/shell/ReferenceSidebarNav';
+
 export function ChangelogPage({ entries }: { entries: readonly ReleaseEntry[] }) {
   return (
     <ReferencePageShell current="changelog/" sidebarLabel="版の一覧" sidebar={
-      <nav aria-label="版の一覧" className="text-sm">
-        <ul className="space-y-2">
-          {entries.map(({ version }) => (
-            <li key={version}>
-              <a href={`#version-${version}`} className="font-mono text-ring underline">{version}</a>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <ReferenceSidebarNav label="版の一覧">
+        {entries.map(({ version }) => (
+          <li key={version}>
+            <a href={`#version-${version}`} className="font-mono text-ring underline">{version}</a>
+          </li>
+        ))}
+      </ReferenceSidebarNav>
     }>
       <ReferencePageMain heading="更新履歴">
         {entries.length === 0 ? <p>{emptyReleaseHistoryMessage}</p> : (

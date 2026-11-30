@@ -73,6 +73,10 @@
         ]
       },
       {
+        "source": "/sitemap/",
+        "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+      },
+      {
         "source": "/invite",
         "headers": [
           {

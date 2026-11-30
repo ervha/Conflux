@@ -24,6 +24,12 @@ npm run build      # 本番向けビルド（conflux-ngs 接続先、dist/ へ�
 
 本番基盤（`conflux-ngs`）への反映、認証プロバイダ設定との分担、および切り戻し手順の正本は [docs/deployment.md](deployment.md) を参照してください。
 
+### ページを追加する
+
+1. `app/<パス>/index.html` を既存の参照ページと同じ構成で作り、ページの起動モジュールを指定します。
+2. `app/src/sitePages.ts` にパス、タイトル、短い説明を登録し、ヘッダーとサイトマップへの掲載を指定します。Vite のビルド入口、ヘッダー、2 種類のサイトマップはこの登録から生成されます。
+3. ページを `ReferencePageShell` で囲み、左カラムの内容を渡します。本文には `ReferencePageMain` を使います。
+
 ## 機能別の実装資料
 
 | 機能 | 資料 |
