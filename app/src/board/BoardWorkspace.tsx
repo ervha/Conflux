@@ -19,8 +19,10 @@ import { useChecklistStore } from '@/stores/useChecklistStore';
 import { useSpaceStore } from '@/stores/useSpaceStore';
 import { NODE } from '@/theme/dimensions';
 import { BoardCanvas } from './BoardCanvas';
+import { BoardPartList } from './BoardPartList';
 import { DiagnosticsPanel } from './DiagnosticsPanel';
 import { EditHistoryPanel } from './EditHistoryPanel';
+import { PartDeleteDialog } from './PartDeleteDialog';
 import { SimControlBar } from './SimControlBar';
 import { SimTimelinePanel } from './SimTimelinePanel';
 import type { BoardWorkspaceProps, PartFlowNode, WireFlowEdge } from './types';
@@ -67,9 +69,19 @@ function BoardWorkspaceInner({
   }>({ spaceId: null, open: false });
   const [editorState, setEditorState] = useState<PartEditorSession | null>(null);
 
+  const [listOpen, setListOpen] = useState(false);
+  const [deleteRequest, setDeleteRequest] = useState<{
+    readonly spaceId: string | null;
+    readonly ids: readonly string[];
+  } | null>(null);
+  const deleteIds = deleteRequest?.spaceId === spaceId
+    ? deleteRequest.ids.filter((id) => content.parts.has(id))
+    : [];
+  const requestDelete = useCallback((ids: readonly string[]) => setDeleteRequest({ spaceId, ids }), [spaceId]);
+
   const pickerOpen = pickerState.open && pickerState.spaceId === spaceId;
   const activeEditor = editorState && editorState.spaceId === spaceId ? editorState : null;
-  const partDialogOpen = pickerOpen || activeEditor !== null;
+  const partDialogOpen = pickerOpen || activeEditor !== null || (canEdit && deleteIds.length > 0);
 
   const parts = useMemo(() => orderedParts(content), [content]);
 
@@ -153,6 +165,8 @@ function BoardWorkspaceInner({
         e.preventDefault();
         if (isDuplicate) {
           if (selectedIds.length === 1) space.dispatch({ type: 'duplicatePart', id });
+        } else if (listOpen) {
+          requestDelete(selectedIds);
         } else if (selectedIds.length === 1) {
           space.dispatch({ type: 'deletePart', id });
         } else {
@@ -168,7 +182,7 @@ function BoardWorkspaceInner({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [fitView, zoomIn, zoomOut, partDialogOpen]);
+  }, [fitView, zoomIn, zoomOut, partDialogOpen, listOpen, requestDelete]);
 
   const handleOpenAddPicker = useCallback(() => {
     const store = useSpaceStore.getState();
@@ -218,6 +232,7 @@ function BoardWorkspaceInner({
     (partId: string) => {
       const part = circuit.partById.get(partId);
       if (!part) return;
+      setListOpen(false);
       if (compact) setActiveDrawer('none');
       void setCenter(part.x + NODE.width / 2, part.y + nodeHeight(part) / 2, { zoom: 1 });
     },
@@ -231,14 +246,30 @@ function BoardWorkspaceInner({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <SimControlBar compact={compact} onAddPart={handleOpenAddPicker} onSelectPart={handleSelectPart} />
+      <SimControlBar
+        compact={compact}
+        onAddPart={handleOpenAddPicker}
+        onSelectPart={handleSelectPart}
+        listOpen={listOpen}
+        onListOpenChange={setListOpen}
+      />
       <div className="relative flex min-h-0 flex-1">
-        <div inert={compact && activeDrawer !== 'none'} className="min-w-0 flex-1">
-          <BoardCanvas
+        <div inert={compact && activeDrawer !== 'none'} className="relative min-w-0 flex-1">
+          <div className={listOpen ? 'invisible h-full' : 'h-full'} inert={listOpen}>
+            <BoardCanvas
+              onEditPart={effectiveOnEditPart}
+              onDeleteParts={requestDelete}
+              onConnectParts={onConnectParts}
+              theme={theme}
+              onInit={onInit}
+            />
+          </div>
+          <BoardPartList
+            key={spaceId}
+            open={listOpen}
+            parts={parts}
             onEditPart={effectiveOnEditPart}
-            onConnectParts={onConnectParts}
-            theme={theme}
-            onInit={onInit}
+            onDeleteParts={requestDelete}
           />
         </div>
         {activeDrawer !== 'none' && (
@@ -284,6 +315,7 @@ function BoardWorkspaceInner({
         onOpenChange={(open) => setPickerState({ spaceId: open ? spaceId : null, open })}
         onSelectCubeType={handleSelectCubeType}
       />
+      <PartDeleteDialog ids={deleteIds} onClose={() => setDeleteRequest(null)} />
       <PartEditDialog session={activeEditor} onClose={() => setEditorState(null)} />
     </div>
   );

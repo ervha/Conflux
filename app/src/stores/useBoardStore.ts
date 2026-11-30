@@ -65,6 +65,7 @@ export interface BoardStoreState extends BoardPreferences {
 
   syncParts: (parts: readonly Part[], options?: { readonly resetSimulation?: boolean }) => void;
   selectPart: (partId: Part['id'] | null) => void;
+  togglePartSelection: (partId: Part['id']) => void;
   onNodesChange: (changes: NodeChangeset<PartFlowNode>) => void;
   commitPositions: (
     ids: readonly string[],
@@ -171,6 +172,12 @@ export const useBoardStore = create<BoardStoreState>()((set, get) => {
           return Boolean(node.selected) === selected ? node : { ...node, selected };
         }),
       });
+    },
+
+    togglePartSelection: (partId) => {
+      set(({ nodes }) => ({
+        nodes: nodes.map((node) => node.id === partId ? { ...node, selected: !node.selected } : node),
+      }));
     },
 
     onNodesChange: (changes) => {
