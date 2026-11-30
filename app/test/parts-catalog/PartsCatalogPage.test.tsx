@@ -22,6 +22,16 @@ describe('PartsCatalogPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'エディタへ' })).toHaveAttribute('href', '/');
 
+    const main = screen.getByRole('main');
+    expect(main).toHaveTextContent('パラメータの範囲と既定値を調べられます。');
+    expect(main).not.toHaveTextContent(/app\/src\/|\.tsx?\b|get(?:Send|Receive)Options|#\d+|\bJ9\b|on_off_mixed|maxReceive|hasSentOnce|menuLabel/);
+
+    const delay = within(screen.getByRole('article', { name: 'ディレイキューブ' }));
+    const verification = delay.getByRole('region', { name: 'ディレイキューブの項目別確認状態' });
+    expect(within(verification).getByRole('row', { name: /挙動・制約/ })).toHaveTextContent(
+      'シミュレータでは実際に経過した時間を測り、再受信すると待機時間を数え直します。実機で設定できる時間の刻み幅や、複数回受信したときの動作は未確認です。',
+    );
+
     for (const catId of CUBE_CATEGORY_IDS) {
       expect(
         screen.getByRole('heading', { level: 2, name: CUBE_CATEGORIES[catId].label }),

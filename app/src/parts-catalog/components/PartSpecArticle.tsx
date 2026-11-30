@@ -22,7 +22,6 @@ function ConnectOptionList({ items }: { readonly items: readonly ConnectOptionSp
               </span>
             )}
           </span>
-          <code className="font-mono text-xs text-cat-fg-muted">{opt.id}</code>
         </li>
       ))}
     </ul>
@@ -54,7 +53,6 @@ function ParameterTable({ parameters }: { readonly parameters: readonly Paramete
             <tr key={param.key} className="align-top">
               <td className="px-3 py-2">
                 <div className="font-medium text-cat-fg">{param.label}</div>
-                <code className="font-mono text-xs text-cat-fg-muted">{param.key}</code>
               </td>
               <td className="px-3 py-2 tabular-nums text-cat-fg">
                 {param.kind === 'number'
@@ -104,9 +102,6 @@ export function PartSpecArticle({ part }: PartSpecArticleProps) {
             >
               {part.label}
             </h3>
-            <code className="rounded border border-cat-border bg-cat-surface-subtle px-1.5 py-0.5 font-mono text-xs text-cat-fg-muted">
-              {part.id}
-            </code>
           </div>
           <p className="mt-2 max-w-[68ch] text-sm leading-relaxed text-cat-fg [text-wrap:pretty]">
             {part.role}
@@ -121,9 +116,9 @@ export function PartSpecArticle({ part }: PartSpecArticleProps) {
           <dd className="mt-0.5 font-medium tabular-nums text-cat-fg">{part.maxSend} 件</dd>
         </div>
         <div>
-          <dt className="text-cat-fg-muted">受信上限（定義値）</dt>
+          <dt className="text-cat-fg-muted">受信上限（参考）</dt>
           <dd className="mt-0.5 font-medium tabular-nums text-cat-fg">
-            {part.maxReceive} 件（未強制）
+            {part.maxReceive} 件（エディタでは上限を適用しません）
           </dd>
         </div>
         <div>
