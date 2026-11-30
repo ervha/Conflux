@@ -67,15 +67,17 @@ export interface CubeTypeDef {
   readonly touchableSupported: boolean;
   /** 初期状態の「アクセス」を設定できるか（現行の isAccessibleSupported）。 */
   readonly accessibleSupported: boolean;
+  /** 直接操作に使う経路。未割り当ての種別では省略する。 */
+  readonly userTriggerKind?: 'touch' | 'access';
   /** 判定エリアか（現行の isArea）。新規作成時の表示・初期無効の既定値に使う。 */
   readonly area: boolean;
 }
 
 /** キューブ種別の定義表。並びは現行の CubeType.all（分類ごとの表示順と同じ）。 */
 export const CUBE_TYPES = {
-  [CubeType.footSwitch]: def('フットスイッチ', CubeCategory.basic, { maxSend: 2, accessibleSupported: true }),
-  [CubeType.footSwitchB]: def('フットスイッチB', CubeCategory.basic, { maxSend: 2, accessibleSupported: true }),
-  [CubeType.accessSwitch]: def('アクセススイッチ', CubeCategory.basic, { maxSend: 2, accessibleSupported: true }),
+  [CubeType.footSwitch]: def('フットスイッチ', CubeCategory.basic, { userTriggerKind: 'touch', maxSend: 2, accessibleSupported: true }),
+  [CubeType.footSwitchB]: def('フットスイッチB', CubeCategory.basic, { userTriggerKind: 'touch', maxSend: 2, accessibleSupported: true }),
+  [CubeType.accessSwitch]: def('アクセススイッチ', CubeCategory.basic, { userTriggerKind: 'access', maxSend: 2, accessibleSupported: true }),
   [CubeType.commonOther]: def('共通/その他', CubeCategory.basic, { maxSend: 0, accessibleSupported: true }),
   [CubeType.logicAnd]: def('混合キューブ', CubeCategory.logic, { maxReceive: 2 }),
   [CubeType.counter]: def('カウントアップキューブ', CubeCategory.logic, { maxReceive: 2 }),
@@ -86,8 +88,8 @@ export const CUBE_TYPES = {
   [CubeType.textEffect]: def('テキスト演出キューブ', CubeCategory.timerSound),
   [CubeType.soundA]: def('サウンドキューブ', CubeCategory.timerSound),
   [CubeType.soundB]: def('サウンドキューブB (歓声・拍手・ブーイング)', CubeCategory.timerSound),
-  [CubeType.arksDecoy]: def('アークスデコイ', CubeCategory.gimmick, { accessibleSupported: true }),
-  [CubeType.messagePack]: def('メッセージパック', CubeCategory.gimmick, { accessibleSupported: true, touchableSupported: false }),
+  [CubeType.arksDecoy]: def('アークスデコイ', CubeCategory.gimmick, { userTriggerKind: 'access', accessibleSupported: true }),
+  [CubeType.messagePack]: def('メッセージパック', CubeCategory.gimmick, { userTriggerKind: 'access', accessibleSupported: true, touchableSupported: false }),
   [CubeType.teleporter]: def('スペース内テレポーター', CubeCategory.gimmick, {
     touchableSupported: false,
     accessibleSupported: true,

@@ -45,7 +45,7 @@ export class Propagator {
 
   triggerSendConnects(sender: Part, propagation: Propagation, specificType?: ConnectTypeId): void {
     const state = this.tx.node(sender.id);
-    if (state && !state.isEnabled) return;
+    if (state && !state.isConnectEnabled) return;
 
     const sendType = specificType ?? (sender.cubeType === CubeType.random ? ConnectType.sendRandom : undefined);
     const sends = rowsOf(this.circuit, sender.id).filter((row) =>
@@ -63,7 +63,7 @@ export class Propagator {
     if (propagation.isTruncated) return;
 
     const senderState = this.tx.node(sender.id);
-    if (senderState && !senderState.isEnabled) return;
+    if (senderState && !senderState.isConnectEnabled) return;
 
     const ch = sendRow.channel;
     this.tx.log({
@@ -85,7 +85,7 @@ export class Propagator {
 
     const state = this.tx.node(receiver.id);
     if (!state) return;
-    if (!state.isEnabled && !isEnableType(recvRow.type)) return;
+    if (!state.isConnectEnabled && !isEnableType(recvRow.type)) return;
 
     // 合流（別の経路から同じ受信設定に届く）は通し、経路を一周した再訪だけを止める
     const visitKey = `${receiver.id}\u0000${recvRow.id}`;
@@ -205,9 +205,9 @@ export class Propagator {
 
     switch (type) {
       case ConnectType.enable:
-        return set({ isEnabled: true }, '有効化 (送受信有効)');
+        return set({ isConnectEnabled: true }, '有効化 (送受信有効)');
       case ConnectType.disable:
-        return set({ isEnabled: false }, '無効化 (送受信無効)');
+        return set({ isConnectEnabled: false }, '無効化 (送受信無効)');
       case ConnectType.show:
         return set({ isVisible: true }, '表示 (ON)');
       case ConnectType.hide:
