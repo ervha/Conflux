@@ -38,14 +38,57 @@ export function channelMatrix(parts: readonly Part[], memos: ChannelMemos = new 
     }));
 }
 
-/**
- * 使っていない最小のチャンネル（現行の getNextAvailableChannel）。
- * すべて使っていれば 1 を返す（現行どおり。使用中の番号を返すことになるので、扱いは未決定）。
- */
-export function nextAvailableChannel(parts: readonly Part[]): number {
-  const used = new Set(parts.flatMap((p) => Object.values(p.connects).map((r) => r.channel)));
-  for (let ch = CHANNEL_RANGE.min; ch <= CHANNEL_RANGE.max; ch++) if (!used.has(ch)) return ch;
-  return CHANNEL_RANGE.min;
+export class InsufficientFreeChannelsError extends Error {
+  readonly requested: number;
+  readonly available: number;
+
+  constructor(requested: number, available: number) {
+    super(`空きチャンネルが足りません（必要: ${requested}、空き: ${available}）`);
+    this.name = 'InsufficientFreeChannelsError';
+    this.requested = requested;
+    this.available = available;
+  }
+}
+
+/** 盤面の空きチャンネルを昇順で count 個返す。不足時は例外を投げる。盤面は変更しない。 */
+export function allocateFreeChannels(parts: readonly Part[], count: number): readonly number[] {
+  if (!Number.isSafeInteger(count) || count < 0) {
+    throw new RangeError('必要なチャンネル数は 0 以上の整数で指定してください。');
+  }
+  if (count === 0) return [];
+
+  const used = new Set<number>();
+  for (const part of parts) {
+    for (const row of Object.values(part.connects)) used.add(row.channel);
+  }
+
+  const channels: number[] = [];
+  for (let channel = CHANNEL_RANGE.min; channel <= CHANNEL_RANGE.max; channel++) {
+    if (used.has(channel)) continue;
+    channels.push(channel);
+    if (channels.length === count) return channels;
+  }
+  throw new InsufficientFreeChannelsError(count, channels.length);
+}
+
+/** 相対チャンネルを重複なく昇順に並べ、空きチャンネルに対応させる。 */
+export function allocateRelativeChannels(
+  parts: readonly Part[],
+  relativeChannels: readonly number[],
+): ReadonlyMap<number, number> {
+  const relative = [...new Set(relativeChannels)].sort((a, b) => a - b);
+  const channels = allocateFreeChannels(parts, relative.length);
+  return new Map(relative.map((channel, index) => [channel, channels[index]!]));
+}
+
+/** 入力欄で提案する最小の空きチャンネル。空きがなければ null。 */
+export function nextAvailableChannel(parts: readonly Part[]): number | null {
+  try {
+    return allocateFreeChannels(parts, 1)[0]!;
+  } catch (error) {
+    if (error instanceof InsufficientFreeChannelsError) return null;
+    throw error;
+  }
 }
 
 export interface SpaceStats {
