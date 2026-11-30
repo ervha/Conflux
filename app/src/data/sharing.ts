@@ -19,6 +19,7 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import type { Part } from '@/domain';
+import { templateCollection } from '@/templates/firestoreStorage';
 import { assertCanCreateCloudSpace, type AuthState } from './auth';
 import { encodePartForFirestore, toMillis } from './codec';
 import { DEFAULT_BATCH_CHUNK, commitOps } from './firestoreHandle';
@@ -152,12 +153,22 @@ export async function createSpace(
 
 /**
  * スペースを削除する（オーナー専用、評価ドキュメント 3.7）。
- * 配下の文書を消した後に親文書へ deletedAt の印を残し、同 ID の作り直しによる乗っ取りを防ぐ。
+ * 親文書へ deletedAt の印を残し、同 ID の作り直しによる乗っ取りを防ぐ。
  */
 export async function deleteSpace(db: Firestore, uid: string, spaceId: string): Promise<void> {
-  const [partsSnap, invitesSnap, inviteUsagesSnap, membersSnap, memosSnap, checksSnap] = await Promise.all([
+  const space = spaceDocRef(db, spaceId);
+  const invitesSnap = await getDocsFromServer(collection(db, 'spaces', spaceId, 'invites'));
+  try {
+    await getDocFromServer(space);
+  } catch (error) {
+    if (!(error instanceof Error) || !('code' in error) || error.code !== 'permission-denied') throw error;
+    // 削除印の反映後に中断した場合は、オーナーに残りのテンプレートの削除を許可する。
+    await deleteSharedTemplates(db, spaceId);
+    return;
+  }
+
+  const [partsSnap, inviteUsagesSnap, membersSnap, memosSnap, checksSnap] = await Promise.all([
     getDocsFromServer(collection(db, 'spaces', spaceId, 'parts')),
-    getDocsFromServer(collection(db, 'spaces', spaceId, 'invites')),
     getDocsFromServer(collection(db, 'spaces', spaceId, 'inviteUsages')),
     getDocsFromServer(collection(db, 'spaces', spaceId, 'members')),
     getDocFromServer(memosDocRef(db, spaceId)),
@@ -174,12 +185,20 @@ export async function deleteSpace(db: Firestore, uid: string, spaceId: string): 
   ];
   await commitOps(ops, DEFAULT_BATCH_CHUNK).done;
 
-  await updateDoc(spaceDocRef(db, spaceId), {
+  await updateDoc(space, {
     deletedAt: serverTimestamp(),
     rev: increment(1),
     updatedBy: uid,
     updatedAt: serverTimestamp(),
   });
+
+  // 削除印で追加と更新を止めてから、共有テンプレートを列挙する。
+  await deleteSharedTemplates(db, spaceId);
+}
+
+async function deleteSharedTemplates(db: Firestore, spaceId: string): Promise<void> {
+  const snapshot = await getDocsFromServer(templateCollection(db, { kind: 'shared', spaceId }));
+  await commitOps(snapshot.docs.map(({ ref }) => ({ kind: 'delete', ref }))).done;
 }
 
 export async function createInvite(

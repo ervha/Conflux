@@ -9,6 +9,7 @@ import {
   LocalDiffHistoryStore,
   MemoryStore,
   assertCanCreateCloudSpace,
+  canCreateCloudSpace,
   createGuestCheckStorage,
   importSpaceToGuest,
   isExpired,
@@ -23,7 +24,6 @@ import {
   type GuestSpace,
   type ImportedSpace,
   type InviteInfo,
-  type KeyValueStore,
   type LinkResult,
   type LoginPlan,
   type MemberInfo,
@@ -31,12 +31,16 @@ import {
   type MemberRole,
   type MigrationChoice,
   type MigrationResult,
+  type MutableKeyValueStore,
   type Role,
   type SpaceHandle,
   type SpaceListItem,
   type SpaceSource,
   type UserPreferences,
 } from '@/data';
+import { createLocalTemplateStorage } from '@/templates/localStorage';
+import { localPersonalTemplateScope } from '@/templates/personalStorage';
+import type { TemplateStorage } from '@/templates/storage';
 import { buildPresetSeed, type PresetId } from '@/preview/presets';
 import { wrapHandleWithRole } from '@/preview/roleOverrideHandle';
 import type { PreviewAuthKind, StorageKind } from '@/routing';
@@ -205,7 +209,7 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
     );
   }
 
-  private getLocalKv(): KeyValueStore {
+  private getLocalKv(): MutableKeyValueStore {
     if (this.storageKind === 'guest' && typeof indexedDB !== 'undefined') {
       this.idbLocalKv ??= new IndexedDbStore('conflux-phase4-preview');
       return this.idbLocalKv;
@@ -504,6 +508,8 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
       await cloudStore.load();
       await cloudStore.removeSpace(spaceId);
       await this.cloudHistory.removeSpace(spaceId);
+      const templates = this.previewSharedTemplateStorage(spaceId);
+      await Promise.all((await templates.list()).map(({ id }) => templates.delete(id)));
       this.deletedCloudSpaces.add(spaceId);
       this.invitesBySpace.delete(spaceId);
       this.inviteUsagesBySpace.delete(spaceId);
@@ -529,6 +535,58 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
     await this.cloudHistory.removeSpace(spaceId);
   }
 
+  personalTemplates(): TemplateStorage {
+    const auth = this.auth;
+    const uid = auth.kind === 'guest' ? null : auth.uid;
+    return canCreateCloudSpace(auth)
+      ? createLocalTemplateStorage(this.cloudKv, localPersonalTemplateScope(auth), auth.uid, this.nowFn)
+      : createLocalTemplateStorage(this.getLocalKv(), localPersonalTemplateScope(auth), uid, this.nowFn);
+  }
+
+  private previewSharedTemplateStorage(spaceId: string): TemplateStorage {
+    const auth = this.auth;
+    return createLocalTemplateStorage(
+      this.cloudKv,
+      `shared/${encodeURIComponent(spaceId)}`,
+      auth.kind === 'guest' ? null : auth.uid,
+      this.nowFn,
+    );
+  }
+
+  private openSharedTemplates(spaceId: string, role: Role): TemplateStorage {
+    const auth = this.auth;
+    const storage = this.previewSharedTemplateStorage(spaceId);
+    const assertActive = () => {
+      if (this.auth !== auth || this.deletedCloudSpaces.has(spaceId) || this.leftSpaces.has(spaceId)) {
+        throw new Error('スペースへのアクセス権がありません。');
+      }
+    };
+    const assertWritable = () => {
+      assertActive();
+      if (role === 'viewer' || this.resolveEffectiveRole(spaceId) === 'viewer') {
+        throw new Error('共有テンプレートを編集できません。');
+      }
+    };
+    return {
+      async load(id) {
+        assertActive();
+        return storage.load(id);
+      },
+      async list() {
+        assertActive();
+        return storage.list();
+      },
+      save: (draft, id) => this.runKvTask(async () => {
+        assertWritable();
+        return storage.save(draft, id);
+      }),
+      delete: (id) => this.runKvTask(async () => {
+        assertWritable();
+        await storage.delete(id);
+      }),
+    };
+  }
+
   openSpace(spaceId: string, options: OpenSpaceOptions = {}): Promise<OpenedSpaceContext> {
     return this.runKvTask(async () => {
       if (this.auth.kind === 'guest') {
@@ -543,6 +601,7 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
             rawHandle.ready,
             createGuestCheckStorage(store, spaceId),
           ),
+          sharedTemplates: null,
           historyStorage: this.getLocalHistory(),
           source,
         };
@@ -557,6 +616,7 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
           rawHandle.ready,
           createGuestCheckStorage(cloudStore, spaceId),
         ),
+        sharedTemplates: this.openSharedTemplates(spaceId, effectiveRole),
         historyStorage: this.cloudHistory,
         source: 'cloud',
       };
