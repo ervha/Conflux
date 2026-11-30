@@ -1,0 +1,45 @@
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+
+export function QuickHelpDialog() {
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button size="xs" variant="ghost">ヘルプ</Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle>ヘルプ</DialogTitle>
+        </DialogHeader>
+        <DialogBody className="leading-relaxed">
+          <section className="space-y-2">
+            <h3 className="font-semibold">基本操作</h3>
+            <ul className="list-disc space-y-1 ps-4">
+              <li>スペースを作成するか、一覧から選びます。</li>
+              <li>「パーツを追加」からキューブ種別を選びます。名前や設定は「パーツを編集」から変更できます。</li>
+              <li>パーツはドラッグで移動できます。盤面の空白をドラッグすると表示範囲が移動し、スクロールで拡大・縮小できます。</li>
+              <li>コネクト設定で送信側と受信側に同じチャンネルを指定すると、パーツがつながります。</li>
+            </ul>
+          </section>
+          <section className="space-y-2 border-t pt-4">
+            <h3 className="font-semibold">困ったとき</h3>
+            <p>エディタの「設定」または実機調査一覧のヘッダーから「問題を報告」を開けます。</p>
+          </section>
+        </DialogBody>
+        <DialogFooter>
+          <Button asChild size="sm" variant="outline">
+            <a href="/help/">詳しいヘルプを開く</a>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

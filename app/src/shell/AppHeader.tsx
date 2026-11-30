@@ -13,7 +13,7 @@ import {
   User,
   WifiOff,
 } from 'lucide-react';
-import { Badge, badgeVariants } from '@/components/ui/badge';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
@@ -28,7 +28,7 @@ import { useShellStore } from '@/stores/useShellStore';
 import { useSpaceStore } from '@/stores/useSpaceStore';
 import { TrashDialog } from '@/spaces/TrashDialog';
 import { SHELL } from '@/theme/dimensions';
-import pkg from '../../package.json';
+import { QuickHelpDialog } from '@/guide/QuickHelpDialog';
 
 export interface AppHeaderProps {
   readonly sidebarOpen: boolean;
@@ -169,14 +169,6 @@ export function AppHeader({
           <h1 className="text-sm font-semibold tracking-tight sm:text-base">Conflux</h1>
         </div>
 
-        <a
-          href="/changelog/"
-          aria-label={`更新履歴 v${pkg.version}`}
-          className={badgeVariants({ variant: 'outline', className: 'max-sm:hidden rounded-sm font-mono text-xs tabular-nums' })}
-        >
-          v{pkg.version}
-        </a>
-
         {activeSpaceName && (
           <div className="hidden min-w-0 items-center gap-1.5 sm:flex">
             <span className="text-border">/</span>
@@ -264,7 +256,7 @@ export function AppHeader({
           </TooltipTrigger>
           <TooltipContent>設定</TooltipContent>
         </Tooltip>
-        <Button asChild size="xs" variant="ghost"><a href="/help/">ヘルプ</a></Button>
+        <QuickHelpDialog />
         <Button asChild size="xs" variant="ghost"><a href="/changelog/">更新履歴</a></Button>
       </div>
     </header>
