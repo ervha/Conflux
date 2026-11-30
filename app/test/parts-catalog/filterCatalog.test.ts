@@ -57,18 +57,6 @@ describe('filterParts', () => {
     ]);
   });
 
-  it('仕様確認状態で絞り込める', () => {
-    expect(
-      filterParts(parts, { ...DEFAULT_CATALOG_FILTER, status: 'verified' }),
-    ).toHaveLength(0);
-    expect(
-      filterParts(parts, { ...DEFAULT_CATALOG_FILTER, status: 'documented' }),
-    ).toHaveLength(14);
-    expect(
-      filterParts(parts, { ...DEFAULT_CATALOG_FILTER, status: 'unverified' }),
-    ).toHaveLength(6);
-  });
-
   it('送信条件・受信動作で絞り込める', () => {
     expect(
       filterParts(parts, {
@@ -89,7 +77,6 @@ describe('filterParts', () => {
     const result = filterParts(parts, {
       query: '秒',
       category: CubeCategory.timerSound,
-      status: 'documented',
       connectType: ConnectType.timerStart,
     });
     expect(result.map((p) => p.id)).toEqual([CubeType.timerA, CubeType.timerB]);

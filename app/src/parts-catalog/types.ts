@@ -105,7 +105,6 @@ export interface ConnectTypeEntry {
 export interface CatalogFilter {
   readonly query: string;
   readonly category: CubeCategoryId | 'all';
-  readonly status: VerificationStatus | 'all';
   readonly connectType: ConnectTypeId | 'all';
 }
 
