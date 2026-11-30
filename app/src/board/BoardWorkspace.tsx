@@ -136,6 +136,22 @@ function BoardWorkspaceInner({
         void zoomOut();
         return;
       }
+      if (!mod && !e.altKey && !e.shiftKey && (e.key === 'Delete' || e.key === 'Backspace')) {
+        if (e.defaultPrevented || e.isComposing || e.repeat) return;
+        if (e.target instanceof Element && e.target.closest('[role="dialog"], [role="alertdialog"]')) return;
+
+        const space = useSpaceStore.getState();
+        if (!space.canEdit) return;
+        const selectedParts = useBoardStore.getState().nodes.filter(
+          (node) => node.selected && space.content.parts.has(node.id),
+        );
+        const [part] = selectedParts;
+        if (selectedParts.length !== 1 || !part) return;
+
+        e.preventDefault();
+        space.dispatch({ type: 'deletePart', id: part.id });
+        return;
+      }
       if (e.key === 'Escape') {
         const board = useBoardStore.getState();
         board.setFocus(null);
