@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Clock, History, ListChecks, MoreHorizontal, Stethoscope } from 'lucide-react';
+import { ArrowLeftRight, Clock, History, ListChecks, MoreHorizontal, PanelsTopLeft, Stethoscope } from 'lucide-react';
 import { useMemo } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -24,9 +24,10 @@ interface PanelAction {
 
 interface PanelControlsProps {
   readonly parts: readonly Part[];
+  readonly hasTemplates: boolean;
 }
 
-function usePanelActions(parts: readonly Part[]) {
+function usePanelActions({ parts, hasTemplates }: PanelControlsProps) {
   const activeDrawer = useBoardStore((s) => s.activeDrawer);
   const toggleDrawer = useBoardStore((s) => s.toggleDrawer);
   const diagnosticsCount = useBoardStore((s) => s.diagnostics.length);
@@ -49,6 +50,7 @@ function usePanelActions(parts: readonly Part[]) {
   const diagnostics = { drawer: 'diagnostics', label: '診断', Icon: Stethoscope, badge: diagnosticsCount } satisfies PanelAction;
   const checklist = { drawer: 'checklist', label: '配線チェック', Icon: ListChecks, badge: progress } satisfies PanelAction;
   const secondaryActions = [
+    ...(hasTemplates ? [{ drawer: 'templates', label: 'テンプレート', Icon: PanelsTopLeft } satisfies PanelAction] : []),
     { drawer: 'timeline', label: 'タイムライン', Icon: History, badge: timelineCount > 1 ? timelineCount : 0 },
     { drawer: 'history', label: '編集履歴', Icon: Clock, badge: historyCount },
     { drawer: 'channels', label: 'CH 一括変更', Icon: ArrowLeftRight },
@@ -72,8 +74,8 @@ function PanelActionContent({ action }: { readonly action: PanelAction }) {
   );
 }
 
-export function BoardPanelRail({ parts }: PanelControlsProps) {
-  const { activeDrawer, toggleDrawer, diagnostics, checklist, secondaryActions } = usePanelActions(parts);
+export function BoardPanelRail(props: PanelControlsProps) {
+  const { activeDrawer, toggleDrawer, diagnostics, checklist, secondaryActions } = usePanelActions(props);
   return (
     <div
       role="group"
@@ -97,8 +99,8 @@ export function BoardPanelRail({ parts }: PanelControlsProps) {
   );
 }
 
-export function MobileBoardPanelControls({ parts }: PanelControlsProps) {
-  const { activeDrawer, toggleDrawer, diagnostics, checklist, secondaryActions } = usePanelActions(parts);
+export function MobileBoardPanelControls(props: PanelControlsProps) {
+  const { activeDrawer, toggleDrawer, diagnostics, checklist, secondaryActions } = usePanelActions(props);
   return (
     <div
       role="group"
