@@ -33,7 +33,7 @@ import {
   Workflow,
 } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
-import { memo, useCallback, useMemo, useState, type MouseEvent } from 'react';
+import { memo, useCallback, useMemo, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -88,6 +88,9 @@ interface NodeMenuState {
 
 export interface BoardCanvasProps {
   readonly onEditPart?: (partId: string) => void;
+  readonly overlay?: ReactNode;
+  readonly viewportRef?: Ref<HTMLDivElement>;
+  readonly onCreateTemplate?: (() => void) | undefined;
   readonly onDeleteParts: (partIds: readonly string[]) => void;
   readonly theme?: 'light' | 'dark';
   readonly onInit?: OnInit<PartFlowNode, WireFlowEdge>;
@@ -159,6 +162,9 @@ const ZoomHud = memo(function ZoomHud() {
 export function BoardCanvas({
   onEditPart,
   onDeleteParts,
+  onCreateTemplate,
+  overlay,
+  viewportRef,
   theme = 'light',
   onInit,
 }: BoardCanvasProps) {
@@ -342,7 +348,8 @@ export function BoardCanvas({
           </div>
         )}
 
-        <div className="relative min-h-0 flex-1">
+        <div ref={viewportRef} className="relative min-h-0 flex-1">
+          {overlay}
           {connectable && drop && drop.spaceId === spaceId && (
             <DragConnectionPopover
               drop={drop}
@@ -537,6 +544,9 @@ export function BoardCanvas({
                   <span className="font-mono tabular-nums">CH {formatChannel(ch)}</span> を強調
                 </DropdownMenuItem>
               ))}
+              {onCreateTemplate && selectedPartIds.length > 1 && selectedPartIds.includes(menuPart.id) && (
+                <DropdownMenuItem onSelect={onCreateTemplate}>選択中のパーツから作成</DropdownMenuItem>
+              )}
               {canEdit ? (
                 <>
                   <DropdownMenuSeparator />
