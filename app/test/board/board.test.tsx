@@ -8,6 +8,9 @@ import {
   LocalDiffHistoryStore,
   MemoryStore,
   createGuestCheckStorage,
+  decodeSpaceFile,
+  exportSpaceJson,
+  readFileBytes,
   openGuestSpace,
   type Role,
 } from '@/data';
@@ -66,6 +69,28 @@ const fixtureTemplate = templateSchema.parse({
   ],
   memos: {},
 });
+
+const templateFilePayload = {
+  name: '配線のひな形',
+  description: '仕掛けの配置と配線',
+  tags: ['配線'],
+  parts: fixtureTemplate.parts,
+  memos: { '1': '連動' },
+};
+const templateFileEnvelope = {
+  format: 'conflux-template',
+  version: 1,
+  exportedAt: '2026-12-01T00:00:00.000Z',
+  template: templateFilePayload,
+};
+
+function chooseTemplateFile(file: File) {
+  fireEvent.change(templatePanel().getByLabelText('テンプレートファイルを選択'), { target: { files: [file] } });
+}
+
+function jsonFile(input: unknown) {
+  return new File([JSON.stringify(input)], 'template.conflux-template.json', { type: 'application/json' });
+}
 
 function templatePanel() {
   return within(screen.getByRole('region', { name: 'テンプレート' }));
@@ -245,6 +270,78 @@ describe('BoardWorkspace (P06)', () => {
     expect(await personal.load(original.id)).toMatchObject({ name: 'ＡＢＣ 回路' });
   });
 
+  it('書き出したファイルを選択中の保存先へ読み込み、重複名に連番を付ける', async () => {
+    await openPreviewSession('showcase', 'owner');
+    const personal = mockTemplateStorage('author');
+    const shared = mockTemplateStorage('importer');
+    const { name, description, tags, parts, memos } = templateFilePayload;
+    const draft = { name, description, tags, template: { parts, memos } };
+    const sourceId = await personal.save(draft);
+    const createObjectURL = vi.fn<(blob: Blob) => string>().mockReturnValue('blob:test-template');
+    vi.stubGlobal('URL', class extends URL {
+      static createObjectURL = createObjectURL;
+      static revokeObjectURL = vi.fn();
+    });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      expect(this.download).toBe(`${name}.conflux-template.json`);
+    });
+    try {
+      render(<BoardWorkspace personalTemplates={personal} sharedTemplates={shared} />);
+      fireEvent.click(screen.getByRole('button', { name: 'テンプレート' }));
+      fireEvent.click(await templatePanel().findByRole('button', { name: '書き出す' }));
+      expect(templatePanel().getByText('テンプレートを書き出しました。')).toBeVisible();
+      expect(click).toHaveBeenCalledOnce();
+      const blob = createObjectURL.mock.calls[0]?.[0];
+      if (!blob) throw new Error('書き出しファイルがありません。');
+      const file = new File([blob], `${name}.conflux-template.json`);
+      const bytes = await readFileBytes(file);
+      expect(JSON.parse(new TextDecoder().decode(bytes))).toEqual({
+        ...templateFileEnvelope, exportedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*Z$/),
+      });
+      expect(await decodeSpaceFile(bytes)).toEqual({
+        ok: false,
+        errors: ['これはテンプレートファイルです。テンプレートパネルから読み込んでください。'],
+      });
+
+      selectTemplateTab('共有');
+      for (const expected of [name, `${name} (2)`, `${name} (3)`]) {
+        chooseTemplateFile(file);
+        expect(await templatePanel().findByRole('heading', { name: expected })).toBeVisible();
+      }
+      expect(templatePanel().getByText('「共有」にテンプレートを読み込みました。')).toBeVisible();
+      const imported = (await shared.list()).find((entry) => entry.name === `${name} (2)`);
+      expect(imported).toMatchObject({ ...draft, name: `${name} (2)`, createdBy: 'importer', createdAt: 2 });
+      expect(imported?.id).not.toBe(sourceId);
+      expect(await personal.list()).toHaveLength(1);
+
+      createObjectURL.mockImplementationOnce(() => { throw new Error('download failed'); });
+      const importedEntry = within(templatePanel().getByRole('group', { name }));
+      fireEvent.click(importedEntry.getByRole('button', { name: '書き出す' }));
+      expect(templatePanel().getByRole('alert')).toHaveTextContent('テンプレートの書き出しに失敗しました。');
+      expect(templatePanel().queryByText('テンプレートを書き出しました。')).not.toBeInTheDocument();
+    } finally {
+      click.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([
+    [() => new File([exportSpaceJson(useSpaceStore.getState().content)], 'space.json'), 'テンプレートファイルではありません'],
+    [() => jsonFile({ ...templateFileEnvelope, version: 2 }), 'バージョンには対応していません'],
+    [() => jsonFile({ ...templateFileEnvelope, template: { ...templateFilePayload, parts: Array(101).fill(fixtureTemplate.parts[0]) } }), '最大100個'],
+    [() => jsonFile({ ...templateFileEnvelope, template: { ...templateFilePayload, memos: { '1': 'あ'.repeat(90_000) } } }), '256 KiB'],
+    [() => jsonFile({ ...templateFileEnvelope, template: { ...templateFilePayload, parts: [...fixtureTemplate.parts, {}] } }), 'キューブ種別が不明です'],
+  ])('不正なテンプレートファイルを登録しない（%#）', async (makeFile, message) => {
+    await openPreviewSession('showcase', 'owner');
+    const personal = mockTemplateStorage('owner');
+    render(<BoardWorkspace personalTemplates={personal} />);
+    fireEvent.click(screen.getByRole('button', { name: 'テンプレート' }));
+    chooseTemplateFile(makeFile());
+    expect(await templatePanel().findByRole('alert')).toHaveTextContent(message);
+    expect(personal.save).not.toHaveBeenCalled();
+    expect(await personal.list()).toEqual([]);
+  });
+
   it('閲覧者には理由を表示し、共有から個人にコピーできる', async () => {
     await openPreviewSession('showcase', 'viewer');
     const personal = mockTemplateStorage('viewer');
@@ -258,12 +355,19 @@ describe('BoardWorkspace (P06)', () => {
       expect(entry.getByRole('button', { name })).toBeDisabled();
     }
     expect(templatePanel().getByText(/閲覧専用のスペースでは/)).toBeVisible();
+    expect(templatePanel().getByRole('button', { name: '読み込む' })).toBeDisabled();
+    expect(entry.getByRole('button', { name: '書き出す' })).toBeEnabled();
+    chooseTemplateFile(jsonFile(templateFileEnvelope));
+    expect(shared.save).toHaveBeenCalledTimes(1);
     fireEvent.click(entry.getByRole('button', { name: '個人へコピー' }));
     selectTemplateTab('個人');
     expect(await templatePanel().findByRole('heading', { name: '共有の配線' })).toBeVisible();
     const [copy] = await personal.list();
     expect(copy).toMatchObject({ template: fixtureTemplate, createdBy: 'viewer' });
     expect(copy?.id).not.toBe(sourceId);
+    expect(templatePanel().getByRole('button', { name: '読み込む' })).toBeEnabled();
+    chooseTemplateFile(jsonFile(templateFileEnvelope));
+    expect(await templatePanel().findByRole('heading', { name: templateFilePayload.name })).toBeVisible();
   });
 
   it('中心またはポインタ位置に適用し、追加したパーツだけを選択する', async () => {
