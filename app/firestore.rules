@@ -15,6 +15,10 @@ service cloud.firestore {
       return signedIn() && request.auth.token.firebase.sign_in_provider == 'anonymous';
     }
 
+    function isAdmin() {
+      return signedIn() && request.auth.token.get('admin', false) == true;
+    }
+
     function researchText(value, maxSize) {
       return value is string && value.size() > 0 && value.size() <= maxSize
         && value.matches('.*[^\\s　].*');
@@ -56,15 +60,15 @@ service cloud.firestore {
     }
 
     match /researchRecords/{id} {
-      allow read: if isAnonymous();
+      allow read: if isAnonymous() || isAdmin();
       allow create: if isAnonymous() && id.matches('R-[0-9]{4,}-(detail|connect|category)')
         && request.resource.data.keys().hasOnly(['state', 'assignee', 'assigneeUid'])
         && request.resource.data.state == '調査中'
         && researchText(request.resource.data.assignee, 80)
         && request.resource.data.assigneeUid == uid();
       allow update: if isAnonymous() && (canSubmit() || canVerify());
-      allow delete: if isAnonymous() && id.matches('R-[0-9]{4,}-(detail|connect|category)')
-        && resource.data.assigneeUid == uid()
+      allow delete: if id.matches('R-[0-9]{4,}-(detail|connect|category)')
+        && ((isAnonymous() && resource.data.assigneeUid == uid()) || isAdmin())
         && resource.data.state in ['調査中', '検証待ち'];
 
       function canSubmit() {
@@ -87,7 +91,7 @@ service cloud.firestore {
     }
 
     match /researchMaster/{id} {
-      allow read: if isAnonymous();
+      allow read: if isAnonymous() || isAdmin();
       allow create, update: if isAnonymous() && id.matches('[a-zA-Z0-9-]{1,50}')
         && request.resource.data.keys().hasOnly(['kind', 'label'])
         && request.resource.data.kind in ['connect', 'category']

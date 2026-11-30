@@ -160,8 +160,8 @@ export type ResearchAction = ResearchTarget & (
   | { kind: 'withdraw' }
 );
 
-export function canWithdrawResearch(record: ResearchRecord, uid: string | undefined): boolean {
-  return record.assigneeUid === uid && record.state !== '検証済み';
+export function canWithdrawResearch(record: ResearchRecord, uid: string | undefined, isAdmin = false): boolean {
+  return (isAdmin || record.assigneeUid === uid) && record.state !== '検証済み';
 }
 
 export function advanceResearch(
@@ -169,10 +169,12 @@ export function advanceResearch(
   action: ResearchAction,
   uid: string,
   date: string,
+  isAdmin = false,
 ): ResearchRecord | undefined {
-  if (action.kind === 'withdraw' && current && canWithdrawResearch(current, uid)) {
+  if (action.kind === 'withdraw' && current && canWithdrawResearch(current, uid, isAdmin)) {
     return undefined;
   }
+  if (isAdmin) throw new Error('管理者モードでは担当表明の取り消しのみ行えます。');
   if (action.kind === 'claim' && !current) {
     return researchRecordSchema.parse({ state: '調査中', assignee: action.name, assigneeUid: uid });
   }

@@ -7,7 +7,7 @@ import {
   linkWithCredential,
   linkWithPopup,
   linkWithRedirect,
-  onAuthStateChanged,
+  onIdTokenChanged,
   signInAnonymously,
   signInWithCredential,
   signInWithPopup,
@@ -15,14 +15,14 @@ import {
   signOut,
   type Auth,
   type AuthCredential,
+  type IdTokenResult,
   type Unsubscribe,
   type User,
 } from 'firebase/auth';
 import { clearIndexedDbPersistence, terminate, type Firestore } from 'firebase/firestore';
 import type { DiffHistoryStorage } from './diffHistory';
 
-export type AuthState =
-  | { readonly kind: 'guest' }
+type SignedInAuth =
   | { readonly kind: 'anonymous'; readonly uid: string }
   | {
       readonly kind: 'google';
@@ -36,6 +36,10 @@ export type AuthState =
       readonly email: string | null;
       readonly emailVerified: boolean;
     };
+
+export type AuthState =
+  | { readonly kind: 'guest' }
+  | (SignedInAuth & { readonly isAdmin?: true });
 
 type CloudCreator =
   | Extract<AuthState, { kind: 'google' }>
@@ -51,56 +55,64 @@ export function assertCanCreateCloudSpace(auth: AuthState): asserts auth is Clou
   }
 }
 
-export function toAuthState(user: User | null, signInProvider?: string | null): AuthState {
+export function toAuthState(user: User | null, token?: Pick<IdTokenResult, 'signInProvider' | 'claims'>): AuthState {
   if (!user) return { kind: 'guest' };
-  if (user.isAnonymous) return { kind: 'anonymous', uid: user.uid };
+  const admin = token?.claims.admin === true ? { isAdmin: true as const } : {};
+  if (user.isAnonymous) return { kind: 'anonymous', uid: user.uid, ...admin };
   const providers = user.providerData.map(({ providerId }) => providerId);
-  const provider = signInProvider ?? (
-    providers.includes(GoogleAuthProvider.PROVIDER_ID) ? GoogleAuthProvider.PROVIDER_ID : providers[0]
-  );
+  const hasGoogle = providers.includes(GoogleAuthProvider.PROVIDER_ID);
+  const hasEmail = providers.includes(EmailAuthProvider.PROVIDER_ID);
+  const provider = hasGoogle && hasEmail
+    ? token?.signInProvider ?? EmailAuthProvider.PROVIDER_ID
+    : hasGoogle ? GoogleAuthProvider.PROVIDER_ID : providers[0];
   if (provider === EmailAuthProvider.PROVIDER_ID) {
-    return { kind: 'email', uid: user.uid, email: user.email, emailVerified: user.emailVerified };
+    return { kind: 'email', ...admin, uid: user.uid, email: user.email, emailVerified: user.emailVerified };
   }
   return {
     kind: 'google',
+    ...admin,
     uid: user.uid,
     email: user.email,
     displayName: user.displayName,
   };
 }
 
+export async function readAuthState(user: User | null): Promise<AuthState> {
+  if (!user) return toAuthState(null);
+  try {
+    return toAuthState(user, await user.getIdTokenResult());
+  } catch {
+    return toAuthState(user);
+  }
+}
+
 export function observeAuth(auth: Auth, listener: (state: AuthState) => void): Unsubscribe {
-  let active = true;
-  const unsubscribe = onAuthStateChanged(auth, (user) => {
-    const providers = user?.providerData.map(({ providerId }) => providerId);
-    if (!user || !providers?.includes(GoogleAuthProvider.PROVIDER_ID) || !providers.includes(EmailAuthProvider.PROVIDER_ID)) {
-      listener(toAuthState(user));
+  let revision = 0;
+  const unsubscribe = onIdTokenChanged(auth, (user) => {
+    const currentRevision = ++revision;
+    if (!user) {
+      listener(toAuthState(null));
       return;
     }
-
-    const publish = (signInProvider: string | null) => {
-      if (active && auth.currentUser === user) listener(toAuthState(user, signInProvider));
-    };
-    void user.getIdTokenResult().then(
-      (token) => publish(token.signInProvider),
-      () => publish(EmailAuthProvider.PROVIDER_ID),
-    );
+    void readAuthState(user).then((state) => {
+      if (currentRevision === revision && auth.currentUser === user) listener(state);
+    });
   });
   return () => {
-    active = false;
+    revision++;
     unsubscribe();
   };
 }
 
 export async function signInAnonymous(auth: Auth): Promise<AuthState> {
   const credential = await signInAnonymously(auth);
-  return toAuthState(credential.user);
+  return readAuthState(credential.user);
 }
 
 export async function signInWithGooglePopup(auth: Auth): Promise<AuthState> {
   const provider = new GoogleAuthProvider();
   const credential = await signInWithPopup(auth, provider);
-  return toAuthState(credential.user);
+  return readAuthState(credential.user);
 }
 
 export async function signInWithGoogleRedirect(auth: Auth): Promise<void> {
@@ -110,7 +122,7 @@ export async function signInWithGoogleRedirect(auth: Auth): Promise<void> {
 
 export async function getGoogleRedirectResult(auth: Auth): Promise<AuthState | null> {
   const credential = await getRedirectResult(auth);
-  return credential ? toAuthState(credential.user) : null;
+  return credential ? readAuthState(credential.user) : null;
 }
 
 export type LinkResult =
@@ -125,13 +137,13 @@ export async function linkAnonymousWithCredential(auth: Auth, credential: AuthCr
   const user = auth.currentUser;
   if (!user) throw new Error('未ログインのまま紐付けはできません。');
   if (!user.isAnonymous) {
-    return { status: 'linked', auth: toAuthState(user) };
+    return { status: 'linked', auth: await readAuthState(user) };
   }
   const anonymousUid = user.uid;
   try {
     const linked = await linkWithCredential(user, credential);
     await linked.user.getIdToken(true);
-    return { status: 'linked', auth: toAuthState(linked.user) };
+    return { status: 'linked', auth: await readAuthState(linked.user) };
   } catch (error) {
     if (isCredentialAlreadyInUse(error)) {
       return { status: 'already-in-use', anonymousUid, error };
@@ -144,14 +156,14 @@ export async function linkAnonymousWithGooglePopup(auth: Auth): Promise<LinkResu
   const user = auth.currentUser;
   if (!user) throw new Error('未ログインのまま紐付けはできません。');
   if (!user.isAnonymous) {
-    return { status: 'linked', auth: toAuthState(user) };
+    return { status: 'linked', auth: await readAuthState(user) };
   }
   const anonymousUid = user.uid;
   const provider = new GoogleAuthProvider();
   try {
     const linked = await linkWithPopup(user, provider);
     await linked.user.getIdToken(true);
-    return { status: 'linked', auth: toAuthState(linked.user) };
+    return { status: 'linked', auth: await readAuthState(linked.user) };
   } catch (error) {
     if (isCredentialAlreadyInUse(error)) {
       return { status: 'already-in-use', anonymousUid, error };
@@ -186,7 +198,7 @@ export async function signInWithAlreadyInUseError(auth: Auth, error: unknown): P
     const credential = GoogleAuthProvider.credentialFromError(error as FirebaseError);
     if (credential) {
       const signed = await signInWithCredential(auth, credential);
-      return toAuthState(signed.user);
+      return readAuthState(signed.user);
     }
   }
   return signInWithGooglePopup(auth);

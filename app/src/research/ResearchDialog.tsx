@@ -154,8 +154,9 @@ export function ResearchDialog({ part, initialKind, name, master, store, ready, 
   const item = part.sections.find((section) => section.kind === kind);
   if (!item) return null;
   const record = item.record;
-  const canSubmit = record?.state === '調査中' && record.assigneeUid === store?.uid && item.assignee === name;
-  const canVerify = record?.state === '検証待ち' && item.assignee !== name && record.assigneeUid !== store?.uid;
+  const isAdmin = store?.isAdmin === true;
+  const canSubmit = !isAdmin && record?.state === '調査中' && record.assigneeUid === store?.uid && item.assignee === name;
+  const canVerify = !isAdmin && record?.state === '検証待ち' && item.assignee !== name && record.assigneeUid !== store?.uid;
   const options = master.filter(({ kind }) => kind === (item.kind === 'カテゴリー確認' ? 'category' : 'connect'));
 
   const provisional = item.kind === 'カテゴリー確認' && !(record && 'result' in record)
@@ -163,7 +164,7 @@ export function ResearchDialog({ part, initialKind, name, master, store, ready, 
     : undefined;
 
   async function send(action: ResearchAction) {
-    if (!store || !ready || pending || (action.kind !== 'withdraw' && !name)) return;
+    if (!store || !ready || pending || (action.kind !== 'withdraw' && (isAdmin || !name))) return;
     setPending(true);
     setError('');
     try {
@@ -234,7 +235,7 @@ export function ResearchDialog({ part, initialKind, name, master, store, ready, 
             {item.date && <p>日付 {item.date}</p>}
             {item.gp !== undefined && <p>GP {item.gp}</p>}
             {item.sg !== undefined && <p>SG {item.sg}</p>}
-            {item.state === '未着手' && (
+            {!isAdmin && item.state === '未着手' && (
               <Button type="button" variant="outline" className="min-h-10" disabled={blocked}
                 onClick={() => void send({ kind: 'claim', ...actor })}>担当を表明</Button>
             )}
@@ -249,23 +250,23 @@ export function ResearchDialog({ part, initialKind, name, master, store, ready, 
                   disabled={blocked || (item.kind === 'カテゴリー確認' && !options.length)}>結果を送信</Button>
               </form>
             )}
-            {record && record.assigneeUid === store?.uid && (
+            {record && (isAdmin || record.assigneeUid === store?.uid) && (
               <div className="grid gap-2">
                 {record.state === '検証待ち' && <p>担当表明を取り消すと、提出した記録も取り下げます。</p>}
-                {record.state === '検証済み' && <p>検証が始まったため、担当表明は取り消せません。</p>}
+                {record.state === '検証済み' && <p>検証済みのため、担当表明は取り消せません。</p>}
                 <Button type="button" variant="outline" className="min-h-10"
-                  disabled={pending || !ready || !canWithdrawResearch(record, store?.uid)}
+                  disabled={pending || !ready || !canWithdrawResearch(record, store?.uid, isAdmin)}
                   onClick={() => void send({ kind: 'withdraw', id: part.id, section: item.kind })}>
                   担当表明を取り消す
                 </Button>
               </div>
             )}
-            {item.state === '検証待ち' && <p>担当者とは別の人が、自分の名前で結果を検証してください。</p>}
+            {!isAdmin && item.state === '検証待ち' && <p>担当者とは別の人が、自分の名前で結果を検証してください。</p>}
             {canVerify && (
               <Button type="button" variant="outline" className="min-h-10" disabled={blocked}
                 onClick={() => void send({ kind: 'verify', ...actor })}>検証済みにする</Button>
             )}
-            {!name && <p>送信するには一覧ページで名前を保存してください。</p>}
+            {!isAdmin && !name && <p>送信するには一覧ページで名前を保存してください。</p>}
             {pending && <p role="status">送信中…</p>}
             {error && <p role="alert">{error}</p>}
           </div>

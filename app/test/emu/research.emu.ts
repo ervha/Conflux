@@ -1,25 +1,35 @@
-import { deleteDoc, doc, getDocFromServer, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocFromServer, getDocsFromServer, setDoc, updateDoc } from 'firebase/firestore';
+import { readAuthState } from '@/data/auth';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { researchKey } from '@/research/researchIds';
 import type { MasterItem, ResearchRecords } from '@/research/researchRecords';
 import { createResearchStore } from '@/research/researchStore';
-import { clearEmulatorData, createEmuClient, type EmuClient } from './emulator';
+import { AUTH_PORT, HOST, PROJECT_ID, clearEmulatorData, createEmuClient, type EmuClient } from './emulator';
 
 let author: EmuClient;
 let reviewer: EmuClient;
 let guest: EmuClient;
+let admin: EmuClient;
 
 beforeAll(async () => {
   await clearEmulatorData();
-  [author, reviewer, guest] = await Promise.all([
+  [author, reviewer, guest, admin] = await Promise.all([
     createEmuClient('research-author'),
     createEmuClient('research-reviewer'),
     createEmuClient('research-guest', { signIn: false }),
+    createEmuClient('research-admin', { user: 'research-admin' }),
   ]);
+  const response = await fetch(`http://${HOST}:${AUTH_PORT}/identitytoolkit.googleapis.com/v1/projects/${PROJECT_ID}/accounts:update`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer owner' },
+    body: JSON.stringify({ localId: admin.uid, customAttributes: JSON.stringify({ admin: true }) }),
+  });
+  if (!response.ok) throw new Error(`管理者クレームの設定に失敗しました: ${await response.text()}`);
+  await admin.auth.currentUser?.getIdToken(true);
 });
 
 afterAll(async () => {
-  await Promise.all([author, reviewer, guest].map((client) => client?.dispose()));
+  await Promise.all([author, reviewer, guest, admin].map((client) => client?.dispose()));
 });
 
 it('匿名認証で競合する担当表明を処理し、結果を保持したまま別の名前で検証する', async () => {
@@ -50,12 +60,13 @@ it('匿名認証で競合する担当表明を処理し、結果を保持した�
 
   await verifier.send({ kind: 'verify', id, section, name: '検証者B' });
   await expect(researcher.send({ kind: 'withdraw', id, section })).rejects.toThrow();
+  await expect(deleteDoc(doc(admin.db, 'researchRecords', authorRef.id))).rejects.toMatchObject({ code: 'permission-denied' });
   await expect(deleteDoc(authorRef)).rejects.toMatchObject({ code: 'permission-denied' });
   const saved = await getDocFromServer(authorRef);
   expect(saved.data()).toMatchObject({ state: '検証済み', assignee: name, verifier: '検証者B', result, evidence: '調査メモ' });
 });
 
-it.each([false, true])('担当者本人だけが担当と記録を取り下げて区分を空けられる（提出済み: %s）', async (submitted) => {
+it.each([false, true])('匿名利用では担当者本人だけが担当と記録を取り下げて区分を空けられる（提出済み: %s）', async (submitted) => {
   const researcher = createResearchStore(author.db, author.uid);
   const other = createResearchStore(reviewer.db, reviewer.uid);
   const target = { id: submitted ? 'R-0011' : 'R-0010', section: '詳細確認' } as const;
@@ -153,4 +164,31 @@ it('カテゴリー確認の区分で担当を表明し結果を提出できる'
   await store.send({ kind: 'submit', ...target, name, result, evidence: '' });
   expect((await getDocFromServer(doc(author.db, 'researchRecords', researchKey(target)))).data())
     .toMatchObject({ state: '検証待ち', result });
+});
+
+it.each([false, true])('管理者は他人の担当表明を取り消せる（提出済み: %s）', async (submitted) => {
+  const researcher = createResearchStore(author.db, author.uid);
+  const target = { id: submitted ? 'R-0021' : 'R-0020', section: '詳細確認' } as const;
+  const name = '調査者A';
+  const result = { kind: '詳細確認', description: '', rotation: '対応', scale: '非対応', color: '片方のみ' } as const;
+  await researcher.send({ kind: 'claim', ...target, name });
+  if (submitted) await researcher.send({ kind: 'submit', ...target, name, result, evidence: '' });
+
+  expect(await readAuthState(admin.auth.currentUser)).toMatchObject({ kind: 'google', isAdmin: true });
+  await getDocsFromServer(collection(admin.db, 'researchMaster'));
+  const key = researchKey(target);
+  const snapshot = await getDocsFromServer(collection(admin.db, 'researchRecords'));
+  expect(snapshot.docs.some((record) => record.id === key)).toBe(true);
+  const ref = doc(admin.db, 'researchRecords', key);
+  await expect(updateDoc(ref, { state: '検証待ち', result, evidence: '', date: '2026-11-29' }))
+    .rejects.toMatchObject({ code: 'permission-denied' });
+  await expect(setDoc(doc(admin.db, 'researchRecords', 'R-0022-detail'), {
+    state: '調査中', assignee: name, assigneeUid: admin.uid,
+  })).rejects.toMatchObject({ code: 'permission-denied' });
+  await expect(setDoc(doc(admin.db, 'researchMaster', 'admin-category'), { kind: 'category', label: '分類' }))
+    .rejects.toMatchObject({ code: 'permission-denied' });
+
+  const store = createResearchStore(admin.db, admin.uid, true);
+  await store.send({ kind: 'withdraw', ...target });
+  expect((await getDocFromServer(ref)).exists()).toBe(false);
 });

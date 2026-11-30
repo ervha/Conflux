@@ -9,7 +9,7 @@ import {
   signInWithEmailAndPassword,
   type Auth,
 } from 'firebase/auth';
-import { toAuthState, type AuthState } from './auth';
+import { readAuthState, toAuthState, type AuthState } from './auth';
 
 export interface EmailCredentials {
   readonly email: string;
@@ -28,7 +28,7 @@ export function createEmailAuth(auth: Auth, publish: (state: AuthState) => void)
   return {
     async signIn({ email, password }) {
       const { user } = await signInWithEmailAndPassword(auth, email, password);
-      const next = toAuthState(user, EmailAuthProvider.PROVIDER_ID);
+      const next = await readAuthState(user);
       publish(next);
       return next;
     },
@@ -39,7 +39,7 @@ export function createEmailAuth(auth: Auth, publish: (state: AuthState) => void)
       const { user } = current
         ? await linkWithCredential(current, EmailAuthProvider.credential(email, password))
         : await createUserWithEmailAndPassword(auth, email, password);
-      publish(toAuthState(user, EmailAuthProvider.PROVIDER_ID));
+      publish(await readAuthState(user));
       try {
         await sendEmailVerification(user);
         return true;
@@ -65,7 +65,7 @@ export function createEmailAuth(auth: Auth, publish: (state: AuthState) => void)
       await reload(user);
       const token = await user.getIdTokenResult(true);
       if (auth.currentUser !== user) throw new Error('ログイン状態が変わりました。');
-      const next = toAuthState(user, token.signInProvider);
+      const next = toAuthState(user, token);
       publish(next);
       return next;
     },

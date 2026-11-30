@@ -4,13 +4,14 @@ import { App } from '@/App';
 import { LocalPreviewBackend } from '@/backend';
 import { BOARD_PREFS_KEY } from '@/board/preferences';
 
-vi.mock('@/backend/previewAllowlist', () => ({
-  PREVIEW_ALLOWED_UIDS: new Set(['preview-google-uid-001']),
-}));
-
-function normalBackend(initialAuth: 'guest' | 'anonymous' | 'google') {
+function normalBackend(initialAuth: 'guest' | 'anonymous' | 'google', isAdmin = false) {
   const backend = new LocalPreviewBackend({ initialAuth });
   Object.defineProperty(backend, 'kind', { value: 'firebase' });
+  const getAuth = backend.getAuth.bind(backend);
+  if (isAdmin) vi.spyOn(backend, 'getAuth').mockImplementation(() => {
+    const auth = getAuth();
+    return auth.kind === 'guest' ? auth : { ...auth, isAdmin: true };
+  });
   return backend;
 }
 
@@ -30,12 +31,9 @@ describe('本番の確認用モード', () => {
     expect(screen.queryByLabelText('ローカルプレビュー設定')).not.toBeInTheDocument();
   });
 
-  it('許可リストにないログイン済みアカウントには切り替えを出さない', async () => {
+  it('管理者クレームがないアカウントには切り替えを出さない', async () => {
     vi.stubEnv('CONFLUX_PREVIEW', undefined);
     const backend = normalBackend('google');
-    vi.spyOn(backend, 'getAuth').mockReturnValue({
-      kind: 'google', uid: 'unlisted-uid', email: null, displayName: null,
-    });
     render(<App backend={backend} />);
     await openSettings();
     expect(screen.queryByRole('switch', { name: '確認用モード' })).not.toBeInTheDocument();
@@ -43,7 +41,7 @@ describe('本番の確認用モード', () => {
 
   it('設定から双方向に切り替え、モックの盤面設定を通常モードへ持ち込まない', async () => {
     vi.stubEnv('CONFLUX_PREVIEW', undefined);
-    const backend = normalBackend('google');
+    const backend = normalBackend('google', true);
     const listSpaces = vi.spyOn(backend, 'listSpaces');
     render(<App backend={backend} />);
     await openSettings();
@@ -70,7 +68,7 @@ describe('本番の確認用モード', () => {
 
   it('実アカウントがログアウトすると確認用モードを終了する', async () => {
     vi.stubEnv('CONFLUX_PREVIEW', undefined);
-    const backend = normalBackend('google');
+    const backend = normalBackend('google', true);
     render(<App backend={backend} />);
     await openSettings();
     fireEvent.click(screen.getByRole('switch', { name: '確認用モード' }));
