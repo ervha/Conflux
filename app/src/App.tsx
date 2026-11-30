@@ -375,7 +375,8 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
           showMinimap: b.showMinimap,
         },
       };
-      saveLocalUserPreferences(prefs);
+      const { catalogFuzzySearch } = loadLocalUserPreferences();
+      saveLocalUserPreferences({ ...prefs, catalogFuzzySearch });
       if (auth.kind !== 'guest') {
         void backend.saveUserPreferences(prefs);
       }

@@ -2,10 +2,16 @@ import type { CategoryGroup } from '../types';
 
 interface CatalogSidebarProps {
   readonly groups: readonly CategoryGroup[];
+  readonly rankedResults: boolean;
   readonly totalConnectTypes: number;
 }
 
-export function CatalogSidebar({ groups, totalConnectTypes }: CatalogSidebarProps) {
+function categoryHref(group: CategoryGroup, rankedResults: boolean): string {
+  const first = group.parts[0];
+  return rankedResults && first ? `#part-${first.id}` : `#category-${group.category}`;
+}
+
+export function CatalogSidebar({ groups, rankedResults, totalConnectTypes }: CatalogSidebarProps) {
   return (
     <aside className="hidden lg:block lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto overscroll-contain">
       <nav
@@ -21,7 +27,7 @@ export function CatalogSidebar({ groups, totalConnectTypes }: CatalogSidebarProp
             {groups.map((group) => (
               <li key={group.category}>
                 <a
-                  href={`#category-${group.category}`}
+                  href={categoryHref(group, rankedResults)}
                   className="block py-0.5 text-xs font-semibold text-cat-fg hover:text-cat-accent transition-colors duration-150 ease-out"
                 >
                   {group.label}
@@ -64,7 +70,7 @@ function ConnectTypesLink({ count }: { readonly count: number }) {
   );
 }
 
-export function CompactCatalogContents({ groups, totalConnectTypes }: CatalogSidebarProps) {
+export function CompactCatalogContents({ groups, rankedResults, totalConnectTypes }: CatalogSidebarProps) {
   return (
     <nav aria-label="ページの目次" className="mb-4 rounded-lg border border-cat-border bg-cat-surface p-4 lg:hidden">
       <div className="flex flex-wrap items-center justify-between gap-x-4">
@@ -78,7 +84,7 @@ export function CompactCatalogContents({ groups, totalConnectTypes }: CatalogSid
           <summary className="cursor-pointer py-3 text-sm font-medium">{group.label}</summary>
           <ul className="mb-2 border-s border-cat-border ps-3">
             <li>
-              <a href={`#category-${group.category}`} className="flex min-h-10 items-center text-sm text-cat-accent">
+              <a href={categoryHref(group, rankedResults)} className="flex min-h-10 items-center text-sm text-cat-accent">
                 分類の先頭へ
               </a>
             </li>
