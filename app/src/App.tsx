@@ -69,7 +69,6 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
     if (injectedBackend) return injectedBackend;
     const resolved = resolveFirebaseConfig(launch.backend);
     if (resolved) return new FirebaseAppBackend(resolved);
-    if (!import.meta.env.CONFLUX_PREVIEW) throw new Error('Firebase configuration is required.');
     return new LocalPreviewBackend({
       initialAuth: launch.auth ?? 'guest',
       initialRole: launch.role,
@@ -736,7 +735,13 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
         spaceName={activeSpaceName}
         onOpenAuth={() => setActiveDialog('auth')}
         onSpaceRenamed={() => {
-          void backend.listSpaces().then((list) => useSpaceStore.getState().setSpaces(list));
+          void backend.listSpaces().then(
+            (list) => {
+              useSpaceStore.getState().setSpaces(list);
+              setSpaceListRequest({ backend, auth, status: 'ready' });
+            },
+            () => setSpaceListRequest({ backend, auth, status: 'failed' }),
+          );
         }}
         onSpaceDeleted={handleSpaceRemovedOrLeft}
         onSpaceLeft={handleSpaceRemovedOrLeft}

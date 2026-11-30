@@ -1,14 +1,13 @@
 // 編集の差分履歴（J6）。
 // Change ごとの正方向・逆方向の差分を保持し、30 日以内の任意のポイントインタイムへ巻き戻せるようにする。
 // UndoStack（メモリ上の自分の操作取り消し）およびシミュレーションタイムラインとは独立して管理する。
-import { CubeType, OPTIONAL_CUBE_PARAM_KEYS, formatChannel, partShapeSchema, upgradeLegacyTimer, type ConnectRow, type Part } from '@/domain';
+import { OPTIONAL_CUBE_PARAM_KEYS, formatChannel, partShapeSchema, type ConnectRow, type Part } from '@/domain';
 import {
   REMOVE,
   applyChanges,
   applyEdits,
   getPath,
   mergeEdits,
-  setPath,
   type Change,
   type FieldEdit,
   type Removable,
@@ -38,7 +37,6 @@ export interface DiffHistoryEntry {
   readonly summary: string;
   readonly changes: readonly Change[];
   readonly inverse: readonly Change[];
-  readonly legacyTimerEdits?: true;
 }
 
 export type RewindTarget =
@@ -167,7 +165,7 @@ export function serializeChanges(changes: readonly Change[]): unknown[] {
   });
 }
 
-export function deserializeChanges(raw: unknown, legacyTimerEdits = false): Change[] {
+export function deserializeChanges(raw: unknown): Change[] {
   if (!Array.isArray(raw)) throw new Error('changes が配列ではありません。');
   return raw.map((item) => {
     if (!isPlainObject(item) || typeof item.t !== 'string') {
@@ -175,7 +173,7 @@ export function deserializeChanges(raw: unknown, legacyTimerEdits = false): Chan
     }
     switch (item.t) {
       case 'create': {
-        const parsed = partShapeSchema.safeParse(legacyTimerEdits ? upgradeLegacyTimer(item.part) : item.part);
+        const parsed = partShapeSchema.safeParse(item.part);
         if (!parsed.success) throw new Error('create Change のパーツが不正です。');
         return item.trashed === true
           ? { t: 'create', part: parsed.data, trashed: true }
@@ -192,14 +190,11 @@ export function deserializeChanges(raw: unknown, legacyTimerEdits = false): Chan
           : { t: 'trash', id: item.id };
       }
       case 'restore': {
-        const parsed = partShapeSchema.safeParse(legacyTimerEdits ? upgradeLegacyTimer(item.part) : item.part);
+        const parsed = partShapeSchema.safeParse(item.part);
         if (!parsed.success) throw new Error('restore Change のパーツが不正です。');
-        if (item.edits === undefined) return { t: 'restore', part: parsed.data };
-        const edits = deserializeEdits(item.edits);
-        if (!legacyTimerEdits) return { t: 'restore', part: parsed.data, edits };
-        const restored = partShapeSchema.safeParse(applyLegacyTimerEdits(parsed.data, edits));
-        if (!restored.success) throw new Error('restore Change の編集が不正です。');
-        return { t: 'restore', part: restored.data };
+        return item.edits === undefined
+          ? { t: 'restore', part: parsed.data }
+          : { t: 'restore', part: parsed.data, edits: deserializeEdits(item.edits) };
       }
       case 'purge': {
         if (typeof item.id !== 'string' || item.id === '') throw new Error('purge Change の id が不正です。');
@@ -370,26 +365,6 @@ function compareEntries(a: DiffHistoryEntry, b: DiffHistoryEntry): number {
   return 0;
 }
 
-// v1 の差分は、当時の秒数を復元してから現在のパラメータへ変換する。
-function applyLegacyTimerEdits(part: Part, edits: readonly FieldEdit[]): unknown {
-  const legacy = { ...part };
-  if (part.cubeType === CubeType.timerA || part.cubeType === CubeType.timerB) {
-    const seconds = part.cubeType === CubeType.timerA ? part.timerSendSeconds : part.timerInitialSeconds;
-    setPath(legacy, ['timerSeconds'], seconds);
-    setPath(legacy, ['timerSendSeconds'], REMOVE);
-    setPath(legacy, ['timerInitialSeconds'], REMOVE);
-  }
-  for (const edit of edits) setPath(legacy, edit.path, edit.value);
-
-  const upgraded = upgradeLegacyTimer(legacy);
-  if (typeof upgraded === 'object' && upgraded !== null &&
-      (legacy.cubeType === CubeType.timerA || legacy.cubeType === CubeType.timerB) &&
-      (part.cubeType === CubeType.timerA || part.cubeType === CubeType.timerB)) {
-    return { ...upgraded, timerAddSeconds: part.timerAddSeconds, timerSubSeconds: part.timerSubSeconds };
-  }
-  return upgraded;
-}
-
 export function reconstructContentAt(
   current: SpaceContent,
   entries: readonly DiffHistoryEntry[],
@@ -420,14 +395,10 @@ export function reconstructContentAt(
           skipped.push(`${c.id}: パーツが見つからないためスキップしました`);
           continue;
         }
-        const nextPart = entry.legacyTimerEdits ? applyLegacyTimerEdits(existing, c.edits) : applyEdits(existing, c.edits);
+        const nextPart = applyEdits(existing, c.edits);
         const parsed = partShapeSchema.safeParse(nextPart);
         if (!parsed.success) {
           skipped.push(`${c.id}: 競合により変更を適用できませんでした`);
-          continue;
-        }
-        if (entry.legacyTimerEdits) {
-          state = applyChanges(state, [{ ...c, edits: diffParts(existing, parsed.data) }]);
           continue;
         }
       }
@@ -592,8 +563,7 @@ function serializeEntry(entry: DiffHistoryEntry): Record<string, unknown> {
 
 function parseEntryRecord(raw: string, expectedSpaceId?: string): DiffHistoryEntry {
   const envelope = JSON.parse(raw) as { schema?: unknown; value?: unknown };
-  const legacyTimerEdits = envelope?.schema === 1;
-  if (!legacyTimerEdits && envelope?.schema !== DIFF_HISTORY_SCHEMA_VERSION) {
+  if (envelope?.schema !== DIFF_HISTORY_SCHEMA_VERSION) {
     throw new Error(`知らない差分履歴形式です (schema=${String(envelope?.schema)})`);
   }
   const v = envelope.value;
@@ -623,9 +593,8 @@ function parseEntryRecord(raw: string, expectedSpaceId?: string): DiffHistoryEnt
     seq: v.seq,
     origin: v.origin as DiffEntryOrigin,
     summary: v.summary,
-    changes: deserializeChanges(v.changes, legacyTimerEdits),
-    inverse: deserializeChanges(v.inverse, legacyTimerEdits),
-    ...(legacyTimerEdits ? { legacyTimerEdits: true } : {}),
+    changes: deserializeChanges(v.changes),
+    inverse: deserializeChanges(v.inverse),
   };
 }
 

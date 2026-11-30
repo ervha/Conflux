@@ -69,15 +69,16 @@ async function openPair(partsCount = 8) {
 }
 
 describe('同期・全操作・最適化', () => {
-  it('旧タイマーは設定の更新と同時に新しい形式で保存する', async () => {
-    const sid = await createSpace(owner.db, owner.authState(), '旧タイマー');
+  it('タイマーの設定を更新し、種別の変更後も秒数を保持する', async () => {
+    const sid = await createSpace(owner.db, owner.authState(), 'タイマー');
     const part = makeEmuPart(0, { rowCount: 0 });
     const ref = partDocRef(owner.db, sid, part.id);
     await setDoc(ref, {
       ...encodePartForFirestore(part),
       cubeType: CubeType.timerA,
-      timerSeconds: 23,
-      timerSendSeconds: 2,
+      timerSendSeconds: 23,
+      timerAddSeconds: 5,
+      timerSubSeconds: 5,
       deletedAt: null,
       expireAt: null,
       rev: 1,

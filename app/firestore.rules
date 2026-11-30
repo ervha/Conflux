@@ -40,16 +40,16 @@ service cloud.firestore {
 
     function validResearchResult(id, result) {
       return result is map && (
-        (id.matches('R-[0-9]{3,}[13579]|R-[0-9]{4,}-detail') && result.kind == '詳細確認'
+        (id.matches('R-[0-9]{4,}-detail') && result.kind == '詳細確認'
           && result.keys().hasOnly(['kind', 'description', 'rotation', 'scale', 'color'])
           && result.description is string && result.description.size() <= 4000
           && result.rotation in ['対応', '非対応'] && result.scale in ['対応', '非対応']
           && result.color in ['両方に対応', '片方のみ', '変更できない'])
-        || (id.matches('R-[0-9]{3,}[02468]|R-[0-9]{4,}-connect') && result.kind == 'コネクト対応チェック'
+        || (id.matches('R-[0-9]{4,}-connect') && result.kind == 'コネクト対応チェック'
           && result.keys().hasOnly(['kind', 'partType', 'operation', 'options'])
           && researchText(result.partType, 100) && result.operation in ['接触のみ', 'アクセスのみ', 'その他・対象外']
           && result.options is list && result.options.size() > 0 && result.options.size() <= 300)
-        || (id.matches('C-[0-9]{4,}|R-[0-9]{4,}-category') && result.kind == 'カテゴリー確認'
+        || (id.matches('R-[0-9]{4,}-category') && result.kind == 'カテゴリー確認'
           && result.keys().hasOnly(['kind', 'categories'])
           && result.categories is list && result.categories.size() <= 300)
       );
@@ -57,7 +57,7 @@ service cloud.firestore {
 
     match /researchRecords/{id} {
       allow read: if isAnonymous();
-      allow create: if isAnonymous() && id.matches('(R|C)-[0-9]{4,}|R-[0-9]{4,}-(detail|connect|category)')
+      allow create: if isAnonymous() && id.matches('R-[0-9]{4,}-(detail|connect|category)')
         && request.resource.data.keys().hasOnly(['state', 'assignee', 'assigneeUid'])
         && request.resource.data.state == '調査中'
         && researchText(request.resource.data.assignee, 80)
@@ -405,12 +405,9 @@ service cloud.firestore {
     }
 
     function validTimerParams(data) {
-      let legacy = 'timerSeconds' in data;
       let adjustments = ['timerAddSeconds', 'timerSubSeconds'];
-      let timerSettings = ['timerSeconds', 'timerSendSeconds', 'timerInitialSeconds', 'timerAddSeconds', 'timerSubSeconds'];
-      return legacy && (data.cubeType == 'timer_a' || data.cubeType == 'timer_b')
-        ? 'timerSendSeconds' in data && !data.keys().hasAny(['timerInitialSeconds', 'timerAddSeconds', 'timerSubSeconds'])
-        : data.cubeType == 'timer_a'
+      let timerSettings = ['timerSendSeconds', 'timerInitialSeconds', 'timerAddSeconds', 'timerSubSeconds'];
+      return data.cubeType == 'timer_a'
           ? data.keys().hasAll(adjustments.concat(['timerSendSeconds'])) && !('timerInitialSeconds' in data)
           : data.cubeType == 'timer_b'
             ? data.keys().hasAll(adjustments.concat(['timerInitialSeconds'])) && !('timerSendSeconds' in data)
@@ -420,8 +417,7 @@ service cloud.firestore {
     function validCubeParams(data) {
       return (!('delaySeconds' in data) || (data.delaySeconds is int && data.delaySeconds >= 1 && data.delaySeconds <= 300))
         && (!('targetCount' in data) || (data.targetCount is int && data.targetCount >= 1 && data.targetCount <= 30))
-        && (!('timerSeconds' in data) || (data.timerSeconds is int && data.timerSeconds >= 1 && data.timerSeconds <= 600))
-        && (!('timerSendSeconds' in data) || (data.timerSendSeconds is int && data.timerSendSeconds >= ('timerSeconds' in data ? 0 : 1) && data.timerSendSeconds <= 600))
+        && (!('timerSendSeconds' in data) || (data.timerSendSeconds is int && data.timerSendSeconds >= 1 && data.timerSendSeconds <= 600))
         && (!('timerInitialSeconds' in data) || (data.timerInitialSeconds is int && data.timerInitialSeconds >= 1 && data.timerInitialSeconds <= 600))
         && (!('timerAddSeconds' in data) || (data.timerAddSeconds is int && data.timerAddSeconds >= 1 && data.timerAddSeconds <= 600))
         && (!('timerSubSeconds' in data) || (data.timerSubSeconds is int && data.timerSubSeconds >= 1 && data.timerSubSeconds <= 600))
@@ -455,7 +451,7 @@ service cloud.firestore {
           'isVisible', 'isTouchable', 'isAccessible', 'initialDisabled',
           'x', 'y', 'connects', 'deletedAt', 'expireAt',
           'rev', 'updatedBy', 'updatedAt',
-          'delaySeconds', 'targetCount', 'timerSeconds', 'timerSendSeconds',
+          'delaySeconds', 'targetCount', 'timerSendSeconds',
           'timerInitialSeconds', 'timerAddSeconds', 'timerSubSeconds',
           'textEffect', 'soundEffect', 'teleportNum',
           'mineDirection', 'mineReturnTime', 'mineDistance', 'actionType'

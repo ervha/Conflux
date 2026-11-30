@@ -519,8 +519,8 @@ export async function listMySpaces(db: Firestore, uid: string): Promise<SpaceLis
   for (const m of memberSnap.docs) {
     const sid = m.ref.parent.parent?.id;
     if (!sid || seen.has(sid)) continue;
-    const spaceSnap = await getDocFromServer(spaceDocRef(db, sid)).catch(() => null);
-    if (!spaceSnap || !spaceSnap.exists()) continue;
+    const spaceSnap = await getDocFromServer(spaceDocRef(db, sid));
+    if (!spaceSnap.exists()) continue;
     const spaceData = spaceSnap.data();
     if (spaceData.deletedAt != null) continue;
     seen.add(sid);
