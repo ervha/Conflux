@@ -28,7 +28,7 @@ describe('changes', () => {
   });
 
   it('mergeEdits は親子や同パスの編集を正しくまとめる', () => {
-    const row = { type: ConnectType.send, channel: 1, label: '', order: 'V' };
+    const row = { type: ConnectType.sendActionInteract, channel: 1, label: '', order: 'V' };
     const merged = mergeEdits(
       [
         { path: ['connects', 'r1'], value: row },

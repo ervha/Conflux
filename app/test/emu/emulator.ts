@@ -130,7 +130,7 @@ export function makeEmuPart(
   for (let r = 0; r < rowCount; r++) {
     const isSend = r === 0 && cubeType === CubeType.footSwitch;
     connects[`row-${index}-${r}`] = {
-      type: isSend ? ConnectType.sendOn : ConnectType.receive,
+      type: isSend ? ConnectType.sendOn : ConnectType.show,
       channel: (options.channel ?? (index % 10) + 1) + r,
       label: `行${r}`,
       order: rowOrders[r]!,

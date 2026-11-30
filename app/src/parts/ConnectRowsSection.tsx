@@ -97,6 +97,7 @@ export function ConnectRowsSection({
     if (disabled) return;
     const currentRows = getValues('connects');
     const suggestedType = suggestNextConnectType(cubeType, currentRows);
+    if (suggestedType === null) return;
     const { updatedOrders, newOrder } = appendConnectRowOrder(currentRows);
     const ch = channelOverride ?? recommendedChannel;
     const newRow: ConnectRowFormValue = {
@@ -156,18 +157,20 @@ export function ConnectRowsSection({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h3 className="text-xs font-semibold text-foreground">コネクト設定（送信・受信）</h3>
-          <Badge
-            variant={sendCount > maxSend ? 'danger' : 'secondary'}
-            className="rounded-sm py-0 font-mono text-xs tabular-nums"
-          >
-            送信 {sendCount}/{maxSend}
-          </Badge>
+          {(maxSend > 0 || sendCount > 0) && (
+            <Badge
+              variant={sendCount > maxSend ? 'danger' : 'secondary'}
+              className="rounded-sm py-0 font-mono text-xs tabular-nums"
+            >
+              送信 {sendCount}/{maxSend}
+            </Badge>
+          )}
         </div>
         <Button
           type="button"
           size="xs"
           variant="outline"
-          disabled={disabled}
+          disabled={disabled || suggestNextConnectType(cubeType, rows) === null}
           onClick={() => handleAddRow()}
         >
           <Plus />
@@ -240,6 +243,9 @@ export function ConnectRowsSection({
             const chipFg = channelBadgeTextColor(chipBg);
             const issues = rowIssues.get(liveRow.rowId);
             const isActiveTarget = targetRowIndex === index;
+            const availableReceives = receiveOptions.filter((type) =>
+              type === liveRow.type || !rows.some((row) => row.type === type),
+            );
             const fallbackLabel = formatConnectOptionDisplayLabel(cubeType, liveRow.type);
 
             return (
@@ -273,18 +279,22 @@ export function ConnectRowsSection({
                             <SelectValue>{fallbackLabel}</SelectValue>
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectGroup>
-                              <SelectLabel>送信設定</SelectLabel>
-                              {sendOptions.map((opt) => (
-                                <SelectItem key={opt} value={opt}>
-                                  {getConnectMenuLabel(opt)}
-                                </SelectItem>
-                              ))}
-                            </SelectGroup>
-                            <SelectSeparator />
+                            {sendOptions.length > 0 && (
+                              <>
+                                <SelectGroup>
+                                  <SelectLabel>送信設定</SelectLabel>
+                                  {sendOptions.map((opt) => (
+                                    <SelectItem key={opt} value={opt}>
+                                      {getConnectMenuLabel(opt)}
+                                    </SelectItem>
+                                  ))}
+                                </SelectGroup>
+                                <SelectSeparator />
+                              </>
+                            )}
                             <SelectGroup>
                               <SelectLabel>受信動作</SelectLabel>
-                              {receiveOptions.map((opt) => (
+                              {availableReceives.map((opt) => (
                                 <SelectItem key={opt} value={opt}>
                                   {getConnectMenuLabel(opt)}
                                 </SelectItem>

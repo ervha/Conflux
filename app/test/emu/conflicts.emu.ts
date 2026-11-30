@@ -153,7 +153,7 @@ describe('欄単位の後勝ちとソフト削除による同時編集の保持�
         type: 'editPart',
         id: p1.id,
         edits: [
-          { path: ['connects', 'row-a'], value: { type: ConnectType.receive, channel: 800, label: 'A行', order: 'Z' } },
+          { path: ['connects', 'row-a'], value: { type: ConnectType.hide, channel: 800, label: 'A行', order: 'Z' } },
           { path: ['tags', 'タグA'], value: true },
         ],
       },
@@ -161,7 +161,7 @@ describe('欄単位の後勝ちとソフト削除による同時編集の保持�
         type: 'editPart',
         id: p1.id,
         edits: [
-          { path: ['connects', 'row-b'], value: { type: ConnectType.receive, channel: 801, label: 'B行', order: 'a' } },
+          { path: ['connects', 'row-b'], value: { type: ConnectType.enable, channel: 801, label: 'B行', order: 'a' } },
           { path: ['tags', 'タグB'], value: true },
         ],
       },

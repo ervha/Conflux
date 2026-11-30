@@ -18,9 +18,9 @@ const channelsOf = (parts: readonly Part[]) =>
 
 describe('集計', () => {
   const parts = [
-    p('b', [['receive', 2], ['send', 9]]),
-    p('a', [['send', 2], ['receive', 4]]),
-    p('c', [['receive', 2]]),
+    p('b', [['show', 2], ['send_action_interact', 9]]),
+    p('a', [['send_action_interact', 2], ['show', 4]]),
+    p('c', [['show', 2]]),
   ];
 
   it('チャンネルの昇順に、送信行と受信行をパーツの並び順で返す', () => {
@@ -44,15 +44,15 @@ describe('集計', () => {
 
   it('空きチャンネルは最小の未使用番号。すべて使っていれば 1（現行どおり）', () => {
     expect(nextAvailableChannel(parts)).toBe(1);
-    expect(nextAvailableChannel([p('x', [['send', 1], ['receive', 3]])])).toBe(2);
-    const full = Array.from({ length: 999 }, (_, i) => p(`p${i}`, [['receive', i + 1]]));
+    expect(nextAvailableChannel([p('x', [['send_action_interact', 1], ['show', 3]])])).toBe(2);
+    const full = Array.from({ length: 999 }, (_, i) => p(`p${i}`, [['show', i + 1]]));
     expect(nextAvailableChannel(full)).toBe(1);
   });
 });
 
 describe('シフト', () => {
   it('範囲内の行を offset だけずらす。範囲外と、番号の変わらない行は計画に入れない', () => {
-    const parts = [p('a', [['send', 1], ['receive', 5], ['enable', 10]])];
+    const parts = [p('a', [['send_action_interact', 1], ['show', 5], ['enable', 10]])];
     const plan = planShift(parts, new Map(), { offset: 3, from: 2, to: 9 });
     expect(plan.rowChanges).toEqual([{ partId: 'a', rowId: 'ar1', from: 5, to: 8 }]);
     expect(plan.merges).toEqual([]);
@@ -61,13 +61,13 @@ describe('シフト', () => {
   });
 
   it('使用中のチャンネルへ動くときは、統合として知らせる', () => {
-    const parts = [p('a', [['send', 1]]), p('b', [['receive', 4]])];
+    const parts = [p('a', [['send_action_interact', 1]]), p('b', [['show', 4]])];
     const plan = planShift(parts, new Map(), { offset: 3, from: 1, to: 1 });
     expect(plan.merges).toEqual([{ channel: 4, sources: [1, 4], clamped: false }]);
   });
 
   it('1〜999 の丸めで複数のチャンネルがまとまるときは、丸めとして知らせる', () => {
-    const parts = [p('a', [['send', 997]]), p('b', [['receive', 998]]), p('c', [['receive', 999]])];
+    const parts = [p('a', [['send_action_interact', 997]]), p('b', [['show', 998]]), p('c', [['show', 999]])];
     const plan = planShift(parts, new Map(), { offset: 5 });
     expect(plan.rowChanges.map((c) => [c.from, c.to])).toEqual([
       [997, 999],
@@ -77,7 +77,7 @@ describe('シフト', () => {
   });
 
   it('メモも範囲内だけ動く。集まるメモは衝突として返し、選ばないと実行しない', () => {
-    const parts = [p('a', [['send', 1], ['receive', 2]])];
+    const parts = [p('a', [['send_action_interact', 1], ['show', 2]])];
     const memos = new Map([
       [1, '開始'],
       [2, '扉'],
@@ -119,7 +119,7 @@ describe('シフト', () => {
 
 describe('置換', () => {
   it('チャンネルの行とメモを、別の番号へ移す', () => {
-    const parts = [p('a', [['send', 3]]), p('b', [['receive', 3], ['receive', 4]])];
+    const parts = [p('a', [['send_action_interact', 3]]), p('b', [['show', 3], ['show', 4]])];
     const memos = new Map([[3, '扉']]);
     const plan = planReplace(parts, memos, 3, 7);
     expect(plan.rowChanges.map((c) => `${c.partId}:${c.from}>${c.to}`)).toEqual(['a:3>7', 'b:3>7']);
@@ -130,7 +130,7 @@ describe('置換', () => {
   });
 
   it('置換先が使用中なら統合として知らせ、メモが両方あれば衝突にする（現行は確認なしで一方を消した）', () => {
-    const parts = [p('a', [['send', 3]]), p('b', [['receive', 7]])];
+    const parts = [p('a', [['send_action_interact', 3]]), p('b', [['show', 7]])];
     const memos = new Map([
       [3, '旧'],
       [7, '新'],
@@ -141,7 +141,7 @@ describe('置換', () => {
   });
 
   it('同じ番号への置換は何も変えない。範囲外の番号は受け付けない', () => {
-    const parts = [p('a', [['send', 3]])];
+    const parts = [p('a', [['send_action_interact', 3]])];
     expect(planReplace(parts, new Map(), 3, 3).rowChanges).toEqual([]);
     expect(() => planReplace(parts, new Map(), 3, 1000)).toThrow(RangeError);
     expect(() => planReplace(parts, new Map(), 0, 5)).toThrow(RangeError);
@@ -150,7 +150,7 @@ describe('置換', () => {
 
 describe('計画を当てる', () => {
   it('番号を変えたパーツだけを返し、入力は書き換えない', () => {
-    const parts = [p('a', [['send', 1]]), p('b', [['receive', 2]])];
+    const parts = [p('a', [['send_action_interact', 1]]), p('b', [['show', 2]])];
     const before = JSON.stringify(parts);
     const result = applyChannelPlan(parts, new Map(), planReplace(parts, new Map(), 1, 5));
     expect(result.changedParts.map((x) => x.id)).toEqual(['a']);
@@ -158,10 +158,10 @@ describe('計画を当てる', () => {
   });
 
   it('計画の後に範囲内へ追加された行を、漏れとして数える（評価ドキュメント 3.5）', () => {
-    const parts = [p('a', [['send', 1]])];
+    const parts = [p('a', [['send_action_interact', 1]])];
     const plan = planShift(parts, new Map(), { offset: 10, from: 1, to: 5 });
     const applied = applyChannelPlan(parts, new Map(), plan).changedParts;
-    const later = [...applied, p('late', [['receive', 3], ['receive', 20]])];
+    const later = [...applied, p('late', [['show', 3], ['show', 20]])];
     expect(rowsMissedByPlan(later, plan)).toEqual([{ partId: 'late', rowId: 'later0', from: 3, to: 13 }]);
     expect(rowsMissedByPlan(applied, plan)).toEqual([]);
   });

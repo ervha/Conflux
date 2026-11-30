@@ -143,7 +143,7 @@ function makePart(index: number, spaceId = 'temp', channel?: number): Part {
         order: 'V',
       },
       [`row-${index}-1`]: {
-        type: ConnectType.receive,
+        type: ConnectType.show,
         channel: (channel ?? (index % 10) + 1) + 1,
         label: '受信',
         order: 'W',

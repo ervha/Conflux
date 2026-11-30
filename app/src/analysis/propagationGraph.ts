@@ -1,65 +1,43 @@
-// 遅延なしで信号が連鎖する経路のグラフ。循環の判定を P03 の伝播規則（src/engine/propagation.ts）にそろえる。
-//
-// 辺は「送信パーツ → 受信パーツ」で、受信したパーツがその場で送信するときだけ張る。
-// - 状態を変えるだけの受信（有効化・表示・接触・アクセス・ON/OFF）は伝播しない
-// - ディレイの受信は待機を始めるだけ、タイマーの受信は操作するだけなので伝播しない（遅延として扱う）
-// - アークスデコイとメッセージパックは表示するだけで伝播しない
-// - カウンターのリセット、混合キューブのリセットと「受信 (基本)」は送信しない
-// - 自分の送信を自分で受けるのは「共通/その他」だけ
-// 実際に送信まで届くか（カウンターの目標回数、混合キューブの条件、無効状態）は、静的には決めず、届きうるものとして扱う。
-import { ConnectType, type ConnectTypeId, CubeType, isSendType, type OrderedConnectRow, type Part } from '@/domain';
+// 受信をきっかけに、その場で送信しうる経路を表す。
+// カウント数、混合キューブの条件、無効状態は静的には判定しない。
+import { ConnectType, CubeType, type OrderedConnectRow, type Part } from '@/domain';
 import { type Circuit, rowsOf } from '@/engine';
 
-/** 状態を変えるだけの受信（エンジンの applyStateChange が処理する種別）。 */
-const STATE_ONLY: ReadonlySet<ConnectTypeId> = new Set([
-  ConnectType.enable,
-  ConnectType.disable,
-  ConnectType.show,
-  ConnectType.hide,
-  ConnectType.enableTouchable,
-  ConnectType.disableTouchable,
-  ConnectType.enableAccessible,
-  ConnectType.disableAccessible,
-  ConnectType.turnOn,
-  ConnectType.turnOff,
-]);
-
-/** この受信行で受けたとき、パーツがその場で送信しうるか。 */
 export function receivePropagates(part: Part, row: OrderedConnectRow): boolean {
-  if (isSendType(row.type) || STATE_ONLY.has(row.type)) return false;
   switch (part.cubeType) {
-    case CubeType.delay:
-    case CubeType.timerA:
-    case CubeType.timerB:
-    case CubeType.arksDecoy:
-    case CubeType.messagePack:
-      return false;
+    case CubeType.random:
+      return row.type === ConnectType.receiveRandom;
     case CubeType.counter:
-      return row.type !== ConnectType.resetCount;
+      return row.type === ConnectType.incrementCount;
     case CubeType.logicAnd:
-      return (
-        (row.type === ConnectType.receiveCond1 || row.type === ConnectType.receiveCond2)
-      );
+      return row.type === ConnectType.receiveCond1 || row.type === ConnectType.receiveCond2;
+    case CubeType.textEffect:
+      return row.type === ConnectType.playTextEffect;
+    case CubeType.soundA:
+    case CubeType.soundB:
+      return row.type === ConnectType.playSoundEffect;
     default:
-      return true;
+      return false;
   }
 }
 
-/** 受信をきっかけに送信するとき、使う送信行（エンジンの triggerSendConnects と同じ選び方）。 */
 export function sendsOnReceive(circuit: Circuit, part: Part): OrderedConnectRow[] {
-  const sends = rowsOf(circuit, part.id).filter((r) => isSendType(r.type));
-  const specific =
-    part.cubeType === CubeType.counter
-      ? ConnectType.sendCountReached
-      : part.cubeType === CubeType.logicAnd
-        ? ConnectType.sendLogicSatisfied
-        : part.cubeType === CubeType.textEffect || part.cubeType === CubeType.soundA || part.cubeType === CubeType.soundB
-          ? ConnectType.sendEffectEnd
-          : undefined;
-  // ランダムキューブはどれか1つを送るが、どれも送りうる
-  if (specific === undefined) return sends;
-  const targets = sends.filter((s) => s.type === specific);
-  return targets.length > 0 ? targets : sends.filter((s) => s.type === ConnectType.send);
+  const rows = rowsOf(circuit, part.id);
+  switch (part.cubeType) {
+    case CubeType.random:
+      // 実際に送るのは1行だが、どの行も候補になる。
+      return rows.filter((row) => row.type === ConnectType.sendRandom);
+    case CubeType.counter:
+      return rows.filter((row) => row.type === ConnectType.sendCountReached);
+    case CubeType.logicAnd:
+      return rows.filter((row) => row.type === ConnectType.sendLogicSatisfied);
+    case CubeType.textEffect:
+    case CubeType.soundA:
+    case CubeType.soundB:
+      return rows.filter((row) => row.type === ConnectType.sendEffectEnd);
+    default:
+      return [];
+  }
 }
 
 export interface PropagationEdge {
@@ -75,7 +53,7 @@ export function propagationEdges(circuit: Circuit): Map<string, PropagationEdge[
     const seen = new Set<string>();
     for (const send of sendsOnReceive(circuit, sender)) {
       for (const { part: receiver, row } of circuit.receiversByChannel.get(send.channel) ?? []) {
-        if (receiver.id === sender.id && sender.cubeType !== CubeType.commonOther) continue;
+        if (receiver.id === sender.id) continue;
         if (!receivePropagates(receiver, row)) continue;
         const key = `${receiver.id}\u0000${send.channel}`;
         if (seen.has(key)) continue;

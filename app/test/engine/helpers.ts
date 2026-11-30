@@ -1,5 +1,5 @@
 // エンジンのテスト用の部品（試作A の test/helpers.ts を、新しい定義に合わせて移したもの）。
-import { ConnectType, type ConnectTypeId, createPart, type CubeTypeId, type Part } from '@/domain';
+import { ConnectType, CubeType, type ConnectTypeId, createPart, type CubeTypeId, type Part } from '@/domain';
 import * as engine from '@/engine';
 
 export interface RowInit {
@@ -36,7 +36,7 @@ export function part(
 
 /** recv チャンネルを受けて、すぐ send チャンネルへ流す中継パーツ */
 export const relay = (id: string, recv: number, send: number): Part =>
-  part(id, [conn(`${id}_r`, ConnectType.receive, recv), conn(`${id}_s`, ConnectType.send, send)]);
+  part(id, [conn(`${id}_r`, ConnectType.receiveRandom, recv), conn(`${id}_s`, ConnectType.sendRandom, send)], { cubeType: CubeType.random });
 
 /** Dart の SimulationController と同じ呼び方ができる、テスト用の薄い入れ物。行は並び順の位置で指定する。 */
 export class Sim {

@@ -39,7 +39,7 @@ describe('partFormModel (P07 純粋関数)', () => {
     for (const cube of CUBE_TYPE_IDS) {
       const sends = getSelectableSendOptions(cube);
       const recvs = getSelectableReceiveOptions(cube);
-      expect(sends.length).toBeGreaterThan(0);
+      expect(sends.length > 0).toBe(cube !== CubeType.commonOther);
       expect(recvs.length).toBeGreaterThan(0);
       for (const t of [...sends, ...recvs]) {
         expect(CONNECT_TYPES[t].menuLabel).not.toBeNull();
@@ -139,7 +139,7 @@ describe('partFormModel (P07 純粋関数)', () => {
       delaySeconds: 12,
       connects: {
         r1: { type: ConnectType.sendDelayElapsed, channel: 1, label: '送信', order: 'V' },
-        r2: { type: ConnectType.receive, channel: 2, label: '受信', order: 'W' },
+        r2: { type: ConnectType.receiveDelay, channel: 2, label: '受信', order: 'W' },
       },
     });
 
@@ -148,7 +148,7 @@ describe('partFormModel (P07 純粋関数)', () => {
     expect(toCounter.targetCount).toBe(String(defaultCubeParams(CubeType.counter).targetCount));
     expect(toCounter.connects).toHaveLength(2);
     expect(toCounter.connects[0]!.type).toBe(ConnectType.sendCountReached);
-    expect(toCounter.connects[1]!.type).toBe(ConnectType.receive);
+    expect(toCounter.connects[1]!.type).toBe(ConnectType.incrementCount);
 
     const candidate = buildCandidatePart(toCounter, {
       id: 'p1',
@@ -205,6 +205,18 @@ describe('partFormModel (P07 純粋関数)', () => {
     });
   });
 
+  it('共通/その他へ変更すると使われていない受信種別に送信行のチャンネルを引き継ぐ', () => {
+    const form = buildNewPartFormValues(CubeType.footSwitch, 'send');
+    form.connects.push({ rowId: 'enable', type: ConnectType.enable, channel: '2', label: '', order: 'W' });
+    const converted = applyCubeTypeTransition(form, CubeType.commonOther, { mode: 'edit' });
+
+    expect(buildNewPartFormValues(CubeType.commonOther).connects).toEqual([]);
+    expect(converted.connects.map(({ type, channel }) => [type, channel])).toEqual([
+      [ConnectType.disable, '1'],
+      [ConnectType.enable, '2'],
+    ]);
+  });
+
   it('suggestNextConnectType は送信上限未満で送信を、上限後は未使用受信を提案する', () => {
     expect(suggestNextConnectType(CubeType.footSwitch, [])).toBe(ConnectType.sendOn);
     expect(
@@ -215,7 +227,7 @@ describe('partFormModel (P07 純粋関数)', () => {
         { type: ConnectType.sendOn },
         { type: ConnectType.sendOff },
       ]),
-    ).toBe(ConnectType.receive);
+    ).toBe(ConnectType.turnOn);
 
     expect(
       suggestNextConnectType(CubeType.logicAnd, [{ type: ConnectType.sendLogicSatisfied }]),
@@ -239,14 +251,14 @@ describe('partFormModel (P07 純粋関数)', () => {
     const p1 = {
       ...createPart({ id: 'p1', spaceId: 's1', cubeType: CubeType.commonOther, order: 'V', name: 'P1' }),
       connects: {
-        r1: { type: ConnectType.send, channel: 1, label: '', order: 'V' },
-        r2: { type: ConnectType.receive, channel: 2, label: '', order: 'W' },
+        r1: { type: ConnectType.sendActionInteract, channel: 1, label: '', order: 'V' },
+        r2: { type: ConnectType.show, channel: 2, label: '', order: 'W' },
       },
     };
     const p2 = {
       ...createPart({ id: 'p2', spaceId: 's1', cubeType: CubeType.commonOther, order: 'W', name: 'P2' }),
       connects: {
-        r1: { type: ConnectType.receive, channel: 4, label: '', order: 'V' },
+        r1: { type: ConnectType.show, channel: 4, label: '', order: 'V' },
       },
     };
     expect(getRecommendedAvailableChannel([p1, p2])).toBe(3);
@@ -266,8 +278,8 @@ describe('partFormModel (P07 純粋関数)', () => {
   it('行の追加・並び替えは最小限の order 更新を行い、既存順序を崩さない', () => {
     const orders = keysBetween(null, null, 3);
     const rows = [
-      { rowId: 'r1', type: ConnectType.send, channel: '1', label: '', order: orders[0]! },
-      { rowId: 'r2', type: ConnectType.receive, channel: '2', label: '', order: orders[1]! },
+      { rowId: 'r1', type: ConnectType.sendActionInteract, channel: '1', label: '', order: orders[0]! },
+      { rowId: 'r2', type: ConnectType.show, channel: '2', label: '', order: orders[1]! },
       { rowId: 'r3', type: ConnectType.enable, channel: '3', label: '', order: orders[2]! },
     ];
 
@@ -308,7 +320,7 @@ describe('partFormModel (P07 純粋関数)', () => {
     const form = buildNewPartFormValues(CubeType.commonOther, 'r1');
     form.connects.push({
       rowId: 'r2',
-      type: ConnectType.send,
+      type: ConnectType.sendActionInteract,
       channel: '0',
       label: '',
       order: 'W',

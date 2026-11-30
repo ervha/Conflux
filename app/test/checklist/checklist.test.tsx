@@ -17,8 +17,8 @@ function makeParts(): Part[] {
     {
       ...p2,
       connects: {
-        r2: { type: ConnectType.receive, channel: 1, label: '開く', order: 'a' },
-        r3: { type: ConnectType.send, channel: 2, label: '完了通知', order: 'b' },
+        r2: { type: ConnectType.show, channel: 1, label: '開く', order: 'a' },
+        r3: { type: ConnectType.sendActionInteract, channel: 2, label: '完了通知', order: 'b' },
       },
     },
   ];
@@ -159,7 +159,7 @@ describe('WiringChecklistPanel (P09 / J7・案A)', () => {
     const copied = writeText.mock.calls[0]![0] as string;
     expect(copied).toContain('=== 配線チェックリスト (共有空間) ===');
     expect(copied).toContain('[済] [送信] 送信: オンになる時 (開錠) -> CH 001 [入口導線]');
-    expect(copied).toContain('[未] [受信] 受信 (基本) (開く) -> CH 001 [入口導線]');
+    expect(copied).toContain('[未] [受信] 動作: 表示する (表示ON) (開く) -> CH 001 [入口導線]');
   });
 
   it('formatWiringSummary は絵文字を含まず空スペースでも説明行を返す', () => {

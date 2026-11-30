@@ -27,12 +27,12 @@ const timer = (
   );
 
 const circuit = (main: Part) => [
-  part('start', [conn('s', ConnectType.send, 1)]),
+  part('start', [conn('s', ConnectType.sendActionInteract, 1)]),
   main,
-  part('sink', [conn('r', ConnectType.receive, 2)]),
-  part('reset', [conn('s', ConnectType.send, 3)]),
-  part('add', [conn('s', ConnectType.send, 4)]),
-  part('sub', [conn('s', ConnectType.send, 5)]),
+  part('sink', [conn('r', ConnectType.show, 2)]),
+  part('reset', [conn('s', ConnectType.sendActionInteract, 3)]),
+  part('add', [conn('s', ConnectType.sendActionInteract, 4)]),
+  part('sub', [conn('s', ConnectType.sendActionInteract, 5)]),
 ];
 
 const timerPart = (sim: Sim) => {
@@ -143,12 +143,12 @@ describe('速度と経過時間', () => {
 
 describe('ディレイ', () => {
   const delayCircuit = (delaySeconds: number) => [
-    part('start', [conn('s', ConnectType.send, 1)]),
-    part('delay', [conn('r', ConnectType.receive, 1), conn('s', ConnectType.sendDelayElapsed, 2)], {
+    part('start', [conn('s', ConnectType.sendActionInteract, 1)]),
+    part('delay', [conn('r', ConnectType.receiveDelay, 1), conn('s', ConnectType.sendDelayElapsed, 2)], {
       cubeType: CubeType.delay,
       delaySeconds,
     }),
-    part('sink', [conn('r', ConnectType.receive, 2)]),
+    part('sink', [conn('r', ConnectType.show, 2)]),
   ];
 
   it('1秒のディレイは 100ms の tick 10回でちょうど明ける', () => {
@@ -166,7 +166,7 @@ describe('ディレイ', () => {
         cubeType: CubeType.timerB,
         timerInitialSeconds: 2,
       }),
-      part('timerSink', [conn('r', ConnectType.receive, 9)]),
+      part('timerSink', [conn('r', ConnectType.show, 9)]),
     ]);
     sim.send('start', 0);
     const hits: [number, number][] = [];

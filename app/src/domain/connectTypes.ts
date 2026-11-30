@@ -5,7 +5,6 @@
 /** コネクト種別の内部 ID。保存・同期・判定にはこの値だけを使う。 */
 export const ConnectType = {
   // 送信
-  send: 'send',
   sendOn: 'send_on',
   sendOff: 'send_off',
   sendTimerExpire: 'send_timer_expire',
@@ -15,8 +14,9 @@ export const ConnectType = {
   sendDelayElapsed: 'send_delay_elapsed',
   sendRandom: 'send_random',
   sendActionInteract: 'send_action_interact',
-  // 受信: 基本・論理条件
-  receive: 'receive',
+  // 受信: トリガー・論理条件
+  receiveDelay: 'receive_delay',
+  receiveRandom: 'receive_random',
   receiveCond1: 'receive_cond1',
   receiveCond2: 'receive_cond2',
   // 受信: 送受信（動作）の有効・無効
@@ -86,7 +86,6 @@ const receive = (
 
 /** コネクト種別の定義表。並びは現行の定数の宣言順。 */
 export const CONNECT_TYPES = {
-  [ConnectType.send]: send('送信 (基本)', '送信', '送信 (基本)'),
   [ConnectType.sendOn]: send('送信: オンになる時', '送信(ON時)', '送信: オンになる時'),
   [ConnectType.sendOff]: send('送信: オフになる時', '送信(OFF時)', '送信: オフになる時'),
   [ConnectType.sendTimerExpire]: send('送信: タイマー達成時', '送信(タイマー達成)', '送信: タイマー秒数達成時'),
@@ -97,7 +96,16 @@ export const CONNECT_TYPES = {
   [ConnectType.sendRandom]: send('送信: ランダム送信', '送信(ランダム)', '送信: ランダム送信'),
   [ConnectType.sendActionInteract]: send('送信: 動作・操作・接触時', '送信(操作/接触)', '送信: 動作・操作・接触時'),
 
-  [ConnectType.receive]: receive('受信 (基本)', '受信', '受信 (基本)'),
+  [ConnectType.receiveDelay]: receive(
+    '動作: 指定した時間の経過後に送信する',
+    '動作(遅延開始)',
+    '動作: 指定した時間の経過後に送信する',
+  ),
+  [ConnectType.receiveRandom]: receive(
+    '動作: 指定したコネクトIDのいずれかに送信する',
+    '動作(ランダム送信)',
+    '動作: 指定したコネクトIDのいずれかに送信する',
+  ),
   [ConnectType.receiveCond1]: receive('動作: 受信 (条件1)', '受信(条件1)', '動作: 受信 (条件1)'),
   [ConnectType.receiveCond2]: receive('動作: 受信 (条件2)', '受信(条件2)', '動作: 受信 (条件2)'),
 

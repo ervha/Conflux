@@ -1,4 +1,4 @@
-// Issue #98 で削除したコネクト種別。旧フィクスチャと保存データの検証に使う。
+// Issue #98 と #155 で削除したコネクト種別。旧フィクスチャと保存データの検証に使う。
 export const REMOVED_CONNECT_TYPES: readonly string[] = [
   'toggle_enable',
   'toggle_visible',
@@ -7,4 +7,6 @@ export const REMOVED_CONNECT_TYPES: readonly string[] = [
   'toggle_on_off',
   'timer_start_stop',
   'timer_add_sub',
+  'send',
+  'receive',
 ];
