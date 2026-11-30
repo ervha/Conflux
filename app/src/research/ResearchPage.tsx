@@ -1,3 +1,4 @@
+import { ReferenceHeader } from '@/guide/ReferenceHeader';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { ReportDialog } from '@/reports/ReportDialog';
@@ -111,15 +112,9 @@ export function ResearchPage({ items: base, store, connectionError, sendReport }
 
   return (
     <>
-      <header className="border-b border-cat-border bg-cat-surface">
-        <nav aria-label="Conflux" className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-5 gap-y-1 px-4 py-3">
-          <a className="font-semibold" href={import.meta.env.BASE_URL}>Conflux</a>
-          <a className="text-sm text-cat-accent underline" href={`${import.meta.env.BASE_URL}parts/`}>
-            パーツ仕様一覧
-          </a>
-          <ReportDialog sendReport={sendReport} />
-        </nav>
-      </header>
+      <ReferenceHeader current="research/">
+        <ReportDialog sendReport={sendReport} />
+      </ReferenceHeader>
       <main className="mx-auto max-w-7xl space-y-5 px-4 py-6">
         <h1 className="text-2xl font-bold sm:text-3xl">クリエイティブスペース 実機調査一覧</h1>
         <section aria-labelledby="workflow-title" className="border-y border-cat-border py-3 text-sm">
