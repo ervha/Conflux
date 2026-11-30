@@ -1,18 +1,18 @@
 # Conflux（PSO2:NGS コネクト管理・シミュレータ）
 
-『PHANTASY STAR ONLINE 2 NEW GENESIS』（PSO2:NGS）のクリエイティブスペース（CS）におけるコネクトシステム（回路・ギミック設計）の設計、検証、管理、およびリアルタイム共同編集を支援する Web アプリケーションです。React 版（`app/`、v0.1.0）で開発しています。
+『PHANTASY STAR ONLINE 2 NEW GENESIS』（PSO2:NGS）のクリエイティブスペース（CS）におけるコネクトシステム（回路・ギミック設計）の設計、検証、管理、およびリアルタイム共同編集を支援する Web アプリケーションです。アプリ本体は `app/` にあります。
 
 ## 現在の構成と開発状況
 
 | ディレクトリ | 位置づけ | 現在の状況 | 詳しい案内 |
 |---|---|---|---|
-| `app/` | React 版（Web SPA、v0.1.0） | 段階0〜4、段階5のスペース入出力（P15）・差分履歴（J6）・SVG 書き出し、段階6（共有 UI、招待参加画面、認証・初回移行 UI、開発用 CH 一括変更、設定画面、デザイン全体の統一）、および段階7の前段（本番基盤 `conflux-ngs` の初期設定・ルールと複合索引の反映・Firebase Hosting 配信の整備）まで完了。パーツ管理画面（P07）は実装済み、チャンネルマトリクス独立画面（P08）は未実装。クローズド α/β テスト（0.x）の開始はパーツ一覧ページ（#42）と実機調査（#40）の完了後、正式リリース（1.0.0）への切り替えは後段として継続。MCP の共通コアとローカル stdio（PR #68）は main にあり、#67 は継続 | [app/README.md](app/README.md) |
+| `app/` | Conflux（Web SPA） | 段階0〜4、段階5のスペース入出力（P15）・差分履歴（J6）・SVG 書き出し、段階6（共有 UI、招待参加画面、認証・初回移行 UI、開発用 CH 一括変更、設定画面、デザイン全体の統一）、および段階7の前段（本番基盤 `conflux-ngs` の初期設定・ルールと複合索引の反映・Firebase Hosting 配信の整備）まで完了。パーツ管理画面（P07）は実装済み、チャンネルマトリクス独立画面（P08）は未実装。クローズド α/β テスト（0.x）の開始はパーツ一覧ページ（#42）と実機調査（#40）の完了後、正式リリース（1.0.0）への切り替えは後段として継続。MCP の共通コアとローカル stdio（PR #68）は main にあり、#67 は継続 | [app/README.md](app/README.md) |
 | `docs/` | 設計、棚卸し、検証報告、運用資料 | 正本マップ、移行評価、G0・G1 報告、Firestore ルール、デプロイ手順を管理 | [docs/README.md](docs/README.md) |
 | `prototype/` | 移行評価用の試作・検証ハーネス | 試作A（盤面とエンジン）、試作B（同期）、ゲート G0 検証の完了済み記録 | [prototype/README.md](prototype/README.md)、[prototype/sync/README.md](prototype/sync/README.md) |
 
 ## 主な機能
 
-React 版（`app/`）の設計方針と各機能の位置づけは [docs/react-migration-evaluation.md](docs/react-migration-evaluation.md) を参照してください。
+Conflux の設計方針と各機能の位置づけは [docs/react-migration-evaluation.md](docs/react-migration-evaluation.md) を参照してください。
 
 ### 1. パーツおよびコネクト管理
 - 複数のクリエイティブスペース（島や設計図の単位）を ID で識別して管理します。
@@ -53,11 +53,11 @@ React 版（`app/`）の設計方針と各機能の位置づけは [docs/react-m
 | [docs/deployment.md](docs/deployment.md) | 本番基盤（`conflux-ngs`）およびステージングへのビルド・反映・再デプロイ・切り戻し手順 | デプロイ・運用担当者 |
 | [docs/react-migration-g0-report.md](docs/react-migration-g0-report.md) | ゲート G0（再接続後の購読停止検証）の報告 | 同期層・検証担当者 |
 | [docs/react-migration-g1-report.md](docs/react-migration-g1-report.md) | ゲート G1（段階3 データ層・実ブラウザ同期検証）の報告 | 同期層・段階4以降の担当者 |
-| [app/README.md](app/README.md) | React 版（`app/`）の構成、技術スタック、全コマンド一覧 | React 版の開発者 |
+| [app/README.md](app/README.md) | `app/` の構成、技術スタック、全コマンド一覧 | 開発者 |
 
-## React 版（app）の開発手順
+## Conflux の開発手順
 
-React 版は Node.js 24 以上で動作します。ディレクトリ構成と全コマンド（型チェック、Lint、突き合わせテスト、Firestore エミュレータテスト、ビルド）は [app/README.md](app/README.md) を参照してください。
+Conflux は Node.js 24 以上で動作します。ディレクトリ構成と全コマンド（型チェック、Lint、突き合わせテスト、Firestore エミュレータテスト、ビルド）は [app/README.md](app/README.md) を参照してください。
 
 ```bash
 cd app

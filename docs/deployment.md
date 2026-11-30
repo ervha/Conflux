@@ -1,6 +1,6 @@
 # デプロイと本番基盤の運用手順
 
-この文書は Conflux（React 版、`app/`）のデプロイおよび運用担当者を対象とした、本番基盤（`conflux-ngs`）とステージング（`conflux-test-23667`）へのビルド、Firebase 反映、再デプロイ、切り戻しの正本手順です。
+この文書は Conflux（`app/`）のデプロイおよび運用担当者を対象とした、本番基盤（`conflux-ngs`）とステージング（`conflux-test-23667`）へのビルド、Firebase 反映、再デプロイ、切り戻しの正本手順です。
 
 Firestore セキュリティルールと複合索引の権限仕様は [docs/firestore-rules.md](firestore-rules.md)、開発・検証コマンド一覧は [app/README.md](../app/README.md)、移行計画全体と判断事項は [docs/react-migration-evaluation.md](react-migration-evaluation.md) を参照してください。
 
