@@ -32,8 +32,8 @@ const switches: readonly CubeTypeId[] = [CubeType.footSwitch, CubeType.footSwitc
 const INTERNAL_ID = /^[a-z][a-z0-9_]*$/;
 
 describe('内部 ID と表示名', () => {
-  it('キューブ種別は 19 種、コネクト種別は 34 個', () => {
-    expect(CUBE_TYPE_IDS).toHaveLength(19);
+  it('キューブ種別は 20 種、コネクト種別は 34 個', () => {
+    expect(CUBE_TYPE_IDS).toHaveLength(20);
     expect(CONNECT_TYPE_IDS).toHaveLength(34);
     expect(Object.keys(CUBE_TYPES)).toEqual(CUBE_TYPE_IDS);
     expect(Object.keys(CONNECT_TYPES)).toEqual(CONNECT_TYPE_IDS);
@@ -113,13 +113,14 @@ describe('キューブ種別ごとの性質（現行の CubeType の関数と同
 
   it('初期状態の接触・アクセスを設定できるキューブと、判定エリア', () => {
     const ids = (pred: (id: CubeTypeId) => boolean) => CUBE_TYPE_IDS.filter(pred);
-    expect(ids((id) => !CUBE_TYPES[id].touchableSupported)).toEqual([CubeType.messagePack, CubeType.teleporter, CubeType.actionArea]);
+    expect(ids((id) => !CUBE_TYPES[id].touchableSupported)).toEqual([CubeType.messagePack, CubeType.teleporter, CubeType.transferGate, CubeType.actionArea]);
     expect(ids((id) => CUBE_TYPES[id].accessibleSupported)).toEqual([
       ...switches,
       CubeType.commonOther,
       CubeType.arksDecoy,
       CubeType.messagePack,
       CubeType.teleporter,
+      CubeType.transferGate,
     ]);
     expect(ids((id) => CUBE_TYPES[id].area)).toEqual([CubeType.touchArea, CubeType.actionArea]);
   });
@@ -135,7 +136,7 @@ describe('キューブ種別ごとの性質（現行の CubeType の関数と同
         category: CubeCategory.timerSound,
         cubes: [CubeType.timerA, CubeType.timerB, CubeType.textEffect, CubeType.soundA, CubeType.soundB],
       },
-      { category: CubeCategory.gimmick, cubes: [CubeType.arksDecoy, CubeType.messagePack, CubeType.teleporter, CubeType.floatingMine] },
+      { category: CubeCategory.gimmick, cubes: [CubeType.arksDecoy, CubeType.messagePack, CubeType.teleporter, CubeType.transferGate, CubeType.floatingMine] },
       { category: CubeCategory.area, cubes: [CubeType.touchArea, CubeType.actionArea] },
     ]);
   });
@@ -168,6 +169,7 @@ describe('選べる送信・受信の種別（現行の getSendOptions・getRece
     [CubeType.arksDecoy]: { send: [T.sendActionInteract], receive: [...base, ...touch, ...access] },
     [CubeType.messagePack]: { send: [T.sendActionInteract], receive: [...base, ...access, T.showMessage] },
     [CubeType.teleporter]: { send: [T.sendActionInteract], receive: [...base, ...access] },
+    [CubeType.transferGate]: { send: [T.sendActionInteract], receive: [...base, ...access] },
     [CubeType.floatingMine]: { send: [T.sendActionInteract], receive: [...base, ...touch] },
     [CubeType.touchArea]: { send: [T.sendActionInteract], receive: [...base, ...touch] },
     [CubeType.actionArea]: { send: [T.sendActionInteract], receive: [...base] },

@@ -132,6 +132,7 @@ const INTERACTIVE_CUBES: ReadonlySet<string> = new Set([
   CubeType.arksDecoy,
   CubeType.messagePack,
   CubeType.teleporter,
+  CubeType.transferGate,
   CubeType.floatingMine,
 ]);
 
@@ -183,6 +184,20 @@ export function userTriggerPart(
     propagator.triggerSendConnects(part, propagator.newPropagation(), ConnectType.sendActionInteract);
   } else {
     propagator.triggerSendConnects(part, propagator.newPropagation());
+  }
+  if (part.cubeType === CubeType.teleporter || part.cubeType === CubeType.transferGate) {
+    for (const candidate of circuit.parts) {
+      if (candidate.id === part.id || candidate.cubeType !== part.cubeType
+          || candidate.teleportNum !== part.teleportNum) continue;
+      tx.log({
+        channelNumber: null,
+        teleportNum: part.teleportNum,
+        fromPartId: part.id,
+        toPartId: candidate.id,
+        signalType: 'teleport_candidate',
+        actionLabel: `転移先候補: ${candidate.name}`,
+      });
+    }
   }
   return tx.result();
 }

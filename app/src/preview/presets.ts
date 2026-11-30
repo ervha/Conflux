@@ -1,11 +1,11 @@
-// 段階4ローカルプレビュー用のプリセット回路（全 19 種キューブ構成 + 300 パーツ負荷確認用）。
+// 段階4ローカルプレビュー用のプリセット回路（全 20 種キューブ構成 + 300 パーツ負荷確認用）。
 import { checkKey, keysBetween, type CheckMap, type MemoMap } from '@/data';
 import { ConnectType, CubeType, createPart, type ConnectRow, type ConnectTypeId, type CubeTypeId, type Part } from '@/domain';
 
 export type PresetId = 'showcase' | 'dense-300' | 'sparse-300' | 'fanout-300' | 'empty';
 
 export const PRESET_LABELS: Readonly<Record<PresetId, string>> = {
-  showcase: '全19種サンプル (19パーツ)',
+  showcase: '全20種サンプル (20パーツ)',
   'dense-300': '300パーツ・高密度配線 (891本)',
   'sparse-300': '300パーツ・直列チェーン (299本)',
   'fanout-300': '300パーツ・一斉配信 (ワイヤレス)',
@@ -58,7 +58,7 @@ function makePresetPart<C extends CubeTypeId>(
 function buildShowcaseSeed(spaceId: string): PresetSeed {
   const T = ConnectType;
   const C = CubeType;
-  const orders = keysBetween(null, null, 19);
+  const orders = keysBetween(null, null, 20);
 
   const parts: Part[] = [
     makePresetPart(spaceId, 'p-btn', orders[0]!, '開始スイッチ', C.footSwitch, 40, 40, [
@@ -130,7 +130,7 @@ function buildShowcaseSeed(spaceId: string): PresetSeed {
       [T.sendActionInteract, 16],
     ], { description: '次の区画へ進めます' }),
 
-    makePresetPart(spaceId, 'p-tp', orders[12]!, '転移ゲート', C.teleporter, 1740, 1020, [
+    makePresetPart(spaceId, 'p-tp', orders[12]!, 'スペース内テレポーター', C.teleporter, 1740, 1020, [
       [T.receive, 14],
       [T.show, 30],
       [T.sendActionInteract, 17],
@@ -160,6 +160,7 @@ function buildShowcaseSeed(spaceId: string): PresetSeed {
 
     makePresetPart(spaceId, 'p-access-switch', orders[17]!, 'アクセススイッチ', C.accessSwitch, 40, 740, []),
     makePresetPart(spaceId, 'p-arks-decoy', orders[18]!, 'アークスデコイ', C.arksDecoy, 1320, 360, []),
+    makePresetPart(spaceId, 'p-transfer-gate', orders[19]!, '転移門', C.transferGate, 2180, 1020, []),
   ];
 
   const memos: MemoMap = {
@@ -180,7 +181,7 @@ function buildShowcaseSeed(spaceId: string): PresetSeed {
 
   return {
     spaceId,
-    name: 'サンプル回路 (全19種)',
+    name: 'サンプル回路 (全20種)',
     parts,
     memos,
     checks,

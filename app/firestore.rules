@@ -399,7 +399,7 @@ service cloud.firestore {
         'foot_switch', 'foot_switch_b', 'access_switch', 'common_other', 'logic_and', 'counter',
         'delay', 'random', 'timer_a', 'timer_b',
         'text_effect', 'sound_a', 'sound_b', 'arks_decoy', 'message_pack',
-        'teleporter', 'floating_mine', 'touch_area', 'action_area'
+        'teleporter', 'transfer_gate', 'floating_mine', 'touch_area', 'action_area'
       ];
     }
 
@@ -437,7 +437,7 @@ service cloud.firestore {
         && (data.cubeType != 'text_effect' || 'textEffect' in data)
         && (data.cubeType != 'sound_a' || ('soundEffect' in data && data.soundEffect in ['correct', 'wrong', 'quest_clear']))
         && (data.cubeType != 'sound_b' || ('soundEffect' in data && data.soundEffect in ['cheer', 'applause', 'boo']))
-        && (data.cubeType != 'teleporter' || 'teleportNum' in data)
+        && (!(data.cubeType in ['teleporter', 'transfer_gate']) || 'teleportNum' in data)
         && (data.cubeType != 'floating_mine' || ('mineDirection' in data && 'mineReturnTime' in data && 'mineDistance' in data))
         && (data.cubeType != 'action_area' || 'actionType' in data);
     }

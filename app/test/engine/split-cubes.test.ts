@@ -114,3 +114,21 @@ describe('Dart 比較から外れた回路が使っていた操作', () => {
     expect(sim.node('timer')).toMatchObject({ isTimerRunning: false, timerMs: 15_000 });
   });
 });
+
+it.each([CubeType.teleporter, CubeType.transferGate])('%s は同種・同番号の全候補をログに残す', (cubeType) => {
+  const otherType = cubeType === CubeType.teleporter ? CubeType.transferGate : CubeType.teleporter;
+  const sim = new Sim([
+    part('source', [conn('send', T.sendActionInteract, 7)], { cubeType, teleportNum: 3 }),
+    part('first', [], { cubeType, teleportNum: 3 }),
+    part('other-type', [], { cubeType: otherType, teleportNum: 3 }),
+    part('other-number', [], { cubeType, teleportNum: 4 }),
+    part('second', [], { cubeType, teleportNum: 3 }),
+  ]);
+
+  const { events } = sim.userTrigger('source');
+  expect(events).toContainEqual(expect.objectContaining({ channelNumber: 7, fromPartId: 'source' }));
+  expect(sim.state.logs.filter((event) => event.channelNumber === null)).toEqual([
+    expect.objectContaining({ teleportNum: 3, fromPartId: 'source', toPartId: 'first' }),
+    expect.objectContaining({ teleportNum: 3, fromPartId: 'source', toPartId: 'second' }),
+  ]);
+});
