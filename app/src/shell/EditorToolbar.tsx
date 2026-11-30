@@ -1,5 +1,3 @@
-// 計装図面型（Technical Schematic）のヘッダー外枠（P16）。
-// バージョン、現在のスペースと役割、5種類の同期状態（保存済み/保存中/再接続中/オフライン/失敗）、主要ダイアログ導線を集約する。
 import type { Ref } from 'react';
 import {
   AlertCircle,
@@ -8,7 +6,6 @@ import {
   PanelLeft,
   Pencil,
   RefreshCw,
-  Settings,
   Share2,
   User,
   WifiOff,
@@ -27,10 +24,9 @@ import { useBoardStore } from '@/stores/useBoardStore';
 import { useShellStore } from '@/stores/useShellStore';
 import { useSpaceStore } from '@/stores/useSpaceStore';
 import { TrashDialog } from '@/spaces/TrashDialog';
-import { SHELL } from '@/theme/dimensions';
 import { QuickHelpDialog } from '@/guide/QuickHelpDialog';
 
-export interface AppHeaderProps {
+export interface EditorToolbarProps {
   readonly sidebarOpen: boolean;
   readonly sidebarToggleRef: Ref<HTMLButtonElement>;
   readonly onToggleSidebar: () => void;
@@ -103,9 +99,9 @@ function SyncStatusIcon({ status }: { readonly status: SyncStatus }) {
   }
 }
 
-export function AppHeader({
+export function EditorToolbar({
   auth, source, supportsSharing, sidebarOpen, sidebarToggleRef, onToggleSidebar,
-}: AppHeaderProps) {
+}: EditorToolbarProps) {
   const setActiveDialog = useShellStore((s) => s.setActiveDialog);
 
   const spaceId = useSpaceStore((s) => s.spaceId);
@@ -129,10 +125,7 @@ export function AppHeader({
         : 'ゲスト';
 
   return (
-    <header
-      className="app-header flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-surface-chrome px-3 sm:px-4 md:flex-nowrap"
-      style={{ minHeight: `calc(${SHELL.headerHeight}px + var(--safe-top, 0px))` }}
-    >
+    <div className="flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-x-2 border-b bg-surface-chrome px-3 py-1 sm:px-4">
       <div className="flex min-w-0 items-center gap-2">
         <Button
           variant="ghost"
@@ -146,32 +139,8 @@ export function AppHeader({
           <PanelLeft />
         </Button>
 
-        <div className="flex items-center gap-1.5">
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            className="size-5 shrink-0 text-foreground"
-            fill="none"
-          >
-            <rect
-              x="2"
-              y="2"
-              width="20"
-              height="20"
-              rx="4"
-              className="fill-secondary stroke-border-strong"
-              strokeWidth="1.5"
-            />
-            <path d="M7 8.5H11.5L12.5 15.5H17" className="stroke-muted-foreground" strokeWidth="1.5" />
-            <circle cx="7" cy="8.5" r="2" fill="#06b6d4" />
-            <circle cx="17" cy="15.5" r="2" fill="#10b981" />
-          </svg>
-          <h1 className="text-sm font-semibold tracking-tight sm:text-base">Conflux</h1>
-        </div>
-
         {activeSpaceName && (
           <div className="hidden min-w-0 items-center gap-1.5 sm:flex">
-            <span className="text-border">/</span>
             <span className="max-w-[200px] truncate text-xs font-medium text-foreground">
               {activeSpaceName}
             </span>
@@ -242,22 +211,8 @@ export function AppHeader({
           <span className="hidden max-w-[96px] truncate sm:inline">{authButtonLabel}</span>
         </Button>
 
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="ghost"
-              aria-label="設定"
-              onClick={() => setActiveDialog('settings')}
-            >
-              <Settings />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>設定</TooltipContent>
-        </Tooltip>
         <QuickHelpDialog />
       </div>
-    </header>
+    </div>
   );
 }
