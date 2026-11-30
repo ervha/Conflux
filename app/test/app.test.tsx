@@ -35,9 +35,30 @@ describe('App（スモークテスト・入出力統合）', () => {
     const header = screen.getByRole('banner');
     expect(within(header).getByRole('link', { name: 'ヘルプ' })).toHaveAttribute('href', '/help/');
     expect(within(header).getByRole('link', { name: '更新履歴' })).toHaveAttribute('href', '/changelog/');
-    expect(within(header).getByRole('link', { name: '更新履歴 v0.1.26' })).toHaveAttribute('href', '/changelog/');
+    expect(within(header).getByRole('link', { name: '更新履歴 v0.1.27' })).toHaveAttribute('href', '/changelog/');
     expect(screen.getByRole('main')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'パーツ仕様一覧' })).toHaveAttribute('href', '/parts/');
+  });
+
+  it('パーツ仕様一覧のあいまい検索を既定でオンにし、オフを端末に保存する', async () => {
+    const initial = localStorage.getItem(USER_PREFS_STORAGE_KEY);
+    localStorage.removeItem(USER_PREFS_STORAGE_KEY);
+    try {
+      const first = render(<App />);
+      fireEvent.click(screen.getByRole('button', { name: '設定' }));
+      const toggle = await screen.findByRole('switch', { name: 'あいまい検索' });
+      expect(toggle).toBeChecked();
+      fireEvent.click(toggle);
+      expect(loadLocalUserPreferences().catalogFuzzySearch).toBe(false);
+      first.unmount();
+
+      render(<App />);
+      fireEvent.click(screen.getByRole('button', { name: '設定' }));
+      expect(await screen.findByRole('switch', { name: 'あいまい検索' })).not.toBeChecked();
+    } finally {
+      if (initial === null) localStorage.removeItem(USER_PREFS_STORAGE_KEY);
+      else localStorage.setItem(USER_PREFS_STORAGE_KEY, initial);
+    }
   });
 
   it('サイドバーをボタンで開閉できる（ストアの配線）', () => {

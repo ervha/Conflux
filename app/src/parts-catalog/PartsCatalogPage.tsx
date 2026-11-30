@@ -1,6 +1,11 @@
 import { ReferenceHeader } from '@/guide/ReferenceHeader';
 import { RotateCcw } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  DEFAULT_CATALOG_FUZZY_SEARCH,
+  loadLocalUserPreferences,
+  USER_PREFS_STORAGE_KEY,
+} from '@/data/localUserPreferences';
 import { CHANNEL_RANGE, CUBE_TYPES, type CubeTypeId, formatChannel } from '@/domain';
 import {
   buildCategoryGroups,
@@ -15,6 +20,10 @@ import { PartSpecArticle } from './components/PartSpecArticle';
 import { DEFAULT_CATALOG_FILTER, filterParts, hasActiveFilter } from './filterCatalog';
 import type { CatalogFilter } from './types';
 
+function loadFuzzySearchPreference(): boolean {
+  return loadLocalUserPreferences().catalogFuzzySearch ?? DEFAULT_CATALOG_FUZZY_SEARCH;
+}
+
 export function PartsCatalogPage() {
   const allParts = useMemo(() => buildPartCatalog(), []);
   const connectTypes = useMemo(() => buildConnectTypeCatalog(), []);
@@ -28,7 +37,21 @@ export function PartsCatalogPage() {
   );
 
   const [filter, setFilter] = useState<CatalogFilter>(DEFAULT_CATALOG_FILTER);
-  const filteredParts = useMemo(() => filterParts(allParts, filter), [allParts, filter]);
+  const [fuzzySearch, setFuzzySearch] = useState(loadFuzzySearchPreference);
+  useEffect(() => {
+    const restorePreference = () => setFuzzySearch(loadFuzzySearchPreference());
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === USER_PREFS_STORAGE_KEY || event.key === null) restorePreference();
+    };
+    window.addEventListener('pageshow', restorePreference);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener('pageshow', restorePreference);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, []);
+  const rankedResults = fuzzySearch && filter.query.trim() !== '';
+  const filteredParts = useMemo(() => filterParts(allParts, filter, fuzzySearch), [allParts, filter, fuzzySearch]);
   const filteredGroups = useMemo(() => buildCategoryGroups(filteredParts), [filteredParts]);
 
   const resetFilter = () => setFilter(DEFAULT_CATALOG_FILTER);
@@ -93,7 +116,7 @@ export function PartsCatalogPage() {
           </dl>
         </div>
 
-        <CompactCatalogContents groups={filteredGroups} totalConnectTypes={connectTypes.length} />
+        <CompactCatalogContents groups={filteredGroups} rankedResults={rankedResults} totalConnectTypes={connectTypes.length} />
 
         <FilterBar
           filter={filter}
@@ -117,6 +140,7 @@ export function PartsCatalogPage() {
         <div className="mt-6 lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start lg:gap-8">
           <CatalogSidebar
             groups={filteredGroups}
+            rankedResults={rankedResults}
             totalConnectTypes={connectTypes.length}
           />
 
@@ -142,6 +166,12 @@ export function PartsCatalogPage() {
                   <RotateCcw className="size-3.5" aria-hidden="true" />
                   <span>絞り込みを解除</span>
                 </button>
+              </section>
+            ) : rankedResults ? (
+              <section aria-label="検索結果" className="space-y-4">
+                {filteredParts.map((part) => (
+                  <PartSpecArticle key={part.id} part={part} />
+                ))}
               </section>
             ) : (
               filteredGroups.map((group) => (
