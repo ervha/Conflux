@@ -11,7 +11,7 @@ import { PartsCatalogPage } from '@/parts-catalog/PartsCatalogPage';
 describe('PartsCatalogPage', () => {
   beforeEach(() => {
     localStorage.removeItem(USER_PREFS_STORAGE_KEY);
-    document.documentElement.classList.remove('dark', 'catalog-theme-switching');
+    document.documentElement.classList.remove('dark');
   });
 
   it('全 5 分類と全 20 種のパーツ、確認状態集計が表示され、実機確認済みは 0 件になっている', () => {
@@ -121,7 +121,12 @@ describe('PartsCatalogPage', () => {
     render(<PartsCatalogPage />);
 
     expect(document.documentElement).toHaveClass('dark');
-    fireEvent.click(screen.getByRole('button', { name: 'ライトテーマへ切り替え' }));
+    const theme = screen.getByRole('combobox', { name: '外観テーマ' });
+    expect(theme).toHaveValue('dark');
+    expect(within(theme).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'ライト', 'ダーク', '端末に合わせる',
+    ]);
+    fireEvent.change(theme, { target: { value: 'light' } });
     expect(document.documentElement).not.toHaveClass('dark');
     expect(loadLocalUserPreferences()).toEqual({
       theme: 'light',

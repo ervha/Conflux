@@ -1,9 +1,9 @@
+import { ThemeSelect } from '@/theme/ThemeSelect';
 // 設定ダイアログ（P16: 外観テーマ・盤面操作設定・保存同期方針の読み取り専用表示）。
 // 自動保存のオンオフ設定は設けない（P16）。
 import { ReportDialog } from '@/reports/ReportDialog';
 import type { AppBackend } from '@/backend';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -31,12 +31,6 @@ export interface SettingsDialogProps {
   readonly onChangeThemePreference: (pref: ThemePreference) => void;
 }
 
-const THEME_OPTIONS: readonly { readonly value: ThemePreference; readonly label: string }[] = [
-  { value: 'light', label: 'ライト' },
-  { value: 'dark', label: 'ダーク' },
-  { value: 'system', label: 'システム' },
-];
-
 export function SettingsDialog({
   open,
   onOpenChange,
@@ -49,10 +43,6 @@ export function SettingsDialog({
   const orthogonal = useBoardStore((s) => s.orthogonal);
   const showMinimap = useBoardStore((s) => s.showMinimap);
   const setPreference = useBoardStore((s) => s.setPreference);
-
-  const handleThemeSelect = (next: ThemePreference) => {
-    onChangeThemePreference(next);
-  };
 
   const handleBoardToggle = (key: 'snapToGrid' | 'orthogonal' | 'showMinimap', value: boolean) => {
     setPreference(key, value);
@@ -82,23 +72,11 @@ export function SettingsDialog({
         <div className="space-y-5 p-5 text-xs">
           <div className="space-y-2">
             <span className="font-semibold text-foreground">外観テーマ</span>
-            <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="外観テーマ選択">
-              {THEME_OPTIONS.map((opt) => {
-                const active = themePreference === opt.value;
-                return (
-                  <Button
-                    key={opt.value}
-                    type="button"
-                    size="sm"
-                    variant={active ? 'default' : 'outline'}
-                    aria-pressed={active}
-                    onClick={() => handleThemeSelect(opt.value)}
-                  >
-                    {opt.label}
-                  </Button>
-                );
-              })}
-            </div>
+            <ThemeSelect
+              value={themePreference}
+              onChange={onChangeThemePreference}
+              className="block h-9 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            />
           </div>
 
           <div className="space-y-3 border-t pt-4">
