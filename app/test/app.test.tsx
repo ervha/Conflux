@@ -29,15 +29,38 @@ describe('App（スモークテスト・入出力統合）', () => {
     useSpaceStore.getState().closeSession();
   });
 
-  it('外枠とバージョンバッジが表示される', () => {
+  it('外枠とヘッダーのリンクが表示される', () => {
     render(<App />);
     expect(screen.getByRole('heading', { name: 'Conflux' })).toBeInTheDocument();
     const header = screen.getByRole('banner');
-    expect(within(header).getByRole('link', { name: 'ヘルプ' })).toHaveAttribute('href', '/help/');
     expect(within(header).getByRole('link', { name: '更新履歴' })).toHaveAttribute('href', '/changelog/');
-    expect(within(header).getByRole('link', { name: '更新履歴 v0.1.30' })).toHaveAttribute('href', '/changelog/');
+    expect(within(header).queryByRole('link', { name: /更新履歴 v/ })).not.toBeInTheDocument();
     expect(screen.getByRole('main')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'パーツ仕様一覧' })).toHaveAttribute('href', '/parts/');
+  });
+
+  it('ヘッダーからページ遷移せずに簡易ヘルプを開く', async () => {
+    render(<App />);
+    const location = window.location.href;
+    const helpButton = within(screen.getByRole('banner')).getByRole('button', { name: 'ヘルプ' });
+    fireEvent.click(helpButton);
+    const dialog = await screen.findByRole('dialog', { name: 'ヘルプ' });
+    expect(window.location.href).toBe(location);
+    expect(within(dialog).getByRole('heading', { name: '基本操作' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('heading', { name: '困ったとき' })).toBeInTheDocument();
+    expect(within(dialog).getByText(/実機調査一覧のヘッダーから「問題を報告」/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: '詳しいヘルプを開く' })).toHaveAttribute('href', '/help/');
+    fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }));
+    await waitFor(() => expect(helpButton).toHaveFocus());
+  });
+
+  it('設定でアプリの版番号と更新履歴への案内を確認できる', async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: '設定' }));
+    const dialog = await screen.findByRole('dialog', { name: '設定' });
+    expect(within(dialog).getByText('v0.1.31')).toBeInTheDocument();
+    expect(within(dialog).getByText('0.2.0 以降の更新をここに載せます。')).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: '更新履歴を開く' })).toHaveAttribute('href', '/changelog/');
   });
 
   it('パーツ仕様一覧のあいまい検索を既定でオンにし、オフを端末に保存する', async () => {
