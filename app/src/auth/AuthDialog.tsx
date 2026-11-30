@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -168,7 +169,7 @@ function AuthDialogBody({
   };
 
   return (
-    <div className="space-y-4 p-5 text-xs">
+    <DialogBody>
       {status && (
         <p role="status" className="rounded-md border bg-surface-subtle px-3 py-2">{status}</p>
       )}
@@ -223,7 +224,7 @@ function AuthDialogBody({
           <div className="flex items-center justify-between rounded-lg border bg-surface-subtle p-3">
             <div>
               <p className="font-semibold text-foreground">匿名ログイン</p>
-              <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+              <p className="mt-0.5 font-mono text-xs text-muted-foreground">
                 UID: {shortId(auth.uid)}
               </p>
             </div>
@@ -311,9 +312,9 @@ function AuthDialogBody({
                 </span>
               </div>
               {auth.email && (
-                <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{auth.email}</p>
+                <p className="mt-0.5 truncate text-xs text-muted-foreground">{auth.email}</p>
               )}
-              <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+              <p className="mt-0.5 font-mono text-xs text-muted-foreground">
                 UID: {shortId(auth.uid)}
               </p>
             </div>
@@ -357,7 +358,7 @@ function AuthDialogBody({
           </Button>
         </div>
       )}
-    </div>
+    </DialogBody>
   );
 }
 
@@ -381,7 +382,7 @@ export function AuthDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" aria-label="アカウント管理">
+        <DialogContent className="sm:max-w-md" aria-label="アカウント管理">
           <DialogHeader>
             <DialogTitle>アカウント・ログイン状態</DialogTitle>
             <DialogDescription>

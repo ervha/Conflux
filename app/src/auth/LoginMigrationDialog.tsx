@@ -146,13 +146,13 @@ function LoginMigrationBody({
                             {space.name}
                           </span>
                           {isSameName && (
-                            <Badge variant="warning" className="gap-1 py-0 text-[10px]">
+                            <Badge variant="warning" className="gap-1 py-0 text-xs">
                               <AlertTriangle className="size-3" aria-hidden="true" />
                               クラウドに同名スペースあり
                             </Badge>
                           )}
                         </div>
-                        <p className="mt-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
+                        <p className="mt-0.5 font-mono text-xs tabular-nums text-muted-foreground">
                           ID: {shortId(space.id)} / {space.parts.size} パーツ / メモ {memoCount} 件 / チェック {checkCount} 件
                         </p>
                       </div>
@@ -187,7 +187,7 @@ function LoginMigrationBody({
                               <Icon className="size-3.5 shrink-0" aria-hidden="true" />
                               <span>{opt.label}</span>
                             </span>
-                            <span className="text-[10.5px] leading-snug text-muted-foreground">
+                            <span className="text-xs leading-snug text-muted-foreground">
                               {opt.description}
                             </span>
                           </button>

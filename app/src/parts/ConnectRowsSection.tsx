@@ -158,7 +158,7 @@ export function ConnectRowsSection({
           <h3 className="text-xs font-semibold text-foreground">コネクト設定（送信・受信）</h3>
           <Badge
             variant={sendCount > maxSend ? 'danger' : 'secondary'}
-            className="rounded-[4px] py-0 font-mono text-[10.5px] tabular-nums"
+            className="rounded-sm py-0 font-mono text-xs tabular-nums"
           >
             送信 {sendCount}/{maxSend}
           </Badge>
@@ -176,7 +176,7 @@ export function ConnectRowsSection({
       </div>
 
       {/* 入力補助: 推奨空きチャンネル・このパーツの直近チャンネル */}
-      <div className="flex flex-wrap items-center gap-1.5 rounded-md border bg-surface-subtle/60 px-2.5 py-2 text-[11px]">
+      <div className="flex flex-wrap items-center gap-1.5 rounded-md border bg-surface-subtle/60 px-2.5 py-2 text-xs">
         <span className="text-muted-foreground">
           {targetRowIndex !== null ? `行 #${targetRowIndex + 1} へ適用:` : '行を追加:'}
         </span>
@@ -253,7 +253,7 @@ export function ConnectRowsSection({
                 }`}
               >
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="w-6 shrink-0 font-mono text-[11px] font-semibold tabular-nums text-muted-foreground">
+                  <span className="w-6 shrink-0 font-mono text-xs font-semibold tabular-nums text-muted-foreground">
                     #{index + 1}
                   </span>
                   <div className="min-w-[180px] flex-1">
@@ -354,7 +354,7 @@ export function ConnectRowsSection({
                       return (
                         <div className="flex items-center gap-1">
                           <span
-                            className="inline-flex h-7 shrink-0 items-center rounded-[4px] px-1.5 font-mono text-[10.5px] font-semibold tabular-nums"
+                            className="inline-flex h-7 shrink-0 items-center rounded-sm px-1.5 font-mono text-xs font-semibold tabular-nums"
                             style={{ backgroundColor: chipBg, color: chipFg }}
                           >
                             CH {isValidCh ? formatChannel(parsedCh) : '---'}
@@ -413,7 +413,7 @@ export function ConnectRowsSection({
                 </div>
 
                 {issues && issues.length > 0 && (
-                  <div className="space-y-0.5 text-[11px] text-board-danger-ink">
+                  <div className="space-y-0.5 text-xs text-board-danger-ink">
                     {issues.map((issue, iIdx) => (
                       <p key={iIdx} role="alert">
                         {issue.message}

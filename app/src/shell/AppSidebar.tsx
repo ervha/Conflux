@@ -147,7 +147,7 @@ export function AppSidebar({
       {/* スペース管理 */}
       <section className="space-y-2" aria-label="スペース管理">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-semibold tracking-wide text-muted-foreground">
+          <span className="text-xs font-semibold tracking-wide text-muted-foreground">
             スペース
           </span>
           <Button
@@ -186,11 +186,11 @@ export function AppSidebar({
                       <span className="flex items-center gap-1.5">
                         <span className="truncate">{displayName}</span>
                         {dup && (
-                          <span className="font-mono text-[10px] text-muted-foreground">
+                          <span className="font-mono text-xs text-muted-foreground">
                             ({shortId(sp.id)})
                           </span>
                         )}
-                        <Badge variant="outline" className="py-0 text-[9.5px]">
+                        <Badge variant="outline" className="py-0 text-xs">
                           {ROLE_SHORT[sp.role]}
                         </Badge>
                       </span>
@@ -201,7 +201,7 @@ export function AppSidebar({
             </Select>
           </div>
         ) : (
-          <p className="rounded-md border border-dashed px-2.5 py-2 text-[11px] text-muted-foreground">
+          <p className="rounded-md border border-dashed px-2.5 py-2 text-xs text-muted-foreground">
             表示できるスペースがありません
           </p>
         )}
@@ -227,7 +227,7 @@ export function AppSidebar({
 
       {/* 入出力とツール */}
       <section className="space-y-1.5" aria-label="スペース入出力とツール">
-        <span className="block text-[11px] font-semibold tracking-wide text-muted-foreground">
+        <span className="block text-xs font-semibold tracking-wide text-muted-foreground">
           スペース入出力・ツール
         </span>
         <div className="flex flex-col gap-1.5">
@@ -297,12 +297,12 @@ export function AppSidebar({
           <Separator />
 
           <section className="flex flex-1 flex-col gap-3" aria-label="ローカルプレビュー設定">
-            <span className="text-[11px] font-semibold tracking-wide text-muted-foreground">
+            <span className="text-xs font-semibold tracking-wide text-muted-foreground">
               確認用プリセット・権限
             </span>
 
             <div className="flex flex-col gap-1">
-              <label htmlFor="preview-preset" className="text-[11px] font-medium text-foreground">
+              <label htmlFor="preview-preset" className="text-xs font-medium text-foreground">
                 確認用回路
               </label>
               <Select value={preset} onValueChange={(v) => onChangePreset(v as PresetId)}>
@@ -320,7 +320,7 @@ export function AppSidebar({
             </div>
 
             <div className="flex flex-col gap-1">
-              <label htmlFor="preview-auth" className="text-[11px] font-medium text-foreground">
+              <label htmlFor="preview-auth" className="text-xs font-medium text-foreground">
                 認証状態
               </label>
               <Select
@@ -339,7 +339,7 @@ export function AppSidebar({
             </div>
 
             <div className="flex flex-col gap-1">
-              <label htmlFor="preview-role" className="text-[11px] font-medium text-foreground">
+              <label htmlFor="preview-role" className="text-xs font-medium text-foreground">
                 権限
               </label>
               <Select value={previewRole} onValueChange={(v) => onChangePreviewRole(v as Role)}>
@@ -361,7 +361,7 @@ export function AppSidebar({
             </div>
 
             <div className="flex flex-col gap-1">
-              <label htmlFor="preview-storage" className="text-[11px] font-medium text-foreground">
+              <label htmlFor="preview-storage" className="text-xs font-medium text-foreground">
                 保存先 (ゲスト)
               </label>
               <Select
@@ -379,7 +379,7 @@ export function AppSidebar({
             </div>
 
             <div className="flex flex-col gap-1">
-              <span className="text-[11px] font-medium text-foreground">外観テーマ</span>
+              <span className="text-xs font-medium text-foreground">外観テーマ</span>
               <ThemeSelect
                 value={themePreference}
                 onChange={onChangeThemePreference}
@@ -388,7 +388,7 @@ export function AppSidebar({
             </div>
 
             <div className="space-y-1">
-              <span className="block text-[11px] font-medium text-foreground">画面確認ショートカット</span>
+              <span className="block text-xs font-medium text-foreground">画面確認ショートカット</span>
               <div className="grid grid-cols-2 gap-1">
                 <Button type="button" size="xs" variant="outline" onClick={onPreviewMigration}>
                   初回移行 (J1)

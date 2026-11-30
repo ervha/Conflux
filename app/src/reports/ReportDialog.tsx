@@ -1,8 +1,10 @@
+import { Textarea } from '@/components/ui/textarea';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogClose,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -79,7 +81,7 @@ export function ReportDialog({ sendReport }: { sendReport?: SendReport }) {
           </DialogFooter>
         ) : (
           <form onSubmit={submit}>
-            <div className="space-y-4 p-5">
+            <DialogBody>
               <fieldset disabled={!sendReport || submission === 'sending'} className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor={subjectId}>件名</Label>
@@ -87,14 +89,18 @@ export function ReportDialog({ sendReport }: { sendReport?: SendReport }) {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor={contentId}>内容</Label>
-                  <textarea id={contentId} name="content" rows={5} required maxLength={REPORT_CONTENT_LIMIT}
-                    className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50" />
+                  <Textarea id={contentId} name="content" rows={5} required maxLength={REPORT_CONTENT_LIMIT} />
                 </div>
               </fieldset>
               {!sendReport && <p className="text-sm">この環境では報告を送信できません。</p>}
-              {submission === 'invalid' && <p role="alert" className="text-sm">件名と内容を入力してください。</p>}
-              {submission === 'failed' && <p role="alert" className="text-sm">送信できませんでした。時間をおいて、もう一度お試しください。</p>}
-            </div>
+              {(submission === 'invalid' || submission === 'failed') && (
+                <p role="alert" className="rounded-md border border-destructive/40 bg-board-danger-subtle px-3 py-2 text-board-danger-ink">
+                  {submission === 'invalid'
+                    ? '件名と内容を入力してください。'
+                    : '送信できませんでした。時間をおいて、もう一度お試しください。'}
+                </p>
+              )}
+            </DialogBody>
             <DialogFooter>
               <Button type="submit" disabled={!sendReport || submission === 'sending'}>
                 {submission === 'sending' ? '送信中…' : '送信'}

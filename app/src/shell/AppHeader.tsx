@@ -172,7 +172,7 @@ export function AppHeader({
         <a
           href="/changelog/"
           aria-label={`更新履歴 v${pkg.version}`}
-          className={badgeVariants({ variant: 'outline', className: 'max-sm:hidden rounded-[4px] font-mono text-[10.5px] tabular-nums' })}
+          className={badgeVariants({ variant: 'outline', className: 'max-sm:hidden rounded-sm font-mono text-xs tabular-nums' })}
         >
           v{pkg.version}
         </a>
@@ -184,7 +184,7 @@ export function AppHeader({
               {activeSpaceName}
             </span>
             {role && (
-              <Badge variant={role === 'owner' ? 'outline' : 'secondary'} className="py-0 text-[10px]">
+              <Badge variant={role === 'owner' ? 'outline' : 'secondary'} className="py-0 text-xs">
                 {ROLE_LABEL[role]}
               </Badge>
             )}
@@ -204,7 +204,7 @@ export function AppHeader({
       </div>
 
       <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
-        <span className="hidden font-mono text-[11px] tabular-nums text-muted-foreground lg:inline">
+        <span className="hidden font-mono text-xs tabular-nums text-muted-foreground lg:inline">
           {partsCount} パーツ / {edgeCount} 本
         </span>
 
@@ -216,7 +216,7 @@ export function AppHeader({
               onClick={() => {
                 if (saveStatus === 'error') clearError();
               }}
-              className="mobile-touch-target inline-flex h-7 items-center gap-1.5 rounded-md border bg-surface-subtle px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-accent"
+              className="mobile-touch-target inline-flex h-7 items-center gap-1.5 rounded-md border bg-surface-subtle px-2 text-xs font-medium text-foreground transition-colors hover:bg-accent"
             >
               <span className={`size-1.5 shrink-0 rounded-full ${syncInfo.dotClass}`} aria-hidden="true" />
               <SyncStatusIcon status={saveStatus} />

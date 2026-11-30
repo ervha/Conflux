@@ -135,7 +135,7 @@ export function WiringChecklistPanel({
           <div className="flex items-center gap-2">
             <h2 className="text-sm font-semibold">配線チェック</h2>
             {spaceName && (
-              <Badge variant="secondary" className="max-w-[140px] truncate rounded-[4px] py-0 text-[11px]">
+              <Badge variant="secondary" className="max-w-[140px] truncate rounded-sm py-0 text-xs">
                 {spaceName}
               </Badge>
             )}
@@ -262,7 +262,7 @@ export function WiringChecklistPanel({
                     <div className="flex items-center gap-2 border-b pb-2">
                       <button
                         type="button"
-                        className="rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums"
+                        className="rounded px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums"
                         style={{ backgroundColor: bg, color: fg }}
                         title={onFocusChannel ? `CH ${formatChannel(group.channel)} を盤面で強調` : undefined}
                         onClick={() => onFocusChannel?.(group.channel)}
@@ -280,7 +280,7 @@ export function WiringChecklistPanel({
                         />
                       )}
                       <span
-                        className={`font-mono text-[11px] tabular-nums ${
+                        className={`font-mono text-xs tabular-nums ${
                           doneAll ? 'font-semibold text-board-success' : 'text-muted-foreground'
                         }`}
                       >
@@ -313,8 +313,8 @@ export function WiringChecklistPanel({
                                 }`}
                               >
                                 <Badge
-                                  variant={send ? 'danger' : 'info'}
-                                  className="mt-0.5 rounded-[4px] px-1 py-0 text-[10px]"
+                                  variant={send ? 'secondary' : 'info'}
+                                  className="mt-0.5 rounded-sm px-1 py-0 text-xs"
                                 >
                                   {send ? '送信' : '受信'}
                                 </Badge>
@@ -327,7 +327,7 @@ export function WiringChecklistPanel({
                                     {part.name}
                                   </span>
                                   <span
-                                    className={`block truncate text-[11px] text-muted-foreground ${
+                                    className={`block truncate text-xs text-muted-foreground ${
                                       isChecked ? 'line-through' : ''
                                     }`}
                                   >
@@ -335,7 +335,7 @@ export function WiringChecklistPanel({
                                     {row.label.trim() ? ` / ${row.label.trim()}` : ''}
                                   </span>
                                 </span>
-                                <span className="shrink-0 text-[10px] text-muted-foreground">
+                                <span className="shrink-0 text-xs text-muted-foreground">
                                   {getCubeLabel(part.cubeType)}
                                 </span>
                               </label>
@@ -366,11 +366,11 @@ export function WiringChecklistPanel({
                     <span className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground">
                       {part.name}
                     </span>
-                    <Badge variant="secondary" className="rounded-[4px] py-0 text-[10px]">
+                    <Badge variant="secondary" className="rounded-sm py-0 text-xs">
                       {getCubeLabel(part.cubeType)}
                     </Badge>
                     <span
-                      className={`font-mono text-[11px] tabular-nums ${
+                      className={`font-mono text-xs tabular-nums ${
                         doneAll ? 'font-semibold text-board-success' : 'text-muted-foreground'
                       }`}
                     >
@@ -404,8 +404,8 @@ export function WiringChecklistPanel({
                               }`}
                             >
                               <Badge
-                                variant={send ? 'danger' : 'info'}
-                                className="rounded-[4px] px-1 py-0 text-[10px]"
+                                variant={send ? 'secondary' : 'info'}
+                                className="rounded-sm px-1 py-0 text-xs"
                               >
                                 {send ? '送信' : '受信'}
                               </Badge>
@@ -418,7 +418,7 @@ export function WiringChecklistPanel({
                                 {row.label.trim() ? ` (${row.label.trim()})` : ''}
                               </span>
                               <span
-                                className="shrink-0 rounded px-1.5 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums"
+                                className="shrink-0 rounded px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums"
                                 style={{ backgroundColor: bg, color: fg }}
                               >
                                 CH {formatChannel(row.channel)}
