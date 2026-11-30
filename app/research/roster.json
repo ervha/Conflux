@@ -67,7 +67,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "MH-753サポートアーム/B",
@@ -77,7 +77,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "Melovesフィギュア",
@@ -177,7 +177,7 @@
   ],
   "price": "30 SG",
   "rarity": "★9",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "『PSO2es』6周年ポスター",
@@ -197,7 +197,7 @@
   ],
   "price": "30 SG",
   "rarity": "★9",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "『PSO2es』：ポスターC",
@@ -237,7 +237,7 @@
   ],
   "price": "30 SG",
   "rarity": "★9",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "『PSO2』設定資料集表紙ポスター",
@@ -317,7 +317,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "うえぽのSPマットA",
@@ -417,7 +417,7 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "アイテムコンテナ[金]",
@@ -427,7 +427,7 @@
   ],
   "price": "5000 GP",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "アイラアクスタ",
@@ -447,7 +447,7 @@
   ],
   "price": "5000 GP",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "アウトドアチェア",
@@ -487,7 +487,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "アウラディアズス",
@@ -497,7 +497,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "アウラデルウォッグ",
@@ -527,7 +527,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "アクアボックス",
@@ -597,7 +597,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "アクリル台座・四角",
@@ -647,7 +647,7 @@
   ],
   "price": "1750 GP",
   "rarity": "-",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "アップドラフターB",
@@ -657,7 +657,7 @@
   ],
   "price": "1750 GP",
   "rarity": "-",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "アドベントカレンダー",
@@ -727,7 +727,7 @@
   ],
   "price": "30 SG",
   "rarity": "★9",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "アフタルポスター",
@@ -767,7 +767,7 @@
   ],
   "price": "30 SG",
   "rarity": "★9",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "アルバー",
@@ -917,7 +917,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "イドラ：C背景ボックス",
@@ -1037,7 +1037,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ウェスタンシェルフC",
@@ -1097,7 +1097,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ウェスタンベッドC",
@@ -1167,7 +1167,7 @@
   ],
   "price": "80 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ウォパル・スタチュー",
@@ -1287,7 +1287,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ウォールシェルフ",
@@ -1317,7 +1317,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ウッディキッチンB",
@@ -1327,7 +1327,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ウッディクロック",
@@ -1357,7 +1357,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ウッディクローゼットB",
@@ -1387,7 +1387,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ウッディシャンデリア",
@@ -1407,7 +1407,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ウッディストーブ",
@@ -1417,7 +1417,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ウッディストーブB",
@@ -1437,7 +1437,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ウッディソファB",
@@ -1487,7 +1487,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ウッディハンモックB",
@@ -1517,7 +1517,7 @@
   ],
   "price": "80 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ウッディベッド",
@@ -1527,7 +1527,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ウッディベッドB",
@@ -1547,7 +1547,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エアル：エンペ・ラッピーロック",
@@ -1757,7 +1757,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エアル：マグカップ",
@@ -2247,7 +2247,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エウロ：ソファ",
@@ -2267,7 +2267,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エウロ：タペストリーB",
@@ -2297,7 +2297,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エウロ：フロアハッチ",
@@ -2377,7 +2377,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エウロ：収納棚",
@@ -2387,7 +2387,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エウロ：基礎",
@@ -2427,7 +2427,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エウロ：大型梁",
@@ -2447,7 +2447,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エウロ：屋内三角床",
@@ -2477,7 +2477,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エウロ：屋内床",
@@ -2577,7 +2577,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エウロ：斜め屋根",
@@ -2597,7 +2597,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エウロ：棟",
@@ -2647,7 +2647,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エウロ：窓付き斜め外壁",
@@ -2657,7 +2657,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エウロ：谷部屋根",
@@ -2667,7 +2667,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エウロ：鉢植え",
@@ -2687,7 +2687,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エキゾチックトラッドシェルフ",
@@ -2727,7 +2727,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エキゾチックトラッドソファC",
@@ -2737,7 +2737,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エキゾチックトラッドテーブル",
@@ -2797,7 +2797,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エキゾチックトラッドマットB",
@@ -2807,7 +2807,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エキゾチックトラッドマットC",
@@ -2827,7 +2827,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エッグトースト",
@@ -2857,7 +2857,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エレガントアートB",
@@ -2887,7 +2887,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エレガントキャンドル",
@@ -2927,7 +2927,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エレガントシェルフC",
@@ -2967,7 +2967,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エレガントスタンド",
@@ -3047,7 +3047,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エレガントバスタブ",
@@ -3077,7 +3077,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エレガントベンチ",
@@ -3247,7 +3247,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "オメガモノリス",
@@ -3407,7 +3407,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "オールドチェアC",
@@ -3427,7 +3427,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "オールドテレビB",
@@ -3437,7 +3437,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "オールドテーブル",
@@ -3487,7 +3487,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "オールドベッドB",
@@ -3497,7 +3497,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "オールドベッドC",
@@ -3537,7 +3537,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "オールドライトB",
@@ -3547,7 +3547,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "オールドラジオ",
@@ -3557,7 +3557,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "オールドランプ",
@@ -3647,7 +3647,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "カボチャの馬車風オブジェ",
@@ -3797,7 +3797,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "キラキラ",
@@ -3817,7 +3817,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "キンカイ",
@@ -3917,7 +3917,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クラシッククッション",
@@ -3937,7 +3937,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クラシックシェルフB",
@@ -3967,7 +3967,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クラシックソファ",
@@ -4027,7 +4027,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クラシックナイトスタンドB",
@@ -4047,7 +4047,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クラシックベッド",
@@ -4057,7 +4057,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クラシックベッドB",
@@ -4077,7 +4077,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クラシックマットB",
@@ -4137,7 +4137,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クラシックローテーブルC",
@@ -4197,7 +4197,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クレーンアーム",
@@ -4227,7 +4227,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クヴァル：シャンデリア",
@@ -4247,7 +4247,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クヴァル：チェア",
@@ -4277,7 +4277,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クヴァル：テント",
@@ -4297,7 +4297,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クヴァル：テーブルB",
@@ -4317,7 +4317,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クヴァル：ベッド",
@@ -4337,7 +4337,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クヴァル：ランタンB",
@@ -4347,7 +4347,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クヴァル：ローテーブルB",
@@ -4367,7 +4367,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クヴァル：光彩岩",
@@ -4457,7 +4457,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クヴァル：鉢植え",
@@ -4487,7 +4487,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クヴァル：青光鉱石",
@@ -4527,7 +4527,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クーン",
@@ -4567,7 +4567,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "グラヴィルフルーガ（バレットボウ）",
@@ -4747,7 +4747,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ゴシックソファC",
@@ -4807,7 +4807,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ゴシックベッド",
@@ -4857,7 +4857,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ゴシックライトB",
@@ -5367,7 +5367,7 @@
   ],
   "price": "3500 GP",
   "rarity": "-",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "サクラツリー",
@@ -5467,7 +5467,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "シャッキ・エアルクラーブ",
@@ -5497,7 +5497,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "シルバートレイ",
@@ -5507,7 +5507,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "シンプル鉢植え",
@@ -5557,7 +5557,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ジェネパネル",
@@ -5567,7 +5567,7 @@
   ],
   "price": "30 SG",
   "rarity": "★9",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ジェネポスター",
@@ -5607,7 +5607,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ジャイアントパイ",
@@ -5617,7 +5617,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ジャスパー・アイドルアクスタ",
@@ -5667,7 +5667,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ジューシーステーキ",
@@ -5787,7 +5787,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "スイートローテーブルC",
@@ -5837,7 +5837,7 @@
   ],
   "price": "750 GP",
   "rarity": "-",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "スタンドライト",
@@ -5847,7 +5847,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "スタンドライトB",
@@ -5887,7 +5887,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "スティラ：ヘキサピラー",
@@ -5917,7 +5917,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "スティラ：円錐岩",
@@ -5927,7 +5927,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "スティラ：巨岩B",
@@ -5977,7 +5977,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "スティラ：硫黄つらら",
@@ -6007,7 +6007,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ステラC・歌姫アクスタ",
@@ -6067,7 +6067,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ストラーガソード",
@@ -6127,7 +6127,7 @@
   ],
   "price": "70 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ストーンストーブ",
@@ -6157,7 +6157,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "スプリングホログラフィック",
@@ -6167,7 +6167,7 @@
   ],
   "price": "5000 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "スプリングホログラフィックB",
@@ -6197,7 +6197,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "スポットライト2",
@@ -6247,7 +6247,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ソニック：35thイラストポスター",
@@ -6429,7 +6429,7 @@
   ],
   "price": "30 SG",
   "rarity": "★9",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ソニック：カオスエメラルド（水）",
@@ -6540,7 +6540,7 @@
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ソニック：テイルススタチュー",
@@ -6551,7 +6551,7 @@
   ],
   "price": "30 SG",
   "rarity": "★9",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ソニック：ナックルズスタチュー",
@@ -6692,7 +6692,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "チェリーレッドテーブル",
@@ -6812,7 +6812,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "テイルス",
@@ -6822,7 +6822,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "テキスト演出キューブ",
@@ -6852,7 +6852,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ディレイキューブ",
@@ -6862,7 +6862,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ディープファウンテン",
@@ -6872,7 +6872,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "デコ・プラント",
@@ -6902,7 +6902,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "デモニアセイバーアクスタ",
@@ -6932,7 +6932,7 @@
   ],
   "price": "30 SG",
   "rarity": "★9",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "デュナマット",
@@ -6942,7 +6942,7 @@
   ],
   "price": "30 SG",
   "rarity": "★9",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "デルフィー",
@@ -6962,7 +6962,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "トランク型レコード",
@@ -7002,7 +7002,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "トンネルライト",
@@ -7032,7 +7032,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ドラゴンストーン",
@@ -7102,7 +7102,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ナイトクラブカウンターC",
@@ -7132,7 +7132,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ナイトクラブソファB",
@@ -7172,7 +7172,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ナイトクラブテーブル",
@@ -7242,7 +7242,7 @@
   ],
   "price": "70 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ナイトクラブブライトC",
@@ -7342,7 +7342,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ナックルズ",
@@ -7402,7 +7402,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ネオネム：ベンチ",
@@ -7482,7 +7482,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ネオネム：窓付き外壁B",
@@ -7512,7 +7512,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ネオネム：鉄骨",
@@ -7522,7 +7522,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ネオンサインスタンド",
@@ -7562,7 +7562,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ネムレス：屋外柵",
@@ -7592,7 +7592,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ネムレス：横断歩道",
@@ -7622,7 +7622,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ネムレス：自動車",
@@ -7662,7 +7662,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ネムレス：道路C",
@@ -8312,7 +8312,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ノダテB",
@@ -8402,7 +8402,7 @@
   ],
   "price": "5000 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ハロウィンポスター",
@@ -8462,7 +8462,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "バルーンアート",
@@ -8572,7 +8572,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ヒツギポスター",
@@ -8662,7 +8662,7 @@
   ],
   "price": "70 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ビンテージチェアB",
@@ -8692,7 +8692,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ビンテージテーブル",
@@ -8722,7 +8722,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ビンテージビューラー",
@@ -8752,7 +8752,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ビンテージマット",
@@ -8772,7 +8772,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ビンテージミシン",
@@ -8782,7 +8782,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ビンテージライトB",
@@ -8882,7 +8882,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ピエド：タペストリーB",
@@ -8892,7 +8892,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ピエド：テーブル",
@@ -8942,7 +8942,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ピエド：鉢植えB",
@@ -9002,7 +9002,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ファンシーキャビネット",
@@ -9012,7 +9012,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ファンシーシャンデリア",
@@ -9042,7 +9042,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ファンシースタンド",
@@ -9072,7 +9072,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ファンシーソファ",
@@ -9142,7 +9142,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ファンシードレッサーB",
@@ -9212,7 +9212,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ファンシーミニソファ",
@@ -9222,7 +9222,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ファンシーミニソファB",
@@ -9252,7 +9252,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ファンシーラビットC",
@@ -9272,7 +9272,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ファンシーローテーブルB",
@@ -9302,7 +9302,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "フィンブルエールアクスタ",
@@ -9392,7 +9392,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "フットスイッチ",
@@ -9532,7 +9532,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ブリスターパック",
@@ -9582,7 +9582,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ブルー撮影ブース",
@@ -9642,7 +9642,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "プライベートプールB",
@@ -9692,7 +9692,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "プリムボウ",
@@ -9702,7 +9702,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "プリムライフル",
@@ -9712,7 +9712,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "プリムランチャー",
@@ -9792,7 +9792,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ベーシックシャンデリア",
@@ -9832,7 +9832,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ベーシックチェアB",
@@ -9872,7 +9872,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ベーシックマットP",
@@ -9892,7 +9892,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ベーシックローテーブルP",
@@ -9962,7 +9962,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ホリデイスレイ",
@@ -9992,7 +9992,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ホリデーギフト",
@@ -10032,7 +10032,7 @@
   ],
   "price": "30 SG",
   "rarity": "★9",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ホルシード水着アクスタ",
@@ -10252,7 +10252,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "マルガレータの胸像",
@@ -10272,7 +10272,7 @@
   ],
   "price": "30 SG",
   "rarity": "★9",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ミカン",
@@ -10452,7 +10452,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "モダンシェルフ",
@@ -10462,7 +10462,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "モダンシェルフB",
@@ -10482,7 +10482,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "モダンシャンデリア",
@@ -10542,7 +10542,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "モダンベッドY",
@@ -10552,7 +10552,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "モダンマット",
@@ -10642,7 +10642,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ヤカン",
@@ -10672,7 +10672,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ヤミガラスパネル",
@@ -10772,7 +10772,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ライトニングEポスター",
@@ -10912,7 +10912,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "リズムギター",
@@ -10932,7 +10932,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "リゾートソファ",
@@ -11012,7 +11012,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "リゾートプランター",
@@ -11062,7 +11062,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "リゾートライトB",
@@ -11852,7 +11852,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "リトグラフC",
@@ -11872,7 +11872,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "リドゥルティプ",
@@ -11882,7 +11882,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "リバティーベル",
@@ -11912,7 +11912,7 @@
   ],
   "price": "30 SG",
   "rarity": "★9",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "リリーパチェア",
@@ -11982,7 +11982,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ルナールージュ",
@@ -12022,7 +12022,7 @@
   ],
   "price": "30 SG",
   "rarity": "★9",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ルーサーポスター",
@@ -12032,7 +12032,7 @@
   ],
   "price": "30 SG",
   "rarity": "★9",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ルームピラーL型",
@@ -12072,7 +12072,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "レジェンドリング",
@@ -12152,7 +12152,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "レトロキャビネットC",
@@ -12232,7 +12232,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "レトロチェア",
@@ -12272,7 +12272,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "レトロテレビB",
@@ -12312,7 +12312,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "レトロベッド",
@@ -12352,7 +12352,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "レトロランプ",
@@ -12372,7 +12372,7 @@
   ],
   "price": "80 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "レンガ壁標準型",
@@ -12422,7 +12422,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ロボット掃除機",
@@ -12532,7 +12532,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ワノライト",
@@ -12542,7 +12542,7 @@
   ],
   "price": "70 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ワノローテーブル",
@@ -12562,7 +12562,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ワノローテーブルC",
@@ -12582,7 +12582,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ワフウ：シーリングライト",
@@ -12682,7 +12682,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ワフウ：塀B",
@@ -12702,7 +12702,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ワフウ：外壁C",
@@ -12712,7 +12712,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ワフウ：外壁D",
@@ -12802,7 +12802,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ワフウ：屋外階段",
@@ -12942,7 +12942,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ワフウ：柵飾り",
@@ -13042,7 +13042,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ワフウ：汎用支柱B",
@@ -13102,7 +13102,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ワフウ：紅葉",
@@ -13112,7 +13112,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ワフウ：谷部屋根",
@@ -13142,7 +13142,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ワフウ：鉢植えB",
@@ -13262,7 +13262,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "丸型ストーブ",
@@ -13272,7 +13272,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "丸焼きチキン",
@@ -13292,7 +13292,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "五十嵐梨花アクスタ",
@@ -13362,7 +13362,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "合体重電子砲サイクロンキャノン",
@@ -13382,7 +13382,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "和柄ギター",
@@ -13392,7 +13392,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "和柄ドラムセット",
@@ -13432,7 +13432,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "回福",
@@ -13482,7 +13482,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "壁紙：レンガ",
@@ -13532,7 +13532,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "大型情報端末B",
@@ -13552,7 +13552,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "学校の下駄箱",
@@ -13582,7 +13582,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "学校の教卓",
@@ -13632,7 +13632,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "学校の椅子",
@@ -13672,7 +13672,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "実験セット",
@@ -13692,7 +13692,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "寿司下駄",
@@ -13742,7 +13742,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "床：テラコッタ",
@@ -13752,7 +13752,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "床：木目",
@@ -13762,7 +13762,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "床：木目B",
@@ -13792,7 +13792,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "打ち上げ花火",
@@ -13832,7 +13832,7 @@
   ],
   "price": "1750 GP",
   "rarity": "-",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "撮影用ひな段",
@@ -13862,7 +13862,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "新年祭2018マット",
@@ -13872,7 +13872,7 @@
   ],
   "price": "30 SG",
   "rarity": "★9",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "日よけスクリーン",
@@ -13922,7 +13922,7 @@
   ],
   "price": "70 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "桜餅セット",
@@ -14012,7 +14012,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "汎用コンテナ",
@@ -14072,7 +14072,7 @@
   ],
   "price": "3500 GP",
   "rarity": "-",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "清夏のジェネ水着アクスタ",
@@ -14132,7 +14132,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "焚火",
@@ -14262,7 +14262,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "立体図形：クイーン",
@@ -14422,7 +14422,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "立体図形：光沢円すい",
@@ -14612,7 +14612,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "立体図形：光沢小型球体",
@@ -14902,7 +14902,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "立体図形：星型",
@@ -14972,7 +14972,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "立体図形：発光丸枠",
@@ -14992,7 +14992,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "立体図形：発光円柱",
@@ -15002,7 +15002,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "立体図形：発光円環体",
@@ -15012,7 +15012,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "立体図形：発光半球",
@@ -15102,7 +15102,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "立体図形：発光小型円すい",
@@ -15112,7 +15112,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "立体図形：発光小型円柱",
@@ -15122,7 +15122,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "立体図形：発光小型円環体",
@@ -15132,7 +15132,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "立体図形：発光小型半球",
@@ -15172,7 +15172,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "立体図形：発光小型球体",
@@ -15212,7 +15212,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "立体図形：発光球体",
@@ -15282,7 +15282,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "立体数字：6",
@@ -15302,7 +15302,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "立体数字：8",
@@ -15342,7 +15342,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "立体数字：2",
@@ -15362,7 +15362,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "絵画セット",
@@ -15382,7 +15382,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "設計図端末",
@@ -15402,7 +15402,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "象の噴水",
@@ -15422,7 +15422,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "赤鬼のフィギュア",
@@ -15562,7 +15562,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "響鳴クリュソマロス",
@@ -15602,7 +15602,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "黒ランドセル",
@@ -15662,7 +15662,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エウロ：屋内階段",
@@ -15802,7 +15802,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クヴァル：ローテーブル",
@@ -15872,7 +15872,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ワフウ：縁側床",
@@ -15932,7 +15932,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ワフウ：アジサイ",
@@ -15942,7 +15942,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "インコの置物",
@@ -15962,7 +15962,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "プレーンドーナツ",
@@ -16052,7 +16052,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "スティラ：柱",
@@ -16072,7 +16072,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ネムレス：ベンチ",
@@ -16082,7 +16082,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ネムレス：鉄骨",
@@ -16102,7 +16102,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ネムレス：窓付き外壁",
@@ -16122,7 +16122,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ネオネム：横断歩道",
@@ -16222,7 +16222,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "キノコテーブル",
@@ -16242,7 +16242,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クラシックキャビネット",
@@ -16262,7 +16262,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クラシックチェア",
@@ -16282,7 +16282,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ハーブグリーンテーブル",
@@ -16292,7 +16292,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ハニーイエローテーブル",
@@ -16332,7 +16332,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ハニーイエローミニデスク",
@@ -16352,7 +16352,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ピンクライト",
@@ -16372,7 +16372,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ベーシックチェアP",
@@ -16382,7 +16382,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "スタンドライトP",
@@ -16412,7 +16412,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "デザートグラース",
@@ -16432,7 +16432,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ベーシックマット",
@@ -16472,7 +16472,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "アシンメトリーソファB",
@@ -16482,7 +16482,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "アシンメトリーソファ",
@@ -16502,7 +16502,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "リゾートラグ",
@@ -16582,7 +16582,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "リゾートレリーフ",
@@ -16602,7 +16602,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "リゾートマスク",
@@ -16622,7 +16622,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "マキバマット",
@@ -16662,7 +16662,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "カ・ヤリブタ",
@@ -16682,7 +16682,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "スイートテーブル",
@@ -16712,7 +16712,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クリスタルスカル",
@@ -16732,7 +16732,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ストレートベンチ",
@@ -16752,7 +16752,7 @@
   ],
   "price": "70 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "プリズナーケージ",
@@ -16762,7 +16762,7 @@
   ],
   "price": "80 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ケイプツリー",
@@ -16782,7 +16782,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ミスティックフラワー",
@@ -16802,7 +16802,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "スノーラビット",
@@ -16842,7 +16842,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "スイートローテーブルB",
@@ -16862,7 +16862,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "スイートシェルフB",
@@ -16882,7 +16882,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ウェスタンベッドB",
@@ -16902,7 +16902,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ウェスタンローテーブルB",
@@ -16942,7 +16942,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ホーンテッドアート",
@@ -16982,7 +16982,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ファンシーベア",
@@ -17002,7 +17002,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ファンシーケージ",
@@ -17022,7 +17022,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ファンシーブック",
@@ -17042,7 +17042,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ファンシーキャンドル",
@@ -17062,7 +17062,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "オールドフォン",
@@ -17112,7 +17112,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エレガントシェルフB",
@@ -17132,7 +17132,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ナイトクラブチェア",
@@ -17142,7 +17142,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ナイトクラブカウンター",
@@ -17182,7 +17182,7 @@
   ],
   "price": "70 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ナイトクラブボード",
@@ -17202,7 +17202,7 @@
   ],
   "price": "70 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "フロアモニター",
@@ -17222,7 +17222,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ウッディキッチン",
@@ -17242,7 +17242,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "キャンプテーブル",
@@ -17262,7 +17262,7 @@
   ],
   "price": "70 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ウッディバスタブ",
@@ -17282,7 +17282,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "コフィンベッド",
@@ -17302,7 +17302,7 @@
   ],
   "price": "30 SG",
   "rarity": "★9",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "保健室のベッド",
@@ -17312,7 +17312,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "学校の机B",
@@ -17332,7 +17332,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "パイプ椅子",
@@ -17372,7 +17372,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "学校のロッカーB",
@@ -17392,7 +17392,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "学校の掲示板B",
@@ -17412,7 +17412,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "掃除用具入れ",
@@ -17452,7 +17452,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "学校のベンチ",
@@ -17472,7 +17472,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "手挽きコーヒーミル",
@@ -17492,7 +17492,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "露天風呂",
@@ -17552,7 +17552,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "標本展示台",
@@ -17572,7 +17572,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ダンベル",
@@ -17592,7 +17592,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ラッピーピンクマグカップ",
@@ -17632,7 +17632,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クラシックソファC",
@@ -17652,7 +17652,7 @@
   ],
   "price": "30 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "タンス",
@@ -17672,7 +17672,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エキゾチックトラッドベッド",
@@ -17692,7 +17692,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "タンスB",
@@ -17762,7 +17762,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "スペースシップバスタブ",
@@ -17782,7 +17782,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "アークスレトロボトル",
@@ -17802,7 +17802,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "レトロベッドB",
@@ -17822,7 +17822,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "レトロオブジェB",
@@ -17842,7 +17842,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ファンシーキャビネットC",
@@ -17882,7 +17882,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ビンテージライト",
@@ -17932,7 +17932,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ゴシックテーブルC",
@@ -17972,7 +17972,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "オールドキッチンC",
@@ -18002,7 +18002,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "カチカチダマ",
@@ -18022,7 +18022,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ディストーションツリー",
@@ -18112,7 +18112,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "シンデンザー",
@@ -18132,7 +18132,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "オイルヒーター",
@@ -18152,7 +18152,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "鳥籠",
@@ -18232,7 +18232,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ホリデーリース",
@@ -18252,7 +18252,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ヴァイオリン",
@@ -18272,7 +18272,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "フルート",
@@ -18312,7 +18312,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "指揮台",
@@ -18352,7 +18352,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "フォトガチャン",
@@ -18392,7 +18392,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ファンクションテーブル",
@@ -18432,7 +18432,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "レトロキッチンC",
@@ -18452,7 +18452,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "レトロトースター",
@@ -18472,7 +18472,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "レトロサンプル",
@@ -18492,7 +18492,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "チマキクッション",
@@ -18512,7 +18512,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ナイトクラブステージ",
@@ -18542,7 +18542,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ツマラナイモノB",
@@ -18572,7 +18572,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "バーベル",
@@ -18592,7 +18592,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ゴシックダンロ",
@@ -18612,7 +18612,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ケイプフラワー",
@@ -18632,7 +18632,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ダン・ノレン",
@@ -18682,7 +18682,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "和柄ベース",
@@ -18702,7 +18702,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "和柄グランドピアノ",
@@ -18742,7 +18742,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "打掛",
@@ -18802,7 +18802,7 @@
   ],
   "price": "80 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ホリデーギフトB",
@@ -18822,7 +18822,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ゴージャスケース",
@@ -18922,7 +18922,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "リゾートスクリーンB",
@@ -18942,7 +18942,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "リゾートサイドテーブルB",
@@ -18962,7 +18962,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "リゾートレリーフB",
@@ -18982,7 +18982,7 @@
   ],
   "price": "60 SG",
   "rarity": "★6",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "リゾートファンB",
@@ -19002,7 +19002,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "コーラフロート",
@@ -19042,7 +19042,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "コフィンベッドB",
@@ -19072,7 +19072,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エウロ：屋内ドア",
@@ -19082,7 +19082,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エウロ：大型玄関",
@@ -19102,7 +19102,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "エウロ：屋外支柱",
@@ -19132,7 +19132,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クヴァル：樹木",
@@ -19172,7 +19172,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クヴァル：草C",
@@ -19192,7 +19192,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クヴァル：岩群",
@@ -19202,7 +19202,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クヴァル：巨岩",
@@ -19212,7 +19212,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クヴァル：氷岩",
@@ -19222,7 +19222,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "クヴァル：流氷",
@@ -19242,7 +19242,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ピエド：チェア",
@@ -19272,7 +19272,7 @@
   ],
   "price": "1750 GP",
   "rarity": "★2",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ピエド：燭台",
@@ -19282,7 +19282,7 @@
   ],
   "price": "750 GP",
   "rarity": "★1",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ピエド：タペストリー",
@@ -19302,7 +19302,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "標準型ランタン",
@@ -19322,7 +19322,7 @@
   ],
   "price": "3500 GP",
   "rarity": "★3",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ワフウ：竹",
@@ -19372,7 +19372,7 @@
   ],
   "price": "20 SG",
   "rarity": "★4",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ミニミニ大八車",
@@ -19382,7 +19382,7 @@
   ],
   "price": "30 SG",
   "rarity": "★5",
-  "detailConfirmed": false
+  "detailConfirmed": true
  },
  {
   "name": "ビンテージビューラーB",
