@@ -13,7 +13,6 @@ import {
   type NodeTypes,
   type OnInit,
   type OnNodeDrag,
-  type SelectionDragHandler,
   type ViewportStore,
 } from '@xyflow/react';
 import {
@@ -85,6 +84,8 @@ import { WireEdge } from './WireEdge';
 const nodeTypes: NodeTypes = { part: PartNode };
 const edgeTypes: EdgeTypes = { wire: WireEdge };
 const FIT_VIEW_OPTIONS = { padding: 0.12, maxZoom: 1.2 } as const;
+
+const MULTI_SELECTION_KEYS = ['Shift', 'Control', 'Meta'];
 
 const selectZoomPercent = (s: ViewportStore) => Math.round(s.transform[2] * 100);
 const selectSimplified = (s: ViewportStore) => s.transform[2] < LOD_ZOOM_THRESHOLD;
@@ -195,13 +196,17 @@ export function BoardCanvas({
   const commitPositions = useBoardStore((s) => s.commitPositions);
 
   const [menu, setMenu] = useState<NodeMenuState | null>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmDeleteIds, setConfirmDeleteIds] = useState<readonly string[]>([]);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
 
   const connectable = canEdit && Boolean(onConnectParts);
   const menuPart = menu ? circuit.partById.get(menu.partId) : undefined;
-  const confirmDeletePart = confirmDeleteId ? circuit.partById.get(confirmDeleteId) : undefined;
+  const deleteParts = confirmDeleteIds.flatMap((id) => {
+    const part = circuit.partById.get(id);
+    return part ? [part] : [];
+  });
+  const [firstDeletePart] = deleteParts;
 
   const handleOpenMenu = useCallback((partId: string, anchor: { x: number; y: number }) => {
     setMenu({ partId, x: anchor.x, y: anchor.y });
@@ -216,17 +221,6 @@ export function BoardCanvas({
 
   const handleNodeDragStop = useCallback<OnNodeDrag<PartFlowNode>>(
     (_event, _node, dragged) => {
-      commitPositions(
-        dragged.map((n) => n.id),
-        dispatch,
-        canEdit,
-      );
-    },
-    [commitPositions, dispatch, canEdit],
-  );
-
-  const handleSelectionDragStop = useCallback<SelectionDragHandler<PartFlowNode>>(
-    (_event, dragged) => {
       commitPositions(
         dragged.map((n) => n.id),
         dispatch,
@@ -362,7 +356,6 @@ export function BoardCanvas({
               edgeTypes={edgeTypes}
               onNodesChange={onNodesChange}
               onNodeDragStop={handleNodeDragStop}
-              onSelectionDragStop={handleSelectionDragStop}
               onNodeContextMenu={handleNodeContextMenu}
               onNodeDoubleClick={handleNodeDoubleClick}
               onPaneClick={handlePaneClick}
@@ -371,6 +364,8 @@ export function BoardCanvas({
               nodesConnectable={connectable}
               nodesDraggable={canEdit}
               edgesFocusable={false}
+              selectionKeyCode="Shift"
+              multiSelectionKeyCode={MULTI_SELECTION_KEYS}
               deleteKeyCode={null}
               zoomOnDoubleClick={false}
               onlyRenderVisibleElements={true}
@@ -547,7 +542,9 @@ export function BoardCanvas({
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     variant="destructive"
-                    onSelect={() => setConfirmDeleteId(menuPart.id)}
+                    onSelect={() => setConfirmDeleteIds(
+                      selectedPartIds.includes(menuPart.id) ? selectedPartIds : [menuPart.id],
+                    )}
                   >
                     <Trash2 aria-hidden="true" />
                     削除
@@ -568,18 +565,19 @@ export function BoardCanvas({
 
         {/* 削除の確認ダイアログ（ごみ箱へ移動） */}
         <AlertDialog
-          open={Boolean(confirmDeletePart)}
+          open={Boolean(firstDeletePart)}
           onOpenChange={(open) => {
-            if (!open) setConfirmDeleteId(null);
+            if (!open) setConfirmDeleteIds([]);
           }}
         >
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>パーツを削除</AlertDialogTitle>
               <AlertDialogDescription>
-                {confirmDeletePart
-                  ? `「${confirmDeletePart.name}」をごみ箱へ移動します。元に戻す（Ctrl+Z）で取り消せます。`
-                  : ''}
+                {firstDeletePart && (deleteParts.length === 1
+                  ? `「${firstDeletePart.name}」をごみ箱へ移動します。`
+                  : `選択した ${deleteParts.length} 件のパーツをごみ箱へ移動します。`)}
+                元に戻す（Ctrl+Z）で取り消せます。
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -587,10 +585,12 @@ export function BoardCanvas({
               <AlertDialogAction
                 variant="destructive"
                 onClick={() => {
-                  if (confirmDeletePart) {
-                    dispatch({ type: 'deletePart', id: confirmDeletePart.id });
+                  if (firstDeletePart) {
+                    dispatch(deleteParts.length === 1
+                      ? { type: 'deletePart', id: firstDeletePart.id }
+                      : { type: 'bulkDelete', ids: deleteParts.map((part) => part.id) });
                   }
-                  setConfirmDeleteId(null);
+                  setConfirmDeleteIds([]);
                 }}
               >
                 ごみ箱へ移動
