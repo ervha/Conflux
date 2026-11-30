@@ -10,50 +10,57 @@ import { initialThemeScript } from './src/theme/initialTheme.ts';
 const BASE_PATH = '/';
 const editorEntry = path.resolve(import.meta.dirname, 'index.html');
 
-export default defineConfig({
-  base: BASE_PATH,
-  plugins: [
-    react(),
-    tailwindcss(),
-    sitemapPlugin(),
-    {
-      name: 'conflux-initial-theme',
-      transformIndexHtml: {
-        order: 'pre',
-        handler(_html, { filename }) {
-          return [
-            {
-              tag: 'script',
-              injectTo: 'head',
-              children: initialThemeScript(path.resolve(filename) === editorEntry),
-            },
-            {
-              tag: 'style',
-              injectTo: 'head',
-              children: 'html { color-scheme: light; background-color: var(--background, Canvas); } html.dark { color-scheme: dark; }',
-            },
-          ];
+export default defineConfig(({ command, mode }) => {
+  const previewEnabled = command === 'serve' || mode === 'local-preview';
+
+  return {
+    define: {
+      'import.meta.env.CONFLUX_PREVIEW': JSON.stringify(previewEnabled),
+    },
+    base: BASE_PATH,
+    plugins: [
+      react(),
+      tailwindcss(),
+      sitemapPlugin(),
+      {
+        name: 'conflux-initial-theme',
+        transformIndexHtml: {
+          order: 'pre',
+          handler(_html, { filename }) {
+            return [
+              {
+                tag: 'script',
+                injectTo: 'head',
+                children: initialThemeScript(previewEnabled && path.resolve(filename) === editorEntry),
+              },
+              {
+                tag: 'style',
+                injectTo: 'head',
+                children: 'html { color-scheme: light; background-color: var(--background, Canvas); } html.dark { color-scheme: dark; }',
+              },
+            ];
+          },
         },
       },
+    ],
+    build: {
+      outDir: mode === 'local-preview' ? 'dist-preview' : 'dist',
+      emptyOutDir: true,
+      rollupOptions: {
+        input: sitePages.map(({ path: pagePath }) =>
+          path.resolve(import.meta.dirname, pagePath, 'index.html'),
+        ),
+      },
     },
-  ],
-  build: {
-    outDir: 'dist',
-    emptyOutDir: true,
-    rollupOptions: {
-      input: sitePages.map(({ path: pagePath }) =>
-        path.resolve(import.meta.dirname, pagePath, 'index.html'),
-      ),
+    resolve: {
+      alias: {
+        '@': path.resolve(import.meta.dirname, './src'),
+      },
     },
-  },
-  resolve: {
-    alias: {
-      '@': path.resolve(import.meta.dirname, './src'),
+    test: {
+      environment: 'jsdom',
+      include: ['test/**/*.test.{ts,tsx}'],
+      setupFiles: ['./test/setup.ts'],
     },
-  },
-  test: {
-    environment: 'jsdom',
-    include: ['test/**/*.test.{ts,tsx}'],
-    setupFiles: ['./test/setup.ts'],
-  },
+  };
 });

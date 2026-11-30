@@ -68,6 +68,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
     if (injectedBackend) return injectedBackend;
     const resolved = resolveFirebaseConfig(launch.backend);
     if (resolved) return new FirebaseAppBackend(resolved);
+    if (!import.meta.env.CONFLUX_PREVIEW) throw new Error('Firebase configuration is required.');
     return new LocalPreviewBackend({
       initialAuth: launch.auth ?? 'guest',
       initialRole: launch.role,
@@ -155,7 +156,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
 
   // ?bench 指定時は headless Chrome 計測用に操作口を公開し、終了時に片付ける。
   useEffect(() => {
-    if (!launch.bench || typeof window === 'undefined') return;
+    if (!import.meta.env.CONFLUX_PREVIEW || !launch.bench || typeof window === 'undefined') return;
     const api = {
       getInstance: () => benchInstanceRef.current,
       getBoardState: () => useBoardStore.getState(),
@@ -213,7 +214,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
     const unsub = backend.subscribeAuth((next) => {
       setAuth(next);
       useSpaceStore.getState().setAuth(next);
-      if (next.kind === 'anonymous') {
+      if (import.meta.env.CONFLUX_PREVIEW && next.kind === 'anonymous') {
         setPreviewRole((cur) => (cur === 'owner' ? 'editor' : cur));
       }
       setSessionNonce((n) => n + 1);
@@ -274,11 +275,11 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
 
   // 起動時 ?dialog=... の解決。
   useEffect(() => {
-    if (launch.dialog === 'none') return;
+    if (!import.meta.env.CONFLUX_PREVIEW || launch.dialog === 'none') return;
     if (launch.dialog === 'migration') {
       let cancelled = false;
       const run = async () => {
-        if (hasPreviewControls(backend)) {
+        if (import.meta.env.CONFLUX_PREVIEW && hasPreviewControls(backend)) {
           if (backend.getAuth().kind !== 'google') {
             backend.setPreviewAuthKind('google');
           }
@@ -311,7 +312,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
       setLoadError(null);
 
       let fallbackSeedId: string | null = null;
-      if (hasPreviewControls(backend)) {
+      if (import.meta.env.CONFLUX_PREVIEW && hasPreviewControls(backend)) {
         fallbackSeedId = await backend.ensurePresetSeed(preset);
         if (cancelled) return;
       }
@@ -341,14 +342,14 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
 
       setActiveSource(ctx.source);
       await useSpaceStore.getState().openSession(ctx.handle, {
-        ...(backend.kind === 'preview' ? { queuePolicy: { delayMs: 0 } } : {}),
+        ...(import.meta.env.CONFLUX_PREVIEW && backend.kind === 'preview' ? { queuePolicy: { delayMs: 0 } } : {}),
         historyStorage: ctx.historyStorage,
       });
       if (cancelled) return;
 
       await useChecklistStore.getState().openChecklist(targetId, ctx.checkStorage, {
         canEdit: () => useSpaceStore.getState().canEdit,
-        policy: { delayMs: backend.kind === 'preview' ? 0 : 300, maxWaitMs: 1000 },
+        policy: { delayMs: import.meta.env.CONFLUX_PREVIEW && backend.kind === 'preview' ? 0 : 300, maxWaitMs: 1000 },
       });
     };
 
@@ -392,14 +393,14 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
   };
 
   const handleChangePreviewRole = (nextRole: Role) => {
-    if (hasPreviewControls(backend)) {
+    if (import.meta.env.CONFLUX_PREVIEW && hasPreviewControls(backend)) {
       backend.setPreviewRoleOverride(nextRole);
     }
     setPreviewRole(nextRole);
   };
 
   const handleChangeStorageKind = (nextStorage: StorageKind) => {
-    if (hasPreviewControls(backend)) {
+    if (import.meta.env.CONFLUX_PREVIEW && hasPreviewControls(backend)) {
       backend.setStorageKind(nextStorage);
     }
     setStorageKind(nextStorage);
@@ -500,7 +501,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
     });
   };
 
-  const handleBoardInit: OnInit<PartFlowNode, WireFlowEdge> | undefined = launch.bench
+  const handleBoardInit: OnInit<PartFlowNode, WireFlowEdge> | undefined = import.meta.env.CONFLUX_PREVIEW && launch.bench
     ? (instance) => {
         benchInstanceRef.current = instance;
       }
@@ -595,17 +596,19 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
           importingFile={importingFile}
           onExportSpace={(extension) => void handleExportSpace(extension)}
           onImportFile={(e) => void handleImportFile(e)}
-          preset={preset}
-          onChangePreset={handleChangePreset}
-          previewRole={previewRole}
-          onChangePreviewRole={handleChangePreviewRole}
-          storageKind={storageKind}
-          onChangeStorageKind={handleChangeStorageKind}
           themePreference={themePreference}
           onChangeThemePreference={handleChangeThemePreference}
-          onResetPreset={() => void handleResetPreset()}
-          onPreviewMigration={() => void handlePreviewMigration()}
-          onPreviewInvite={handlePreviewInvite}
+          preview={import.meta.env.CONFLUX_PREVIEW ? {
+            preset,
+            onChangePreset: handleChangePreset,
+            previewRole,
+            onChangePreviewRole: handleChangePreviewRole,
+            storageKind,
+            onChangeStorageKind: handleChangeStorageKind,
+            onResetPreset: () => void handleResetPreset(),
+            onPreviewMigration: () => void handlePreviewMigration(),
+            onPreviewInvite: handlePreviewInvite,
+          } : undefined}
         />
 
         <main inert={compact && sidebarOpen} className="relative flex min-w-0 flex-1 flex-col">
