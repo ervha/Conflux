@@ -10,9 +10,9 @@ type ReferenceItemHeadingProps = {
 
 export function ReferenceItemHeading({ id, heading, description, level }: ReferenceItemHeadingProps) {
   return (
-    <header className="space-y-2">
+    <header className="reference-item-heading">
       <ReferenceSectionHeading id={id} level={level}>{heading}</ReferenceSectionHeading>
-      <p className="max-w-[68ch] text-sm leading-relaxed text-pretty text-muted-foreground">{description}</p>
+      <p className="reference-description">{description}</p>
     </header>
   );
 }
