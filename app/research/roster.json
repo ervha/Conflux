@@ -7130,15 +7130,15 @@
   "wikiOnly": false
  },
  {
-  "name": "ソニック：ソニックアクスタB",
+  "name": "ソニック：ソニックアクスタ",
   "id": "R-0649",
   "src": [
    "実機未確認"
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "ソニック：ソニックスタチュー",
@@ -11896,15 +11896,15 @@
   "wikiOnly": false
  },
  {
-  "name": "ラプクルラーアクスタ",
+  "name": "ラブクルーラーアクスタ",
   "id": "R-1082",
   "src": [
    "実機未確認"
   ],
   "price": "-",
   "rarity": "-",
-  "detailConfirmed": false,
-  "wikiOnly": true
+  "detailConfirmed": true,
+  "wikiOnly": false
  },
  {
   "name": "ラプクルラーポスター",
