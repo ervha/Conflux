@@ -387,6 +387,8 @@ function BoardWorkspaceInner({
                 onCreate={() => templates.create(templates.scope)}
                 onApply={(entry, mode) => startTemplateApplication(entry.template, mode)}
                 onChange={templates.change}
+                onImportFile={templates.importFile}
+                onExportFile={templates.exportFile}
               />
             )}
             {activeDrawer === 'checklist' && (

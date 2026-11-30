@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import { templateSchema } from './schema';
 
+export const MAX_TEMPLATE_NAME_LENGTH = 200;
+
 export const templateDraftSchema = z.object({
-  name: z.string().min(1).max(200),
+  name: z.string().min(1).max(MAX_TEMPLATE_NAME_LENGTH),
   description: z.string().max(2000),
   tags: z.array(z.string().min(1).max(200)).max(50),
   template: templateSchema,
