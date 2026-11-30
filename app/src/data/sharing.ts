@@ -11,6 +11,7 @@ import {
   getDocsFromServer,
   increment,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -273,6 +274,37 @@ export async function joinWithInvite(
 /** 退出は自分の参加情報を消すだけ。端末内のデータや自分のスペースには触れない。 */
 export async function leaveSpace(db: Firestore, uid: string, spaceId: string): Promise<void> {
   await deleteDoc(memberDocRef(db, spaceId, uid));
+}
+
+export async function transferSpaceOwnership(
+  db: Firestore,
+  { spaceId, ownerUid, memberUid }: { spaceId: string; ownerUid: string; memberUid: string },
+): Promise<void> {
+  const space = spaceDocRef(db, spaceId);
+  const formerOwner = memberDocRef(db, spaceId, ownerUid);
+  const target = memberDocRef(db, spaceId, memberUid);
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(space);
+    if (snapshot.data()?.ownerUid !== ownerUid) {
+      throw new Error('オーナーのみ譲渡できます。');
+    }
+    const member = await transaction.get(target);
+    if (!member.exists() || memberUid === ownerUid) {
+      throw new Error('譲渡先の参加者が見つかりませんでした。');
+    }
+    const existing = await transaction.get(formerOwner);
+    if (existing.exists()) {
+      transaction.update(formerOwner, { role: 'editor' });
+    } else {
+      transaction.set(formerOwner, { uid: ownerUid, role: 'editor', joinedAt: serverTimestamp() });
+    }
+    transaction.update(space, {
+      ownerUid: memberUid,
+      rev: increment(1),
+      updatedBy: ownerUid,
+      updatedAt: serverTimestamp(),
+    });
+  });
 }
 
 export async function listMembers(db: Firestore, spaceId: string): Promise<MemberInfo[]> {

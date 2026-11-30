@@ -761,6 +761,25 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
     return { revokedInviteIds: activeTokens };
   }
 
+  async transferSpaceOwnership(spaceId: string, memberUid: string): Promise<void> {
+    this.assertOwnerForSharing(spaceId);
+    const auth = this.auth;
+    if (auth.kind === 'guest' || this.ownersBySpace.get(spaceId) !== auth.uid) {
+      throw new Error('オーナーのみ譲渡できます。');
+    }
+    const members = this.membersBySpace.get(spaceId) ?? [];
+    if (memberUid === auth.uid || !members.some((member) => member.uid === memberUid)) {
+      throw new Error('譲渡先の参加者が見つかりませんでした。');
+    }
+    const previous = members.find((member) => member.uid === auth.uid);
+    const formerOwner: MemberInfo = previous
+      ? { ...previous, role: 'editor' }
+      : { uid: auth.uid, role: 'editor', joinedAt: this.nowFn(), inviteId: '', inviteIds: [] };
+    this.membersBySpace.set(spaceId, [...members.filter((member) => member.uid !== auth.uid), formerOwner]);
+    this.ownersBySpace.set(spaceId, memberUid);
+    this.roleOverride = null;
+  }
+
   /** 段階3 sharing.ts と同様に、参加者を外すと使用していた未失効招待もすべて同時に取り消す。 */
   async removeMember(spaceId: string, memberUid: string): Promise<MemberInviteRevocationResult> {
     this.assertOwnerForSharing(spaceId);
