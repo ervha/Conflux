@@ -10,7 +10,9 @@ import {
   type ConnectRow,
   type Part,
 } from '@/domain';
+import { TEMPLATE_FILE_FORMAT } from '@/templates/fileFormat';
 import { assertCanCreateCloudSpace, type AuthState } from './auth';
+import { downloadBlob, safeFileBasename } from './browserFiles';
 import type { GuestStore } from './guest/localStore';
 import { importGuestSpace } from './guest/migrate';
 import {
@@ -22,6 +24,8 @@ import {
   type SpaceContent,
 } from './model';
 import { isOrderKey, keysBetween } from './orderKey';
+
+export { readFileBytes } from './browserFiles';
 
 export const SPACE_EXPORT_FORMAT = 'conflux-space' as const;
 export const SPACE_EXPORT_VERSION = 1 as const;
@@ -165,11 +169,7 @@ export function defaultSpaceExportFilename(
   date = new Date(),
 ): string {
   const dateStr = date.toISOString().slice(0, 10);
-  const sanitized = [...spaceName]
-    .map((ch) => (ch.charCodeAt(0) < 0x20 || '<>:"/\\|?*'.includes(ch) ? '_' : ch))
-    .join('');
-  const cleaned = sanitized.replace(/^[.\s]+|[.\s]+$/g, '');
-  const baseName = cleaned !== '' ? cleaned : 'Conflux_Space';
+  const baseName = safeFileBasename(spaceName) || 'Conflux_Space';
   return `${baseName}_${dateStr}${extension}`;
 }
 
@@ -183,17 +183,7 @@ export async function downloadSpaceFile(
     ? new Blob([new Uint8Array(await encodeConfluxFile(content, { exportedAt }))], { type: 'application/octet-stream' })
     : new Blob([exportSpaceJson(content, { exportedAt })], { type: 'application/json' });
 
-  const url = URL.createObjectURL(blob);
-  try {
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = filename;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+  downloadBlob(blob, filename);
 }
 
 function regenerateConnectRowIds(part: Part): Part {
@@ -227,6 +217,9 @@ function hasDuplicateOrders(parts: readonly Part[]): boolean {
 export function parseSpaceExport(input: unknown): ParseSpaceExportResult {
   if (!isPlainObject(input)) {
     return { ok: false, errors: ['ファイルの中身がオブジェクト形式ではありません。'] };
+  }
+  if (input.format === TEMPLATE_FILE_FORMAT) {
+    return { ok: false, errors: ['これはテンプレートファイルです。テンプレートパネルから読み込んでください。'] };
   }
   if (input.format !== SPACE_EXPORT_FORMAT || input.version !== SPACE_EXPORT_VERSION) {
     return {
@@ -444,25 +437,6 @@ export async function decodeSpaceFile(input: Uint8Array | ArrayBuffer | string):
   }
 
   return parseJsonText(jsonText);
-}
-
-export async function readFileBytes(file: File): Promise<Uint8Array> {
-  try {
-    if (typeof file.arrayBuffer === 'function') {
-      return new Uint8Array(await file.arrayBuffer());
-    }
-    return await new Promise<Uint8Array>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (reader.result instanceof ArrayBuffer) resolve(new Uint8Array(reader.result));
-        else reject(new Error('ファイルの読み込みに失敗しました。'));
-      };
-      reader.onerror = () => reject(new Error('ファイルの読み込みに失敗しました。'));
-      reader.readAsArrayBuffer(file);
-    });
-  } catch {
-    throw new Error('ファイルの読み込みに失敗しました。');
-  }
 }
 
 export async function importSpaceToGuest(store: GuestStore, imported: ImportedSpace): Promise<string> {

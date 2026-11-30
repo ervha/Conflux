@@ -3,6 +3,7 @@ import { orderedParts, toChannelMemos } from '@/data';
 import { useBoardStore } from '@/stores/useBoardStore';
 import { useSpaceStore } from '@/stores/useSpaceStore';
 import type { SavedTemplate, TemplateStorage } from './storage';
+import { downloadTemplateFile, importedTemplateName, readTemplateFile } from './templateFile';
 import { extractTemplate } from './template';
 import {
   templateDraft, templateErrorMessage, TEMPLATE_READ_ONLY, TEMPLATE_SCOPE_LABEL, type TemplateDialogRequest, type TemplateMetadata, type TemplateScope,
@@ -98,6 +99,27 @@ export function useTemplateManager(personal: TemplateStorage | undefined, shared
     }
   }
 
+  function importFile(file: File) {
+    void mutate(async () => {
+      const requiresEdit = scope === 'shared';
+      const storage = storageFor(scope, requiresEdit);
+      const draft = await readTemplateFile(file);
+      const name = importedTemplateName(draft.name, await storage.list());
+      await storageFor(scope, requiresEdit).save({ ...draft, name });
+    }, `「${TEMPLATE_SCOPE_LABEL[scope]}」にテンプレートを読み込みました。`);
+  }
+
+  function exportFile(entry: SavedTemplate) {
+    setFailure(undefined);
+    setNotice(undefined);
+    try {
+      downloadTemplateFile(entry);
+      setNotice({ context, message: 'テンプレートを書き出しました。' });
+    } catch {
+      setFailure({ context, message: 'テンプレートの書き出しに失敗しました。' });
+    }
+  }
+
   function submit(metadata: TemplateMetadata) {
     if (!request) return;
     void mutate(async () => {
@@ -136,6 +158,8 @@ export function useTemplateManager(personal: TemplateStorage | undefined, shared
     notice: notice?.context === context ? notice.message : null,
     create,
     change,
+    importFile,
+    exportFile,
     submit,
     report,
     clearError: () => setFailure(undefined),
