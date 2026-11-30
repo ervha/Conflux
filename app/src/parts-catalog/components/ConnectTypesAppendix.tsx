@@ -2,7 +2,6 @@ import { cn } from 'cn';
 import { useState } from 'react';
 import type { CubeTypeId } from '@/domain';
 import type { ConnectTypeEntry } from '../types';
-import { VerificationBadge } from './VerificationBadge';
 
 type ConnectFilterMode = 'all' | 'send' | 'receive';
 
@@ -111,9 +110,6 @@ export function ConnectTypesAppendix({
               <th scope="col" className="px-3 py-2.5 text-start">
                 表示名・短縮名
               </th>
-              <th scope="col" className="w-36 px-3 py-2.5 text-start">
-                確認状態
-              </th>
               <th scope="col" className="px-3 py-2.5 text-start">
                 対応パーツ
               </th>
@@ -133,9 +129,6 @@ export function ConnectTypesAppendix({
                       ? ` / 選択肢: ${entry.menuLabel}`
                       : ''}
                   </div>
-                </td>
-                <td className="px-3 py-2.5">
-                  <VerificationBadge status={entry.verificationStatus} size="sm" />
                 </td>
                 <td className="px-3 py-2.5 text-xs leading-relaxed">
                   {!entry.offeredInEditor ? (
