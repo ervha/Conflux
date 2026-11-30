@@ -725,7 +725,8 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
       </div>
 
       <ShareSpaceDialog
-        open={activeDialog === 'share'}
+        open={activeDialog === 'share' || activeDialog === 'share-delete'}
+        focusDeleteSection={activeDialog === 'share-delete'}
         onOpenChange={(o) => setActiveDialog(o ? 'share' : 'none')}
         backend={backend}
         auth={auth}
