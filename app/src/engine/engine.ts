@@ -137,7 +137,11 @@ const INTERACTIVE_CUBES: ReadonlySet<string> = new Set([
 
 export type UserTriggerKind = 'touch' | 'access';
 
-const USER_TRIGGER_KINDS: Partial<Record<CubeTypeId, UserTriggerKind>> = {};
+const USER_TRIGGER_KINDS: Partial<Record<CubeTypeId, UserTriggerKind>> = {
+  [CubeType.footSwitch]: 'touch',
+  [CubeType.footSwitchB]: 'touch',
+  [CubeType.accessSwitch]: 'access',
+};
 
 export function canUserTrigger(
   cubeType: CubeTypeId,
