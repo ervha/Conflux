@@ -4,3 +4,5 @@ coverage/
 test/g1/dist/
 *-debug.log
 *.tsbuildinfo
+
+dist-preview/

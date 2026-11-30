@@ -16,11 +16,11 @@ Firestore セキュリティルールと複合索引の権限仕様は [docs/fir
 
 アプリ起動時は、`resolveFirebaseConfig` が次の順で接続先を決定します。
 
-1. URL パラメータ `?backend=preview` が指定されている場合はローカルプレビューを使う。
+1. 開発サーバー、テスト、確認用ビルドでは、URL パラメータ `?backend=preview` が指定されている場合はローカルプレビューを使う。本番ビルドではこの指定を無視し、通常の Firebase 接続先を解決する。
 2. `?backend=production`、`?backend=staging`、`?backend=emulator` が指定されている場合はそれぞれの設定を使う。
 3. 未指定または `?backend=auto` の場合、環境変数 `VITE_FIREBASE_API_KEY`、`VITE_FIREBASE_PROJECT_ID`、`VITE_FIREBASE_AUTH_DOMAIN`、`VITE_FIREBASE_APP_ID` の 4 項目がすべて指定されていればその接続先を優先する（任意で `VITE_FIREBASE_STORAGE_BUCKET` と `VITE_FIREBASE_MESSAGING_SENDER_ID` も渡せる）。
-4. 環境変数が未設定かつ本番ビルド（`PROD === true` かつ `MODE !== 'test'`）の場合は、本番プロジェクト `conflux-ngs` に接続する。
-5. 上記以外（`npm run dev` や Vitest 実行時）は `null` を返し、ローカルプレビューで起動する。
+4. 環境変数が未設定かつ本番ビルドの場合は、本番プロジェクト `conflux-ngs` に接続する。
+5. 上記以外（`npm run dev`、Vitest、`npm run build:preview` の成果物で起動した場合）は `null` を返し、ローカルプレビューで起動する。
 
 ### ビルド出力と Hosting 配信構成
 

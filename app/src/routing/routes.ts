@@ -101,6 +101,23 @@ export function clearInviteFromHistory(baseUrl = DEFAULT_APP_BASE_PATH): void {
 export function readAppLaunchOptions(search?: string): AppLaunchOptions {
   const rawSearch = search ?? (typeof window !== 'undefined' ? window.location.search : '');
   const params = new URLSearchParams(rawSearch);
+  const backendParam = params.get('backend') as BackendOption | null;
+  const backend = backendParam && VALID_BACKENDS.has(backendParam) ? backendParam : 'auto';
+
+  if (!import.meta.env.CONFLUX_PREVIEW) {
+    return {
+      preset: 'showcase',
+      role: null,
+      theme: null,
+      panel: 'none',
+      storage: 'memory',
+      bench: false,
+      sidebarOpen: true,
+      auth: null,
+      dialog: 'none',
+      backend: backend === 'preview' ? 'auto' : backend,
+    };
+  }
 
   const presetParam = params.get('preset') as PresetId | null;
   const roleParam = params.get('role') as Role | null;
@@ -109,7 +126,6 @@ export function readAppLaunchOptions(search?: string): AppLaunchOptions {
   const storageParam = params.get('storage');
   const authParam = params.get('auth') as PreviewAuthKind | null;
   const dialogParam = params.get('dialog') as AppDialogKind | null;
-  const backendParam = params.get('backend') as BackendOption | null;
 
   return {
     preset: presetParam && VALID_PRESETS.has(presetParam) ? presetParam : 'showcase',
@@ -121,6 +137,6 @@ export function readAppLaunchOptions(search?: string): AppLaunchOptions {
     sidebarOpen: params.get('sidebar') !== '0',
     auth: authParam && VALID_AUTH_KINDS.has(authParam) ? authParam : null,
     dialog: dialogParam && VALID_DIALOGS.has(dialogParam) ? dialogParam : 'none',
-    backend: backendParam && VALID_BACKENDS.has(backendParam) ? backendParam : 'auto',
+    backend,
   };
 }

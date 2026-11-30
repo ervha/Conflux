@@ -39,7 +39,7 @@ export function resolveFirebaseConfig(
   backendParam?: string | null,
   env: Record<string, unknown> = (import.meta as unknown as { env?: Record<string, unknown> }).env ?? {},
 ): ResolvedFirebaseTarget | null {
-  if (backendParam === 'preview') return null;
+  if (import.meta.env.CONFLUX_PREVIEW && backendParam === 'preview') return null;
 
   if (backendParam === 'production') {
     return {
@@ -69,7 +69,7 @@ export function resolveFirebaseConfig(
   const appId = typeof env.VITE_FIREBASE_APP_ID === 'string' ? env.VITE_FIREBASE_APP_ID.trim() : '';
 
   if (!apiKey || !projectId || !authDomain || !appId) {
-    if (env.PROD === true && env.MODE !== 'test') {
+    if (!import.meta.env.CONFLUX_PREVIEW || (env.PROD === true && env.MODE !== 'test' && env.MODE !== 'local-preview')) {
       return {
         config: PRODUCTION_FIREBASE_CONFIG,
         targetLabel: 'Firebase (本番: conflux-ngs)',
