@@ -1,4 +1,6 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ReactFlowInstance } from '@xyflow/react';
+import type { PartFlowNode, WireFlowEdge } from '@/board/types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BoardWorkspace } from '@/board';
 import {
@@ -9,7 +11,7 @@ import {
   openGuestSpace,
   type Role,
 } from '@/data';
-import { CUBE_TYPES, CubeType, checkPart } from '@/domain';
+import { CUBE_TYPES, CubeType, checkPart, createPart } from '@/domain';
 import { buildPresetSeed, type PresetId } from '@/preview/presets';
 import { wrapHandleWithRole } from '@/preview/roleOverrideHandle';
 import { useBoardStore } from '@/stores/useBoardStore';
@@ -49,6 +51,7 @@ async function openPreviewSession(
 }
 
 describe('BoardWorkspace (P06)', () => {
+  let measureNodes = false;
   let restoreClientRects: (() => void) | undefined;
 
   beforeEach(() => {
@@ -58,14 +61,16 @@ describe('BoardWorkspace (P06)', () => {
     Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
       configurable: true,
       get() {
-        if (this instanceof HTMLElement && this.classList.contains('react-flow')) return 1280;
+        if (this.classList.contains('react-flow')) return 1280;
+        if (measureNodes && this.classList.contains('react-flow__node')) return Number.parseFloat(this.style.width);
         return origOffsetW?.get ? origOffsetW.get.call(this) : 0;
       },
     });
     Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
       configurable: true,
       get() {
-        if (this instanceof HTMLElement && this.classList.contains('react-flow')) return 800;
+        if (this.classList.contains('react-flow')) return 800;
+        if (measureNodes && this.classList.contains('react-flow__node')) return Number.parseFloat(this.style.height);
         return origOffsetH?.get ? origOffsetH.get.call(this) : 0;
       },
     });
@@ -82,6 +87,7 @@ describe('BoardWorkspace (P06)', () => {
   });
 
   afterEach(() => {
+    measureNodes = false;
     restoreClientRects?.();
     restoreClientRects = undefined;
     useChecklistStore.getState().closeChecklist();
@@ -477,7 +483,7 @@ describe('BoardWorkspace (P06)', () => {
       expect(useBoardStore.getState().nodes.length).toBe(20);
     });
 
-    // シミュレーションを開始し 1 回トリガーして履歴を進める
+    // シミュレーション開始し 1 回トリガーして履歴を進める
     fireEvent.click(screen.getByRole('button', { name: 'シミュレーション開始' }));
     useBoardStore.getState().userTrigger('p-btn');
     const latestIdx = useBoardStore.getState().sim.historyIndex;
@@ -513,7 +519,7 @@ describe('BoardWorkspace (P06)', () => {
 
   it('閲覧者（viewer）では自動整列・Undo/Redo・削除複製・位置保存を禁止する', async () => {
     await openPreviewSession('showcase', 'viewer');
-    render(<BoardWorkspace onConnectParts={vi.fn()} />);
+    render(<BoardWorkspace />);
 
     await waitFor(() => {
       expect(useBoardStore.getState().nodes.length).toBe(20);
@@ -538,7 +544,7 @@ describe('BoardWorkspace (P06)', () => {
     });
 
     // J8: 閲覧者では編集不可のため行ハンドル (.part-row-handle) を描画しない
-    expect(document.querySelectorAll('.part-row-handle')).toHaveLength(0);
+    expect(document.querySelectorAll('.part-row-handle, .part-new-connection-handle')).toHaveLength(0);
 
     fireEvent.click(screen.getByRole('button', { name: 'パーツ検索' }));
     fireEvent.change(screen.getByRole('searchbox', { name: 'パーツ名' }), { target: { value: origPos.name } });
@@ -557,19 +563,95 @@ describe('BoardWorkspace (P06)', () => {
     }
   });
 
-  it('J8: 既定では行ハンドルを持たず、onConnectParts 指定かつ編集可のときだけ拡張ハンドルを描画する', async () => {
+  it('編集時だけ接続ハンドルを表示し、シミュレーション中と簡略表示では隠す', async () => {
     await openPreviewSession('showcase', 'owner');
-    const { rerender } = render(<BoardWorkspace />);
+    let flow: ReactFlowInstance<PartFlowNode, WireFlowEdge> | undefined;
+    const handles = () => document.querySelectorAll('.part-row-handle, .part-new-connection-handle');
+    render(<BoardWorkspace onInit={(instance) => { flow = instance; }} />);
 
-    await waitFor(() => {
-      expect(document.querySelectorAll('[data-lod]').length).toBeGreaterThan(0);
-    });
-    expect(document.querySelectorAll('.part-row-handle')).toHaveLength(0);
+    await waitFor(() => expect(handles().length).toBeGreaterThan(0));
+    fireEvent.click(screen.getByRole('button', { name: 'シミュレーション開始' }));
+    expect(handles()).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'シミュレーション停止' }));
+    expect(handles().length).toBeGreaterThan(0);
+    await waitFor(() => expect(flow?.viewportInitialized).toBe(true));
+    await act(async () => { await flow?.zoomTo(0.2); });
+    await waitFor(() => expect(handles()).toHaveLength(0));
+  });
 
-    rerender(<BoardWorkspace onConnectParts={vi.fn()} />);
-    await waitFor(() => {
-      expect(document.querySelectorAll('.part-row-handle').length).toBeGreaterThan(0);
+  it('0 行のパーツ同士をドラッグして接続し、Esc で取り消し、Enter で確定できる', async () => {
+    measureNodes = true;
+    const seed = buildPresetSeed('showcase');
+    await openPreviewSession('showcase', 'owner', undefined, {
+      ...seed,
+      parts: seed.parts.slice(0, 2).map((part, index) => index === 0
+        ? createPart({ ...part, cubeType: CubeType.footSwitch })
+        : createPart({ ...part, cubeType: CubeType.commonOther })),
     });
+    const [source, target] = seed.parts;
+    if (!source || !target) throw new Error('接続テストにパーツが必要です');
+    let flow: ReactFlowInstance<PartFlowNode, WireFlowEdge> | undefined;
+    render(<BoardWorkspace onInit={(instance) => { flow = instance; }} />);
+    await waitFor(() => expect(flow?.getInternalNode(source.id)?.internals.handleBounds?.source).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: 'new-connection' })]),
+    ));
+    await act(async () => { await flow?.setViewport({ x: 0, y: 0, zoom: 0.5 }); });
+    const sender = screen.getByText(source.name).closest<HTMLElement>('[data-connection-part]');
+    const receiver = (await screen.findByText(target.name)).closest<HTMLElement>('[data-connection-part]');
+    if (!sender || !receiver) throw new Error('パーツが描画されていません');
+    const from = within(sender).getByTitle('新規接続ポート（ドラッグして接続）');
+
+    function drag(from: Element, to: Element) {
+      const previousHitTest = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
+      Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => to });
+      try {
+        fireEvent.mouseDown(from, { button: 0, clientX: 20, clientY: 20 });
+        fireEvent.mouseMove(to, { buttons: 1, clientX: 200, clientY: 100 });
+        fireEvent.mouseUp(to, { button: 0, clientX: 200, clientY: 100 });
+      } finally {
+        if (previousHitTest) Object.defineProperty(document, 'elementFromPoint', previousHitTest);
+        else Reflect.deleteProperty(document, 'elementFromPoint');
+      }
+    }
+
+    drag(from, receiver);
+    let popover = await screen.findByRole('dialog', { name: '接続の確認' });
+    fireEvent.keyDown(popover, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: '接続の確認' })).not.toBeInTheDocument();
+    expect(useSpaceStore.getState().content.parts.get(source.id)?.connects).toEqual({});
+
+    drag(from, receiver);
+    popover = await screen.findByRole('dialog', { name: '接続の確認' });
+    expect(within(popover).getByText(/空きチャンネルを割り当て/)).toBeInTheDocument();
+    const label = within(popover).getByRole('textbox', { name: 'ラベル（任意）' });
+    fireEvent.change(label, { target: { value: '開始' } });
+    fireEvent.keyDown(label, { key: 'Enter' });
+    expect(screen.queryByRole('dialog', { name: '接続の確認' })).not.toBeInTheDocument();
+    const { parts } = useSpaceStore.getState().content;
+    for (const id of [source.id, target.id]) {
+      expect(Object.values(parts.get(id)?.connects ?? {})).toEqual([
+        expect.objectContaining({ channel: 1, label: '開始' }),
+      ]);
+    }
+
+    const [createdRowId] = Object.keys(parts.get(source.id)?.connects ?? {});
+    const [targetRowId] = Object.keys(parts.get(target.id)?.connects ?? {});
+    await waitFor(() => expect(flow?.getInternalNode(source.id)?.internals.handleBounds?.source).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: `row:right:${createdRowId}` })]),
+    ));
+    drag(within(sender).getAllByTitle('ドラッグして接続')[1]!,
+      within(receiver).getAllByTitle('ドラッグして接続')[0]!);
+    popover = await screen.findByRole('dialog', { name: '接続の確認' });
+    expect(within(popover).getByText(/既存チャンネルを共有/)).toBeInTheDocument();
+    fireEvent.click(within(popover).getByRole('button', { name: '接続' }));
+
+    const afterSharing = useSpaceStore.getState().content.parts;
+    expect(afterSharing.get(source.id)).toEqual(parts.get(source.id));
+    expect(afterSharing.get(target.id)?.connects[targetRowId!]).toEqual(parts.get(target.id)?.connects[targetRowId!]);
+    expect(Object.values(afterSharing.get(target.id)?.connects ?? {})).toEqual([
+      expect.objectContaining({ channel: 1, label: '開始' }),
+      expect.objectContaining({ channel: 1, label: '' }),
+    ]);
   });
 
   it('左下ドックに PNG保存・SVG保存 が並び、空スペースでは無効化、SVG保存 で SVG をダウンロードする', async () => {

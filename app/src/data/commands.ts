@@ -45,6 +45,7 @@ export type Command =
       readonly channel: number;
       readonly sourceType: ConnectTypeId;
       readonly targetType: ConnectTypeId;
+      readonly label?: string;
     }
   | { readonly type: 'applyChannelPlan'; readonly plan: ChannelPlan; readonly memoChoices?: ReadonlyMap<number, string> }
   | {
@@ -185,9 +186,9 @@ function reorderChanges(
   return changes;
 }
 
-function connectRowAddition(part: Part, type: ConnectTypeId, channel: number): Change {
+function connectRowAddition(part: Part, type: ConnectTypeId, channel: number, label: string): Change {
   const last = sortConnectRows(part.connects).at(-1);
-  const row: ConnectRow = { type, channel, label: '', order: keyBetween(last?.order ?? null, null) };
+  const row: ConnectRow = { type, channel, label, order: keyBetween(last?.order ?? null, null) };
   return { t: 'update', id: part.id, edits: [{ path: ['connects', randomId()], value: row }] };
 }
 
@@ -270,18 +271,18 @@ export function toChanges(content: SpaceContent, spaceId: string, command: Comma
         })
         .map((id) => ({ t: 'update', id, edits: [{ path: ['tags', command.tag], value: REMOVE }] }));
     case 'connectParts': {
-      const { request, channel, sourceType, targetType } = command;
+      const { request, channel, sourceType, targetType, label = '' } = command;
       const plan = planDragConnection(content.parts, request);
       if (plan.kind !== 'ready' || plan.channel !== channel || !plan.targetTypes.includes(targetType)) return [];
 
       const target = content.parts.get(request.targetPartId)!;
       if (plan.source.kind === 'existing') {
-        return plan.source.type === sourceType ? [connectRowAddition(target, targetType, channel)] : [];
+        return plan.source.type === sourceType ? [connectRowAddition(target, targetType, channel, label)] : [];
       }
       if (!plan.source.types.includes(sourceType)) return [];
 
       const source = content.parts.get(request.sourcePartId)!;
-      return [connectRowAddition(source, sourceType, channel), connectRowAddition(target, targetType, channel)];
+      return [connectRowAddition(source, sourceType, channel, label), connectRowAddition(target, targetType, channel, label)];
     }
     case 'applyChannelPlan':
       return channelPlanToChanges(content, command.plan, command.memoChoices);

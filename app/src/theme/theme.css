@@ -99,7 +99,7 @@
   background: transparent;
 }
 
-/* 将来 J8（ドラッグ接続）有効時に各コネクト行の端子上へ配置する対話ハンドル */
+/* ドラッグ接続のハンドル */
 .part-row-handle {
   width: 14px;
   height: 14px;
@@ -116,6 +116,26 @@
 .part-row-handle.connectingto {
   border-color: var(--board-info);
   background: color-mix(in oklch, var(--board-info) 18%, transparent);
+}
+
+.react-flow__handle.part-new-connection-handle {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  transform: none;
+  border: 1px solid var(--board-row-border);
+  border-radius: 4px;
+  background: var(--secondary);
+  color: var(--foreground);
+}
+
+.react-flow__handle.part-new-connection-handle:hover,
+.react-flow__handle.part-new-connection-handle.connectingfrom,
+.react-flow__handle.part-new-connection-handle.connectingto {
+  border-color: var(--board-info);
+  color: var(--board-info);
 }
 
 .react-flow__attribution {

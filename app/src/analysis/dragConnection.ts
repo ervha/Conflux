@@ -30,7 +30,8 @@ export type DragConnectionPlan =
     }
   | { readonly kind: 'self-connection' }
   | { readonly kind: 'missing-endpoint' }
-  | { readonly kind: 'no-compatible-types' }
+  | { readonly kind: 'no-send-types' }
+  | { readonly kind: 'no-receive-types' }
   | { readonly kind: 'insufficient-free-channels' };
 
 function availableTypes(part: Part, send: boolean): ConnectTypeId[] {
@@ -58,14 +59,16 @@ export function planDragConnection(
   if (sourceRowId !== null) {
     const row = from.connects[sourceRowId];
     if (!row || !Object.hasOwn(from.connects, sourceRowId)) return { kind: 'missing-endpoint' };
-    const targetTypes = availableTypes(to, !isSendType(row.type));
-    if (targetTypes.length === 0) return { kind: 'no-compatible-types' };
+    const targetSends = !isSendType(row.type);
+    const targetTypes = availableTypes(to, targetSends);
+    if (targetTypes.length === 0) return { kind: targetSends ? 'no-send-types' : 'no-receive-types' };
     return { kind: 'ready', channel: row.channel, source: { kind: 'existing', type: row.type }, targetTypes };
   }
 
   const types = availableTypes(from, true);
   const targetTypes = availableTypes(to, false);
-  if (types.length === 0 || targetTypes.length === 0) return { kind: 'no-compatible-types' };
+  if (types.length === 0) return { kind: 'no-send-types' };
+  if (targetTypes.length === 0) return { kind: 'no-receive-types' };
 
   try {
     const [channel] = allocateFreeChannels([...parts.values()], 1);
