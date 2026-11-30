@@ -55,6 +55,7 @@ describe('権限表の画面操作テスト（8.1 段階6）', () => {
     });
 
     expect(screen.getByRole('button', { name: '新規作成' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'スペースの入出力' }));
     expect(screen.getByRole('button', { name: '読み込み (.conflux / .json)' })).toBeEnabled();
     expect(screen.getByRole('button', { name: '自動整列' })).toBeEnabled();
 
@@ -72,6 +73,7 @@ describe('権限表の画面操作テスト（8.1 段階6）', () => {
     });
 
     expect(screen.getByRole('button', { name: '新規作成' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'スペースの入出力' }));
     expect(screen.getByRole('button', { name: '読み込み (.conflux / .json)' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '自動整列' })).toBeEnabled();
 
