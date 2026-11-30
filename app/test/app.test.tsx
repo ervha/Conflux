@@ -60,13 +60,16 @@ describe('App（スモークテスト・入出力統合）', () => {
     await waitFor(() => expect(helpButton).toHaveFocus());
   });
 
-  it('設定でアプリの版番号と更新履歴への案内を確認できる', async () => {
+  it('設定でアプリの版番号と更新履歴、サイトマップへのリンクを確認できる', async () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: '設定' }));
     const dialog = await screen.findByRole('dialog', { name: '設定' });
-    expect(within(dialog).getByText('v0.1.47')).toBeInTheDocument();
+    expect(within(dialog).getByText('v0.1.48')).toBeInTheDocument();
     expect(within(dialog).getByText('0.2.0 以降の更新をここに載せます。')).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: '更新履歴を開く' })).toHaveAttribute('href', '/changelog/');
+    const sitemapLink = within(dialog).getByRole('link', { name: 'サイトマップ' });
+    expect(sitemapLink).toHaveAttribute('href', '/sitemap/');
+    expect(sitemapLink).not.toHaveAttribute('target');
   });
 
   it('パーツ仕様一覧のあいまい検索を既定でオンにし、オフを端末に保存する', async () => {
