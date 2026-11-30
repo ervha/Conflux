@@ -15,16 +15,20 @@ interface EditorSettingsProps {
   readonly backend: AppBackend;
   readonly auth: AuthState;
   readonly themePreference: ThemePreference;
+  readonly ownerPreview: boolean;
+  readonly onChangeOwnerPreview?: (enabled: boolean) => void;
 }
 
-export function EditorSettings({ backend, auth, themePreference }: EditorSettingsProps) {
+export function EditorSettings({
+  backend, auth, themePreference, ownerPreview, onChangeOwnerPreview,
+}: EditorSettingsProps) {
   const [catalogFuzzySearch, setCatalogFuzzySearch] = useState(
     () => loadLocalUserPreferences().catalogFuzzySearch ?? DEFAULT_CATALOG_FUZZY_SEARCH,
   );
 
   const handleCatalogSearchToggle = (checked: boolean) => {
     setCatalogFuzzySearch(checked);
-    saveLocalUserPreferences({ ...loadLocalUserPreferences(), catalogFuzzySearch: checked });
+    if (!ownerPreview) saveLocalUserPreferences({ ...loadLocalUserPreferences(), catalogFuzzySearch: checked });
   };
 
   const snapToGrid = useBoardStore((s) => s.snapToGrid);
@@ -41,7 +45,7 @@ export function EditorSettings({ backend, auth, themePreference }: EditorSetting
     };
     const local = loadLocalUserPreferences();
     const prefs = { theme: themePreference, board: nextBoard };
-    saveLocalUserPreferences({ ...local, ...prefs });
+    if (!ownerPreview) saveLocalUserPreferences({ ...local, ...prefs });
     if (auth.kind !== 'guest') {
       void backend.saveUserPreferences(local.catalogThemeOverride ? { board: nextBoard } : prefs);
     }
@@ -49,6 +53,22 @@ export function EditorSettings({ backend, auth, themePreference }: EditorSetting
 
   return (
     <>
+    {onChangeOwnerPreview && (
+      <div className="flex items-center justify-between gap-3 border-t pt-4">
+        <div>
+          <Label htmlFor="setting-owner-preview">確認用モード</Label>
+          <p id="setting-owner-preview-description" className="mt-0.5 text-xs text-muted-foreground">
+            ブラウザ内のサンプルデータで操作を確認できます。
+          </p>
+        </div>
+        <Switch
+          id="setting-owner-preview"
+          aria-describedby="setting-owner-preview-description"
+          checked={ownerPreview}
+          onCheckedChange={onChangeOwnerPreview}
+        />
+      </div>
+    )}
     <div className="space-y-3 border-t pt-4">
       <span className="block font-semibold text-foreground">盤面の操作設定</span>
 

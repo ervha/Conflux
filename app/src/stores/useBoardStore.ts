@@ -59,6 +59,7 @@ export interface BoardStoreState extends BoardPreferences {
   readonly edges: WireFlowEdge[];
   readonly focusedChannel: number | null;
   readonly activeDrawer: BoardDrawer;
+  readonly persistPreferences: boolean;
   readonly sim: engine.SimulationState;
   readonly speed: SimSpeed;
   readonly highlighted: ReadonlySet<string>;
@@ -137,6 +138,7 @@ export const useBoardStore = create<BoardStoreState>()((set, get) => {
     focusedChannel: null,
     activeDrawer: 'none',
     ...initialPrefs,
+    persistPreferences: true,
     sim: engine.emptyState(),
     speed: 1,
     highlighted: new Set(),
@@ -241,7 +243,7 @@ export const useBoardStore = create<BoardStoreState>()((set, get) => {
         showMinimap: get().showMinimap,
         [key]: value,
       };
-      saveBoardPreferences(nextPrefs);
+      if (get().persistPreferences) saveBoardPreferences(nextPrefs);
       set({ [key]: value });
     },
 
