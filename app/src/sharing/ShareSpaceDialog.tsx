@@ -843,21 +843,19 @@ export function ShareSpaceDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {open && (
-          <ShareSpaceBody
-            onOpenChange={onOpenChange}
-            backend={backend}
-            auth={auth}
-            role={role}
-            caps={caps}
-            spaceId={spaceId}
-            spaceName={spaceName}
-            onOpenAuth={onOpenAuth}
-            onSpaceRenamed={onSpaceRenamed}
-            onSpaceDeleted={onSpaceDeleted}
-            onSpaceLeft={onSpaceLeft}
-          />
-        )}
+        <ShareSpaceBody
+          onOpenChange={onOpenChange}
+          backend={backend}
+          auth={auth}
+          role={role}
+          caps={caps}
+          spaceId={spaceId}
+          spaceName={spaceName}
+          onOpenAuth={onOpenAuth}
+          onSpaceRenamed={onSpaceRenamed}
+          onSpaceDeleted={onSpaceDeleted}
+          onSpaceLeft={onSpaceLeft}
+        />
       </DialogContent>
     </Dialog>
   );
