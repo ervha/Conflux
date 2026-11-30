@@ -21,7 +21,7 @@ function pairTemplate() {
 }
 
 describe('パーツテンプレート', () => {
-  it('選択内の配線・メモとパーツの相対配置を元の並び順で保存する', () => {
+  it('片側だけのコネクト行とメモも、元の並び順と相対配置を保って保存する', () => {
     const template = pairTemplate();
     expect(template.parts).toMatchObject([
       { name: sender.name, x: 0, y: 0 },
@@ -30,8 +30,8 @@ describe('パーツテンプレート', () => {
     expect(template.parts[0]).not.toHaveProperty('id');
     expect(template.parts[0]).not.toHaveProperty('spaceId');
     expect(template.parts.map((part) => sortConnectRows(part.connects).map((row) => row.channel)))
-      .toEqual([[1], [1]]);
-    expect(template.memos).toEqual({ '1': '内部' });
+      .toEqual([[1, 2], [1]]);
+    expect(template.memos).toEqual({ '1': '内部', '2': '外部' });
   });
 
   it('100パーツまでと、UTF-8 JSON の256 KiBまでを受け付ける', () => {
@@ -40,25 +40,26 @@ describe('パーツテンプレート', () => {
     expect(templateSchema.safeParse({ ...template, parts: Array(100).fill(part) }).success).toBe(true);
     expect(templateSchema.safeParse({ ...template, parts: Array(101).fill(part) }).success).toBe(false);
     expect(templateSchema.safeParse({ ...template, parts: [] }).success).toBe(false);
-    expect(templateSchema.safeParse({ ...template, memos: { '2': '未知のチャンネル' } }).success).toBe(false);
+    expect(templateSchema.safeParse({ ...template, memos: { '3': '未知のチャンネル' } }).success).toBe(false);
 
     const encoder = new TextEncoder();
     const remaining = MAX_TEMPLATE_BYTES - encoder.encode(JSON.stringify(template)).byteLength;
     const padding = 'あ'.repeat(Math.floor(remaining / 3)) + 'a'.repeat(remaining % 3);
-    const exact = { ...template, memos: { '1': template.memos['1'] + padding } };
+    const exact = { ...template, memos: { ...template.memos, '1': template.memos['1'] + padding } };
     expect(templateSchema.safeParse(exact).success).toBe(true);
-    expect(templateSchema.safeParse({ ...exact, memos: { '1': exact.memos['1'] + 'a' } }).success).toBe(false);
+    expect(templateSchema.safeParse({ ...exact, memos: { ...exact.memos, '1': exact.memos['1'] + 'a' } }).success).toBe(false);
   });
 
-  it('既存の配線を避けて割り当て、メモだけがある割り当て先のメモを残す', () => {
-    const existing = [makeTestPart(3, { channel: 1 })];
+  it('片側だけの行にも独立した空きを割り当て、割り当て先の既存メモは残す', () => {
+    const existing = [makeTestPart(3, { channel: 1 }), makeTestPart(4, { channel: 3 })];
     const origin = { x: 21, y: 19 };
     const plan = planTemplateApplication(pairTemplate(), existing, new Map([[2, '既存']]), origin);
-    expect(plan.channels).toEqual(new Map([[1, 2]]));
-    expect(plan.memos.size).toBe(0);
+    expect(plan.channels).toEqual(new Map([[1, 2], [2, 4]]));
+    expect(plan.memos).toEqual(new Map([[4, '外部']]));
     expect(plan.offset).toEqual({ x: 0, y: 0 });
     expect(plan.parts[0]).toMatchObject(origin);
-    expect(plan.parts.map((part) => sortConnectRows(part.connects)[0]?.channel)).toEqual([2, 2]);
+    expect(plan.parts.map((part) => sortConnectRows(part.connects).map((row) => row.channel)))
+      .toEqual([[2, 4], [2]]);
   });
 
   it('空きチャンネルが足りないときは適用できない', () => {
@@ -103,9 +104,9 @@ describe('パーツテンプレート', () => {
       expect(result.stats.commits).toBe(1);
       expect(session.view().parts.size).toBe(2);
       expect(session.view().parts.has(sender.id)).toBe(false);
-      expect(session.view().memos).toEqual({ '1': '内部' });
+      expect(session.view().memos).toEqual({ '1': '内部', '2': '外部' });
       expect(await historyStorage.list('s1')).toMatchObject([
-        { summary: 'テンプレートを適用（パーツ 2 個）', changes: [{ t: 'create' }, { t: 'create' }, { t: 'memo' }] },
+        { summary: 'テンプレートを適用（パーツ 2 個）', changes: [{ t: 'create' }, { t: 'create' }, { t: 'memo' }, { t: 'memo' }] },
       ]);
       const undo = session.undo();
       expect(undo).not.toBeNull();
@@ -115,7 +116,7 @@ describe('パーツテンプレート', () => {
       expect(session.undo()).toBeNull();
       await session.redo()?.done;
       expect(session.view().parts.size).toBe(2);
-      expect(session.view().memos).toEqual({ '1': '内部' });
+      expect(session.view().memos).toEqual({ '1': '内部', '2': '外部' });
     } finally {
       session.close();
     }
