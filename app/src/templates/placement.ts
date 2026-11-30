@@ -61,3 +61,12 @@ export function nearestTemplateOffset(
   if (!nearest) throw new Error('テンプレートを配置できません。');
   return nearest;
 }
+
+export function centeredTemplateOrigin(parts: readonly Node[], center: Point): Point {
+  const rectangles = parts.map(bounds);
+  const left = Math.min(...rectangles.map((rect) => rect.left));
+  const top = Math.min(...rectangles.map((rect) => rect.top));
+  const right = Math.max(...rectangles.map((rect) => rect.right));
+  const bottom = Math.max(...rectangles.map((rect) => rect.bottom));
+  return { x: center.x - (left + right) / 2, y: center.y - (top + bottom) / 2 };
+}

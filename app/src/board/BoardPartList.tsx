@@ -14,10 +14,11 @@ interface BoardPartListProps {
   readonly open: boolean;
   readonly parts: readonly Part[];
   readonly onEditPart: (id: Part['id']) => void;
+  readonly onCreateTemplate?: (() => void) | undefined;
   readonly onDeleteParts: (ids: readonly Part['id'][]) => void;
 }
 
-export function BoardPartList({ open, parts, onEditPart, onDeleteParts }: BoardPartListProps) {
+export function BoardPartList({ open, parts, onEditPart, onDeleteParts, onCreateTemplate }: BoardPartListProps) {
   const [query, setQuery] = useState('');
   const [cubeType, setCubeType] = useState('');
   const [tag, setTag] = useState('');
@@ -78,6 +79,14 @@ export function BoardPartList({ open, parts, onEditPart, onDeleteParts }: BoardP
             <Button type="button" size="sm" variant="ghost" onClick={() => clearSelection(null)}>
               選択を解除
             </Button>
+          )}
+          {onCreateTemplate && (
+            <Button type="button" size="sm" variant="outline" disabled={selected.length === 0} onClick={onCreateTemplate}>
+              選択中のパーツから作成
+            </Button>
+          )}
+          {onCreateTemplate && selected.length === 0 && (
+            <p className="text-xs text-muted-foreground">テンプレートを作成するにはパーツを選択してください。</p>
           )}
           {canEdit && single && (
             <>

@@ -38,6 +38,7 @@ import { SIM_SPEEDS, type SimSpeed } from './types';
 
 export interface SimControlBarProps {
   readonly compact: boolean;
+  readonly hasTemplates?: boolean;
   readonly listOpen: boolean;
   readonly onListOpenChange: (open: boolean) => void;
   readonly onAddPart?: () => void;
@@ -46,7 +47,7 @@ export interface SimControlBarProps {
 
 const ALL_CHANNELS_VALUE = '__all__';
 
-export function SimControlBar({ compact, listOpen, onListOpenChange, onAddPart, onSelectPart }: SimControlBarProps) {
+export function SimControlBar({ compact, hasTemplates = false, listOpen, onListOpenChange, onAddPart, onSelectPart }: SimControlBarProps) {
   const { fitView } = useReactFlow();
   const content = useSpaceStore((s) => s.content);
   const spaceId = useSpaceStore((s) => s.spaceId);
@@ -273,7 +274,7 @@ export function SimControlBar({ compact, listOpen, onListOpenChange, onAddPart, 
         </div>
       </div>
 
-      {compact && <MobileBoardPanelControls parts={parts} />}
+      {compact && <MobileBoardPanelControls parts={parts} hasTemplates={hasTemplates} />}
     </div>
   );
 }
