@@ -232,7 +232,7 @@ describe('routing & firebaseConfig', () => {
     expect(readAppLaunchOptions('?backend=production').backend).toBe('production');
   });
 
-  it('resolveFirebaseConfig が preview/production/staging/emulator と本番ビルド既定を解決する', () => {
+  it('resolveFirebaseConfig が preview/production/staging/emulator を解決し、設定不足でエラーを返す', () => {
     expect(resolveFirebaseConfig('preview', {})).toBeNull();
     expect(resolveFirebaseConfig('preview', { PROD: true, MODE: 'production' })).toBeNull();
 
@@ -243,12 +243,9 @@ describe('routing & firebaseConfig', () => {
     expect(resolveFirebaseConfig('staging', {})?.config.projectId).toBe('conflux-test-23667');
     expect(resolveFirebaseConfig('emulator', {})?.emulator?.firestorePort).toBe(8089);
 
-    expect(resolveFirebaseConfig('auto', { PROD: true, MODE: 'production' })?.config.projectId).toBe(
-      'conflux-ngs',
-    );
-    expect(resolveFirebaseConfig('auto', { PROD: false, MODE: 'development' })).toBeNull();
-    expect(resolveFirebaseConfig('auto', { PROD: false, MODE: 'test' })).toBeNull();
-    expect(resolveFirebaseConfig('auto', { PROD: true, MODE: 'test' })).toBeNull();
+    expect(() => resolveFirebaseConfig('auto', { MODE: 'production' })).toThrow('Firebase の接続設定が不足しています');
+    expect(() => resolveFirebaseConfig(undefined, { MODE: 'development' })).toThrow('Firebase の接続設定が不足しています');
+    expect(resolveFirebaseConfig(undefined, { MODE: 'local-preview' })).toBeNull();
 
     const custom = resolveFirebaseConfig('auto', {
       PROD: true,

@@ -19,8 +19,8 @@ Firestore セキュリティルールと複合索引の権限仕様は [docs/fir
 1. 開発サーバー、テスト、確認用ビルドでは、URL パラメータ `?backend=preview` が指定されている場合はローカルプレビューを使う。本番ビルドではこの指定を無視し、通常の Firebase 接続先を解決する。
 2. `?backend=production`、`?backend=staging`、`?backend=emulator` が指定されている場合はそれぞれの設定を使う。
 3. 未指定または `?backend=auto` の場合、環境変数 `VITE_FIREBASE_API_KEY`、`VITE_FIREBASE_PROJECT_ID`、`VITE_FIREBASE_AUTH_DOMAIN`、`VITE_FIREBASE_APP_ID` の 4 項目がすべて指定されていればその接続先を優先する（任意で `VITE_FIREBASE_STORAGE_BUCKET` と `VITE_FIREBASE_MESSAGING_SENDER_ID` も渡せる）。
-4. 環境変数が未設定かつ本番ビルドの場合は、本番プロジェクト `conflux-ngs` に接続する。
-5. 上記以外（`npm run dev`、Vitest、`npm run build:preview` の成果物で起動した場合）は `null` を返し、ローカルプレビューで起動する。
+4. `npm run build:preview` の成果物は、接続設定がなければローカルプレビューで起動する。
+5. 上記以外で必須の環境変数が不足している場合は、起動時にエラーを出して停止する。
 
 ### ビルド出力と Hosting 配信構成
 
@@ -57,6 +57,8 @@ Firestore セキュリティルールと複合索引の権限仕様は [docs/fir
 ### 手順
 
 0.2.0 以降でバージョンを上げるときは、デプロイ前に `app/changelog/entries.json` の先頭に1件追加します。`version` にリリースするバージョン、`date` に日付（`YYYY-MM-DD`）、`summary` に変更の要約（1件以上の文字列の配列）を書きます。追記を終えてからリリースしてください。0.2.0 より前のバージョンは追記対象外です。
+
+ビルド前に、配信先の Firebase Web アプリ設定を上記の `VITE_FIREBASE_*` 環境変数に指定します。接続先を変更する場合は、そのプロジェクトの設定で再ビルドします。
 
 まずローカルの依存導入、静的解析、テスト、エミュレータテスト、本番ビルドを順に実行します。メモリが限られる環境では `JAVA_TOOL_OPTIONS="-Xmx768m"` を指定してください。
 

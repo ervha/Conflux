@@ -1,5 +1,5 @@
 // Firebase 接続先の解決（本番 conflux-ngs、環境変数、確認用パラメータ ?backend=production / staging / emulator / preview）。
-// 開発サーバー・テスト時は環境変数または ?backend= 指定がなければ null を返し、ローカルプレビューで起動する。
+// ローカルプレビューは確認用モードまたは ?backend=preview で有効にする。
 import type { FirebaseOptions } from 'firebase/app';
 import type { EmulatorTarget } from './firebase';
 
@@ -37,7 +37,7 @@ export interface ResolvedFirebaseTarget {
 
 export function resolveFirebaseConfig(
   backendParam?: string | null,
-  env: Record<string, unknown> = (import.meta as unknown as { env?: Record<string, unknown> }).env ?? {},
+  env: Record<string, unknown> = import.meta.env,
 ): ResolvedFirebaseTarget | null {
   if (import.meta.env.CONFLUX_PREVIEW && backendParam === 'preview') return null;
 
@@ -69,13 +69,8 @@ export function resolveFirebaseConfig(
   const appId = typeof env.VITE_FIREBASE_APP_ID === 'string' ? env.VITE_FIREBASE_APP_ID.trim() : '';
 
   if (!apiKey || !projectId || !authDomain || !appId) {
-    if (!import.meta.env.CONFLUX_PREVIEW || (env.PROD === true && env.MODE !== 'test' && env.MODE !== 'local-preview')) {
-      return {
-        config: PRODUCTION_FIREBASE_CONFIG,
-        targetLabel: 'Firebase (本番: conflux-ngs)',
-      };
-    }
-    return null;
+    if (import.meta.env.CONFLUX_PREVIEW && env.MODE === 'local-preview') return null;
+    throw new Error('Firebase の接続設定が不足しています。VITE_FIREBASE_API_KEY、VITE_FIREBASE_PROJECT_ID、VITE_FIREBASE_AUTH_DOMAIN、VITE_FIREBASE_APP_ID を設定してください。');
   }
 
   const storageBucket =
