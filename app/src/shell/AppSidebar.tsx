@@ -220,8 +220,7 @@ export function AppSidebar({
         </Button>
       </SidebarSection>
 
-      {/* 入出力とツール */}
-      <SidebarSection aria-label="スペース入出力とツール" heading="スペース入出力・ツール">
+      <SidebarSection collapsible heading="スペースの入出力">
         <div className="flex flex-col gap-1.5">
           {SPACE_EXPORT_EXTENSIONS.map((extension) => (
             <Button
@@ -261,6 +260,11 @@ export function AppSidebar({
             className="sr-only"
             onChange={onImportFile}
           />
+        </div>
+      </SidebarSection>
+
+      <SidebarSection collapsible heading="ツール">
+        <div className="flex flex-col gap-1.5">
           <Button
             type="button"
             size="xs"
