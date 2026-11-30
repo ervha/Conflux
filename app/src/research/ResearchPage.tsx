@@ -13,7 +13,7 @@ import { ResearchIdentity } from './ResearchIdentity';
 import { ResearchDialog } from './ResearchDialog';
 import { ResearchMaster } from './ResearchMaster';
 import { loadResearchName } from './researchName';
-import { initialConnectItems, type MasterItem, type ResearchRecords } from './researchRecords';
+import { initialConnectItems, initialSubcategoryItems, type MasterItem, type ResearchRecords } from './researchRecords';
 import type { ResearchStore } from './researchStore';
 import { RESEARCH_KINDS } from './researchIds';
 import {
@@ -23,6 +23,7 @@ import {
   type ResearchItem,
 } from './researchItems';
 
+const INITIAL_MASTER = [...initialConnectItems, ...initialSubcategoryItems];
 const PAGE_SIZE = 50;
 const INITIAL_FILTERS: ResearchFilters = { kind: '', state: '', source: '', query: '' };
 const COLUMNS = ['ID', 'パーツ名', '入手元', ...RESEARCH_KINDS];
@@ -132,8 +133,8 @@ export function ResearchPage({ items: base, store, connectionError, sendReport }
           <p role="alert" className="text-sm">調査記録に接続できませんでした。ページを再読み込みしてください。</p>
         )}
         {store && !ready && !readFailed && <p className="text-sm">調査記録を読み込み中…</p>}
-        <ResearchMaster kind="connect" items={master ?? initialConnectItems} store={store} ready={ready && !!name} />
-        <ResearchMaster kind="category" items={master ?? []} store={store} ready={ready && !!name} />
+        <ResearchMaster kind="connect" items={master ?? INITIAL_MASTER} store={store} ready={ready && !!name} />
+        <ResearchMaster kind="category" items={master ?? INITIAL_MASTER} store={store} ready={ready && !!name} />
 
         <ReferenceSection headingId="contributions-title" heading="協力者別の集計" className="text-sm">
           {contributions.length === 0 ? (
@@ -204,7 +205,7 @@ export function ResearchPage({ items: base, store, connectionError, sendReport }
         </ReferenceSection>
         {selectedItem && selection && (
           <ResearchDialog key={selection.version} open={selection.open} part={selectedItem} initialKind={selection.kind || RESEARCH_KINDS[0]} name={name} store={store}
-            master={master ?? initialConnectItems} ready={ready}
+            master={master ?? INITIAL_MASTER} ready={ready}
             onClose={() => setSelection((current) => current === selection ? { ...current, open: false } : current)}
             restoreFocus={() => (document.getElementById(`research-row-${selectedItem.id}`) ?? resultStatus.current)?.focus({ preventScroll: true })} />
         )}

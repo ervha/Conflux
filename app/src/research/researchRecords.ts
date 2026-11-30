@@ -30,6 +30,16 @@ export const retiredConnectItemIds: ReadonlySet<string> = new Set([
   'special-action',
 ]);
 
+export const initialSubcategoryItems: readonly MasterItem[] = ([
+  ['category-furniture', '家具類'],
+  ['category-accessories', '小物類'],
+  ['category-basic-parts', '基本パーツ'],
+  ['category-cubes', 'キューブ類'],
+  ['category-gimmicks', 'ギミック類'],
+  ['category-structures', '構造・建材類'],
+  ['category-shapes', '形状類'],
+] satisfies [string, string][]).map(([id, label]) => ({ id, label, kind: 'category' }));
+
 export const initialConnectItems: readonly MasterItem[] = [
   ['basic-display', '基本設定・ビルドパーツの表示'],
   ['basic-contact', '基本設定・ビルドパーツの接触判定'],

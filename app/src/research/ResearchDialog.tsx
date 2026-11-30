@@ -1,3 +1,4 @@
+import { Badge } from '@/components/ui/badge';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Toggle } from '@/components/ui/toggle';
 import { Button } from '@/components/ui/button';
@@ -11,6 +12,7 @@ import {
   CAPABILITIES, COLORS, OPERATIONS, PRESENCE, resultSchema,
   type MasterItem, type ResearchAction, type ResearchResult,
 } from './researchRecords';
+import { getProvisionalSubcategories } from './provisionalSubcategories';
 import type { ResearchStore } from './researchStore';
 
 function Choice({ label, field, options }: {
@@ -29,7 +31,11 @@ function Choice({ label, field, options }: {
   );
 }
 
-function ResultFields({ item, master }: { item: ResearchSection; master: readonly MasterItem[] }) {
+function ResultFields({ item, master, provisionalLabels }: {
+  item: ResearchSection;
+  master: readonly MasterItem[];
+  provisionalLabels?: readonly string[];
+}) {
   switch (item.kind) {
     case '詳細確認':
       return <>
@@ -60,13 +66,13 @@ function ResultFields({ item, master }: { item: ResearchSection; master: readonl
     case 'カテゴリー確認':
       return (
         <fieldset className="space-y-2">
-          <legend className="font-medium">文献で確認したカテゴリー</legend>
+          <legend className="font-medium">文献で確認したサブカテゴリー</legend>
           <p className="text-muted-foreground">
-            {master.length ? '該当するカテゴリーを選択してください。' : 'カテゴリー管理から登録してください。'}
+            {master.length ? '該当するサブカテゴリーを選択してください。' : 'サブカテゴリー管理から登録してください。'}
           </p>
           {master.map(({ id, label }) => (
             <label key={id} className="flex min-h-8 items-center gap-2">
-              <input type="checkbox" name="categories" value={id} /> {label}
+              <input type="checkbox" name="categories" value={id} defaultChecked={provisionalLabels?.includes(label)} /> {label}
             </label>
           ))}
         </fieldset>
@@ -114,7 +120,7 @@ export function ResultSummary({ result }: { result: ResearchResult }) {
           ...result.options.map(({ label, presence }): [string, string] => [label, presence]),
         ];
       case 'カテゴリー確認':
-        return [['カテゴリー', result.categories.map(({ label }) => label).join('、') || '該当なし']];
+        return [['サブカテゴリー', result.categories.map(({ label }) => label).join('、') || '該当なし']];
     }
   }
 
@@ -151,6 +157,10 @@ export function ResearchDialog({ part, initialKind, name, master, store, ready, 
   const canSubmit = record?.state === '調査中' && record.assigneeUid === store?.uid && item.assignee === name;
   const canVerify = record?.state === '検証待ち' && item.assignee !== name && record.assigneeUid !== store?.uid;
   const options = master.filter(({ kind }) => kind === (item.kind === 'カテゴリー確認' ? 'category' : 'connect'));
+
+  const provisional = item.kind === 'カテゴリー確認' && !(record && 'result' in record)
+    ? getProvisionalSubcategories(part.id)
+    : undefined;
 
   async function send(action: ResearchAction) {
     if (!store || !ready || !name || pending) return;
@@ -208,6 +218,15 @@ export function ResearchDialog({ part, initialKind, name, master, store, ready, 
           </div>
           <div key={kind} className="grid min-w-0 gap-4 animate-in fade-in-0 duration-150 motion-reduce:animate-none">
             <p>{item.method}</p>
+            {provisional && (
+              <div className="grid gap-1">
+                <p className="flex items-center gap-2">
+                  <Badge variant="warning">仮</Badge>
+                  {provisional.subcategories.join('、')}
+                </p>
+                <p className="text-muted-foreground">根拠 {provisional.basis}</p>
+              </div>
+            )}
             {item.assignee && <p>担当者 {item.assignee}</p>}
             {record && 'result' in record && <ResultSummary result={record.result} />}
             {item.evidence && <p className="wrap-anywhere whitespace-pre-wrap">証跡 {item.evidence}</p>}
@@ -219,9 +238,9 @@ export function ResearchDialog({ part, initialKind, name, master, store, ready, 
               <Button type="button" variant="outline" className="min-h-10" disabled={blocked}
                 onClick={() => void send({ kind: 'claim', ...actor })}>担当を表明</Button>
             )}
-            {canSubmit && (
+            {canSubmit && (item.kind !== 'カテゴリー確認' || ready) && (
               <form key={kind} className="grid gap-3" onSubmit={submit}>
-                <ResultFields item={item} master={options} />
+                <ResultFields item={item} master={options} provisionalLabels={provisional?.subcategories} />
                 <label className="grid gap-1">
                   証跡
                   <Textarea name="evidence" className="text-sm dark:bg-background" maxLength={1000} rows={2} />

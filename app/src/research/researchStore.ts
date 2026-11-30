@@ -2,6 +2,7 @@ import { collection, doc, onSnapshot, runTransaction, type Firestore } from 'fir
 import {
   advanceResearch,
   initialConnectItems,
+  initialSubcategoryItems,
   masterSchema,
   researchRecordSchema,
   retiredConnectItemIds,
@@ -24,7 +25,7 @@ export interface ResearchStore {
 export function createResearchStore(db: Firestore, uid: string): ResearchStore {
   const records = collection(db, 'researchRecords');
   const master = collection(db, 'researchMaster');
-  const defaults = new Map(initialConnectItems.map((item) => [item.id, item]));
+  const defaults = new Map([...initialConnectItems, ...initialSubcategoryItems].map((item) => [item.id, item]));
 
   return {
     uid,
@@ -43,12 +44,17 @@ export function createResearchStore(db: Firestore, uid: string): ResearchStore {
     subscribeMaster(read, fail) {
       return onSnapshot(master, { includeMetadataChanges: true }, (snapshot) => {
         if (snapshot.metadata.fromCache) return;
-        const next = new Map(defaults);
+        const next = new Map(initialConnectItems.map((item) => [item.id, item]));
+        const categoryLabels = new Set<string>();
         for (const entry of snapshot.docs) {
           const item = masterSchema.safeParse({ ...entry.data(), id: entry.id });
           if (item.success && !(item.data.kind === 'connect' && retiredConnectItemIds.has(entry.id))) {
             next.set(entry.id, item.data);
+            if (item.data.kind === 'category') categoryLabels.add(item.data.label);
           }
+        }
+        for (const item of initialSubcategoryItems) {
+          if (!next.has(item.id) && !categoryLabels.has(item.label)) next.set(item.id, item);
         }
         read([...next.values()]);
       }, fail);
