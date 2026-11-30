@@ -31,7 +31,7 @@ export function QuickHelpDialog() {
           </section>
           <section className="space-y-2 border-t pt-4">
             <h3 className="font-semibold">困ったとき</h3>
-            <p>「問題を報告」は設定から開けます。</p>
+            <p>ヘッダーの「問題を報告」から送信できます。</p>
           </section>
         </DialogBody>
         <DialogFooter>
