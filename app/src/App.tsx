@@ -15,6 +15,7 @@ import {
   type WireFlowEdge,
 } from '@/board';
 import {
+  canCreateCloudSpace,
   decodeSpaceFile,
   downloadConfluxFile,
   loadLocalUserPreferences,
@@ -183,9 +184,9 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
     if (themePreference === 'system') return watchSystemTheme(apply);
   }, [themePreference]);
 
-  const checkMigrationAfterGoogleAuth = useCallback(
+  const checkMigrationAfterAuth = useCallback(
     async (nextAuth: AuthState) => {
-      if (nextAuth.kind !== 'google') return;
+      if (!canCreateCloudSpace(nextAuth)) return;
       try {
         const plan = await backend.planLoginMigration();
         if (plan.candidates.length > 0) {
@@ -221,7 +222,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
         if (redirected) {
           setAuth(redirected);
           useSpaceStore.getState().setAuth(redirected);
-          await checkMigrationAfterGoogleAuth(redirected);
+          await checkMigrationAfterAuth(redirected);
         }
       })
       .catch((err) => {
@@ -229,7 +230,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
       });
 
     return unsub;
-  }, [backend, checkMigrationAfterGoogleAuth]);
+  }, [backend, checkMigrationAfterAuth]);
 
   const authUid = auth.kind === 'guest' ? '' : auth.uid;
 
@@ -280,7 +281,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
           }
           await backend.seedMigrationPreviewSample();
         }
-        if (backend.getAuth().kind === 'google') {
+        if (canCreateCloudSpace(backend.getAuth())) {
           const plan = await backend.planLoginMigration();
           if (!cancelled) {
             setMigrationPlan(plan);
@@ -513,8 +514,8 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
             setInviteParams(null);
             setSelectedSpaceId(joinedSpaceId);
             setSessionNonce((n) => n + 1);
-            if (backend.getAuth().kind === 'google') {
-              await checkMigrationAfterGoogleAuth(backend.getAuth());
+            if (canCreateCloudSpace(backend.getAuth())) {
+              await checkMigrationAfterAuth(backend.getAuth());
             }
           }}
           onCancel={() => {
@@ -651,7 +652,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
                   <p className="leading-relaxed text-muted-foreground">
                     新しいスペースを作成するか、`.conflux` / `.json` ファイルを読み込んで作業を開始できます。
                   </p>
-                  {auth.kind !== 'anonymous' && (
+                  {(auth.kind === 'guest' || canCreateCloudSpace(auth)) && (
                     <button
                       type="button"
                       onClick={() => setActiveDialog('create-space')}
@@ -689,7 +690,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
         onOpenChange={(o) => setActiveDialog(o ? 'auth' : 'none')}
         backend={backend}
         auth={auth}
-        onGoogleAuthenticated={checkMigrationAfterGoogleAuth}
+        onAuthenticated={checkMigrationAfterAuth}
         onSignedOut={() => {
           setSelectedSpaceId(null);
           setSessionNonce((n) => n + 1);

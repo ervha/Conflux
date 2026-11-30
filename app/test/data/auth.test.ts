@@ -34,17 +34,20 @@ describe('J3: 認証状態と新規スペース作成の制限', () => {
         isAnonymous: false,
         email: 'user@example.test',
         displayName: 'Test User',
+        providerData: [{ providerId: 'google.com' }],
       } as unknown as User),
     ).toEqual(googleAuth);
   });
 
-  it('canCreateCloudSpace / assertCanCreateCloudSpace は google のみ許可する', () => {
+  it('canCreateCloudSpace / assertCanCreateCloudSpace は Google と確認済みメールを許可する', () => {
     expect(canCreateCloudSpace(guestAuth)).toBe(false);
     expect(canCreateCloudSpace(anonAuth)).toBe(false);
     expect(canCreateCloudSpace(googleAuth)).toBe(true);
+    expect(canCreateCloudSpace({ kind: 'email', uid: 'email-1', email: 'user@example.test', emailVerified: false })).toBe(false);
+    expect(canCreateCloudSpace({ kind: 'email', uid: 'email-1', email: 'user@example.test', emailVerified: true })).toBe(true);
 
-    expect(() => assertCanCreateCloudSpace(guestAuth)).toThrow('新規スペースの作成には Google ログインが必要です。');
-    expect(() => assertCanCreateCloudSpace(anonAuth)).toThrow('新規スペースの作成には Google ログインが必要です。');
+    expect(() => assertCanCreateCloudSpace(guestAuth)).toThrow('新規クラウドスペースの作成には Google ログインまたはメールアドレスの確認が必要です。');
+    expect(() => assertCanCreateCloudSpace(anonAuth)).toThrow('新規クラウドスペースの作成には Google ログインまたはメールアドレスの確認が必要です。');
     expect(() => assertCanCreateCloudSpace(googleAuth)).not.toThrow();
   });
 
@@ -66,13 +69,13 @@ describe('J3: 認証状態と新規スペース作成の制限', () => {
     await store.saveAll(guestSpace);
 
     await expect(createSpace(dummyDb, auth, '新規スペース')).rejects.toThrow(
-      '新規スペースの作成には Google ログインが必要です。',
+      '新規クラウドスペースの作成には Google ログインまたはメールアドレスの確認が必要です。',
     );
     await expect(importGuestSpace(dummyDb, auth, guestSpace)).rejects.toThrow(
-      '新規スペースの作成には Google ログインが必要です。',
+      '新規クラウドスペースの作成には Google ログインまたはメールアドレスの確認が必要です。',
     );
     await expect(executeLoginMigration(dummyDb, auth, store, 'import')).rejects.toThrow(
-      '新規スペースの作成には Google ログインが必要です。',
+      '新規クラウドスペースの作成には Google ログインまたはメールアドレスの確認が必要です。',
     );
   });
 });
