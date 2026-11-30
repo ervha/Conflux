@@ -35,6 +35,21 @@ describe('exportSvg', () => {
     expect(svg).toContain('CH 020 無線');
   });
 
+  it('同じパーツの4軸がすべてOFFでも初期状態のバッジをすべて描く', () => {
+    const svg = renderBoardSvg([{
+      ...makeXmlSpecialPart(),
+      isVisible: false,
+      isTouchable: false,
+      isAccessible: false,
+      isConnectEnabled: false,
+    }]);
+    const document = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    const nodes = document.querySelector('.svg-nodes');
+    const labels = Array.from(nodes?.querySelectorAll('text') ?? [], (element) => element.textContent);
+    expect(labels.slice(0, 4)).toEqual(['表示OFF', '接触OFF', 'アクセスOFF', '送受信OFF']);
+    expect(nodes?.querySelector('rect')?.hasAttribute('stroke-dasharray')).toBe(false);
+  });
+
   it('空配列でもプレースホルダー SVG を返し、絵文字を含まない', () => {
     const emptySvg = renderBoardSvg([], { theme: 'dark' });
     expect(emptySvg).toContain('パーツがありません');
