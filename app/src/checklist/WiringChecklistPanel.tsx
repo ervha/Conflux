@@ -19,6 +19,7 @@ import {
   type OrderedConnectRow,
   type Part,
 } from '@/domain';
+import { ChannelMemoEditor } from './ChannelMemoEditor';
 import { formatWiringSummary } from './formatSummary';
 import type { ChecklistViewMode, CheckRowEntry, WiringChecklistPanelProps } from './types';
 
@@ -38,6 +39,7 @@ export function WiringChecklistPanel({
   error = null,
   onToggle,
   onSetMany,
+  onSaveMemo,
   onFocusChannel,
   onClose,
 }: WiringChecklistPanelProps) {
@@ -247,7 +249,8 @@ export function WiringChecklistPanel({
               {channelGroups.map((group) => {
                 const bg = channelColor(group.channel);
                 const fg = channelBadgeTextColor(bg);
-                const memo = memos[String(group.channel)]?.trim() ?? '';
+                const memo = memos[String(group.channel)] ?? '';
+                const displayMemo = memo.trim();
                 const doneAll = group.done === group.total;
                 return (
                   <div
@@ -267,8 +270,15 @@ export function WiringChecklistPanel({
                         CH {formatChannel(group.channel)}
                       </button>
                       <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
-                        {memo !== '' ? memo : <span className="text-muted-foreground">用途メモなし</span>}
+                        {displayMemo !== '' ? displayMemo : <span className="text-muted-foreground">用途メモなし</span>}
                       </span>
+                      {canEdit && (
+                        <ChannelMemoEditor
+                          channel={group.channel}
+                          memo={memo}
+                          onSave={onSaveMemo}
+                        />
+                      )}
                       <span
                         className={`font-mono text-[11px] tabular-nums ${
                           doneAll ? 'font-semibold text-board-success' : 'text-muted-foreground'
