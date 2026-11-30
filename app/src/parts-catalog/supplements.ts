@@ -39,6 +39,7 @@ export const VERIFICATION_ASPECT_LABELS: Readonly<Record<VerificationAspectKey, 
 };
 
 const doc = (note: string) => ({ status: 'documented' as const, note });
+const verified = (note: string) => ({ status: 'verified' as const, note });
 const unv = (note: string) => ({ status: 'unverified' as const, note });
 
 const switchSupplement = {
@@ -72,7 +73,7 @@ const teleporterSupplement: PartSupplement = {
 
 /**
  * 段階1の定義（app/src/domain/）にない文章情報（役割・使い方の要点・確認状態）。
- * 実機調査（Issue #40）が進行中のため、現時点では verified（実機確認済み）を付与しない。
+ * 実機調査（Issue #40）で確認した項目には verified（実機確認済み）を付与する。
  */
 export const PART_SUPPLEMENTS = {
   [CubeType.footSwitch]: switchSupplement,
@@ -83,13 +84,13 @@ export const PART_SUPPLEMENTS = {
     role: 'ドアや一般配置物など、固有の制御・演出機能を持たない汎用パーツの区分。',
     usageNotes: [
       '表示・非表示や接触・アクセスの切り替え先として使う場合の標準区分です。',
-      'シミュレータでは、この区分のパーツだけが自分で送信した信号を同じチャンネルで受信できます。',
+      'パーツは自分で送信した信号を受信しません。',
     ],
     verification: {
       send: doc(''),
       receive: doc('受信で有効・無効、表示、接触、アクセスを切り替えられます。'),
       params: doc('固有パラメータなし（基本状態のみ）。'),
-      behavior: unv('シミュレータでは、この区分のパーツだけが自分の信号を受信できます。実機でどの種類が自己受信できるかや、自分への配線だけで信号を繰り返せるかは未確認です。'),
+      behavior: verified('実機・シミュレータともに、どのパーツも自分で送信した信号を受信しません。'),
     },
   },
   [CubeType.logicAnd]: {
@@ -218,7 +219,7 @@ export const PART_SUPPLEMENTS = {
       send: doc('シミュレータではパーツにアクセスすると送信します。'),
       receive: doc('シミュレータでは受信で接触判定とアクセス判定を切り替えられます。'),
       params: doc('接触判定とアクセス機能の初期状態を設定できます。'),
-      behavior: unv('最大20が何を制限するかは未確認。'),
+      behavior: verified('最大設置可能数は 20 です。'),
     },
   },
   [CubeType.messagePack]: {
@@ -228,7 +229,7 @@ export const PART_SUPPLEMENTS = {
       send: doc('シミュレータではパーツにアクセスすると送信します。'),
       receive: doc('シミュレータでは受信でメッセージを表示したり、アクセス判定を切り替えたりできます。'),
       params: doc('表示とアクセス機能の初期状態や、送受信を設定できます。'),
-      behavior: unv('最大15が何を制限するかは未確認。'),
+      behavior: verified('最大設置可能数は 15 です。'),
     },
   },
   [CubeType.teleporter]: teleporterSupplement,
