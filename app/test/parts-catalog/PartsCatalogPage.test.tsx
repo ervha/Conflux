@@ -26,7 +26,11 @@ describe('PartsCatalogPage', () => {
     expect(main).toHaveTextContent('パラメータの範囲と既定値を調べられます。');
     expect(main).not.toHaveTextContent(/app\/src\/|\.tsx?\b|get(?:Send|Receive)Options|#\d+|\bJ9\b|on_off_mixed|maxReceive|hasSentOnce|menuLabel/);
 
-    const delay = within(screen.getByRole('article', { name: 'ディレイキューブ' }));
+    expect(main).not.toHaveTextContent(/(?:送信|受信) \(基本\)|基本受信|エディタでは上限を適用しません/);
+
+    const delayArticle = screen.getByRole('article', { name: 'ディレイキューブ' });
+    expect(delayArticle).toHaveTextContent(/受信上限（参考）\s*\d+ 件/);
+    const delay = within(delayArticle);
     const verification = delay.getByRole('region', { name: 'ディレイキューブの項目別確認状態' });
     expect(within(verification).getByRole('row', { name: /挙動・制約/ })).toHaveTextContent(
       'シミュレータでは実際に経過した時間を測り、再受信すると待機時間を数え直します。実機で設定できる時間の刻み幅や、複数回受信したときの動作は未確認です。',
@@ -109,6 +113,8 @@ describe('PartsCatalogPage', () => {
     expect(screen.getByRole('status')).toHaveTextContent('全 20 種を表示中');
 
     const connectSelect = screen.getByLabelText('送信条件・受信動作で絞り込み');
+    expect(within(connectSelect).queryByRole('option', { name: '送信 (基本)' })).not.toBeInTheDocument();
+    expect(within(connectSelect).queryByRole('option', { name: '受信 (基本)' })).not.toBeInTheDocument();
     fireEvent.change(connectSelect, { target: { value: ConnectType.sendOn } });
     expect(screen.getByRole('status')).toHaveTextContent('表示中: 3 / 20 種');
     expect(
@@ -116,18 +122,18 @@ describe('PartsCatalogPage', () => {
     ).toBeInTheDocument();
   });
 
-  it('コネクト種別一覧セクションで全 34 種を表示し、方向フィルタが動作する', () => {
+  it('コネクト種別一覧セクションで全 32 種を表示し、方向フィルタが動作する', () => {
     render(<PartsCatalogPage />);
 
     const appendix = screen.getByRole('region', { name: 'コネクト種別一覧' });
-    expect(within(appendix).getAllByRole('row')).toHaveLength(35); // header + 34 rows
+    expect(within(appendix).getAllByRole('row')).toHaveLength(33); // header + 32 rows
 
     const group = within(appendix).getByRole('group', { name: 'コネクト種別の表示切替' });
     fireEvent.click(within(group).getByRole('button', { name: /送信/ }));
-    expect(within(appendix).getAllByRole('row')).toHaveLength(11);
+    expect(within(appendix).getAllByRole('row')).toHaveLength(10);
 
     fireEvent.click(within(group).getByRole('button', { name: /受信/ }));
-    expect(within(appendix).getAllByRole('row')).toHaveLength(25);
+    expect(within(appendix).getAllByRole('row')).toHaveLength(24);
   });
 
   it('本体の保存テーマを表示し、切り替えを盤面設定と同じキーに保存する', () => {
