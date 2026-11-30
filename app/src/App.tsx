@@ -1,7 +1,7 @@
 // 段階0〜6を統合したアプリ外枠。
 // 共有（P14）・認証（P12・J1〜J4）・設定（P16）・CH一括変更（論点2）・盤面（P06）・配線チェック（P09）・入出力（P15）・差分履歴（J6）を結ぶ。
 import type { OnInit } from '@xyflow/react';
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { AuthDialog, LoginMigrationDialog } from '@/auth';
 import {
   FirebaseAppBackend,
@@ -134,8 +134,8 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
     };
   }, [injectedBackend, ownedBackend]);
 
-  // 起動オプション（?sidebar=0 / ?panel=... / ?theme=...）を初回ストアへ反映する。
-  useEffect(() => {
+  // 起動オプション（?sidebar=0 / ?panel=... / ?theme=...）を初回描画前にストアへ反映する。
+  useLayoutEffect(() => {
     const localPrefs = loadLocalUserPreferences();
     if (!launch.sidebarOpen) {
       useShellStore.setState({ sidebarOpen: false });
@@ -168,9 +168,10 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
   }, [launch.bench]);
 
   // 外観テーマを解決して <html class="dark"> へ反映し、システム追従時は変更も監視する。
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const currentTheme = useShellStore.getState().themePreference;
     const apply = () => {
-      const nextMode = resolveThemeMode(themePreference);
+      const nextMode = resolveThemeMode(currentTheme);
       setResolvedTheme(nextMode);
       if (typeof document === 'undefined') return;
       const root = document.documentElement;
@@ -183,7 +184,7 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
 
     apply();
 
-    if (themePreference === 'system') return watchSystemTheme(apply);
+    if (currentTheme === 'system') return watchSystemTheme(apply);
   }, [themePreference]);
 
   const checkMigrationAfterAuth = useCallback(

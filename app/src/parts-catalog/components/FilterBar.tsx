@@ -1,7 +1,10 @@
-import { cn } from 'cn';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { NativeSelect } from '@/components/ui/native-select';
+import { Toggle } from '@/components/ui/toggle';
 import { RotateCcw, Search, X } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
-import { CUBE_CATEGORIES, CUBE_CATEGORY_IDS, type ConnectTypeId } from '@/domain';
+import { CUBE_CATEGORIES, CUBE_CATEGORY_IDS } from '@/domain';
 import { hasActiveFilter } from '../filterCatalog';
 import type {
   CatalogFilter,
@@ -42,14 +45,6 @@ export function FilterBar({
 
   const active = hasActiveFilter(filter);
 
-  const chipClass = (selected: boolean) =>
-    cn(
-      'inline-flex min-h-9 items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium transition-colors duration-150 ease-out cursor-pointer',
-      selected
-        ? 'border-cat-accent bg-cat-accent-surface text-cat-accent-fg'
-        : 'border-cat-border bg-cat-surface text-cat-fg hover:bg-cat-surface-subtle',
-    );
-
   return (
     <section
       aria-label="検索と絞り込み"
@@ -58,40 +53,42 @@ export function FilterBar({
         <div className="min-w-0">
           <label
             htmlFor="catalog-search"
-            className="mb-1.5 block text-sm font-medium text-cat-fg"
+            className="mb-1.5 block text-sm font-medium text-foreground"
           >
             キーワード検索
           </label>
           <div className="relative">
             <Search
-              className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-cat-fg-muted"
+              className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
             />
-            <input
+            <Input
               id="catalog-search"
               type="search"
               value={filter.query}
               onChange={(event) => onChange({ ...filter, query: event.target.value })}
               placeholder="例: タイマー、ディレイ、送信、目標"
-              className="min-h-10 w-full rounded-md border border-cat-border-strong bg-cat-surface py-2 ps-9 pe-9 text-base text-cat-fg placeholder:text-cat-fg-muted sm:text-sm"
+              className="min-h-10 ps-9 pe-9 text-base sm:text-sm"
             />
             {filter.query !== '' && (
-              <button
+              <Button
                 type="button"
                 aria-label="検索語をクリア"
                 onClick={() => onChange({ ...filter, query: '' })}
-                className="absolute end-1.5 top-1/2 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded text-cat-fg-muted hover:bg-cat-surface-subtle hover:text-cat-fg cursor-pointer"
+                variant="ghost"
+                size="icon-xs"
+                className="absolute end-1.5 top-1/2 -translate-y-1/2 text-muted-foreground"
               >
                 <X className="size-4" aria-hidden="true" />
-              </button>
+              </Button>
             )}
           </div>
           <div className="mt-3 flex items-center justify-between gap-3">
             <div>
-              <label htmlFor="catalog-fuzzy-search" className="block text-sm font-medium text-cat-fg">
+              <label htmlFor="catalog-fuzzy-search" className="block text-sm font-medium text-foreground">
                 あいまい検索
               </label>
-              <p id="catalog-fuzzy-search-description" className="mt-0.5 text-xs text-cat-fg-muted">
+              <p id="catalog-fuzzy-search-description" className="mt-0.5 text-xs text-muted-foreground">
                 ひらがな・カタカナや長音などの表記ゆれを含めて検索します
               </p>
             </div>
@@ -100,7 +97,6 @@ export function FilterBar({
               aria-describedby="catalog-fuzzy-search-description"
               checked={fuzzySearch}
               onCheckedChange={onFuzzySearchChange}
-              className="border-cat-border-strong bg-cat-surface-subtle focus-visible:border-cat-accent focus-visible:ring-cat-accent/50 data-[state=checked]:border-cat-accent data-[state=checked]:bg-cat-accent [&_[data-slot=switch-thumb]]:bg-cat-fg data-[state=checked]:[&_[data-slot=switch-thumb]]:bg-cat-surface"
             />
           </div>
         </div>
@@ -108,20 +104,20 @@ export function FilterBar({
         <div className="min-w-0">
           <label
             htmlFor="catalog-connect-select"
-            className="mb-1.5 block text-sm font-medium text-cat-fg"
+            className="mb-1.5 block text-sm font-medium text-foreground"
           >
             送信条件・受信動作で絞り込み
           </label>
-          <select
+          <NativeSelect
             id="catalog-connect-select"
             value={filter.connectType}
             onChange={(event) =>
               onChange({
                 ...filter,
-                connectType: event.target.value as ConnectTypeId | 'all',
+                connectType: connectTypes.find(({ id }) => id === event.target.value)?.id ?? 'all',
               })
             }
-            className="min-h-10 w-full rounded-md border border-cat-border-strong bg-cat-surface px-3 py-2 text-base text-cat-fg sm:text-sm"
+            className="min-h-10 text-base sm:text-sm"
           >
             <option value="all">すべて</option>
             <optgroup label="送信条件">
@@ -138,7 +134,7 @@ export function FilterBar({
                 </option>
               ))}
             </optgroup>
-          </select>
+          </NativeSelect>
         </div>
       </div>
 
@@ -146,7 +142,7 @@ export function FilterBar({
         <div>
           <span
             id="filter-category-label"
-            className="mb-2 block text-xs font-semibold text-cat-fg-muted"
+            className="mb-2 block text-xs font-semibold text-muted-foreground"
           >
             分類
           </span>
@@ -155,43 +151,46 @@ export function FilterBar({
             aria-labelledby="filter-category-label"
             className="flex flex-wrap gap-2"
           >
-            <button
+            <Toggle
               type="button"
-              aria-pressed={filter.category === 'all'}
+              variant="outline"
+              pressed={filter.category === 'all'}
               onClick={() => onChange({ ...filter, category: 'all' })}
-              className={chipClass(filter.category === 'all')}
+              className="min-h-10"
             >
               <span>すべて</span>
-              <span className="font-mono text-xs tabular-nums text-cat-fg-muted">
+              <span className="font-mono text-xs tabular-nums text-muted-foreground">
                 {allParts.length}
               </span>
-            </button>
+            </Toggle>
             {CUBE_CATEGORY_IDS.map((category) => (
-              <button
+              <Toggle
                 key={category}
                 type="button"
-                aria-pressed={filter.category === category}
+                variant="outline"
+                pressed={filter.category === category}
                 onClick={() => onChange({ ...filter, category })}
-                className={chipClass(filter.category === category)}
+                className="min-h-10"
               >
                 <span>{CUBE_CATEGORIES[category].label}</span>
-                <span className="font-mono text-xs tabular-nums text-cat-fg-muted">
+                <span className="font-mono text-xs tabular-nums text-muted-foreground">
                   {categoryCounts.get(category) ?? 0}
                 </span>
-              </button>
+              </Toggle>
             ))}
           </div>
         </div>
 
         {active && (
-          <button
+          <Button
             type="button"
             onClick={onReset}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-cat-border-strong bg-cat-surface px-3 py-1.5 text-sm font-medium text-cat-fg hover:bg-cat-surface-subtle transition-colors duration-150 ease-out cursor-pointer"
+            variant="outline"
+            className="min-h-10"
           >
             <RotateCcw className="size-3.5" aria-hidden="true" />
             <span>絞り込みを解除</span>
-          </button>
+          </Button>
         )}
       </div>
     </section>

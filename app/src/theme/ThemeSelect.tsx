@@ -1,3 +1,4 @@
+import { NativeSelect } from '@/components/ui/native-select';
 import { isValidThemePreference, type ThemePreference } from '@/data/localUserPreferences';
 
 const themeLabels = {
@@ -12,7 +13,7 @@ export function ThemeSelect({ value, onChange, className }: {
   className: string;
 }) {
   return (
-    <select
+    <NativeSelect
       aria-label="外観テーマ"
       className={className}
       value={value}
@@ -24,6 +25,6 @@ export function ThemeSelect({ value, onChange, className }: {
       {Object.entries(themeLabels).map(([theme, label]) => (
         <option key={theme} value={theme}>{label}</option>
       ))}
-    </select>
+    </NativeSelect>
   );
 }
