@@ -1,6 +1,6 @@
 // 編集の差分履歴（J6）を表示し、30 日以内の過去の版へ巻き戻す補助パネル。
 // メモリ上の元に戻す（UndoStack）およびシミュレーションタイムラインとは独立して扱う。
-import { Lock, RotateCcw, X } from 'lucide-react';
+import { ChevronRight, Lock, RotateCcw, X } from 'lucide-react';
 import { useState } from 'react';
 import {
   AlertDialog,
@@ -14,8 +14,9 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import type { DiffEntryOrigin, DiffHistoryEntry, RewindTarget } from '@/data';
+import type { DiffEntryOrigin, RewindTarget } from '@/data';
 import { useSpaceStore } from '@/stores/useSpaceStore';
+import { formatHistoryDate, groupEditHistory } from './editHistoryRows';
 
 const ORIGIN_LABEL: Readonly<Record<DiffEntryOrigin, string>> = {
   edit: '編集',
@@ -25,8 +26,6 @@ const ORIGIN_LABEL: Readonly<Record<DiffEntryOrigin, string>> = {
 };
 
 const TIME_FORMATTER = new Intl.DateTimeFormat('ja-JP', {
-  month: '2-digit',
-  day: '2-digit',
   hour: '2-digit',
   minute: '2-digit',
   second: '2-digit',
@@ -51,7 +50,9 @@ export function EditHistoryPanel({ onClose }: { readonly onClose: () => void }) 
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const reversed = [...history].reverse();
+  const days = groupEditHistory(history);
+  const [today] = useState(() => formatHistoryDate(Date.now()));
+  const latestId = history.at(-1)?.id;
 
   const handleConfirmRewind = async () => {
     if (!confirmTarget) return;
@@ -85,7 +86,7 @@ export function EditHistoryPanel({ onClose }: { readonly onClose: () => void }) 
         <div className="min-w-0">
           <h2 className="text-sm font-semibold">編集履歴</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Change 単位の差分を自動記録（保持期間 30 日 / {history.length} 件）
+            保持期間 30 日
           </p>
         </div>
         <Button type="button" variant="ghost" size="icon-xs" aria-label="編集履歴を閉じる" onClick={onClose}>
@@ -125,64 +126,69 @@ export function EditHistoryPanel({ onClose }: { readonly onClose: () => void }) 
       )}
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
-        {reversed.length === 0 ? (
+        {days.size === 0 ? (
           <p className="py-8 text-center text-xs leading-relaxed text-muted-foreground">
             まだ編集の差分履歴はありません。パーツやメモを変更するとここに記録されます。
           </p>
         ) : (
-          <ol className="flex flex-col gap-2">
-            {reversed.map((entry: DiffHistoryEntry, idx) => {
-              const isLatest = idx === 0;
-              return (
-                <li
-                  key={entry.id}
-                  className={`rounded-lg border p-2.5 text-xs ${
-                    isLatest ? 'border-board-info bg-board-info-subtle/45' : 'border-border bg-background'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      <Badge variant="outline" className="rounded-sm px-1.5 py-0 text-xs">
-                        {ORIGIN_LABEL[entry.origin]}
-                      </Badge>
-                      <span className="font-mono text-xs tabular-nums text-muted-foreground">
-                        #{entry.seq}
-                      </span>
-                      <span className="truncate font-mono text-xs tabular-nums text-muted-foreground">
-                        {formatTimestamp(entry.timestamp)}
-                      </span>
-                    </div>
-                    {isLatest && (
-                      <Badge variant="secondary" className="shrink-0 rounded-sm py-0 text-xs">
-                        現在の版
-                      </Badge>
-                    )}
-                  </div>
-                  <p className="mt-1.5 font-medium text-foreground">{entry.summary}</p>
-                  {!isLatest && (
-                    <div className="mt-2 flex justify-end">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="xs"
-                        disabled={!canEdit || rewinding}
-                        onClick={() =>
-                          setConfirmTarget({
-                            target: { kind: 'after', entryId: entry.id },
-                            label: `#${entry.seq} ${entry.summary}`,
-                          })
-                        }
+          <div className="flex flex-col gap-2">
+            {[...days].map(([date, rows]) => (
+              <details key={date} open={date === today} className="group rounded-lg border border-border">
+                <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium [&::-webkit-details-marker]:hidden">
+                  <ChevronRight aria-hidden="true" className="size-3.5 group-open:rotate-90" />
+                  {date}
+                </summary>
+                <ol className="flex flex-col gap-2 px-2 pb-2">
+                  {rows.map(({ kind, entry, restore }) => {
+                    const isLatest = entry.id === latestId;
+                    return (
+                      <li
+                        key={entry.id}
+                        className={`rounded-lg border p-2.5 text-xs ${
+                          isLatest ? 'border-board-info bg-board-info-subtle/45' : 'border-border bg-background'
+                        }`}
                       >
-                        <RotateCcw />
-                        この時点へ戻す
-                      </Button>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <Badge variant="outline" className="rounded-sm px-1.5 py-0 text-xs">
+                              {ORIGIN_LABEL[entry.origin]}
+                            </Badge>
+                            <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                              #{entry.seq}
+                            </span>
+                            <span className="truncate font-mono text-xs tabular-nums text-muted-foreground">
+                              {formatTimestamp(entry.timestamp)}
+                            </span>
+                          </div>
+                          {isLatest && (
+                            <Badge variant="secondary" className="shrink-0 rounded-sm py-0 text-xs">
+                              現在の版
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="mt-1.5 font-medium text-foreground">{entry.summary}</p>
+                        {restore && (
+                          <div className="mt-2 flex justify-end">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="xs"
+                              disabled={!canEdit || rewinding}
+                              onClick={() => setConfirmTarget(restore)}
+                            >
+                              <RotateCcw />
+                              {kind === 'moves' ? '移動前へ戻す' : 'この時点へ戻す'}
+                            </Button>
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </details>
+            ))}
 
-            <li className="rounded-lg border border-dashed border-border bg-muted/30 p-2.5 text-xs">
+            <div className="rounded-lg border border-dashed border-border bg-muted/30 p-2.5 text-xs">
               <p className="font-medium text-muted-foreground">記録開始前の状態</p>
               <div className="mt-2 flex justify-end">
                 <Button
@@ -201,8 +207,8 @@ export function EditHistoryPanel({ onClose }: { readonly onClose: () => void }) 
                   記録開始前へ戻す
                 </Button>
               </div>
-            </li>
-          </ol>
+            </div>
+          </div>
         )}
       </div>
 

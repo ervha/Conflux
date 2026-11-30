@@ -507,6 +507,60 @@ describe('BoardWorkspace (P06)', () => {
     expect(screen.getByRole('button', { name: 'SVG保存' })).toBeDisabled();
   });
 
+  it('連続した同じパーツの移動をまとめ、日付別の履歴から移動前に戻せる', async () => {
+    const now = new Date();
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12);
+    let timestamp = yesterday.getTime();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => timestamp);
+    try {
+      await openPreviewSession('showcase', 'owner');
+      const { content, dispatch } = useSpaceStore.getState();
+      const button = content.parts.get('p-btn')!;
+      const otherPart = [...content.parts.values()].find((part) => part.id !== button.id)!;
+      const moveButton = (dx: number) =>
+        dispatch({ type: 'movePart', id: button.id, x: button.x + dx, y: button.y }).done;
+
+      await moveButton(10);
+      await dispatch({ type: 'movePart', id: otherPart.id, x: otherPart.x + 10, y: otherPart.y }).done;
+      await moveButton(20);
+      await dispatch({ type: 'renameSpace', name: '移動前のスペース名' }).done;
+      timestamp = now.getTime();
+      await moveButton(30);
+      await moveButton(40);
+      await moveButton(50);
+      await useSpaceStore.getState().session!.settle();
+
+      render(<BoardWorkspace />);
+      fireEvent.click(screen.getByRole('button', { name: /編集履歴/ }));
+      const panel = screen.getByRole('region', { name: '編集の差分履歴' });
+      const dateFormatter = new Intl.DateTimeFormat('ja-JP', {
+        year: 'numeric', month: 'long', day: 'numeric',
+      });
+      const pastDate = within(panel).getByText(dateFormatter.format(yesterday));
+      const today = within(panel).getByText(dateFormatter.format(now));
+      expect(today.closest('details')).toHaveAttribute('open');
+      expect(pastDate.closest('details')).not.toHaveAttribute('open');
+
+      fireEvent.click(pastDate);
+      expect(pastDate.closest('details')).toHaveAttribute('open');
+      expect(within(panel).getAllByRole('listitem').map((row) =>
+        within(row).getByText(/^#\d+$/).textContent,
+      )).toEqual(['#7', '#4', '#3', '#2', '#1']);
+
+      fireEvent.click(within(panel).getByRole('button', { name: '移動前へ戻す' }));
+      fireEvent.click(await screen.findByRole('button', { name: '巻き戻す' }));
+      await waitFor(() => {
+        const current = useSpaceStore.getState().content;
+        expect(current.parts.get(button.id)?.x).toBe(button.x + 20);
+        expect(current.name).toBe('移動前のスペース名');
+      });
+      expect(useSpaceStore.getState().history.slice(0, 7).map(({ seq }) => seq))
+        .toEqual([1, 2, 3, 4, 5, 6, 7]);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('編集履歴パネルから過去の版へ巻き戻せ、閲覧者では巻き戻し操作を無効化する', async () => {
     const kv = await openPreviewSession('showcase', 'owner');
     render(<BoardWorkspace />);
