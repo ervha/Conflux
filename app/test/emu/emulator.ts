@@ -1,4 +1,4 @@
-// ローカルの Firebase Emulator Suite（demo-connect-app）だけに接続するテスト補助。
+// ローカルの Firebase Emulator Suite（demo-conflux-app）だけに接続するテスト補助。
 import { deleteApp, initializeApp, type FirebaseApp } from 'firebase/app';
 import {
   GoogleAuthProvider,
@@ -20,7 +20,7 @@ import {
 import { ConnectType, CubeType, createPart, type ConnectRow, type CubeTypeId, type Part } from '@/domain';
 import { keysBetween, toAuthState, type AuthState, type MemoMap } from '@/data';
 
-export const PROJECT_ID = 'demo-connect-app';
+export const PROJECT_ID = 'demo-conflux-app';
 export const HOST = '127.0.0.1';
 export const FIRESTORE_PORT = 8089;
 export const AUTH_PORT = 9099;
