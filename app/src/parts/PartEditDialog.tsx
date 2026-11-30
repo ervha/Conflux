@@ -1,3 +1,4 @@
+import { PART_STATE_AXES } from './partStatePresentation';
 // パーツの追加・編集ダイアログ（P07・3.2 欄単位後勝ち・3.4 ごみ箱連携）。
 // - 編集は利用者が変更した項目だけを editPart で保存する。
 // - 編集中に他クライアントが同じパーツを変えた場合はインライン通知のみ出し、競合ダイアログは出さない。
@@ -145,10 +146,6 @@ function PartEditFormBody({
   const canSave = !inputsDisabled && liveCheck.ok;
 
   const cubeDef = CUBE_TYPES[currentCubeType];
-  const isMessagePack = currentCubeType === CubeType.messagePack;
-  const visibilityLabel = isMessagePack ? '表示' : 'パーツを表示';
-  const accessLabel = isMessagePack ? 'アクセス機能' : 'アクセス機能を有効';
-  const connectLabel = isMessagePack ? '送受信' : '初期「無効」状態にする';
   const categories = useMemo(() => getCubesByCategory(), []);
 
   const handleCubeTypeChange = (nextCubeType: CubeTypeId) => {
@@ -388,35 +385,22 @@ function PartEditFormBody({
 
         <Separator />
 
-        {/* 4. 基本状態設定 */}
-        <section className="space-y-2.5 rounded-lg border bg-surface-subtle/50 p-3" aria-label="基本状態設定">
-          <h3 className="text-xs font-semibold text-foreground">基本状態設定</h3>
-          <div className={isMessagePack ? 'grid gap-2.5' : 'grid grid-cols-1 gap-2.5 sm:grid-cols-2'}>
-            <Controller
-              name="isVisible"
-              control={control}
-              render={({ field }) => (
-                <label className="flex items-center justify-between gap-2 rounded-md border bg-background px-3 py-2">
-                  <span className="font-medium text-foreground">{visibilityLabel}</span>
-                  <Switch
-                    aria-label={visibilityLabel}
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                    disabled={inputsDisabled}
-                  />
-                </label>
-              )}
-            />
-
-            {cubeDef.touchableSupported && (
+        <section className="space-y-2.5 rounded-lg border bg-surface-subtle/50 p-3" aria-label="初期状態">
+          <h3 className="text-xs font-semibold text-foreground">初期状態</h3>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {PART_STATE_AXES.filter(({ key }) =>
+              (key !== 'isTouchable' || cubeDef.touchableSupported)
+              && (key !== 'isAccessible' || cubeDef.accessibleSupported),
+            ).map(({ key, label }) => (
               <Controller
-                name="isTouchable"
+                key={key}
+                name={key}
                 control={control}
                 render={({ field }) => (
                   <label className="flex items-center justify-between gap-2 rounded-md border bg-background px-3 py-2">
-                    <span className="font-medium text-foreground">接触判定を有効</span>
+                    <span className="font-medium text-foreground">{label}</span>
                     <Switch
-                      aria-label="接触判定を有効"
+                      aria-label={label}
                       checked={field.value}
                       onCheckedChange={field.onChange}
                       disabled={inputsDisabled}
@@ -424,48 +408,7 @@ function PartEditFormBody({
                   </label>
                 )}
               />
-            )}
-
-            {cubeDef.accessibleSupported && (
-              <Controller
-                name="isAccessible"
-                control={control}
-                render={({ field }) => (
-                  <label className="flex items-center justify-between gap-2 rounded-md border bg-background px-3 py-2">
-                    <span className="font-medium text-foreground">{accessLabel}</span>
-                    <Switch
-                      aria-label={accessLabel}
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                      disabled={inputsDisabled}
-                    />
-                  </label>
-                )}
-              />
-            )}
-
-            <Controller
-              name="isConnectEnabled"
-              control={control}
-              render={({ field }) => (
-                <label className="flex items-center justify-between gap-2 rounded-md border bg-background px-3 py-2">
-                  <div className="min-w-0">
-                    <span className="block font-medium text-foreground">{connectLabel}</span>
-                    {!isMessagePack && (
-                      <span className="block text-xs text-muted-foreground">
-                        有効化を受信するまで動作しません
-                      </span>
-                    )}
-                  </div>
-                  <Switch
-                    aria-label={connectLabel}
-                    checked={isMessagePack ? field.value : !field.value}
-                    onCheckedChange={(checked) => field.onChange(isMessagePack ? checked : !checked)}
-                    disabled={inputsDisabled}
-                  />
-                </label>
-              )}
-            />
+            ))}
           </div>
         </section>
 

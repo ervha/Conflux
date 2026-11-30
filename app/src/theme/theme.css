@@ -14,7 +14,6 @@
   --board-hud: oklch(0.995 0.002 248 / 0.94);
   --board-node: oklch(1 0 0);
   --board-node-border: oklch(0.82 0.008 248);
-  --board-node-disabled: oklch(0.935 0.004 248);
   --board-node-shadow: 0 1px 2px oklch(0.15 0.01 250 / 0.07), 0 0 0 1px oklch(0.15 0.01 250 / 0.02);
   --board-row: oklch(0.968 0.004 248);
   --board-row-border: oklch(0.885 0.006 248);
@@ -28,7 +27,6 @@
   --board-hud: oklch(0.195 0.008 255 / 0.94);
   --board-node: oklch(0.195 0.007 255);
   --board-node-border: oklch(0.32 0.01 255);
-  --board-node-disabled: oklch(0.165 0.005 255);
   --board-node-shadow: 0 1px 3px oklch(0 0 0 / 0.45);
   --board-row: oklch(0.16 0.006 255);
   --board-row-border: oklch(0.275 0.008 255);
@@ -42,7 +40,6 @@
   --color-board-hud: var(--board-hud);
   --color-board-node: var(--board-node);
   --color-board-node-border: var(--board-node-border);
-  --color-board-node-disabled: var(--board-node-disabled);
   --color-board-row: var(--board-row);
   --color-board-row-border: var(--board-row-border);
   --color-board-active: var(--board-active);

@@ -109,13 +109,13 @@ export function PartSpecArticle({ part }: PartSpecArticleProps) {
           <div>
             <dt className="text-muted-foreground">初期表示</dt>
             <dd className="mt-0.5 font-medium text-foreground">
-              {part.initialStates.isVisible ? '表示' : '非表示'}
+              {part.initialStates.isVisible ? '表示ON' : '表示OFF'}
             </dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">初期有効</dt>
+            <dt className="text-muted-foreground">初期送受信</dt>
             <dd className="mt-0.5 font-medium text-foreground">
-              {!part.initialStates.isConnectEnabled ? '無効（要有効化）' : '有効'}
+              {part.initialStates.isConnectEnabled ? '送受信ON' : '送受信OFF'}
             </dd>
           </div>
           <div>

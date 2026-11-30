@@ -16,6 +16,7 @@ import { memo, useContext, useEffect, useEffectEvent, type CSSProperties } from 
 import { cn } from 'cn';
 import { Badge } from '@/components/ui/badge';
 import {
+  CUBE_TYPES,
   CubeType,
   formatChannel,
   getConnectShortLabel,
@@ -31,6 +32,7 @@ import { canUserTrigger, displayTimerSeconds, isTimerPart, type NodeState } from
 import { WIRE_HANDLE_ID, nodeHeight, rowHandleId } from '@/layout';
 import { useBoardStore } from '@/stores/useBoardStore';
 import { useSpaceStore } from '@/stores/useSpaceStore';
+import { partStateOffLabels } from '@/parts/partStatePresentation';
 import { NODE } from '@/theme/dimensions';
 import { BoardEmphasisContext } from './boardEmphasis';
 import { channelBadgeBackgroundColor, channelBadgeTextColor, channelColor } from './channelColors';
@@ -51,7 +53,7 @@ interface BadgeSpec {
 }
 
 function buildStateBadges(part: Part, state: NodeState, issues?: readonly PartIssue[]): BadgeSpec[] {
-  const list: BadgeSpec[] = [];
+  const list: BadgeSpec[] = partStateOffLabels(state).map((text) => ({ text, tone: 'secondary' }));
   if (issues && issues.length > 0) {
     list.push({
       text: '要修正',
@@ -99,11 +101,6 @@ function buildStateBadges(part: Part, state: NodeState, issues?: readonly PartIs
       list.push({ text: '達成', tone: 'info' });
     }
   }
-  if (!state.isConnectEnabled) list.push({ text: '無効', tone: 'danger' });
-  if (!state.isVisible) list.push({ text: '非表示', tone: 'warning' });
-  if (!state.isTouchable) list.push({ text: '接触OFF', tone: 'secondary' });
-  if (!state.isAccessible) list.push({ text: '操作OFF', tone: 'secondary' });
-
   for (const param of formatCubeParamBadges(part)) {
     list.push({
       text: param.text,
@@ -275,10 +272,8 @@ function PartNodeComponent({ id, selected }: NodeProps<PartFlowNode>) {
 
   const frameClass = cn(
     'board-motion box-border overflow-hidden rounded-lg border transition-[border-color,opacity,outline-color] duration-150 ease-out select-none',
-    nodeState.isConnectEnabled
-      ? 'bg-board-node border-board-node-border'
-      : 'bg-board-node-disabled border-dashed border-board-node-border',
-    nodeState.isPoweredOn && nodeState.isConnectEnabled && 'border-board-success',
+    'bg-board-node',
+    nodeState.isPoweredOn ? 'border-board-success' : 'border-board-node-border',
     highlighted && 'outline-2 outline-board-active -outline-offset-1',
     !highlighted && selected && 'outline-2 outline-ring -outline-offset-1',
     !highlighted && !selected && emphasis === 'focused' && 'outline-1 outline-ring -outline-offset-1',
@@ -307,11 +302,11 @@ function PartNodeComponent({ id, selected }: NodeProps<PartFlowNode>) {
           </span>
         </div>
         <div className="flex items-center gap-1.5">
-          {!nodeState.isConnectEnabled && (
-            <Badge variant="danger" className="rounded-sm py-0 text-[11px]">
-              無効
+          {partStateOffLabels(nodeState).map((label) => (
+            <Badge key={label} variant="secondary" className="rounded-sm py-0 text-[11px]">
+              {label}
             </Badge>
-          )}
+          ))}
           {nodeState.isPoweredOn && (
             <Badge variant="success" className="rounded-sm py-0 text-[11px]">
               ON
@@ -330,12 +325,12 @@ function PartNodeComponent({ id, selected }: NodeProps<PartFlowNode>) {
 
   const badges = buildStateBadges(part, nodeState, issues);
   const hasInteractiveSend = rows.some((r) => isSendType(r.type));
-  const triggerLabel =
-    isSwitchCube(part.cubeType)
-      ? nodeState.isPoweredOn
-        ? 'OFFにする'
-        : 'ONにする'
-      : '操作';
+  const triggerKind = CUBE_TYPES[part.cubeType].userTriggerKind;
+  const triggerAxis = triggerKind === 'touch' ? '接触' : triggerKind === 'access' ? 'アクセス' : null;
+  const triggerEnabled = canUserTrigger(part.cubeType, nodeState);
+  const triggerLabel = isSwitchCube(part.cubeType)
+    ? `${triggerAxis}で${nodeState.isPoweredOn ? 'OFF' : 'ON'}にする`
+    : triggerAxis;
 
   return (
     <div
@@ -394,19 +389,21 @@ function PartNodeComponent({ id, selected }: NodeProps<PartFlowNode>) {
             </div>
           )}
           {isSimMode ? (
-            <button
-              type="button"
-              disabled={!canUserTrigger(part.cubeType, nodeState)}
-              title={canUserTrigger(part.cubeType, nodeState) ? `${part.name} を操作` : '無効状態のため操作できません'}
-              className="inline-flex h-6 items-center gap-1 rounded-sm border border-board-row-border bg-secondary px-1.5 text-[10.5px] font-medium text-foreground transition-colors duration-150 hover:bg-accent disabled:opacity-40"
-              onClick={(e) => {
-                e.stopPropagation();
-                useBoardStore.getState().userTrigger(id);
-              }}
-            >
-              {hasInteractiveSend && <Play className="size-2.5" aria-hidden="true" />}
-              <span>{triggerLabel}</span>
-            </button>
+            triggerAxis && (
+              <button
+                type="button"
+                disabled={!triggerEnabled}
+                title={triggerEnabled ? undefined : `${triggerAxis}OFFのため操作できません`}
+                className="inline-flex h-6 items-center gap-1 rounded-sm border border-board-row-border bg-secondary px-1.5 text-[10.5px] font-medium text-foreground transition-colors duration-150 hover:bg-accent disabled:opacity-40"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  useBoardStore.getState().userTrigger(id);
+                }}
+              >
+                {hasInteractiveSend && <Play className="size-2.5" aria-hidden="true" />}
+                <span>{triggerLabel}</span>
+              </button>
+            )
           ) : (
             canEdit &&
             onEditPart && (

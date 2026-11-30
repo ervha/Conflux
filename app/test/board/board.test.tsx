@@ -880,6 +880,49 @@ describe('BoardWorkspace (P06)', () => {
     }
   });
 
+  it('4軸の状態を表示し、直接操作のボタンは種別で選び該当する軸だけで制御する', async () => {
+    const seed = buildPresetSeed('empty');
+    await openPreviewSession('empty', 'owner', undefined, {
+      ...seed,
+      parts: [
+        { id: 'touch', name: '接触で操作するパーツ', cubeType: CubeType.footSwitch, isTouchable: true },
+        { id: 'access', name: 'アクセスで操作するパーツ', cubeType: CubeType.accessSwitch },
+        { id: 'counter', name: '直接操作のないパーツ', cubeType: CubeType.counter },
+      ].map(({ isTouchable = false, ...part }, index) => ({
+        ...createPart({ ...part, spaceId: seed.spaceId, order: String(index), x: index * 320 }),
+        isVisible: false,
+        isTouchable,
+        isAccessible: false,
+        isConnectEnabled: false,
+      })),
+    });
+    let flow: ReactFlowInstance<PartFlowNode, WireFlowEdge> | undefined;
+    render(<BoardWorkspace onInit={(instance) => { flow = instance; }} />);
+    const touch = within(await screen.findByTestId('rf__node-touch'));
+    const access = within(await screen.findByTestId('rf__node-access'));
+    const counter = within(await screen.findByTestId('rf__node-counter'));
+    const flags = ['表示OFF', '接触OFF', 'アクセスOFF', '送受信OFF'];
+    for (const flag of flags) expect(access.getByText(flag)).toBeVisible();
+    expect(touch.queryByText('接触OFF')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'シミュレーション開始' }));
+    const touchButton = touch.getByRole('button', { name: '接触でONにする' });
+    expect(touchButton).toBeEnabled();
+    fireEvent.click(touchButton);
+    expect(touch.getByRole('button', { name: '接触でOFFにする' })).toBeEnabled();
+    expect(touch.getByText('送受信OFF')).toBeVisible();
+    expect(access.getByRole('button', { name: 'アクセスでONにする' })).toBeDisabled();
+    expect(access.queryByRole('button', { name: /^接触/ })).not.toBeInTheDocument();
+    expect(counter.getAllByRole('button')).toEqual([
+      counter.getByRole('button', { name: '直接操作のないパーツの操作メニュー' }),
+    ]);
+
+    await waitFor(() => expect(flow?.viewportInitialized).toBe(true));
+    await act(async () => { await flow?.zoomTo(0.2); });
+    await waitFor(() => expect(access.queryByRole('button')).not.toBeInTheDocument());
+    for (const flag of flags) expect(access.getByText(flag)).toBeVisible();
+  });
+
   it('編集時だけ接続ハンドルを表示し、シミュレーション中と簡略表示では隠す', async () => {
     await openPreviewSession('showcase', 'owner');
     let flow: ReactFlowInstance<PartFlowNode, WireFlowEdge> | undefined;
