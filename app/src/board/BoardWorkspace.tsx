@@ -158,7 +158,7 @@ function BoardWorkspaceInner({
       spaceId: store.spaceId,
       nonce: sessionNonceRef.current,
       target: { mode: 'create', cubeType },
-      initialMeta: buildNewPartMeta(store.spaceId, orderedParts(store.content)),
+      initialMeta: buildNewPartMeta(store.spaceId),
       basePart: null,
     });
   }, []);

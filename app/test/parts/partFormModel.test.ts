@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { keysBetween } from '@/data';
+import { GRID_SIZE, nodeHeight } from '@/layout';
+import { NODE } from '@/theme/dimensions';
 import {
   CONNECT_TYPES,
   CUBE_TYPE_IDS,
@@ -64,22 +66,65 @@ describe('partFormModel (P07 純粋関数)', () => {
     expect(area.connects[0]!.type).toBe(getSendOptions(CubeType.touchArea)[0]);
   });
 
-  it('computeNewPartPosition は (100, 100) を基準に重ならない座標を返す', () => {
-    expect(computeNewPartPosition([])).toEqual({ x: 100, y: 100 });
-
-    const p1 = createPart({
+  describe('computeNewPartPosition', () => {
+    const part = createPart({
       id: 'p1',
       spaceId: 's1',
       cubeType: CubeType.commonOther,
       order: 'V',
       name: 'P1',
-      x: 100,
-      y: 100,
     });
-    expect(computeNewPartPosition([p1])).toEqual({ x: 140, y: 140 });
 
-    const p2 = { ...p1, id: 'p2', x: 140, y: 140 };
-    expect(computeNewPartPosition([p1, p2])).toEqual({ x: 180, y: 180 });
+    it('盤面が空なら基準座標を返す', () => {
+      expect(computeNewPartPosition([], part)).toEqual({ x: 100, y: 100 });
+    });
+
+    it('連続追加したパーツの矩形が互いに重ならない', () => {
+      const existingParts = [part];
+      for (let i = 0; i < 3; i++) {
+        const pos = computeNewPartPosition(existingParts, part);
+        for (const existing of existingParts) {
+          expect(
+            pos.x + NODE.width <= existing.x ||
+            existing.x + NODE.width <= pos.x ||
+            pos.y + nodeHeight(part) <= existing.y ||
+            existing.y + nodeHeight(existing) <= pos.y,
+          ).toBe(true);
+        }
+        existingParts.push({ ...part, ...pos });
+      }
+    });
+
+    it('既存パーツと新規パーツの両方で説明による高さの違いを判定する', () => {
+      const described = { ...part, description: '説明' };
+      const above = { ...part, y: 100 - nodeHeight(part) };
+      const below = { ...part, y: 100 + nodeHeight(part) };
+
+      expect(computeNewPartPosition([above], part)).toEqual({ x: 100, y: 100 });
+      expect(computeNewPartPosition([{ ...above, description: described.description }], part).y)
+        .toBeGreaterThanOrEqual(above.y + nodeHeight(described));
+      expect(computeNewPartPosition([below], part)).toEqual({ x: 100, y: 100 });
+      expect(computeNewPartPosition([below], described).x).toBeGreaterThanOrEqual(below.x + NODE.width);
+    });
+
+    it('従来の500候補がすべて埋まっていても右側の空きを返す', () => {
+      const existingParts = Array.from({ length: 500 }, (_, step) => ({
+        ...part,
+        x: 100 + Math.floor(step / 10) * 320 + (step % 10) * GRID_SIZE,
+        y: 100 + (step % 10) * GRID_SIZE,
+      }));
+
+      const pos = computeNewPartPosition(existingParts, part);
+
+      expect(pos.x).toBeGreaterThan(100 + 49 * 320 + 9 * GRID_SIZE);
+      for (const existing of existingParts) {
+        expect(
+          existing.x + NODE.width <= pos.x ||
+          existing.y + nodeHeight(existing) <= pos.y ||
+          pos.y + nodeHeight(part) <= existing.y,
+        ).toBe(true);
+      }
+    });
   });
 
   it('applyCubeTypeTransition は固有パラメータを切り替え、タイマー間のみ秒数を残し、不可コネクト種別を置換する', () => {
@@ -258,7 +303,7 @@ describe('partFormModel (P07 純粋関数)', () => {
   });
 
   it('createPartFormResolver と classifyPartIssues が partSchema のエラーを重複なく割り当てる', async () => {
-    const meta = buildNewPartMeta('s1', []);
+    const meta = buildNewPartMeta('s1');
     const resolver = createPartFormResolver(meta);
     const form = buildNewPartFormValues(CubeType.commonOther, 'r1');
     form.connects.push({
