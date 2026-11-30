@@ -7,8 +7,8 @@ import {
   SPACE_EXPORT_VERSION,
   canonical,
   decodeSpaceFile,
-  defaultConfluxFilename,
-  downloadConfluxFile,
+  defaultSpaceExportFilename,
+  downloadSpaceFile,
   encodeConfluxFile,
   exportSpaceJson,
   importSpaceToGuest,
@@ -57,7 +57,7 @@ describe('io (P15 入出力)', () => {
   it('.conflux で1スペースを書き出して読み込むと、スペース・パーツ・メモ・タグ・固有パラメータが往復し ID が振り直される', async () => {
     const { spaceId: origSpaceId, content } = toSpaceContent('showcase');
     const fixedDate = new Date('2026-11-28T03:00:00.000Z');
-    expect(defaultConfluxFilename(content.name, fixedDate)).toBe(
+    expect(defaultSpaceExportFilename(content.name, CONFLUX_FILE_EXTENSION, fixedDate)).toBe(
       `サンプル回路 (全20種)_2026-11-28${CONFLUX_FILE_EXTENSION}`,
     );
 
@@ -318,7 +318,7 @@ describe('io (P15 入出力)', () => {
     expect((await decodeSpaceFile(new Uint8Array([0x1f, 0x8b, 0x08, 0x00, 0xff]))).ok).toBe(false);
   });
 
-  it('downloadConfluxFile が .conflux 拡張子でダウンロードリンクをクリックしてクリーンアップする', async () => {
+  it('downloadSpaceFile が .conflux 拡張子でダウンロードリンクをクリックしてクリーンアップする', async () => {
     const { content } = toSpaceContent('showcase');
     const createUrlSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:conflux-test');
     const revokeUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
@@ -334,7 +334,7 @@ describe('io (P15 入出力)', () => {
     });
 
     try {
-      await downloadConfluxFile(content, { exportedAt: new Date('2026-11-28T03:00:00.000Z') });
+      await downloadSpaceFile(content, CONFLUX_FILE_EXTENSION, { exportedAt: new Date('2026-11-28T03:00:00.000Z') });
       expect(createUrlSpy).toHaveBeenCalledTimes(1);
       expect(clickSpy).toHaveBeenCalledTimes(1);
       expect(revokeUrlSpy).toHaveBeenCalledWith('blob:conflux-test');
