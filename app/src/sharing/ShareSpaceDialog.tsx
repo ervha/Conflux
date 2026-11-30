@@ -1,7 +1,7 @@
 // スペース共有（招待リンク発行・一覧・失効、参加者管理、スペース改名・削除・退出）ダイアログ（P14・J2・J4）。
 // 所有者移譲の操作は設けない。権限判定は deriveSpaceCapabilities に統一する。
 import { Check, Copy, Link2, Lock, LogOut, Plus, Shield, Trash2, UserMinus, Users } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type Ref } from 'react';
 import type { AppBackend } from '@/backend';
 import {
   AlertDialog,
@@ -49,6 +49,7 @@ import { useSpaceStore } from '@/stores/useSpaceStore';
 
 export interface ShareSpaceDialogProps {
   readonly open: boolean;
+  readonly focusDeleteSection?: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly backend: AppBackend;
   readonly auth: AuthState;
@@ -88,6 +89,8 @@ function formatDate(ms: number | null): string {
 }
 
 function ShareSpaceBody({
+  focusDeleteSection,
+  deleteHeadingRef,
   onOpenChange,
   backend,
   auth,
@@ -99,10 +102,10 @@ function ShareSpaceBody({
   onSpaceRenamed,
   onSpaceDeleted,
   onSpaceLeft,
-}: Omit<ShareSpaceDialogProps, 'open' | 'source'> & { readonly caps: SpaceCapabilities }) {
+}: Omit<ShareSpaceDialogProps, 'open' | 'source'> & { readonly caps: SpaceCapabilities; readonly deleteHeadingRef: Ref<HTMLHeadingElement> }) {
   const dispatch = useSpaceStore((s) => s.dispatch);
 
-  const [tab, setTab] = useState<ShareTab>('invites');
+  const [tab, setTab] = useState<ShareTab>(focusDeleteSection ? 'manage' : 'invites');
   const [invites, setInvites] = useState<readonly InviteInfo[]>([]);
   const [members, setMembers] = useState<readonly MemberInfo[]>([]);
   const [loading, setLoading] = useState(Boolean(spaceId && caps.canManageSharing));
@@ -391,7 +394,9 @@ function ShareSpaceBody({
             {caps.canDeleteSpace && (
               <div className="flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-board-danger-subtle/30 p-3.5">
                 <div>
-                  <p className="font-semibold text-foreground">端末内のスペースを削除</p>
+                  <h3 ref={deleteHeadingRef} tabIndex={-1} className="font-semibold text-foreground">
+                    端末内のスペースを削除
+                  </h3>
                   <p className="text-xs text-muted-foreground">
                     端末内からこのスペースと履歴を削除します。
                   </p>
@@ -664,7 +669,9 @@ function ShareSpaceBody({
 
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/35 bg-board-danger-subtle/35 p-3.5">
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-foreground">スペースを削除</p>
+                    <h3 ref={deleteHeadingRef} tabIndex={-1} className="font-semibold text-foreground">
+                      スペースを削除
+                    </h3>
                     <p className="mt-0.5 text-xs text-muted-foreground">
                       パーツ・メモ・チェック・招待・参加者を削除し、スペースを無効化します。この操作は取り消せません。
                     </p>
@@ -806,6 +813,7 @@ function ShareSpaceBody({
 
 export function ShareSpaceDialog({
   open,
+  focusDeleteSection = false,
   onOpenChange,
   backend,
   auth,
@@ -818,6 +826,7 @@ export function ShareSpaceDialog({
   onSpaceDeleted,
   onSpaceLeft,
 }: ShareSpaceDialogProps) {
+  const deleteHeadingRef = useRef<HTMLHeadingElement>(null);
   const caps = deriveSpaceCapabilities({
     role,
     auth,
@@ -827,7 +836,16 @@ export function ShareSpaceDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl" aria-label="スペースの共有と管理">
+      <DialogContent
+        className="sm:max-w-xl"
+        aria-label="スペースの共有と管理"
+        onOpenAutoFocus={(event) => {
+          const heading = deleteHeadingRef.current;
+          if (!focusDeleteSection || !heading) return;
+          event.preventDefault();
+          heading.focus();
+        }}
+      >
         <DialogHeader>
           <div className="flex flex-wrap items-center gap-2">
             <DialogTitle>スペースの共有・管理</DialogTitle>
@@ -844,6 +862,8 @@ export function ShareSpaceDialog({
         </DialogHeader>
 
         <ShareSpaceBody
+          focusDeleteSection={focusDeleteSection && caps.canDeleteSpace}
+          deleteHeadingRef={deleteHeadingRef}
           onOpenChange={onOpenChange}
           backend={backend}
           auth={auth}

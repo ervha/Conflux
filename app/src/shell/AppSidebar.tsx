@@ -9,6 +9,7 @@ import {
   Plus,
   RotateCcw,
   Share2,
+  Trash2,
   Upload,
 } from 'lucide-react';
 import { useRef, type ChangeEvent } from 'react';
@@ -225,6 +226,18 @@ export function AppSidebar({
               ? 'スペース情報・退出'
               : 'スペース管理・共有'}
         </Button>
+        {currentSpaceId && caps.canDeleteSpace && (
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            className="w-full justify-start text-board-danger-ink"
+            onClick={() => setActiveDialog('share-delete')}
+          >
+            <Trash2 />
+            スペースを削除
+          </Button>
+        )}
       </SidebarSection>
 
       <SidebarSection collapsible heading="スペースの入出力">
