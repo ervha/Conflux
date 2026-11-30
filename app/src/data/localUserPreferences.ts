@@ -55,19 +55,27 @@ function defaultStorage(): Storage | null {
 }
 
 // Catalog changes are device-local and take precedence over a cached account theme.
-type LocalThemeOverride = { readonly catalogThemeOverride?: true };
+type LocalCatalogPreferences = {
+  readonly catalogThemeOverride?: true;
+  readonly catalogFuzzySearch?: boolean;
+};
+
+export const DEFAULT_CATALOG_FUZZY_SEARCH = true;
 
 export function loadLocalUserPreferences(
   storage: Pick<Storage, 'getItem'> | null = defaultStorage(),
-): UserPreferences & LocalThemeOverride {
+): UserPreferences & LocalCatalogPreferences {
   if (!storage) return DEFAULT_USER_PREFERENCES;
   try {
     const raw = storage.getItem(USER_PREFS_STORAGE_KEY);
     if (!raw) return DEFAULT_USER_PREFERENCES;
-    const parsed = JSON.parse(raw) as Partial<{ theme: unknown; board: unknown; catalogThemeOverride: unknown }>;
+    const parsed = JSON.parse(raw) as Partial<{ theme: unknown; board: unknown; catalogThemeOverride: unknown; catalogFuzzySearch: unknown }>;
     return {
       theme: isValidThemePreference(parsed?.theme) ? parsed.theme : DEFAULT_USER_PREFERENCES.theme,
       board: sanitizeBoardPreferences(parsed?.board, DEFAULT_USER_PREFERENCES.board),
+      ...(typeof parsed?.catalogFuzzySearch === 'boolean'
+        ? { catalogFuzzySearch: parsed.catalogFuzzySearch }
+        : {}),
       ...(parsed?.catalogThemeOverride === true && isValidThemePreference(parsed.theme)
         ? { catalogThemeOverride: true }
         : {}),
@@ -78,7 +86,7 @@ export function loadLocalUserPreferences(
 }
 
 export function saveLocalUserPreferences(
-  prefs: UserPreferences & LocalThemeOverride,
+  prefs: UserPreferences & LocalCatalogPreferences,
   storage: Pick<Storage, 'setItem'> | null = defaultStorage(),
 ): void {
   if (!storage) return;

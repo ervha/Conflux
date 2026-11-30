@@ -34,6 +34,16 @@ describe('filterParts', () => {
     ).toEqual([CubeType.timerB]);
   });
 
+  it('促音の省略を含む候補を返し、完全一致と前方一致を優先する', () => {
+    const filter = { ...DEFAULT_CATALOG_FILTER, query: 'フットスイッチ' };
+    expect(filterParts([...parts].reverse(), filter).slice(0, 2).map((p) => p.id))
+      .toEqual([CubeType.footSwitch, CubeType.footSwitchB]);
+
+    const variant = { ...filter, query: 'ふとすいち' };
+    expect(filterParts(parts, variant).map((p) => p.id)).toContain(CubeType.footSwitch);
+    expect(filterParts(parts, variant, false)).toEqual([]);
+  });
+
   it('分類で絞り込める', () => {
     const logic = filterParts(parts, {
       ...DEFAULT_CATALOG_FILTER,

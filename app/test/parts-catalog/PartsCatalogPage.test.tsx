@@ -68,6 +68,22 @@ describe('PartsCatalogPage', () => {
     expect(screen.getByRole('status')).toHaveTextContent('全 20 種を表示中');
   });
 
+  it('表記ゆれを含めて検索し、保存した設定を反映する', () => {
+    render(<PartsCatalogPage />);
+    const search = screen.getByLabelText('キーワード検索');
+    fireEvent.change(search, { target: { value: 'たいまｷｭｰﾌﾞ' } });
+
+    const results = screen.getByRole('region', { name: '検索結果' });
+    expect(within(results).getAllByRole('article')[0]).toHaveAccessibleName('タイマーキューブ');
+
+    saveLocalUserPreferences({ ...loadLocalUserPreferences(), catalogFuzzySearch: false });
+    fireEvent(window, new StorageEvent('storage', { key: USER_PREFS_STORAGE_KEY }));
+    expect(screen.getByRole('region', { name: '検索結果なし' })).toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: 'タイマーキューブ' } });
+    expect(screen.getByRole('article', { name: 'タイマーキューブ' })).toBeInTheDocument();
+  });
+
   it('分類・確認状態・送受信動作による絞り込みと解除ができる', () => {
     render(<PartsCatalogPage />);
 
