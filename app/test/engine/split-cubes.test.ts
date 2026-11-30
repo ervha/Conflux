@@ -30,20 +30,40 @@ describe('分割した種別のシミュレーション', () => {
     },
   );
 
-  it.each([CubeType.arksDecoy, CubeType.messagePack])(
-    '%s は操作で送信し、受信で説明文を表示する',
-    (cubeType) => {
-      const sim = new Sim([
-        part('message', [conn('access', T.sendActionInteract, 1), conn('message', T.showMessage, 2)],
-          { cubeType, description: '案内' }),
-        part('target', [conn('hide', T.hide, 1)]),
-      ]);
-      sim.userTrigger('message');
-      expect(sim.node('target').isVisible).toBe(false);
-      expect(sim.receive('message', 1).messages).toEqual([{ partId: 'message', message: '案内' }]);
-      expect(sim.node('message').currentDisplayMessage).toBe('案内');
-    },
-  );
+  it('メッセージパックはアクセスで送信し、メッセージ表示の受信で説明文を表示する', () => {
+    const sim = new Sim([
+      part('message', [
+        conn('access', T.sendActionInteract, 1),
+        conn('message', T.showMessage, 2),
+        conn('receive', T.receive, 3),
+      ], { cubeType: CubeType.messagePack, description: '案内' }),
+      part('target', [conn('hide', T.hide, 1)]),
+    ]);
+    sim.userTrigger('message');
+    expect(sim.node('target').isVisible).toBe(false);
+    expect(sim.receive('message', 2).messages).toEqual([]);
+    expect(sim.receive('message', 1).messages).toEqual([{ partId: 'message', message: '案内' }]);
+  });
+
+  it('アークスデコイは受信で接触とアクセスを切り替える', () => {
+    const sim = new Sim([
+      part('decoy', [
+        conn('access', T.sendActionInteract, 1),
+        conn('touch-off', T.disableTouchable, 2),
+        conn('touch-on', T.enableTouchable, 3),
+        conn('access-off', T.disableAccessible, 4),
+      ], { cubeType: CubeType.arksDecoy }),
+      part('target', [conn('hide', T.hide, 1)]),
+    ]);
+    sim.receive('decoy', 1);
+    expect(sim.node('decoy').isTouchable).toBe(false);
+    sim.userTrigger('decoy');
+    expect(sim.node('target').isVisible).toBe(false);
+    sim.receive('decoy', 2);
+    expect(sim.node('decoy').isTouchable).toBe(true);
+    sim.receive('decoy', 3);
+    expect(sim.node('decoy').isAccessible).toBe(false);
+  });
 });
 
 describe('Dart 比較から外れた回路が使っていた操作', () => {
