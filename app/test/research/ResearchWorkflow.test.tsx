@@ -5,7 +5,7 @@ import { researchKey } from '@/research/researchIds';
 import { buildResearchItems } from '@/research/researchItems';
 import { saveResearchName } from '@/research/researchName';
 import {
-  advanceResearch, initialConnectItems, researchRecordSchema,
+  advanceResearch, canWithdrawResearch, initialConnectItems, researchRecordSchema,
   type MasterItem, type ResearchKind, type ResearchRecord, type ResearchRecords,
 } from '@/research/researchRecords';
 import type { ResearchStore } from '@/research/researchStore';
@@ -25,12 +25,13 @@ beforeEach(() => {
   ];
 });
 
-function visit(uid: string, name: string) {
+function visit(uid: string, name: string, isAdmin = false) {
   saveResearchName(name);
   let publishRecords: (next: ResearchRecords) => void;
   let publishMaster: (next: readonly MasterItem[]) => void;
   const store: ResearchStore = {
     uid,
+    isAdmin,
     subscribeRecords(read) {
       publishRecords = read;
       read(records);
@@ -43,7 +44,7 @@ function visit(uid: string, name: string) {
     },
     async send(action) {
       const key = researchKey(action);
-      const record = advanceResearch(records.get(key), action, uid, '2026-11-29');
+      const record = advanceResearch(records.get(key), action, uid, '2026-11-29', isAdmin);
       records = new Map(records);
       if (record) {
         records.set(key, record);
@@ -120,7 +121,7 @@ it('優先調査の行から担当表明・属性の結果送信を行い、別�
   visit('author', '調査者A');
   const verified = openPriorityItem();
   expect(verified.getByRole('button', { name: '担当表明を取り消す' })).toBeDisabled();
-  expect(verified.getByText('検証が始まったため、担当表明は取り消せません。')).toBeInTheDocument();
+  expect(verified.getByText('検証済みのため、担当表明は取り消せません。')).toBeInTheDocument();
 });
 
 it.each([false, true])('担当表明を取り消すと未着手になり、別の人が担当できる（提出済み: %s）', async (submitted) => {
@@ -251,4 +252,34 @@ it('旧マスターで報告した項目を保存時の名前と回答で表示�
   expect(entry.getByText('あった')).toBeInTheDocument();
   await clickInDialog('検証済みにする');
   expect(records.get('R-0001-connect')).toMatchObject({ state: '検証済み', result });
+});
+
+it.each([
+  ['調査中', true],
+  ['検証待ち', true],
+  ['検証済み', false],
+] as const)('管理者が他人の担当表明を取り消せるかを記録の状態で判定する（%s）', (state, allowed) => {
+  const record = researchRecordSchema.parse({
+    state, assignee: '調査者A', assigneeUid: 'author',
+    result: { kind: '詳細確認', description: '', rotation: '対応', scale: '対応', color: '両方に対応' },
+    evidence: '', date: '2026-11-29', verifier: '検証者B', verifierUid: 'reviewer',
+  });
+  const action = { kind: 'withdraw', id: 'R-0001', section: '詳細確認' } as const;
+  expect(canWithdrawResearch(record, 'admin', true)).toBe(allowed);
+  const withdraw = () => advanceResearch(record, action, 'admin', '2026-11-29', true);
+  if (allowed) {
+    expect(withdraw()).toBeUndefined();
+  } else {
+    expect(withdraw).toThrow();
+  }
+});
+
+it('管理者は名前を登録せずに他人の担当表明を取り消せる', async () => {
+  const key = researchKey({ id: 'R-0001', section: '詳細確認' });
+  records.set(key, { state: '調査中', assignee: '調査者A', assigneeUid: 'author' });
+  visit('admin', '', true);
+  openItem();
+  await clickInDialog('担当表明を取り消す');
+  expect(records.has(key)).toBe(false);
+  expect(openItem().queryByRole('button', { name: '担当を表明' })).not.toBeInTheDocument();
 });
