@@ -28,10 +28,11 @@ export interface CreateSpaceDialogProps {
 function CreateSpaceBody({
   onOpenChange,
   backend,
+  auth,
   canCreateSpace,
   onCreated,
   onOpenAuth,
-}: Omit<CreateSpaceDialogProps, 'open' | 'auth'> & { readonly canCreateSpace: boolean }) {
+}: Omit<CreateSpaceDialogProps, 'open'> & { readonly canCreateSpace: boolean }) {
   const [name, setName] = useState('新しいスペース');
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -58,14 +59,20 @@ function CreateSpaceBody({
   };
 
   if (!canCreateSpace) {
+    const isAnonymous = auth.kind === 'anonymous';
+
     return (
       <div className="space-y-3 p-5 text-xs">
         <div className="flex items-start gap-2 rounded-lg border bg-surface-subtle p-3.5">
           <Lock className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <div className="space-y-1">
-            <p className="font-semibold text-foreground">匿名ログインではスペースを作成できません</p>
+            <p className="font-semibold text-foreground">
+              {isAnonymous ? '匿名ログインではスペースを作成できません' : 'メールアドレスの確認が必要です'}
+            </p>
             <p className="leading-relaxed text-muted-foreground">
-              匿名ログインは招待リンクからの参加（閲覧・編集）専用です。新しく自分のスペースを作成するには、Google アカウントへの紐付けが必要です。
+              {isAnonymous
+                ? '匿名ログインは招待リンクからの参加（閲覧・編集）専用です。新しく自分のスペースを作成するには、Google アカウントへの紐付けが必要です。'
+                : 'スペースを作成するには、確認メールに記載されたリンクを開いてください。'}
             </p>
           </div>
         </div>
@@ -81,7 +88,7 @@ function CreateSpaceBody({
               onOpenAuth();
             }}
           >
-            Google アカウントに紐付ける
+            {isAnonymous ? 'Google アカウントに紐付ける' : 'メールアドレスの確認に進む'}
           </Button>
         </DialogFooter>
       </div>
@@ -159,6 +166,7 @@ export function CreateSpaceDialog({
           <CreateSpaceBody
             onOpenChange={onOpenChange}
             backend={backend}
+            auth={auth}
             canCreateSpace={caps.canCreateSpace}
             onCreated={onCreated}
             onOpenAuth={onOpenAuth}

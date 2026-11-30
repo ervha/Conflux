@@ -24,9 +24,7 @@ import {
   buildConnectTypeCatalog,
   buildPartCatalog,
   countByVerificationStatus,
-  PART_SUPPLEMENTS,
   summarizeVerificationStatus,
-  VERIFICATION_ASPECT_ORDER,
   type VerificationAspectKey,
   type VerificationRecord,
 } from '@/parts-catalog';
@@ -112,18 +110,16 @@ describe('buildPartCatalog', () => {
     }
   });
 
-  it('現時点では実機確認済み（verified）が 0 件で、資料ベースと未確認のみで構成される', () => {
-    for (const cubeId of CUBE_TYPE_IDS) {
-      for (const aspect of VERIFICATION_ASPECT_ORDER) {
-        expect(PART_SUPPLEMENTS[cubeId].verification[aspect].status).not.toBe('verified');
-      }
+  it('共通 / その他、アークスデコイ、メッセージパックの挙動・制約は実機確認済み', () => {
+    for (const id of [CubeType.commonOther, CubeType.arksDecoy, CubeType.messagePack]) {
+      expect(catalog.find((part) => part.id === id)?.verification.behavior.status).toBe('verified');
     }
 
     const counts = countByVerificationStatus(catalog);
     expect(counts).toEqual({
       verified: 0,
-      documented: 11,
-      unverified: 9,
+      documented: 14,
+      unverified: 6,
     });
   });
 
