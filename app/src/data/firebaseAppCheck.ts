@@ -1,5 +1,5 @@
 import type { FirebaseApp } from 'firebase/app';
-import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 
 declare global {
   interface Window {
@@ -17,7 +17,7 @@ export function initializeFirebaseAppCheck(app: FirebaseApp): void {
   }
 
   initializeAppCheck(app, {
-    provider: new ReCaptchaV3Provider(siteKey.trim()),
+    provider: new ReCaptchaEnterpriseProvider(siteKey.trim()),
     isTokenAutoRefreshEnabled: true,
   });
 }
