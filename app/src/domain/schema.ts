@@ -20,7 +20,7 @@ import {
   SOUND_EFFECT_B_IDS,
   TEXT_EFFECT_IDS,
 } from './cubeParams';
-import { CUBE_TYPE_IDS, CUBE_TYPES, CubeType, type CubeTypeId, getCubeLabel, isSwitchCube } from './cubeTypes';
+import { CUBE_TYPE_IDS, CUBE_TYPES, CubeType, type CubeTypeId, getCubeLabel, getSendOptions, getReceiveOptions, isSwitchCube } from './cubeTypes';
 
 // ---------------------------------------------------------------------------
 // 共通の部品
@@ -193,8 +193,7 @@ export type PartRule =
   | 'send_limit'
   | 'send_on_duplicate'
   | 'send_off_duplicate'
-  | 'logic_cond1_duplicate'
-  | 'logic_cond2_duplicate'
+  | 'unsupported_connect_type'
   | 'receive_duplicate';
 
 /**
@@ -218,6 +217,9 @@ export const partSchema = partShapeSchema.superRefine((part, ctx) => {
   const typeCounts = new Map<ConnectTypeId, number>();
 
   for (const row of rows) {
+    if (!(isSendType(row.type) ? getSendOptions(cube) : getReceiveOptions(cube)).includes(row.type)) {
+      issue('unsupported_connect_type', `「${getCubeLabel(cube)}」に「${getConnectLabel(row.type)}」は設定できません。`, ['connects', row.id, 'type']);
+    }
     typeCounts.set(row.type, (typeCounts.get(row.type) ?? 0) + 1);
     if (isSendType(row.type)) {
       sendCount++;
@@ -232,7 +234,7 @@ export const partSchema = partShapeSchema.superRefine((part, ctx) => {
     if (cube === CubeType.random) {
       issue('send_limit', `ランダムキューブの送信設定は最大 5 個までです。${current}`, ['connects']);
     } else if (isSwitchCube(cube)) {
-      issue('send_limit', `ボタン・スイッチの送信設定は最大 2 個までです。${current}`, ['connects']);
+      issue('send_limit', `「${getCubeLabel(cube)}」の送信設定は最大 2 個までです。${current}`, ['connects']);
     } else {
       issue('send_limit', `「${getCubeLabel(cube)}」の送信設定は最大 ${maxSend} 個までです。${current}`, ['connects']);
     }
@@ -244,15 +246,6 @@ export const partSchema = partShapeSchema.superRefine((part, ctx) => {
     }
     if (sendOffCount > 1) {
       issue('send_off_duplicate', '「送信: オフになる時」は最大 1 個まで設定可能です。', ['connects']);
-    }
-  }
-
-  if (cube === CubeType.logicAnd) {
-    if ((typeCounts.get(ConnectType.receiveCond1) ?? 0) > 1) {
-      issue('logic_cond1_duplicate', '混合キューブの「動作: 受信 (条件1)」は最大 1 個まで設定可能です。', ['connects']);
-    }
-    if ((typeCounts.get(ConnectType.receiveCond2) ?? 0) > 1) {
-      issue('logic_cond2_duplicate', '混合キューブの「動作: 受信 (条件2)」は最大 1 個まで設定可能です。', ['connects']);
     }
   }
 

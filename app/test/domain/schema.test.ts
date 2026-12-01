@@ -211,7 +211,7 @@ describe('検証規則（現行の validatePart）', () => {
 
   it('その他のキューブの送信上限のメッセージは表示名を使う（内部 ID を出さない）', () => {
     expect(
-      validatePart(part(CubeType.delay, { connects: rows([ConnectType.sendActionInteract, 1], [ConnectType.sendActionInteract, 2]) })),
+      validatePart(part(CubeType.delay, { connects: rows([ConnectType.sendDelayElapsed, 1], [ConnectType.sendDelayElapsed, 2]) })),
     ).toEqual(['「ディレイキューブ」の送信設定は最大 1 個までです。（現在: 2 個）']);
   });
 
@@ -237,7 +237,6 @@ describe('検証規則（現行の validatePart）', () => {
       'チャンネル番号は 001〜999 の範囲で指定してください。',
       'パーツ名を入力してください。',
       '「混合キューブ」の送信設定は最大 1 個までです。（現在: 2 個）',
-      '混合キューブの「動作: 受信 (条件1)」は最大 1 個まで設定可能です。',
       '「動作: 受信 (条件1)」は 1 パーツにつき最大 1 個までしか設定できません。（現在: 2 個）',
     ]);
   });

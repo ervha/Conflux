@@ -29,7 +29,7 @@ describe('PartsCatalogPage', () => {
     expect(main).not.toHaveTextContent(/(?:送信|受信) \(基本\)|基本受信|エディタでは上限を適用しません/);
 
     const delayArticle = screen.getByRole('article', { name: 'ディレイキューブ' });
-    expect(delayArticle).toHaveTextContent(/受信上限（参考）\s*\d+ 件/);
+    expect(delayArticle).toHaveTextContent(/設定可能な受信項目数\s*\d+ 件/);
     expect(within(delayArticle).getByRole('region', { name: 'ディレイキューブの使い方の要点' }))
       .toHaveTextContent('待機中に再受信すると、待機時間を最初から数え直します。');
     for (const [part, limit] of [['アークスデコイ', 20], ['メッセージパック', 15]] as const) {

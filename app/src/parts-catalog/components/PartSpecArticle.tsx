@@ -101,7 +101,7 @@ export function PartSpecArticle({ part }: PartSpecArticleProps) {
             <dd className="mt-0.5 font-medium tabular-nums text-foreground">{part.maxSend} 件</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">受信上限（参考）</dt>
+            <dt className="text-muted-foreground">設定可能な受信項目数</dt>
             <dd className="mt-0.5 font-medium tabular-nums text-foreground">
               {part.maxReceive} 件
             </dd>

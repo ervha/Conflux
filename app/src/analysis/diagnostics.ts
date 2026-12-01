@@ -1,32 +1,14 @@
-// 回路の診断（評価ドキュメント P04）。現行の3系統を、1つの配線（src/engine/circuit.ts）と1つの規則一覧にまとめる。
-//
-// | 現行 | ここでの規則 |
-// |---|---|
-// | チャンネル診断 getDiagnostics: パーツ制限エラー | part_rule |
-// | 同: 送信だけ・受信だけのチャンネル | channel_sender_only、channel_receiver_only |
-// | 回路アナライザー: ON・OFF 送信の混在 | on_off_mixed |
-// | 回路アナライザー・ストレステスト: ディレイなしの循環 | zero_delay_loop（定義を P03 の伝播規則にそろえた） |
-// | ストレステスト: リセット漏れ | missing_reset |
-// | ストレステスト: 混合キューブの整合性 | logic_missing_condition、logic_missing_reset |
-// | ストレステスト: 連打耐性 | やめた（下の DROPPED_RULES） |
-//
-// どの警告がゲーム内で実際に問題になるかは、ゲーム仕様のため要判断 J9（評価ドキュメント 9章）。
 import { ConnectType, type ConnectTypeId, CubeType, checkPart, formatChannel, isSendType, type Part } from '@/domain';
 import { compileCircuit, rowsOf } from '@/engine';
 import { channelMatrix, channelStatus } from './channels';
 import { zeroDelayCycles } from './propagationGraph';
+import { overloadRisks } from './overload';
 
 export type DiagnosticSeverity = 'error' | 'warning';
 
 export type DiagnosticRuleId =
-  | 'part_rule'
-  | 'channel_sender_only'
-  | 'channel_receiver_only'
-  | 'on_off_mixed'
-  | 'zero_delay_loop'
-  | 'missing_reset'
-  | 'logic_missing_condition'
-  | 'logic_missing_reset';
+  | 'part_rule' | 'zero_delay_loop' | 'channel_sender_only' | 'channel_receiver_only'
+  | 'disabled_without_enable' | 'logic_missing_condition' | 'connect_overload_risk' | 'placement_limit';
 
 export interface DiagnosticRule {
   readonly severity: DiagnosticSeverity;
@@ -43,39 +25,36 @@ export const DIAGNOSTIC_RULES = {
     description: 'パーツの検証規則（送信数の上限、同じ受信の重複など。src/domain/schema.ts）に反している',
   },
   zero_delay_loop: {
-    severity: 'error',
+    severity: 'warning',
     label: 'ディレイなしの循環',
     description: '遅延なしで信号が一周する配線がある。ディレイ・タイマーを挟む経路と、状態を変えるだけの受信は循環に含めない',
   },
   channel_sender_only: {
     severity: 'warning',
     label: '受信パーツが未接続',
-    description: '送信行があるのに、同じチャンネルの受信行がない',
+    description: '送信行があるのに、同じチャンネルで別のパーツに届く受信行がない',
   },
   channel_receiver_only: {
     severity: 'warning',
     label: '送信元パーツが未接続',
-    description: '受信行があるのに、同じチャンネルの送信行がない',
+    description: '受信行があるのに、同じチャンネルで別のパーツからの送信行がない',
   },
-  on_off_mixed: {
-    severity: 'warning',
-    label: 'ON/OFF 送信の混在',
-    description: '同じチャンネルに「オンになる時」と「オフになる時」の送信がある',
+  disabled_without_enable: {
+    severity: 'warning', label: '初期送受信 OFF で有効化なし',
+    description: '初期送受信が OFF で、他の送受信設定があるのに有効化する受信設定がない',
   },
-  missing_reset: {
-    severity: 'warning',
-    label: 'リセット漏れ',
-    description: 'カウンター、タイマー、混合キューブ、初期送受信 OFF または初期非表示のパーツに受信行があり、状態を戻す受信行がない',
+  connect_overload_risk: {
+    severity: 'warning', label: 'コネクト通信過剰の恐れ',
+    description: '一度の送信または無遅延の連鎖により処理と待機の上限を超える恐れがある',
+  },
+  placement_limit: {
+    severity: 'warning', label: '最大設置数の超過',
+    description: '実機で確認されたパーツの最大設置数を超えている',
   },
   logic_missing_condition: {
     severity: 'warning',
     label: '混合キューブの条件が不足',
     description: '混合キューブに「受信 (条件1)」か「受信 (条件2)」の受信行がない',
-  },
-  logic_missing_reset: {
-    severity: 'warning',
-    label: '混合キューブのリセットがない',
-    description: '混合キューブに「受信条件リセット」の受信行がなく、2回目の判定ができない',
   },
 } as const satisfies Record<DiagnosticRuleId, DiagnosticRule>;
 
@@ -84,6 +63,9 @@ export const DIAGNOSTIC_RULES = {
  * 根拠が示されたら（要判断 J9）、規則として足し直す。
  */
 export const DROPPED_RULES = [
+  { label: 'ON/OFF 送信の混在', reason: '信号は ON/OFF の値を持たず、混在は正当な回路でも発生するため。' },
+  { label: 'リセット漏れ', reason: '一回限りの回路は正当であり、全員退出時などに初期化されるため。' },
+  { label: '混合キューブのリセットがない', reason: '一回限りの判定は正当であり、実機での成立時間は未確認のため。' },
   {
     label: '連打耐性: カウンターの目標回数が 1 以下',
     reason: '目標 1 回のカウンターが連打で誤検知するという根拠が、コードにも文書にもない',
@@ -105,28 +87,6 @@ export interface Diagnostic {
 }
 
 const RULE_ORDER = Object.keys(DIAGNOSTIC_RULES) as DiagnosticRuleId[];
-
-/** 元に戻す受信（現行のストレステストのリセット網羅性と同じ種別）。 */
-const RESET_TYPES: ReadonlySet<ConnectTypeId> = new Set([
-  ConnectType.resetCount,
-  ConnectType.timerReset,
-  ConnectType.resetReceived,
-  ConnectType.show,
-  ConnectType.hide,
-  ConnectType.enable,
-  ConnectType.disable,
-]);
-
-function isStateful(part: Part): boolean {
-  return (
-    part.cubeType === CubeType.counter ||
-    part.cubeType === CubeType.timerA ||
-    part.cubeType === CubeType.timerB ||
-    part.cubeType === CubeType.logicAnd ||
-    !part.isConnectEnabled ||
-    !part.isVisible
-  );
-}
 
 const names = (parts: readonly Part[]) => parts.map((p) => p.name).join(', ');
 
@@ -152,8 +112,8 @@ export function diagnose(parts: readonly Part[]): Diagnostic[] {
     const cycleParts = cycle.map((id) => circuit.partById.get(id)!);
     add(
       'zero_delay_loop',
-      'ディレイなしのシグナル無限ループを検知',
-      `「${cycleParts.map((p) => p.name).join(' -> ')}」の間で、ディレイ・タイマーを挟まない循環配線があります。ゲーム内でスタック・負荷の原因になる恐れがあります。`,
+      'ディレイなしの循環配線を検知',
+      `「${cycleParts.map((p) => p.name).join(' -> ')}」の間で、ディレイ・タイマーを挟まない循環配線があります。繰り返し発火すると、実機でコネクトの通信が過剰になり、すべてのコネクトが停止する恐れがあります。`,
       cycle,
     );
   }
@@ -167,7 +127,7 @@ export function diagnose(parts: readonly Part[]): Diagnostic[] {
       add(
         'channel_sender_only',
         `CH ${ch}: 受信パーツが未接続`,
-        `送信パーツ (${names(senders)}) が設定されていますが、受信パーツがありません。`,
+        `送信パーツ (${names(senders)}) が設定されていますが、他のパーツに受信設定がありません。${info.receivers.length > 0 ? "自分の送信は自分では受信できないため、信号は届きません。" : ""}`,
         senders.map((p) => p.id),
         info.channel,
       );
@@ -176,20 +136,8 @@ export function diagnose(parts: readonly Part[]): Diagnostic[] {
       add(
         'channel_receiver_only',
         `CH ${ch}: 送信元パーツが未接続`,
-        `受信パーツ (${names(receivers)}) が設定されていますが、シグナルを送信するパーツがありません。`,
+        `受信パーツ (${names(receivers)}) が設定されていますが、他のパーツに送信設定がありません。`,
         receivers.map((p) => p.id),
-        info.channel,
-      );
-    }
-    const on = unique(info.senders.filter((e) => e.row.type === ConnectType.sendOn));
-    const off = unique(info.senders.filter((e) => e.row.type === ConnectType.sendOff));
-    if (on.length > 0 && off.length > 0) {
-      const ids = new Set([...on, ...off].map((p) => p.id));
-      add(
-        'on_off_mixed',
-        `チャンネル CH ${ch} で ON/OFF 送信が混在`,
-        '同一チャンネルに ON送信 と OFF送信 の両方が存在します。同時発火時に競合する可能性があります。',
-        circuit.parts.filter((p) => ids.has(p.id)).map((p) => p.id),
         info.channel,
       );
     }
@@ -197,13 +145,9 @@ export function diagnose(parts: readonly Part[]): Diagnostic[] {
 
   for (const part of circuit.parts) {
     const receives = rowsOf(circuit, part.id).filter((r) => !isSendType(r.type));
-    if (isStateful(part) && receives.length > 0 && !receives.some((r) => RESET_TYPES.has(r.type))) {
-      add(
-        'missing_reset',
-        `リセット漏れ: ${part.name}`,
-        `${part.name}${part.isConnectEnabled ? '' : '（初期送受信 OFF）'} に、状態を戻す受信行が設定されていません。一度起動した後に元に戻らない（詰み）可能性があります。`,
-        [part.id],
-      );
+    if (!part.isConnectEnabled && !receives.some((r) => r.type === ConnectType.enable) && rowsOf(circuit, part.id).length > 0) {
+      add('disabled_without_enable', `初期送受信 OFF: ${part.name}`,
+        `${part.name} は初期状態のコネクト送受信が OFF ですが、送受信を有効にする受信設定がありません。他のパーツから有効化されないまま、設定した送受信が動作しない恐れがあります。`, [part.id]);
     }
     if (part.cubeType !== CubeType.logicAnd) continue;
     const has = (type: ConnectTypeId) => receives.some((r) => r.type === type);
@@ -215,13 +159,16 @@ export function diagnose(parts: readonly Part[]): Diagnostic[] {
         [part.id],
       );
     }
-    if (!has(ConnectType.resetReceived)) {
-      add(
-        'logic_missing_reset',
-        `混合キューブのリセットがない: ${part.name}`,
-        `${part.name}: 条件1・2のリセットコネクトがありません（2回目の判定ができません）。`,
-        [part.id],
-      );
+  }
+
+  for (const risk of overloadRisks(circuit)) {
+    add('connect_overload_risk', risk.title, risk.message, risk.partIds, risk.channel);
+  }
+  for (const [cube, limit] of [[CubeType.arksDecoy, 20], [CubeType.messagePack, 15]] as const) {
+    const matching = circuit.parts.filter((part) => part.cubeType === cube);
+    if (matching.length > limit) {
+      add('placement_limit', `最大設置数の超過: ${cube === CubeType.arksDecoy ? 'アークスデコイ' : 'メッセージパック'}`,
+        `設置数が ${matching.length} 個あり、実機で確認された上限 ${limit} 個を超えています。`, matching.map((part) => part.id));
     }
   }
 
@@ -239,7 +186,7 @@ export function hasUnconnectedChannel(items: readonly Diagnostic[]): boolean {
 
 /**
  * 健全度（現行の回路アナライザーと同じ配点: エラー1件 -25、警告1件 -10、0〜100）。
- * 現行は ON/OFF の混在と循環だけを数えていた。ここでは全規則を数える（残すかは未決定）。
+ * すべての診断を数える。
  */
 export function healthScore(items: readonly Diagnostic[]): number {
   let score = 100;

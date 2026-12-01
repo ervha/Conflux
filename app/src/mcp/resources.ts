@@ -27,11 +27,11 @@ const discrepancies = [
   ['interaction', '直接操作の経路と接触・アクセス設定の関係', 'app/src/engine/engine.ts',
     '直接操作はパーツに割り当てられた接触、アクセスまたはアクションの経路で判定します。送受信は isConnectEnabled で判定します。'],
   ['max-receive', '受信行上限の適用', 'app/src/domain/cubeTypes.ts',
-    '種別定義に maxReceive があります。入力検証では受信行数の上限に使いません。'],
+    '受信項目数はパーツ種別ごとの設定可能な受信種別から導出します。入力検証では各種別への適合と重複を確認します。'],
   ['decoy-touchable', 'アークスデコイとメッセージパックの接触設定', 'app/src/domain/cubeTypes.ts',
     'アークスデコイは接触設定に対応します。メッセージパックは接触設定を持ちません。'],
   ['diagnostics', '診断規則が実機で検出する問題', 'app/src/analysis/diagnostics.ts',
-    '回路診断はシミュレーターの規則で行います。現在の規則一覧は conflux://spec/diagnostics にあります。'],
+    '回路診断は実機で確認された仕様を踏まえた静的な検査です。現在の規則一覧は conflux://spec/diagnostics にあります。'],
 ].map(([id, name, source, implementation]) => ({
   id, name, implementation, ...evidence(source ?? reviewSource, '未確認'), resolution: '未決定', reviewSource,
 }));
@@ -94,7 +94,7 @@ const resources = [
       simulator: {
         channelRange: CHANNEL_RANGE,
         rows: CUBE_TYPE_IDS.map((id) => ({
-          id, maxSend: CUBE_TYPES[id].maxSend, maxReceive: CUBE_TYPES[id].maxReceive, ...cubeEvidence(id),
+          id, maxSend: CUBE_TYPES[id].maxSend, maxReceive: getReceiveOptions(id).length, ...cubeEvidence(id),
         })),
         maxReceiveValidated: false,
         partFields: {
