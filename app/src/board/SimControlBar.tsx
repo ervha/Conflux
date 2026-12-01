@@ -66,7 +66,8 @@ export function SimControlBar({ compact, hasTemplates = false, listOpen, onListO
   const undo = useSpaceStore((s) => s.undo);
   const redo = useSpaceStore((s) => s.redo);
 
-  const sim = useBoardStore((s) => s.sim);
+  const isSimulationMode = useBoardStore((s) => s.sim.isSimulationMode);
+  const isPaused = useBoardStore((s) => s.sim.isPaused);
   const speed = useBoardStore((s) => s.speed);
   const focusedChannel = useBoardStore((s) => s.focusedChannel);
   const toggleSimulation = useBoardStore((s) => s.toggleSimulation);
@@ -99,11 +100,11 @@ export function SimControlBar({ compact, hasTemplates = false, listOpen, onListO
     });
   };
 
-  const runningControls = sim.isSimulationMode && (
+  const runningControls = isSimulationMode && (
     <>
       <Button type="button" size="sm" variant="secondary" onClick={togglePause}>
-        {sim.isPaused ? <Play /> : <Pause />}
-        {sim.isPaused ? '再開' : '一時停止'}
+        {isPaused ? <Play /> : <Pause />}
+        {isPaused ? '再開' : '一時停止'}
       </Button>
       <Tooltip>
         <TooltipTrigger asChild>
@@ -112,7 +113,7 @@ export function SimControlBar({ compact, hasTemplates = false, listOpen, onListO
             1ステップ
           </Button>
         </TooltipTrigger>
-        <TooltipContent>待機中のタイマー・遅延を 1 段階進める</TooltipContent>
+        <TooltipContent>待機中の遅延の残り時間ぶん、なければ 100ms 進める</TooltipContent>
       </Tooltip>
       <Select value={String(speed)} onValueChange={(v) => setSpeed(SIM_SPEEDS.find((option) => String(option) === v) ?? speed)}>
         <SelectTrigger size="default" aria-label="シミュレーション速度" className="w-[74px] font-mono tabular-nums">
@@ -165,14 +166,14 @@ export function SimControlBar({ compact, hasTemplates = false, listOpen, onListO
         <Button
           type="button"
           size="sm"
-          variant={sim.isSimulationMode ? 'destructive' : 'default'}
+          variant={isSimulationMode ? 'destructive' : 'default'}
           className="board-toolbar-icon max-md:has-[>svg]:px-0"
           data-tour="start-simulation"
-          title={sim.isSimulationMode ? 'シミュレーション停止' : 'シミュレーション開始'}
+          title={isSimulationMode ? 'シミュレーション停止' : 'シミュレーション開始'}
           onClick={toggleSimulation}
         >
-          {sim.isSimulationMode ? <Square /> : <Play />}
-          <span className="max-md:sr-only">{sim.isSimulationMode ? 'シミュレーション停止' : 'シミュレーション開始'}</span>
+          {isSimulationMode ? <Square /> : <Play />}
+          <span className="max-md:sr-only">{isSimulationMode ? 'シミュレーション停止' : 'シミュレーション開始'}</span>
         </Button>
 
         {!compact && runningControls}

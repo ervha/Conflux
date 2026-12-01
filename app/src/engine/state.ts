@@ -4,7 +4,7 @@
 // - isHighlighted / lastTriggeredTime: 表示の演出なので、StepResult.activatedPartIds を使って画面側で扱う
 // - receivedChannels: Dart 版に値を追加する処理がない（記録の追加は盤面を作る段階4で決める）
 // - timestamp: 時刻はエンジンに持たせない
-import type { Part } from '@/domain';
+import type { ConnectTypeId, Part } from '@/domain';
 import { isTimerPart, type TimeRules } from './time';
 
 /** 盤面のログの保持件数（現行どおり）。 */
@@ -58,6 +58,22 @@ export interface History {
   readonly entries: readonly HistoryEntry[];
 }
 
+export interface SignalDelivery {
+  readonly id: number;
+  readonly wireId: string;
+  readonly senderId: string;
+  readonly sendRowId: string;
+  readonly sendType: ConnectTypeId;
+  readonly receiverId: string;
+  readonly receiveRowId: string;
+  readonly receiveType: ConnectTypeId;
+  readonly channel: number;
+  readonly arrivesAtMs: number;
+  readonly propagationId: number;
+  /** この経路で処理済みの受信行。分岐の間で共有して書き換えない。 */
+  readonly path: ReadonlySet<string>;
+}
+
 export interface SimulationState {
   readonly isSimulationMode: boolean;
   readonly isPaused: boolean;
@@ -69,6 +85,10 @@ export interface SimulationState {
   /** 最後のスナップショット以降に変わったノード。次のスナップショットに含める。 */
   readonly unlogged: ReadonlySet<string>;
   readonly lastPropagationId: number;
+  readonly timeMs: number;
+  readonly deliveries: readonly SignalDelivery[];
+  readonly propagationCounts: ReadonlyMap<number, number>;
+  readonly lastDeliveryId: number;
 }
 
 export function emptyState(): SimulationState {
@@ -81,6 +101,10 @@ export function emptyState(): SimulationState {
     historyIndex: -1,
     unlogged: new Set(),
     lastPropagationId: 0,
+    timeMs: 0,
+    deliveries: [],
+    propagationCounts: new Map(),
+    lastDeliveryId: 0,
   };
 }
 

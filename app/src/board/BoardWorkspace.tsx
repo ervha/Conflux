@@ -88,7 +88,6 @@ function BoardWorkspaceInner({
   const circuit = useBoardStore((s) => s.circuit);
   const activeDrawer = useBoardStore((s) => s.activeDrawer);
   const simRunning = useBoardStore((s) => s.sim.isSimulationMode && !s.sim.isPaused);
-  const speed = useBoardStore((s) => s.speed);
   const syncParts = useBoardStore((s) => s.syncParts);
   const setActiveDrawer = useBoardStore((s) => s.setActiveDrawer);
   const selectPart = useBoardStore((s) => s.selectPart);
@@ -140,15 +139,30 @@ function BoardWorkspaceInner({
   useEffect(() => {
     if (!simRunning) return;
     let lastAt = performance.now();
-    const timer = setInterval(() => {
-      const now = performance.now();
-      const elapsed = Math.min(250, Math.max(0, now - lastAt));
-      lastAt = now;
-      const dtMs = Math.round(elapsed * speed);
-      if (dtMs > 0) useBoardStore.getState().tick(dtMs);
-    }, 50);
-    return () => clearInterval(timer);
-  }, [simRunning, speed]);
+    let elapsedMs = 0;
+    const accumulate = (now: number, speed: number) => {
+      elapsedMs += Math.min(250, Math.max(0, now - lastAt)) * speed;
+      lastAt = Math.max(lastAt, now);
+    };
+    const unsubscribe = useBoardStore.subscribe((state, prev) => {
+      if (state.speed !== prev.speed) accumulate(performance.now(), prev.speed);
+    });
+    const advance = (now: number) => {
+      const { sim, speed, tick } = useBoardStore.getState();
+      if (sim.isSimulationMode && !sim.isPaused) {
+        accumulate(now, speed);
+        const dtMs = Math.floor(elapsedMs);
+        elapsedMs -= dtMs;
+        if (dtMs > 0) tick(dtMs);
+      }
+      frame = requestAnimationFrame(advance);
+    };
+    let frame = requestAnimationFrame(advance);
+    return () => {
+      unsubscribe();
+      cancelAnimationFrame(frame);
+    };
+  }, [simRunning]);
 
   // 評価ドキュメント P06: Ctrl+Z / Ctrl+Y は編集の Undo/Redo、シミュレーション履歴は [ / ] キーに分ける。
   useEffect(() => {

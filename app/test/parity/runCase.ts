@@ -67,8 +67,9 @@ export function runCase(testCase: LegacyCase): CaseRun {
   const env: engine.Environment = {
     // ランダムキューブは送信行が1つの回路だけを生成するので、常に 0 でよい
     randomInt: () => 0,
-    // 時間の規則だけは現行のものに差し替える（README の「突き合わせの対象から外したもの」）
+    // Dart 版の時計と即時配送を使う（README の「突き合わせの対象から外したもの」）
     time: legacyTimeRules,
+    legacyImmediateDelivery: true,
   };
   const replacements: Replacement[] = [];
   const partsById = new Map<string, Part>();

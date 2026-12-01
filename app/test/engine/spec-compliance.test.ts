@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PROPAGATION_ROUND_MS as ROUND } from '@/engine';
 import { ConnectType, CUBE_TYPE_IDS, CubeType } from '@/domain';
 import { conn, part, Sim } from './helpers';
 
@@ -39,9 +40,11 @@ describe('操作とコネクトの仕様', () => {
     ]);
 
     sim.userTrigger('p');
+    sim.tick(ROUND);
     expect(sim.node('target').isVisible).toBe(false);
     sim.receive('p', 1);
     sim.userTrigger('p');
+    sim.tick(ROUND);
     expect(sim.node('target').isVisible).toBe(true);
   });
 
@@ -68,6 +71,7 @@ describe('操作とコネクトの仕様', () => {
 
     sim.receive('switch', 0);
     sim.send('switch', 1);
+    sim.tick(ROUND);
 
     expect(sim.node('switch').isPoweredOn).toBe(true);
     expect(sim.node('target').isVisible).toBe(true);
@@ -80,6 +84,7 @@ describe('操作とコネクトの仕様', () => {
       part('disabled', [conn('r', ConnectType.show, 1), conn('s', ConnectType.sendActionInteract, 2)], { isConnectEnabled: false }),
     ]);
     sim.send('source', 0);
+    sim.tick(ROUND);
     expect(sim.receivedCount('target')).toBe(1);
     expect(sim.receivedCount('disabled')).toBe(0);
     expect(sim.receive('target', 0).events.length).toBeGreaterThan(0);
@@ -90,6 +95,7 @@ describe('操作とコネクトの仕様', () => {
   it.each(CUBE_TYPE_IDS)('%s は自分の送信を受信しない', (cubeType) => {
     const sim = new Sim([part('self', [conn('s', ConnectType.sendActionInteract, 1), conn('r', ConnectType.show, 1)], { cubeType })]);
     sim.send('self', 0);
+    sim.tick(ROUND);
     expect(sim.receivedCount('self')).toBe(0);
   });
 
@@ -104,10 +110,12 @@ describe('操作とコネクトの仕様', () => {
     ]);
 
     sim.send('source', 0);
+    sim.tick(ROUND);
     expect(sim.node('area').isConnectEnabled).toBe(true);
     expect(sim.node('target').isVisible).toBe(false);
 
     sim.userTrigger('area');
+    sim.tick(ROUND);
     expect(sim.node('target').isVisible).toBe(true);
   });
 

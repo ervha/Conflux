@@ -6,6 +6,7 @@ import {
   MAX_SNAPSHOTS,
   type HistoryEntry,
   type NodeState,
+  type SignalDelivery,
   type SignalEvent,
   type SimulationState,
 } from './state';
@@ -44,6 +45,11 @@ export class Transaction {
 
   isPaused: boolean;
   lastPropagationId: number;
+  timeMs: number;
+  deliveries: readonly SignalDelivery[];
+  private queued: SignalDelivery[] | null = null;
+  private counts: Map<number, number> | null = null;
+  private lastDeliveryId: number;
   readonly events: SignalEvent[] = [];
   readonly activated = new Set<string>();
   readonly messages: DisplayMessage[] = [];
@@ -56,6 +62,48 @@ export class Transaction {
     this.historyIndex = source.historyIndex;
     this.isPaused = source.isPaused;
     this.lastPropagationId = source.lastPropagationId;
+    this.timeMs = source.timeMs;
+    this.deliveries = source.deliveries;
+    this.lastDeliveryId = source.lastDeliveryId;
+  }
+
+  enqueue(delivery: Omit<SignalDelivery, 'id'>): void {
+    if (!this.queued) {
+      this.queued = [...this.deliveries];
+      this.deliveries = this.queued;
+    }
+    this.queued.push({ ...delivery, id: ++this.lastDeliveryId });
+    this.markChanged();
+  }
+
+  takeArrivals(): readonly SignalDelivery[] {
+    const end = this.deliveries.findIndex((delivery) => delivery.arrivesAtMs > this.timeMs);
+    const count = end < 0 ? this.deliveries.length : end;
+    if (count === 0) return [];
+    const arrivals = this.deliveries.slice(0, count);
+    this.queued = this.deliveries.slice(count);
+    this.deliveries = this.queued;
+    this.markChanged();
+    return arrivals;
+  }
+
+  receiveCount(id: number): number {
+    return (this.counts ?? this.source.propagationCounts).get(id) ?? 0;
+  }
+
+  setReceiveCount(id: number, count: number): void {
+    this.counts ??= new Map(this.source.propagationCounts);
+    this.counts.set(id, count);
+  }
+
+  private pendingCounts(): ReadonlyMap<number, number> {
+    if (this.deliveries === this.source.deliveries) return this.source.propagationCounts;
+    const pending = new Map<number, number>();
+    for (const delivery of this.deliveries) {
+      const id = delivery.propagationId;
+      if (!pending.has(id)) pending.set(id, this.receiveCount(id));
+    }
+    return pending;
   }
 
   node(id: string): NodeState | undefined {
@@ -125,6 +173,10 @@ export class Transaction {
           historyIndex: this.historyIndex,
           unlogged: this.unlogged,
           lastPropagationId: this.lastPropagationId,
+          timeMs: this.timeMs,
+          deliveries: this.deliveries,
+          propagationCounts: this.pendingCounts(),
+          lastDeliveryId: this.lastDeliveryId,
         }
       : this.source;
     return { state, events: this.events, isTruncated: this.isTruncated, activatedPartIds: this.activated, messages: this.messages };
