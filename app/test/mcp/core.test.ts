@@ -178,3 +178,81 @@ it('updates coordinates without changing part order during auto-layout', async (
   expect(after.part.order).toBe(before.part.order);
   expect(after.part.x).not.toBe(before.part.x);
 });
+
+it('lists trashed parts and exports only active parts as a versioned JSON object', async () => {
+  const partId = await addPart();
+  await tool('rename_space', { spaceId, name: '回路の名前' });
+  await tool('delete_part', { spaceId, partId, expectedRev: 1 });
+  expect((await tool('list_trash', { spaceId })).result).toMatchObject({
+    parts: [{ partId, deletedAt: expect.any(Number), expireAt: expect.any(Number) }],
+  });
+  expect((await tool('export_space', { spaceId })).result).toMatchObject({
+    format: 'conflux-space', version: 1, space: { name: '回路の名前', parts: [] },
+  });
+  await tool('restore_part', { spaceId, partId });
+  expect((await tool('list_trash', { spaceId })).result).toEqual({ parts: [] });
+});
+
+it('rolls back a batch when a later operation has a stale revision', async () => {
+  const partId = await addPart();
+  const add = { kind: 'add', cubeType: 'foot_switch', name: '追加' };
+  const before = await readFile(path, 'utf8');
+  expect((await tool('batch_update_parts', {
+    spaceId, operations: [add, { kind: 'trash', partId, expectedRev: 2 }],
+  })).error).toMatchObject({ code: 'revision_conflict' });
+  expect(await readFile(path, 'utf8')).toBe(before);
+  expect((await tool('batch_update_parts', {
+    spaceId, operations: [add, add, { kind: 'trash', partId, expectedRev: 1 }],
+  })).result).toMatchObject({ results: [{ rev: 1 }, { rev: 1 }, { partId, rev: 2 }] });
+});
+
+it('hides cloud-only tools and permanent deletion from the local tool list and direct calls', async () => {
+  const names = ['create_space', 'import_space', 'list_invites', 'create_invite', 'delete_space', 'purge_part'];
+  const { tools } = z.object({ tools: z.array(z.object({ name: z.string() })) })
+    .parse(await call('tools/list', undefined, access));
+  for (const name of names) {
+    expect(tools.map((entry) => entry.name)).not.toContain(name);
+    await expect(tool(name, {})).rejects.toMatchObject({ code: -32602 });
+  }
+});
+
+it('shares hosted-capable tools while enforcing account eligibility and masking existing invites', async () => {
+  const local = await openJsonStore(path);
+  const token = 'secret-token-for-mcp-test';
+  const invite = { spaceId, token, role: 'viewer' as const, expiresAt: 123, revokedAt: null, createdBy: access.uid };
+  const url = 'https://example.invalid/invite?token=' + token;
+  const createdIds = new Set<string>();
+  call = createCore({
+    ...local,
+    spaceCreation: {
+      async create(uid, space) {
+        expect(uid).toBe(access.uid);
+        expect(space.id).not.toBe(spaceId);
+        expect(createdIds.has(space.id)).toBe(false);
+        createdIds.add(space.id);
+      },
+    },
+    invites: {
+      async list() { return [invite]; },
+      async create() { return { invite, url }; },
+    },
+  });
+  const email: Access = { ...access, auth: { kind: 'email', uid: access.uid, email: null, emailVerified: true } };
+  const anonymous: Access = { ...access, auth: { kind: 'anonymous', uid: access.uid } };
+  const unverified: Access = { ...access, auth: { kind: 'email', uid: access.uid, email: null, emailVerified: false } };
+  const google: Access = { ...access, auth: { kind: 'google', uid: access.uid, email: null, displayName: null } };
+  for (const denied of [access, anonymous, unverified, { ...email, uid: 'other' }]) {
+    await expect(tool('create_space', { name: '作成' }, denied)).rejects.toMatchObject({ code: -32602 });
+    await expect(tool('import_space', {}, denied)).rejects.toMatchObject({ code: -32602 });
+  }
+  expect((await tool('create_space', { name: '作成' }, google)).result).toMatchObject({ spaceId: expect.any(String) });
+  const { result: exported } = await tool('export_space', { spaceId });
+  expect((await tool('import_space', { data: exported }, email)).result).toMatchObject({ spaceId: expect.any(String) });
+  expect((await tool('import_space', { data: JSON.stringify(exported) }, email)).error)
+    .toMatchObject({ code: 'invalid_arguments' });
+  expect(createdIds.size).toBe(2);
+  expect((await tool('create_invite', { spaceId, role: 'viewer' }, email)).result).toMatchObject({ url });
+  const { result } = await tool('list_invites', { spaceId }, email);
+  expect(result).toMatchObject({ invites: [{ maskedToken: '****test', role: 'viewer' }] });
+  expect(JSON.stringify(result)).not.toContain(token);
+});

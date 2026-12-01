@@ -2,6 +2,7 @@ import {
   CHANNEL_RANGE, CHOICE_PARAMS, CONNECT_TYPES, CUBE_TYPE_IDS, CUBE_TYPES, NUMBER_PARAMS, defaultCubeParams, getReceiveOptions,
   getSendOptions, isCubeTypeId, isMessageCube, isSwitchCube, type CubeTypeId,
 } from '@/domain';
+import { WIRELESS_RECEIVER_THRESHOLD } from '@/layout/wiring';
 import { DIAGNOSTIC_RULES, DROPPED_RULES } from '@/analysis/diagnostics';
 
 const origin = 'conflux://spec/';
@@ -14,17 +15,24 @@ function evidence(source: string, status: Confirmation = '実装のみ') {
 }
 
 const discrepancies = [
-  ['timer-a', 'タイマー A の初期値・進行・リセット', 'app/src/engine/time.ts'],
-  ['self-loop', '自己送信の到達範囲', 'app/src/engine/propagation.ts'],
-  ['wireless-count', 'ワイヤレス判定で数える受信行', 'REPORT-A.md §3.4 (https://github.com/ervha/Conflux/blob/dd4b7b34c23e29716137c62acfe09956dca58a26/prototype/REPORT-A.md)'],
-  ['timer-adjust', 'タイマー加減算と送信秒数', 'app/src/engine/time.ts'],
-  ['unused-params', 'シミュレーションで未使用の固有パラメータ', 'app/src/domain/cubeParams.ts'],
-  ['interaction', '直接操作の経路と接触・アクセス設定の関係', 'app/src/engine/engine.ts'],
-  ['max-receive', '受信行上限の適用', 'app/src/domain/cubeTypes.ts'],
-  ['decoy-touchable', 'アークスデコイとメッセージパックの接触設定', 'app/src/domain/cubeTypes.ts'],
-  ['diagnostics', '診断規則が実機で検出する問題', 'app/src/analysis/diagnostics.ts'],
-].map(([id, name, source]) => ({
-  id, name, ...evidence(source ?? reviewSource, '未確認'), resolution: '未決定', reviewSource,
+  ['timer-a', 'タイマーキューブの初期値・進行・リセット', 'app/src/engine/time.ts',
+    '0 秒から加算し、設定した送信秒数に達すると満了します。リセットで初期値に戻ります。'],
+  ['self-loop', '自己送信の到達範囲', 'app/src/engine/propagation.ts',
+    '送信元自身は受信先から除外します。'],
+  ['timer-adjust', 'タイマー加減算と送信秒数', 'app/src/engine/time.ts',
+    '加算と減算にはそれぞれの設定秒数を使います。増加型では送信秒数を上限とします。'],
+  ['unused-params', 'シミュレーションで未使用の固有パラメータ', 'app/src/domain/cubeParams.ts',
+    'マインの移動方向・復帰時間・移動距離、送信条件のアクションは保存されます。シミュレーションでの動作には使いません。'],
+  ['interaction', '直接操作の経路と接触・アクセス設定の関係', 'app/src/engine/engine.ts',
+    '直接操作はパーツに割り当てられた接触またはアクセスの状態で判定します。送受信は isConnectEnabled で判定します。'],
+  ['max-receive', '受信行上限の適用', 'app/src/domain/cubeTypes.ts',
+    '種別定義に maxReceive があります。入力検証では受信行数の上限に使いません。'],
+  ['decoy-touchable', 'アークスデコイとメッセージパックの接触設定', 'app/src/domain/cubeTypes.ts',
+    'アークスデコイは接触設定に対応します。メッセージパックは接触設定を持ちません。'],
+  ['diagnostics', '診断規則が実機で検出する問題', 'app/src/analysis/diagnostics.ts',
+    '回路診断はシミュレーターの規則で行います。現在の規則一覧は conflux://spec/diagnostics にあります。'],
+].map(([id, name, source, implementation]) => ({
+  id, name, implementation, ...evidence(source ?? reviewSource, '未確認'), resolution: '未決定', reviewSource,
 }));
 
 export function gameConstraints() {
@@ -102,7 +110,17 @@ const resources = [
       game: gameConstraints(),
     }),
   },
-  { key: 'discrepancies', name: '実機での確認が必要な項目', read: () => discrepancies },
+  {
+    key: 'discrepancies',
+    name: '実機との比較と盤面表示の補足',
+    read: () => [...discrepancies, {
+      id: 'wireless-count',
+      name: '盤面のワイヤレス表示',
+      implementation: '受信行数がしきい値以上か、リセット受信行があるチャンネルをワイヤレス表示にします。',
+      receiverRowThreshold: WIRELESS_RECEIVER_THRESHOLD,
+      ...evidence('app/src/layout/wiring.ts'),
+    }],
+  },
   {
     key: 'diagnostics',
     name: '回路診断の規則',
