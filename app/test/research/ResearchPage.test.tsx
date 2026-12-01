@@ -113,6 +113,37 @@ it('台帳がないときは準備中と表示する', () => {
   expect(screen.getByText('集計できる検証済みの記録はまだありません。')).toBeInTheDocument();
 });
 
+it('優先調査の表を調査項目と同じ条件で絞り込み、進捗の集計対象は変えない', () => {
+  const roster = [
+    { ...sample[0], priority: true },
+    { ...sample[1], priority: true },
+    { id: 'R-0003', name: 'テストパーツ C', src: ['SG'], detailConfirmed: false },
+  ];
+  render(<ResearchPage items={buildResearchItems(roster, {
+    'R-0001-connect': { state: '検証待ち' },
+    'R-0002-connect': { state: '検証済み' },
+    'R-0003-connect': { state: '検証待ち' },
+  })} />);
+
+  const priorityRows = () => within(screen.getByRole('region', { name: '優先調査の表' }))
+    .getAllByRole('rowheader').map((header) => header.textContent);
+  expect(priorityRows()).toEqual(['R-0001', 'R-0002']);
+  fireEvent.change(screen.getByLabelText('キーワード'), { target: { value: 'テストパーツ' } });
+  fireEvent.change(screen.getByLabelText('入手元カテゴリ'), { target: { value: 'SG' } });
+  fireEvent.change(screen.getByLabelText('確認の種類'), { target: { value: 'コネクト対応チェック' } });
+  fireEvent.change(screen.getByLabelText('状態'), { target: { value: '検証待ち' } });
+  expect(priorityRows()).toEqual(['R-0001']);
+  const priority = within(screen.getByRole('region', { name: '優先調査' }));
+  expect(priority.getByRole('progressbar', { name: '検証済みのパーツ' })).toHaveAttribute('aria-valuetext', '0 / 2 件');
+  expect(screen.getAllByRole('progressbar', { name: '検証済みのパーツ' })[0]).toHaveAttribute('aria-valuetext', '0 / 3 件');
+
+  fireEvent.change(screen.getByLabelText('キーワード'), { target: { value: 'テストパーツ C' } });
+  expect(screen.queryByRole('region', { name: '優先調査' })).toBeNull();
+  expect(within(screen.getByRole('region', { name: '調査項目の表' })).getByRole('rowheader')).toHaveTextContent('R-0003');
+  fireEvent.click(screen.getByRole('button', { name: '絞り込みを解除' }));
+  expect(priorityRows()).toEqual(['R-0001', 'R-0002']);
+});
+
 it('検証済みの区分を名前ごとに数え、同じ名前が両方の役割にあっても合計では重複させない', () => {
   const items = buildResearchItems(sample, {
     'R-0001-detail': { state: '検証済み', assignee: ' 協力者A ', verifier: '協力者B' },
