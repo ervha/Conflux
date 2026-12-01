@@ -1,0 +1,7 @@
+[data-guide-target='add-part'] [data-tour='add-part'],
+[data-guide-target='connect-parts'] [data-tour='connect-parts'],
+[data-guide-target='start-simulation'] [data-tour='start-simulation'],
+[data-guide-target='wiring-checklist'] [data-tour='wiring-checklist'] {
+  outline: 2px solid var(--board-active);
+  outline-offset: -2px;
+}

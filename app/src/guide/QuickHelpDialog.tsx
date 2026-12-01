@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -11,9 +12,16 @@ import {
 
 import { KeyboardShortcutList } from './KeyboardShortcutList';
 
-export function QuickHelpDialog({ control }: { control?: { onClose: () => void } } = {}) {
+export function QuickHelpDialog({ control, onStartTour }: {
+  readonly control?: { onClose: () => void };
+  readonly onStartTour?: () => void;
+} = {}) {
+  const [open, setOpen] = useState(false);
   return (
-    <Dialog open={control ? true : undefined} onOpenChange={(open) => { if (!open) control?.onClose(); }}>
+    <Dialog open={control ? true : open} onOpenChange={(next) => {
+      setOpen(next);
+      if (!next) control?.onClose();
+    }}>
       {!control && <DialogTrigger asChild>
         <Button size="sm" variant="ghost">ヘルプ</Button>
       </DialogTrigger>}
@@ -41,6 +49,13 @@ export function QuickHelpDialog({ control }: { control?: { onClose: () => void }
           </section>
         </DialogBody>
         <DialogFooter>
+          {onStartTour && (
+            <Button size="sm" variant="outline" onClick={() => {
+              setOpen(false);
+              control?.onClose();
+              onStartTour();
+            }}>ガイドツアーを再生</Button>
+          )}
           <Button asChild size="sm" variant="outline">
             <a href="/help/" target="_blank" rel="noopener">詳しいヘルプを開く</a>
           </Button>
