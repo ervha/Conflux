@@ -60,6 +60,28 @@ it.each(['ヘルプ', '設定'])('%s から説明ポップアップ経由でガ�
   fireEvent.click(within(replay).getByRole('button', { name: 'スキップ' }));
 });
 
+it('モバイルの確認用セクションから再生するとサイドバーを閉じて案内ダイアログを開く', async () => {
+  const matchMedia = window.matchMedia;
+  const media = vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+    ...matchMedia(query),
+    matches: query === '(width < 768px)',
+  }));
+  try {
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'サイドバーを開く' }));
+    const previewSection = screen.getByLabelText('ローカルプレビュー設定');
+    fireEvent.click(within(previewSection).getByRole('button', { name: 'ガイドツアーを再生' }));
+    expect(screen.queryByRole('complementary', { name: 'サイドバー' })).not.toBeInTheDocument();
+    const intro = screen.getByRole('dialog', { name: 'ガイドツアーのご案内' });
+    fireEvent.click(within(intro).getByRole('button', { name: 'ガイドを始める' }));
+    const replay = screen.getByRole('dialog', { name: 'ガイドツアー' });
+    expect(within(replay).getByRole('heading')).toHaveTextContent('パーツを追加する');
+    fireEvent.click(within(replay).getByRole('button', { name: 'スキップ' }));
+  } finally {
+    media.mockRestore();
+  }
+});
+
 it.each([false, true])('練習盤面に各ステップの目印がある（モバイル %s）', async (compact) => {
   const matchMedia = window.matchMedia;
   const media = vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
