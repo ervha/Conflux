@@ -16,7 +16,7 @@ function evidence(source: string, status: Confirmation = '実装のみ') {
 const discrepancies = [
   ['timer-a', 'タイマー A の初期値・進行・リセット', 'app/src/engine/time.ts'],
   ['self-loop', '自己送信の到達範囲', 'app/src/engine/propagation.ts'],
-  ['wireless-count', 'ワイヤレス判定で数える受信行', 'prototype/REPORT-A.md §3.4'],
+  ['wireless-count', 'ワイヤレス判定で数える受信行', 'REPORT-A.md §3.4 (https://github.com/ervha/Conflux/blob/dd4b7b34c23e29716137c62acfe09956dca58a26/prototype/REPORT-A.md)'],
   ['timer-adjust', 'タイマー加減算と送信秒数', 'app/src/engine/time.ts'],
   ['unused-params', 'シミュレーションで未使用の固有パラメータ', 'app/src/domain/cubeParams.ts'],
   ['interaction', '直接操作の経路と接触・アクセス設定の関係', 'app/src/engine/engine.ts'],

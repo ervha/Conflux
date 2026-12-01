@@ -1,8 +1,10 @@
 # React 移行評価: まとめ（確定版）
 
+> 試作記録は Google Drive「AI/Conflux」の `prototype-records-2026-12-01.tar.gz` にあります。本文の試作ファイルへのリンクは Git 履歴を参照します。
+
 この文書は React 版（`app/`）の設計・実装担当者を対象とした、React 移行の設計方針、パーツごとの最終判定、同期設計、実施計画、および判断事項の正本です。
 
-[Issue #27](https://github.com/ervha/Conflux/issues/27) の最終段階として、[棚卸し](react-migration-inventory.md)、[試作A「盤面とエンジン」](../prototype/REPORT-A.md)、[試作B「同期」](../prototype/sync/REPORT-B.md) の結果をもとに作成し、その後のゲート検証と実装の確定事項（[#4](https://github.com/ervha/Conflux/issues/4)、[#44](https://github.com/ervha/Conflux/issues/44)、[#45](https://github.com/ervha/Conflux/issues/45)、[#49](https://github.com/ervha/Conflux/issues/49)、[#50](https://github.com/ervha/Conflux/issues/50)、[#52](https://github.com/ervha/Conflux/issues/52)）を反映しています。文書全体の索引と用語ルールは [docs/README.md](README.md) を参照してください。
+[Issue #27](https://github.com/ervha/Conflux/issues/27) の最終段階として、[棚卸し](react-migration-inventory.md)、[試作A「盤面とエンジン」](https://github.com/ervha/Conflux/blob/dd4b7b34c23e29716137c62acfe09956dca58a26/prototype/REPORT-A.md)、[試作B「同期」](https://github.com/ervha/Conflux/blob/dd4b7b34c23e29716137c62acfe09956dca58a26/prototype/sync/REPORT-B.md) の結果をもとに作成し、その後のゲート検証と実装の確定事項（[#4](https://github.com/ervha/Conflux/issues/4)、[#44](https://github.com/ervha/Conflux/issues/44)、[#45](https://github.com/ervha/Conflux/issues/45)、[#49](https://github.com/ervha/Conflux/issues/49)、[#50](https://github.com/ervha/Conflux/issues/50)、[#52](https://github.com/ervha/Conflux/issues/52)）を反映しています。文書全体の索引と用語ルールは [docs/README.md](README.md) を参照してください。
 
 現在の到達点は段階0〜6の完了、ゲート G0（条件付き合格）・ゲート G1（合格）、および段階7の前段完了です。React 版のバージョンは 0.1.0 で、Flutter 版のソースはリポジトリから削除済みです。段階4（盤面・配線チェック UI）は [#50](https://github.com/ervha/Conflux/issues/50) / PR #59、段階5のうちスペース入出力（P15）・編集の差分履歴（J6）・盤面の SVG 書き出しは [#64](https://github.com/ervha/Conflux/issues/64) / PR #65、段階6（共有 UI・ログイン仕上げ・開発用 CH 一括変更・設定画面・計装図面型デザインの全体統一）は [#66](https://github.com/ervha/Conflux/issues/66) / PR #70 で完了しています。段階7（[#80](https://github.com/ervha/Conflux/issues/80)）は前段（本番基盤 `conflux-ngs` への初期設定、現行ルールと複合索引の反映、Firebase Hosting 配信設定）まで完了しており、クローズド α/β テスト（0.x）の開始はパーツ一覧ページ（[#42](https://github.com/ervha/Conflux/issues/42)）と実機調査（[#40](https://github.com/ervha/Conflux/issues/40)）の完了後、正式リリース（1.0.0）への切り替えは後段として継続中です。パーツ管理画面（P07）とチャンネルマトリクス独立画面（P08）は未実装です。
 
@@ -524,7 +526,7 @@ G0 の結果（[G0 報告](react-migration-g0-report.md)）、試作Bで見ら�
 |---|---|
 | 時期 | 段階3（同期層）の実装前 |
 | 目的 | 試作B 11章の事象が実ブラウザと検証用プロジェクトで起きるかを確かめ、データの粒度（3.1）を確定する |
-| 成果物の正本 | [docs/react-migration-g0-report.md](react-migration-g0-report.md)、ハーネス [`prototype/sync/g0/`](../prototype/sync/g0/) |
+| 成果物の正本 | [docs/react-migration-g0-report.md](react-migration-g0-report.md)、ハーネス [`prototype/sync/g0/`](https://github.com/ervha/Conflux/tree/4ad0a7cd511fb78d6b9d3bd75de0284872338eca/prototype/sync/g0) |
 
 ### 7.4 判定と次の行動
 

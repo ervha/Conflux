@@ -6,9 +6,14 @@
 |---|---|
 | [app/](../app/README.md) | Web アプリ、MCP、単体・UI テスト。技術スタックとコマンド一覧も参照 |
 | [docs/](README.md) | 設計、検証報告、Firestore ルール、デプロイ手順 |
-| [prototype/](../prototype/README.md) | 移行前の試作と検証の記録、突き合わせ用データ。[同期の検証記録](../prototype/sync/README.md) も参照 |
 
 開発の進捗とリリース順は [ロードマップ](roadmap.md)、段階 0〜7 の設計と実装範囲は [React 移行評価](react-migration-evaluation.md) を参照してください。Firestore の権限と複合索引は [Firestore ルール](firestore-rules.md) にまとめています。
+
+## 試作記録の保存先
+
+試作A・Bのレポート、ベンチマーク結果、同期の検証記録、Dart との突き合わせ用フィクスチャと生成スクリプトは Google Drive「AI/Conflux」の `prototype-records-2026-12-01.tar.gz` にあります。[削除前の Git ツリー](https://github.com/ervha/Conflux/tree/dd4b7b34c23e29716137c62acfe09956dca58a26/prototype) からも参照できます。
+
+フィクスチャの再生成は [Dart との突き合わせ](../app/test/parity/fixtures/README.md#フィクスチャの再生成) と [自動整列](../app/test/layout/fixtures/README.md#dart-の座標の再生成) を参照してください。
 
 ## Conflux の開発手順
 
