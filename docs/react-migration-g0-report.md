@@ -1,6 +1,8 @@
 # ゲート G0: 再接続後の購読停止の検証
 
-同期層の保守・検証担当者を対象とした、ゲート G0（[Issue #45](https://github.com/ervha/Conflux/issues/45)）の完了済み検証記録（正本）です。[評価ドキュメント 7章](react-migration-evaluation.md#7-ゲート-g0-再接続後に購読が止まる事象の確認)のゲート G0 として、[試作B 11章](../prototype/sync/REPORT-B.md#11-再接続後に受信が止まる現象)の事象（再接続の後に購読が止まり、他の利用者の変更が届かなくなる現象）を確かめました。検証は、実ブラウザ（Chrome）と検証用プロジェクト `conflux-test-23667` で行いました。段階3（[#44](https://github.com/ervha/Conflux/issues/44)）への組み込み結果と後続の検証結果は [G1 報告](react-migration-g1-report.md) にまとめています。
+> 試作記録はリポジトリから削除済みです。本文の試作ファイルへのリンクは Git 履歴を参照します。
+
+同期層の保守・検証担当者を対象とした、ゲート G0（[Issue #45](https://github.com/ervha/Conflux/issues/45)）の完了済み検証記録（正本）です。[評価ドキュメント 7章](react-migration-evaluation.md#7-ゲート-g0-再接続後に購読が止まる事象の確認)のゲート G0 として、[試作B 11章](https://github.com/ervha/Conflux/blob/dd4b7b34c23e29716137c62acfe09956dca58a26/prototype/sync/REPORT-B.md#11-再接続後に受信が止まる現象)の事象（再接続の後に購読が止まり、他の利用者の変更が届かなくなる現象）を確かめました。検証は、実ブラウザ（Chrome）と検証用プロジェクト `conflux-test-23667` で行いました。段階3（[#44](https://github.com/ervha/Conflux/issues/44)）への組み込み結果と後続の検証結果は [G1 報告](react-migration-g1-report.md) にまとめています。
 
 実施日は 2026-11-27 です。判定の範囲は、Chrome と、SDK・DevTools・プロキシによる切断です。Firefox、Safari、OS の回線断、スリープは後段で確かめます（[9章](#9-後段で確かめること)）。
 
@@ -24,14 +26,14 @@
 ## 2. 経緯
 
 1. 最初の実施（[#46](https://github.com/ervha/Conflux/pull/46)）では、Firestore にルールが適用されておらず、すべての読み書きが `PERMISSION_DENIED` でした。そのため、ハーネスの作成とエミュレータでの参考の測定だけを行いました（[10章](#10-参考-エミュレータと実ブラウザの結果)）。
-2. コンソールで [`prototype/sync/firestore.rules`](../prototype/sync/firestore.rules) が公開された後、1回の疎通確認（`staging-check`）で「届いた 151ms」を確認しました。後片付けの確認（`staging-check-cleanup`）も1回行いました。
+2. コンソールで [`prototype/sync/firestore.rules`](https://github.com/ervha/Conflux/blob/4ad0a7cd511fb78d6b9d3bd75de0284872338eca/prototype/sync/firestore.rules) が公開された後、1回の疎通確認（`staging-check`）で「届いた 151ms」を確認しました。後片付けの確認（`staging-check-cleanup`）も1回行いました。
 3. 本検証として、4 切り方 × 2 キャッシュ × 2 切断時間 × 20 回（320 回）を行いました。その後、停止の中身を切り分けるため、`proxy-reset` の 60 秒について 20 回ずつの追加実行を3つ行いました。
 
 ## 3. 手順と環境
 
 ### 3.1 手順
 
-ハーネスの置き場は [`prototype/sync/g0/`](../prototype/sync/g0/) です。使い方は [README](../prototype/sync/g0/README.md) にあります。試作Bの [`reconnect-probe.ts`](../prototype/sync/bench/reconnect-probe.ts) と 7.3 の手順を、実ブラウザに移しました。
+ハーネスの置き場は [`prototype/sync/g0/`](https://github.com/ervha/Conflux/tree/4ad0a7cd511fb78d6b9d3bd75de0284872338eca/prototype/sync/g0) です。使い方は [README](https://github.com/ervha/Conflux/blob/4ad0a7cd511fb78d6b9d3bd75de0284872338eca/prototype/sync/g0/README.md) にあります。試作Bの [`reconnect-probe.ts`](https://github.com/ervha/Conflux/blob/4ad0a7cd511fb78d6b9d3bd75de0284872338eca/prototype/sync/bench/reconnect-probe.ts) と 7.3 の手順を、実ブラウザに移しました。
 
 1. Chrome を2つ、別のプロファイルで起動します。A（オーナー、切断する側）と B（編集者、書く側）です。B は招待から参加します。
 2. A は試行ごとに新しい Firestore のインスタンスを作り、パーツ単位方式と同じ3つの購読（スペース文書、パーツのクエリ、メモ文書）を張ります。3つとも `fromCache: false` かつ未送信なしになるまで待ちます。
@@ -49,7 +51,7 @@
 | 回復手段 | 内容 |
 |---|---|
 | 再購読（`resubscribe`） | 同じインスタンスで、購読をすべて解除して張り直す |
-| 接続の切り直し（`toggle`） | `disableNetwork` → `enableNetwork`。試作Bの [`reconnect.ts`](../prototype/sync/src/reconnect.ts) と同じ |
+| 接続の切り直し（`toggle`） | `disableNetwork` → `enableNetwork`。試作Bの [`reconnect.ts`](https://github.com/ervha/Conflux/blob/4ad0a7cd511fb78d6b9d3bd75de0284872338eca/prototype/sync/src/reconnect.ts) と同じ |
 | 作り直し（`recreate`） | インスタンスを `terminate` し、新しいインスタンスで購読する |
 
 ### 3.2 環境
@@ -77,11 +79,11 @@ node g0/run.ts --target staging --trials 20 --cut 60000 --modes proxy-reset --re
 node g0/run.ts --target staging --trials 20 --cut 60000 --modes proxy-reset --deliver-ms 5000 --recovery toggle --recovery-wait-ms 15000 --label staging-cut60s-reset-toggle5s
 ```
 
-60 秒のメモリの実行は、1つ目の組み合わせ（`sdk`）の後に、Chrome のプロファイルの削除でハーネスが止まりました（不具合を直し、[`chrome.ts`](../prototype/sync/g0/chrome.ts) で終了を待ってから消すようにした）。そのため、生データは `staging-cut60s-memory-sdk.json` と `staging-cut60s-memory-rest.json` に分かれています。
+60 秒のメモリの実行は、1つ目の組み合わせ（`sdk`）の後に、Chrome のプロファイルの削除でハーネスが止まりました（不具合を直し、[`chrome.ts`](https://github.com/ervha/Conflux/blob/4ad0a7cd511fb78d6b9d3bd75de0284872338eca/prototype/sync/g0/chrome.ts) で終了を待ってから消すようにした）。そのため、生データは `staging-cut60s-memory-sdk.json` と `staging-cut60s-memory-rest.json` に分かれています。
 
 ## 4. 結果
 
-生データは [`prototype/sync/g0/results/`](../prototype/sync/g0/results/) の `staging-*.json` です。
+生データは [`prototype/sync/g0/results/`](https://github.com/ervha/Conflux/tree/dd4b7b34c23e29716137c62acfe09956dca58a26/prototype/sync/g0/results) の `staging-*.json` です。
 
 「届くまで」は、復帰の 1 秒後に B が書き始めてから A が受け取るまでで、中央値 / 95 パーセンタイル / 最大（ms）を示します。止まった試行は、15 秒の時点で回復手段に移るので、この値に含みません。「戻るまで」は、復帰から3つの購読がすべてサーバーの内容に戻るまでです。止まった試行と、監視の時間内に戻らなかった試行は含みません。
 
@@ -221,7 +223,7 @@ node g0/run.ts --target staging --trials 20 --cut 60000 --modes proxy-reset --de
 | 永続キャッシュ | 前回の未確定の書き込みが残っている場合も、同じ監視の対象にする（4.3 の準備の失敗） |
 | G1 のテスト | `proxy-reset` の 60 秒の切断で、監視が動き、15 秒以内に届くことを確かめる。このハーネス（`proxy-reset`、`--deliver-ms 5000 --recovery toggle`）を出発点にする |
 
-試作Bの [`reconnect.ts`](../prototype/sync/src/reconnect.ts) は「復帰の合図の後に回復を待つ」形です。実際の回線断では復帰の合図が来ないことがあるため、状態の継続時間で判定する監視機構として作り直します。
+試作Bの [`reconnect.ts`](https://github.com/ervha/Conflux/blob/4ad0a7cd511fb78d6b9d3bd75de0284872338eca/prototype/sync/src/reconnect.ts) は「復帰の合図の後に回復を待つ」形です。実際の回線断では復帰の合図が来ないことがあるため、状態の継続時間で判定する監視機構として作り直します。
 
 段階3では [app/src/data/reconnect.ts](../app/src/data/reconnect.ts)（`ReconnectWatcher`）として組み込みを完了しました。また、G1 のステージング検証結果を踏まえ、再試行間隔は `5 秒 → 10 秒 → 上限 12 秒` に調整しました（詳細は [G1 報告 4.2節](react-migration-g1-report.md#42-初回ステージング検証の時間切れ原因と対処) を参照）。
 
@@ -249,7 +251,7 @@ node g0/run.ts --target staging --trials 20 --cut 60000 --modes proxy-reset --de
 
 ## 10. 参考: エミュレータと実ブラウザの結果
 
-**判定には使っていません。** ハーネスの動作確認と、試作B（Node の SDK、gRPC）との違いを見るための参考です。ローカルの Firebase Emulator Suite（`firebase-tools` 14.27.0、Java 17）に、3.2 の Chrome から接続しました。切断は 5 秒、4 切り方 × 2 キャッシュ × 20 回の 160 回です。生データは [`emulator-browser.json`](../prototype/sync/g0/results/emulator-browser.json) です。
+**判定には使っていません。** ハーネスの動作確認と、試作B（Node の SDK、gRPC）との違いを見るための参考です。ローカルの Firebase Emulator Suite（`firebase-tools` 14.27.0、Java 17）に、3.2 の Chrome から接続しました。切断は 5 秒、4 切り方 × 2 キャッシュ × 20 回の 160 回です。生データは [`emulator-browser.json`](https://github.com/ervha/Conflux/blob/dd4b7b34c23e29716137c62acfe09956dca58a26/prototype/sync/g0/results/emulator-browser.json) です。
 
 | キャッシュ | 切り方 | 停止 | 届くまで（ms） |
 |---|---|---:|---|

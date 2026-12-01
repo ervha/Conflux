@@ -1,8 +1,7 @@
 // 自動整列の比較に使う回路を作る（現行の PartItem.fromJson が読める形）。
 //   node test/layout/generate-cases.ts   （app/ で実行）
 // 出力: test/layout/fixtures/layout-cases.json
-// Dart の座標は、リポジトリ直下で次を実行して書き出す（fixtures/README.md）。
-//   flutter test prototype/parity/export_dart_layout_test.dart
+// Dart の座標の書き出し手順と試作記録の保存先は fixtures/README.md を参照。
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
