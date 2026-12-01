@@ -170,12 +170,17 @@ export function createOAuthServer({ issuer, store, auth, firebase, signingKeys, 
         ? json({ redirect_uri: redirectTo(details, result) })
         : redirect(details, result);
     const decision = parameter(params, 'decision');
-    if (decision === 'deny') return finish({ error: 'access_denied' });
+    if (decision === 'deny') {
+      process.stdout.write(JSON.stringify({ severity: 'INFO', event: 'mcp.oauth.denied', reason: 'user_denied' }) + '\n');
+      return finish({ error: 'access_denied' });
+    }
     const idToken = parameter(params, 'id_token');
     if (decision !== 'approve' || !idToken) throw new OAuthError('invalid_request');
     const identity = await auth.verifyIdToken(idToken, true).catch(() => null);
     const provider = identity?.firebase.sign_in_provider;
     if (!identity || (provider !== 'google.com' && provider !== 'password')) {
+      process.stdout.write(JSON.stringify({ severity: 'WARNING', event: 'mcp.oauth.denied',
+        reason: !identity ? 'id_token_verify_failed' : 'unsupported_provider' }) + '\n');
       return finish({ error: 'access_denied' });
     }
     // A ticket can create at most one code, including across concurrent approvals.
@@ -193,6 +198,7 @@ export function createOAuthServer({ issuer, store, auth, firebase, signingKeys, 
       }
       throw error;
     }
+    process.stdout.write(JSON.stringify({ severity: 'INFO', event: 'mcp.oauth.code_issued' }) + '\n');
     return finish({ code });
   }
 

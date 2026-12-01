@@ -3,7 +3,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { once } from 'node:events';
 import { generateKeyPairSync } from 'node:crypto';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createMcpHttpServer } from '../src/httpServer.ts';
 import { createRuntime } from '../src/runtime.ts';
 import { createFirebaseOAuth } from '../src/oauth/index.ts';
@@ -113,6 +113,31 @@ describe('hosted MCP OAuth', () => {
       { Origin: issuer, Cookie: consent.cookie });
     expect(canceled.status).toBe(303);
     expect(canceled.headers.get('location')).toBe(redirectUri + '?error=access_denied&state=example-state');
+  });
+
+  it('logs approval outcomes without credentials or identity information', async () => {
+    const consent = await start();
+    const output = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    try {
+      const headers = { Origin: issuer, Cookie: consent.cookie, Accept: 'application/json' };
+      const denied = await form('/authorize/approve', { ticket: consent.ticket, decision: 'deny' }, headers);
+      expect(new URL((await denied.json()).redirect_uri).searchParams.get('error')).toBe('access_denied');
+      const invalid = await form('/authorize/approve', {
+        ticket: consent.ticket, decision: 'approve', id_token: 'invalid-token',
+      }, headers);
+      expect(new URL((await invalid.json()).redirect_uri).searchParams.get('error')).toBe('access_denied');
+      expect(new URL((await (await approve(consent, anonymous)).json()).redirect_uri).searchParams.get('error'))
+        .toBe('access_denied');
+      await authorizeAndGetCode(consent);
+      expect(output.mock.calls.map(([line]) => JSON.parse(String(line)))).toEqual([
+        { severity: 'INFO', event: 'mcp.oauth.denied', reason: 'user_denied' },
+        { severity: 'WARNING', event: 'mcp.oauth.denied', reason: 'id_token_verify_failed' },
+        { severity: 'WARNING', event: 'mcp.oauth.denied', reason: 'unsupported_provider' },
+        { severity: 'INFO', event: 'mcp.oauth.code_issued' },
+      ]);
+    } finally {
+      output.mockRestore();
+    }
   });
 
   it('enforces exact redirect URI and PKCE at exchange and revokes the grant after code reuse', async () => {
