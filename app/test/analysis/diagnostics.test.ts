@@ -20,7 +20,7 @@ const relay = (id: string, input: number, output: number) =>
   p(id, [['receive_random', input], ['send_random', output]], { cubeType: 'random' });
 
 const sourcePart = (id: string, ...channels: number[]) =>
-  p(id, channels.map((channel) => ['send_action_interact', channel]), { cubeType: 'touch_area' });
+  p(id, channels.map((channel) => ['send_action_interact', channel]), { cubeType: 'touch_area', isConnectEnabled: true });
 
 const healthy = () => [sourcePart('a', 1), p('b', [['show', 1]])];
 
@@ -42,6 +42,8 @@ describe('part_rule: パーツ制限エラー', () => {
     ]);
     const items = only([bad, ...healthy()], 'part_rule');
     expect(items.map((d) => d.message)).toEqual([
+      '「共通/その他」に「送信: 動作・操作・接触時」は設定できません。',
+      '「共通/その他」に「送信: 動作・操作・接触時」は設定できません。',
       '「共通/その他」の送信設定は最大 0 個までです。（現在: 2 個）',
       '「動作: 表示する (表示ON)」は 1 パーツにつき最大 1 個までしか設定できません。（現在: 2 個）',
     ]);
@@ -73,19 +75,10 @@ describe('channel_sender_only / channel_receiver_only: 未接続のチャンネ�
   });
 });
 
-describe('on_off_mixed: ON/OFF 送信の混在', () => {
-  const button = (id: string, type: 'send_on' | 'send_off', ch: number) =>
-    p(id, [[type, ch]], { cubeType: 'foot_switch' });
-
-  it('同じチャンネルに ON 送信と OFF 送信があれば出す', () => {
-    const items = only([button('on', 'send_on', 1), button('off', 'send_off', 1), p('r', [['show', 1]])], 'on_off_mixed');
-    expect(items).toHaveLength(1);
-    expect(items[0]).toMatchObject({ severity: 'warning', channel: 1, partIds: ['off', 'on'] });
-  });
-
-  it('別のチャンネルなら出ない', () => {
-    const parts = [button('on', 'send_on', 1), button('off', 'send_off', 2), p('r', [['show', 1], ['enable', 2]])];
-    expect(rulesOf(parts)).not.toContain('on_off_mixed');
+describe('ON/OFF 送信の混在', () => {
+  it('同じチャンネルへの ON と OFF は警告しない', () => {
+    const parts = [p('s', [['send_on', 1], ['send_off', 1]], { cubeType: 'foot_switch' }), p('r', [['show', 1]])];
+    expect(diagnose(parts)).toEqual([]);
   });
 });
 
@@ -98,7 +91,7 @@ describe('zero_delay_loop: ディレイなしの循環（P03 の伝播規則に�
     ];
     const items = only(parts, 'zero_delay_loop');
     expect(items).toHaveLength(1);
-    expect(items[0]).toMatchObject({ severity: 'error', partIds: ['a', 'b', 'c'] });
+    expect(items[0]).toMatchObject({ severity: 'warning', partIds: ['a', 'b', 'c'] });
     expect(items[0]!.message).toContain('「a -> b -> c」');
   });
 
@@ -150,29 +143,17 @@ describe('zero_delay_loop: ディレイなしの循環（P03 の伝播規則に�
   });
 });
 
-describe('missing_reset: リセット漏れ', () => {
-  it.each([
-    ['カウンター', p('x', [['increment_count', 1]], { cubeType: 'counter' }), 'x'],
-    ['タイマー', p('x', [['timer_start', 1]], { cubeType: 'timer_a' }), 'x'],
-    ['初期送受信 OFF', p('x', [['enable_touchable', 1]], { isConnectEnabled: false }), 'x（初期送受信 OFF）'],
-    ['初期非表示', p('x', [['enable_touchable', 1]], { isVisible: false }), 'x'],
-  ])('%s で、元に戻す受信がなければ出す', (_, part, displayedName) => {
-    expect(only([sourcePart('s', 1), part], 'missing_reset')).toMatchObject([
-      {
-        partIds: ['x'],
-        message: `${displayedName} に、状態を戻す受信行が設定されていません。一度起動した後に元に戻らない（詰み）可能性があります。`,
-      },
-    ]);
+describe('disabled_without_enable: 初期送受信 OFF', () => {
+  it('他の送受信行があり有効化がなければ警告する', () => {
+    const part = p('x', [['show', 1]], { isConnectEnabled: false });
+    expect(only([part], 'disabled_without_enable')).toMatchObject([{ severity: 'warning', partIds: ['x'] }]);
   });
-
-  it('元に戻す受信があれば出ない。受信行がないパーツも出ない', () => {
-    const counter = p('x', [['increment_count', 1], ['reset_count', 2]], { cubeType: 'counter' });
-    const silent = p('y', [], { cubeType: 'counter' });
-    expect(rulesOf([p('s', [['send_action_interact', 1], ['send_action_interact', 2]]), counter, silent])).not.toContain('missing_reset');
+  it('有効化あり、行なし、初期 ON は警告しない', () => {
+    const parts = [p('a', [['enable', 1]], { isConnectEnabled: false }), p('b', [], { isConnectEnabled: false }), p('c', [['show', 1]])];
+    expect(only(parts, 'disabled_without_enable')).toEqual([]);
   });
-
-  it('状態を持たないパーツは出ない', () => {
-    expect(rulesOf(healthy())).not.toContain('missing_reset');
+  it('初期 ON のカウンターや非表示のパーツにリセットを要求しない', () => {
+    expect(only([p('a', [['increment_count', 1]], { cubeType: 'counter' }), p('b', [['hide', 1]], { isVisible: false })], 'disabled_without_enable')).toEqual([]);
   });
 });
 
@@ -185,9 +166,9 @@ describe('logic_missing_condition / logic_missing_reset: 混合キューブの�
     expect(rules.filter((r) => r.startsWith('logic_'))).toEqual([]);
   });
 
-  it('条件が欠けていれば logic_missing_condition、リセットがなければ logic_missing_reset', () => {
+  it('条件が欠けていれば logic_missing_condition のみ出す', () => {
     const rules = rulesOf([source, logic([['receive_cond1', 1]])]);
-    expect(rules.filter((r) => r.startsWith('logic_'))).toEqual(['logic_missing_condition', 'logic_missing_reset']);
+    expect(rules.filter((r) => r.startsWith('logic_'))).toEqual(['logic_missing_condition']);
   });
 });
 

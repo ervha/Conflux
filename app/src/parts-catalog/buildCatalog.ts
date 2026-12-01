@@ -168,7 +168,7 @@ export function buildPartCatalog(): PartSpecEntry[] {
       category: def.category,
       categoryLabel: CUBE_CATEGORIES[def.category].label,
       maxSend: def.maxSend,
-      maxReceive: def.maxReceive,
+      maxReceive: allReceiveIds.length,
       touchableSupported: def.touchableSupported,
       accessibleSupported: def.accessibleSupported,
       isArea: def.area,

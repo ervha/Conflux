@@ -50,7 +50,7 @@ describe('buildPartCatalog', () => {
       expect(entry.category).toBe(def.category);
       expect(entry.categoryLabel).toBe(CUBE_CATEGORIES[def.category].label);
       expect(entry.maxSend).toBe(def.maxSend);
-      expect(entry.maxReceive).toBe(def.maxReceive);
+      expect(entry.maxReceive).toBe(getReceiveOptions(entry.id).length);
       expect(entry.touchableSupported).toBe(def.touchableSupported);
       expect(entry.accessibleSupported).toBe(def.accessibleSupported);
       expect(entry.isArea).toBe(def.area);
