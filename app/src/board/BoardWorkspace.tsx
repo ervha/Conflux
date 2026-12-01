@@ -33,6 +33,9 @@ import { BoardPanelRail } from './BoardPanelRail';
 import { BoardPartList } from './BoardPartList';
 import { DiagnosticsPanel } from './DiagnosticsPanel';
 import { EditHistoryPanel } from './EditHistoryPanel';
+import { NamedVersionDialog } from './NamedVersionDialog';
+import { NamedVersionList } from './NamedVersionList';
+import { useNamedVersionActions } from './namedVersionActions';
 import { PartDeleteDialog } from './PartDeleteDialog';
 import { SimControlBar } from './SimControlBar';
 import { SimTimelinePanel } from './SimTimelinePanel';
@@ -49,6 +52,7 @@ function isTextEditingTarget(target: EventTarget | null): boolean {
 
 function BoardWorkspaceInner({
   onEditPart,
+  onDuplicateVersion,
   personalTemplates,
   sharedTemplates = null,
   theme = 'light',
@@ -63,6 +67,9 @@ function BoardWorkspaceInner({
   const content = useSpaceStore(selectBoardContent);
   const liveContent = useSpaceStore((s) => s.content);
   const versionPreview = useSpaceStore((s) => s.versionPreview);
+  const versions = useSpaceStore((s) => s.versions);
+  const versionControls = useNamedVersionActions(onDuplicateVersion);
+  const versionDialogOpen = versionControls.action !== null;
   const closeVersionPreview = useSpaceStore((s) => s.closeVersionPreview);
   const summary = useMemo(
     () => versionPreview ? summarizeVersionRestore(liveContent, versionPreview.content) : null,
@@ -146,6 +153,7 @@ function BoardWorkspaceInner({
   // 評価ドキュメント P06: Ctrl+Z / Ctrl+Y は編集の Undo/Redo、シミュレーション履歴は [ / ] キーに分ける。
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (versionDialogOpen) return;
       if (activePlacement) {
         if (e.key === 'Escape') {
           e.preventDefault();
@@ -226,7 +234,7 @@ function BoardWorkspaceInner({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [fitView, zoomIn, zoomOut, partDialogOpen, listOpen, requestDelete, activePlacement, templates.request]);
+  }, [fitView, zoomIn, zoomOut, partDialogOpen, listOpen, requestDelete, activePlacement, templates.request, versionDialogOpen]);
 
   const handleOpenAddPicker = useCallback(() => {
     const store = useSpaceStore.getState();
@@ -349,8 +357,23 @@ function BoardWorkspaceInner({
   return (
     <div className="flex h-full min-h-0 flex-col">
       {versionPreview && summary && (
-        <VersionPreviewBanner name={versionPreview.version.name} summary={summary} onClose={closeVersionPreview} />
+        <VersionPreviewBanner name={versionPreview.version.name} summary={summary} onClose={closeVersionPreview}>
+          {versionControls.canWrite && (
+            <Button size="sm" variant="outline" disabled={versionControls.busy} onClick={() => versionControls.restore(versionPreview.version)}>復元</Button>
+          )}
+          {versionControls.canDuplicate && (
+            <Button size="sm" variant="outline" disabled={versionControls.busy} onClick={() => versionControls.duplicate(versionPreview.version)}>別スペースで開く</Button>
+          )}
+          <Button size="sm" variant="outline" disabled={versionControls.busy} onClick={() => versionControls.download(versionPreview.version)}>書き出し</Button>
+        </VersionPreviewBanner>
       )}
+      {versionControls.error && !versionControls.action && (
+        <div role="alert" className="flex items-center justify-between gap-2 border-b bg-board-danger-subtle px-3 py-2 text-xs text-board-danger-ink">
+          <span>{versionControls.error}</span>
+          <Button size="xs" variant="ghost" onClick={versionControls.clearError}>閉じる</Button>
+        </div>
+      )}
+      {versionControls.action && <NamedVersionDialog action={versionControls.action} controls={versionControls} />}
       {!fullscreen && (
         <SimControlBar
           compact={compact}
@@ -465,7 +488,11 @@ function BoardWorkspaceInner({
               <DiagnosticsPanel onJumpToPart={handleJumpToPart} onClose={() => setActiveDrawer('none')} />
             )}
             {activeDrawer === 'history' && (
-              <EditHistoryPanel onClose={() => setActiveDrawer('none')} />
+              <EditHistoryPanel
+                key={spaceId}
+                onClose={() => setActiveDrawer('none')}
+                versions={versions ? <NamedVersionList storage={versions} controls={versionControls} /> : undefined}
+              />
             )}
             {activeDrawer === 'channels' && (
               <ChannelBulkEditPanel onClose={() => setActiveDrawer('none')} />
