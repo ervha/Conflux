@@ -191,8 +191,10 @@ describe('ディレイ', () => {
       sim.tick(STEP_MS);
       hits.push([sim.receivedCount('sink'), sim.receivedCount('timerSink')]);
     }
-    expect(hits.findIndex(([d]) => d > 0) + 1).toBe(21);
-    expect(hits.findIndex(([, t]) => t > 0) + 1).toBe(21);
+    // 開始の配送に ROUND、満了まで 2000ms、満了の送信の配送に ROUND かかる
+    const expectedTick = Math.ceil(20 + ROUND / STEP_MS);
+    expect(hits.findIndex(([d]) => d > 0) + 1).toBe(expectedTick);
+    expect(hits.findIndex(([, t]) => t > 0) + 1).toBe(expectedTick);
   });
 });
 
