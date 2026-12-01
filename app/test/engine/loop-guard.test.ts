@@ -1,5 +1,6 @@
 // test/simulation_loop_guard_test.dart（12件）の移植（試作A から）。テスト名と期待値は Dart 版に合わせる。
 import { describe, expect, it } from 'vitest';
+import { PROPAGATION_ROUND_MS as ROUND } from '@/engine';
 import { ConnectType, CubeType, type Part } from '@/domain';
 import { MAX_EVENTS_PER_PROPAGATION } from '@/engine';
 import { conn, part, relay, Sim } from './helpers';
@@ -19,10 +20,11 @@ const countedCounters = (sim: Sim) => [...sim.state.nodes.values()].filter((s) =
 const truncationLogs = (sim: Sim) => sim.state.logs.filter((e) => e.actionLabel.includes('打ち切り'));
 const eightRelays = () => Array.from({ length: 8 }, (_, i) => relay(`relay${i}`, 1, 1));
 
-describe('ゼロ遅延ループの打ち切り', () => {
+describe('コネクトのみのループの打ち切り', () => {
   it('2パーツの相互ループでも伝播が終了する', () => {
     const sim = new Sim([relay('a', 2, 1), relay('b', 1, 2)]);
     sim.send('a', 1);
+    sim.tick(2 * ROUND);
     // b が受信 → a が受信 → b への2回目の受信は打ち切られる
     expect(sim.receivedCount('b')).toBe(1);
     expect(sim.receivedCount('a')).toBe(1);
@@ -31,6 +33,7 @@ describe('ゼロ遅延ループの打ち切り', () => {
   it('自分の送信は自分に届かない', () => {
     const sim = new Sim([relay('self', 1, 1)]);
     sim.send('self', 1);
+    sim.tick(ROUND);
     expect(sim.receivedCount('self')).toBe(0);
   });
 
@@ -40,6 +43,7 @@ describe('ゼロ遅延ループの打ち切り', () => {
     });
     const sim = new Sim([effect, relay('back', 2, 1)]);
     sim.send('back', 1);
+    sim.tick(2 * ROUND);
     expect(sim.receivedCount('back')).toBe(1);
   });
 
@@ -47,6 +51,7 @@ describe('ゼロ遅延ループの打ち切り', () => {
     const sim = new Sim([relay('a', 2, 1), relay('b', 1, 2)]);
     sim.send('a', 1);
     sim.send('a', 1);
+    sim.tick(2 * ROUND);
     expect(sim.receivedCount('b')).toBe(2);
   });
 
@@ -58,6 +63,7 @@ describe('ゼロ遅延ループの打ち切り', () => {
     ], { cubeType: CubeType.textEffect });
     const sim = new Sim([part('source', [conn('s', ConnectType.sendActionInteract, 1)]), a, relay('b', 2, 3)]);
     sim.send('source', 0);
+    sim.tick(3 * ROUND);
     // a は ch1 と ch3 の2回受信してから打ち切られる
     expect(sim.receivedCount('a')).toBe(2);
   });
@@ -69,6 +75,7 @@ describe('1回の伝播あたりの上限', () => {
   it('上限ちょうどの受信は打ち切らない', () => {
     const sim = new Sim(fanOut(limit));
     sim.send('source', 0);
+    sim.tick(ROUND);
     expect(countedCounters(sim)).toBe(limit);
     expect(truncationLogs(sim)).toHaveLength(0);
   });
@@ -76,6 +83,7 @@ describe('1回の伝播あたりの上限', () => {
   it('上限を超える受信は打ち切り、ログに残す', () => {
     const sim = new Sim(fanOut(limit + 5));
     sim.send('source', 0);
+    sim.tick(ROUND);
     expect(countedCounters(sim)).toBe(limit);
     expect(sim.state.logs.at(-1)!.actionLabel).toContain('打ち切り');
     expect(sim.state.logs.at(-1)!.actionLabel).toContain(`${limit}件`);
@@ -86,6 +94,7 @@ describe('1回の伝播あたりの上限', () => {
     // 全パーツが CH 001 を受けて CH 001 へ送るため、循環の打ち切りだけでは経路が階乗で増える
     const sim = new Sim(eightRelays());
     sim.send('relay0', 1);
+    sim.tick(8 * ROUND);
     expect(sim.state.logs.at(-1)!.actionLabel).toContain('打ち切り');
   });
 
@@ -96,7 +105,10 @@ describe('1回の伝播あたりの上限', () => {
       part('target', [conn('t', ConnectType.show, 9)]),
     ]);
     sim.send('relay0', 1);
+    sim.tick(8 * ROUND);
+    expect(truncationLogs(sim)).toHaveLength(1);
     sim.send('source', 0);
+    sim.tick(ROUND);
     expect(sim.receivedCount('target')).toBe(1);
   });
 });
@@ -114,6 +126,7 @@ describe('ループでない回路の挙動は変えない', () => {
       counter,
     ]);
     sim.send('source', 0);
+    sim.tick(2 * ROUND);
     expect(sim.node('counter').currentCount).toBe(2);
   });
 
@@ -135,6 +148,7 @@ describe('ループでない回路の挙動は変えない', () => {
       part('goal', [conn('g_r', ConnectType.show, 4)]),
     ]);
     sim.send('source', 0);
+    sim.tick(3 * ROUND);
     expect(sim.receivedCount('goal')).toBe(1);
   });
 
@@ -144,7 +158,8 @@ describe('ループでない回路の挙動は変えない', () => {
     });
     const sim = new Sim([delay, relay('back', 2, 1)]);
     sim.send('back', 1);
-    for (let i = 0; i < 3; i++) sim.step();
+    sim.tick(ROUND);
+    for (let i = 0; i < 3; i++) sim.tick(1000 + 2 * ROUND);
     expect(sim.receivedCount('back')).toBe(3);
     expect(sim.node('delay').isDelayPending).toBe(true);
   });

@@ -9,7 +9,7 @@ export interface Endpoint {
 
 export interface Circuit {
   /**
-   * 並び順に意味がある（送信先はこの順に深さ優先で処理する）。
+   * 並び順に意味がある（同じ送信の配送先はこの順に処理する）。
    * 順序の値（order）で並べ、同じ値のときは ID で決める。
    */
   readonly parts: readonly Part[];
@@ -20,6 +20,10 @@ export interface Circuit {
   readonly receiversByChannel: ReadonlyMap<number, readonly Endpoint[]>;
   /** チャンネルごとの送信行。パーツ順、次にコネクト行順で並ぶ。 */
   readonly sendersByChannel: ReadonlyMap<number, readonly Endpoint[]>;
+}
+
+export function connectWireId(senderId: string, sendRowId: string, receiverId: string, receiveRowId: string): string {
+  return `${senderId}:${sendRowId}>${receiverId}:${receiveRowId}`;
 }
 
 function compareKeys(a: string, b: string): number {
