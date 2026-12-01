@@ -14,7 +14,7 @@ import { arrangeNodes } from '@/layout';
 import { gameConstraints } from './resources';
 import { maxSimulationParts, operationsSchema, simulate } from './simulation';
 import { type ConfirmationGate, type ConfirmationReceipt } from './confirmation';
-import { ToolError, type InviteStore, type SpaceCreationStore, type SpaceDeletionStore, type Mutation, type SpaceSnapshot, type SpaceStore } from './storage';
+import { ToolError, type InviteStore, type SpaceCreationStore, type SpaceDeletionStore, type Mutation, type MutationSelection, type SpaceSnapshot, type SpaceStore } from './storage';
 
 export type Scope = 'read' | 'write';
 
@@ -122,13 +122,14 @@ function getPart(space: SpaceSnapshot, id: string, expectedRev?: number) {
 
 function mutate<T>(
   { store, uid }: ToolContext, id: string, plan: (space: SpaceSnapshot, now: number) => Mutation<T>,
+  selection?: MutationSelection,
 ) {
   return store.mutate(uid, id, (space, now) => {
     if (space.summary.state !== 'ready' || !canEditWith(space.summary.role)) {
       throw new ToolError({ code: 'access_denied', message: 'このスペースを変更できません。' });
     }
     return plan(space, now);
-  });
+  }, selection);
 }
 
 function channelPlan({ content }: SpaceSnapshot, move: z.infer<typeof channelMove>) {
@@ -217,12 +218,11 @@ export const tools = {
       message: 'パーツを取得するときは summaryOnly を指定してください。',
     }),
     async (args, { store, uid }) => {
-      const { summary, content } = await store.read(uid, args.spaceId);
-      const parts = orderedParts(content);
+      const { summary, totalParts, parts, memos } = await store.readDetails(uid, args.spaceId, args);
       return {
-        ...summary, stats: stats(parts),
-        ...(args.includeParts && { parts: parts.map((part) => partView(part, args.summaryOnly === true)) }),
-        ...(args.includeMemos && { memos: content.memos }),
+        ...summary, stats: parts ? stats(parts) : { totalParts },
+        ...(parts && { parts: parts.map((part) => partView(part, args.summaryOnly === true)) }),
+        ...(memos && { memos }),
       };
     }),
 
@@ -245,7 +245,7 @@ export const tools = {
 
   get_part: tool('read', 'パーツの詳細、現在の版、検証結果を取得します。', z.strictObject(partArgs),
     async (args, { store, uid }) => {
-      const { part, rev } = getPart(await store.read(uid, args.spaceId), args.partId);
+      const { part, rev } = await store.readPart(uid, args.spaceId, args.partId) ?? missingPart();
       return { part: partView(part, false), rev, ...validation(part) };
     }),
 
@@ -277,14 +277,14 @@ export const tools = {
 
   add_part: tool('write', 'パーツを作成し、スペースの末尾に追加します。',
     z.strictObject({ ...spaceArgs, ...addPartArgs }),
-    (args, ctx) => mutate(ctx, args.spaceId, (space) => planAddPart(args.spaceId, args, space))),
+    (args, ctx) => mutate(ctx, args.spaceId, (space) => planAddPart(args.spaceId, args, space), { kind: 'last-part' })),
 
   update_part: tool('write', '指定した版のパーツを編集します。種別の変更後に fields を適用します。',
     z.strictObject({ ...spaceArgs, ...updatePartArgs }),
-    (args, ctx) => mutate(ctx, args.spaceId, (space) => planUpdatePart(args.spaceId, args, space)), true),
+    (args, ctx) => mutate(ctx, args.spaceId, (space) => planUpdatePart(args.spaceId, args, space), { kind: 'parts', ids: [args.partId] }), true),
 
   delete_part: tool('write', '指定した版のパーツをごみ箱に移します。', z.strictObject(revisionArgs),
-    (args, ctx) => mutate(ctx, args.spaceId, (space, now) => planDeletePart(args.spaceId, args, space, now)), true),
+    (args, ctx) => mutate(ctx, args.spaceId, (space, now) => planDeletePart(args.spaceId, args, space, now), { kind: 'parts', ids: [args.partId] }), true),
 
   batch_update_parts: tool('write', 'パーツの追加・更新・ごみ箱移動をまとめて適用します。エラー時は一括で取り消します。',
     z.strictObject({ ...spaceArgs, operations: z.array(batchOperation).min(1).max(100) }),
