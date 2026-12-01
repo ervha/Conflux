@@ -102,3 +102,48 @@ export function watchSystemTheme(onChange: () => void): () => void {
   media?.addEventListener?.('change', onChange);
   return () => media?.removeEventListener?.('change', onChange);
 }
+
+export const TELEMETRY_PREFERENCE_KEY = 'conflux.user.telemetry.v1';
+const telemetryPreferenceListeners = new Set<() => void>();
+let unsavedTelemetryPreference: boolean | undefined;
+
+export function loadLocalTelemetryEnabled(
+  storage: Pick<Storage, 'getItem'> | null = defaultStorage(),
+): boolean {
+  try {
+    return storage !== null && storage.getItem(TELEMETRY_PREFERENCE_KEY) !== 'off';
+  } catch {
+    return false;
+  }
+}
+
+export function getLocalTelemetryEnabled(): boolean {
+  return unsavedTelemetryPreference ?? loadLocalTelemetryEnabled();
+}
+
+export function saveLocalTelemetryEnabled(enabled: boolean): void {
+  const storage = defaultStorage();
+  unsavedTelemetryPreference = enabled;
+  try {
+    storage?.setItem(TELEMETRY_PREFERENCE_KEY, enabled ? 'on' : 'off');
+    if (storage) unsavedTelemetryPreference = undefined;
+  } catch {
+    // 保存できない場合も、このタブでは設定を反映する。
+  }
+  telemetryPreferenceListeners.forEach((listener) => listener());
+}
+
+export function subscribeLocalTelemetryEnabled(listener: () => void): () => void {
+  const onStorage = (event: StorageEvent) => {
+    if (event.storageArea !== defaultStorage()) return;
+    if (event.key !== null && event.key !== TELEMETRY_PREFERENCE_KEY) return;
+    unsavedTelemetryPreference = undefined;
+    listener();
+  };
+  telemetryPreferenceListeners.add(listener);
+  window.addEventListener('storage', onStorage);
+  return () => {
+    telemetryPreferenceListeners.delete(listener);
+    window.removeEventListener('storage', onStorage);
+  };
+}
