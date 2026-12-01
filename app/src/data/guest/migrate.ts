@@ -22,6 +22,7 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import type { Part } from '@/domain';
+import type { TemplateMigrationCandidate } from '@/templates/migration';
 import { assertCanCreateCloudSpace, type AuthState } from '../auth';
 import { sanitizeChecks } from '../checks';
 import { FIRESTORE_CUBE_PARAM_KEYS, decodePartFromFirestore, encodePartForFirestore } from '../codec';
@@ -49,16 +50,17 @@ export type MigrationChoice =
   | 'keep_copy';
 
 export interface LoginPlan {
+  readonly templates?: readonly TemplateMigrationCandidate[];
   readonly cloud: readonly SpaceListItem[];
   readonly candidates: readonly GuestSpace[];
   /** クラウドの所有スペースに同じ名前がある候補 ID の一覧（区別表示に使う）。 */
   readonly sameName: readonly string[];
 }
 
-export async function planLogin(db: Firestore, uid: string, guest: GuestData): Promise<LoginPlan> {
+export async function planLogin(db: Firestore, uid: string, guest: GuestData, extraCandidateIds: readonly string[] = []): Promise<LoginPlan> {
   // サーバーから読めなければ例外になる。オフラインの空キャッシュをクラウドが空と解釈しない。
   const cloud = await listMySpaces(db, uid);
-  const candidates = guest.spaces.filter((s) => !isPristine(s));
+  const candidates = guest.spaces.filter((s) => !isPristine(s) || extraCandidateIds.includes(s.id));
   const cloudNames = new Set(
     cloud.filter((c) => c.role === 'owner' && !guest.spaces.some((g) => g.id === c.id)).map((c) => c.name),
   );
@@ -67,6 +69,8 @@ export async function planLogin(db: Firestore, uid: string, guest: GuestData): P
 }
 
 export interface ImportOptions {
+  readonly extraCandidateIds?: readonly string[];
+  readonly onImported?: (space: GuestSpace, choice: MigrationChoice) => Promise<boolean>;
   readonly chunkSize?: number;
   /** 途中終了の再現用フック: 指定回数のバッチ書き込み後に例外を投げる。 */
   readonly failAfterChunks?: number;
@@ -493,7 +497,7 @@ export async function executeLoginMigration(
 ): Promise<MigrationResult> {
   assertCanCreateCloudSpace(auth);
   const guest = await store.load();
-  const plan = await planLogin(db, auth.uid, guest);
+  const plan = await planLogin(db, auth.uid, guest, options.extraCandidateIds);
   const imported: string[] = [];
   const alreadyImported: string[] = [];
   const removedLocal: string[] = [];
@@ -511,8 +515,10 @@ export async function executeLoginMigration(
     if (result.status === 'imported') imported.push(space.id);
     else alreadyImported.push(space.id);
 
+    const verifiedSpace = await verifyImported(db, space);
+    const verifiedTemplates = verifiedSpace && (await options.onImported?.(space, choice) ?? true);
     if (choice === 'import') {
-      const verified = await verifyImported(db, space);
+      const verified = verifiedSpace && verifiedTemplates;
       if (verified && (await store.removeSpace(space.id))) {
         removedLocal.push(space.id);
       } else {

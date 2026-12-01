@@ -3,7 +3,10 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocFromServer,
+  runTransaction,
   getDocs,
+  getDocsFromServer,
   onSnapshot,
   serverTimestamp,
   setDoc,
@@ -12,7 +15,7 @@ import {
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import { toMillis } from '@/data/codec';
-import { savedTemplateSchema, templateDraftSchema, templateIdSchema, type TemplateStorage } from './storage';
+import { savedTemplateSchema, templateDraftSchema, templateIdSchema, type MigrationTemplateStorage } from './storage';
 
 export type TemplateCollection =
   | { kind: 'personal'; uid: string }
@@ -38,7 +41,7 @@ export function createFirestoreTemplateStorage(
   db: Firestore,
   scope: TemplateCollection,
   uid: string,
-): TemplateStorage {
+): MigrationTemplateStorage {
   const ref = templateCollection(db, scope);
   const docFor = (id: string) => doc(ref, templateIdSchema.parse(id));
 
@@ -47,8 +50,26 @@ export function createFirestoreTemplateStorage(
       const snap = await getDoc(docFor(id));
       return snap.exists() ? decode(snap) : null;
     },
+    async loadConfirmed(id) {
+      const snap = await getDocFromServer(docFor(id));
+      return snap.exists() ? decode(snap) : null;
+    },
+    async importIfMissing(draft, id) {
+      const data = templateDraftSchema.parse(draft);
+      const target = docFor(id);
+      await runTransaction(db, async (transaction) => {
+        const existing = await transaction.get(target);
+        if (!existing.exists()) {
+          const clean: unknown = JSON.parse(JSON.stringify(data));
+          transaction.set(target, { ...data, template: (clean as typeof data).template, createdBy: uid, updatedBy: uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+        }
+      });
+    },
     async list() {
       return (await getDocs(ref)).docs.map(decode);
+    },
+    async listConfirmed() {
+      return (await getDocsFromServer(ref)).docs.map(decode);
     },
     async save(draft, id) {
       // JSON と同じ形に揃え、SDK が受け付けない undefined の任意項目を除く。

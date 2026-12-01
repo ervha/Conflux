@@ -41,7 +41,7 @@ describe('端末内のテンプレート保存', () => {
     const guestId = await backend.personalTemplates().save(draft);
     const localSpace = await backend.createSpace('端末内');
     const guestContext = await backend.openSpace(localSpace);
-    expect(guestContext.sharedTemplates).toBeNull();
+    expect(await guestContext.sharedTemplates?.list()).toEqual([]);
     await guestContext.handle.ready;
     guestContext.handle.close();
 
