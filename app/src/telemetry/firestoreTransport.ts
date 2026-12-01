@@ -3,6 +3,7 @@ import { connectAuthEmulator, getAuth, signInAnonymously } from 'firebase/auth';
 import {
   arrayUnion, connectFirestoreEmulator, doc, getFirestore, increment, writeBatch,
 } from 'firebase/firestore/lite';
+import { initializeFirebaseAppCheck } from '@/data/firebaseAppCheck';
 import type { ResolvedFirebaseTarget } from '@/data/firebaseConfig';
 import type { TelemetrySink } from './core';
 import { telemetryExpiry } from './flush';
@@ -11,6 +12,7 @@ export function createFirestoreTransport(target: ResolvedFirebaseTarget): Teleme
   const name = 'conflux-telemetry';
   const existing = getApps().find((app) => app.name === name);
   const app = existing ?? initializeApp(target.config, name);
+  if (!target.emulator) initializeFirebaseAppCheck(app);
   const auth = getAuth(app);
   const db = getFirestore(app);
   if (!existing && target.emulator) {
