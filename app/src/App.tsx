@@ -180,7 +180,7 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview, 
     storage: OpenedSpaceContext['sharedTemplates'];
   } | null>(null);
   const activeSession = useSpaceStore((state) => state.session);
-  const sharedTemplates = auth.kind !== 'guest' && openedTemplates?.session === activeSession ? openedTemplates.storage : null;
+  const sharedTemplates = openedTemplates?.session === activeSession ? openedTemplates.storage : null;
   const [activeSource, setActiveSource] = useState<SpaceSource | null>(null);
   const [sessionNonce, setSessionNonce] = useState(0);
   const [inviteParams, setInviteParams] = useState<InviteParams | null>(() =>
@@ -318,7 +318,7 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview, 
       if (!canCreateCloudSpace(nextAuth)) return;
       try {
         const plan = await backend.planLoginMigration();
-        if (mounted.current && plan.candidates.length > 0) {
+        if (mounted.current && (plan.candidates.length > 0 || (plan.templates?.length ?? 0) > 0)) {
           setMigrationPlan(plan);
           setActiveDialog('migration');
         }
@@ -336,8 +336,13 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview, 
   // 認証状態の購読とリダイレクトログイン結果の確認。
   useEffect(() => {
     let cancelled = false;
+    let previous = backend.getAuth();
     const updateAuth = (next: AuthState) => {
       if (!mounted.current) return;
+      const becameCloud = previous.kind === 'email' && !previous.emailVerified &&
+        next.kind === 'email' && next.emailVerified && previous.uid === next.uid;
+      previous = next;
+      if (becameCloud) void checkMigrationAfterAuth(next);
       setAuth(next);
       useSpaceStore.getState().setAuth(next);
       if ((import.meta.env.CONFLUX_PREVIEW || ownerPreview) && next.kind === 'anonymous') {
@@ -560,7 +565,8 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview, 
     setExportingExtension(extension);
     setIoError(null);
     try {
-      await downloadSpaceFile(useSpaceStore.getState().content, extension);
+      const templates = sharedTemplates ? await sharedTemplates.list() : [];
+      await downloadSpaceFile(useSpaceStore.getState().content, extension, { templates });
       recordTelemetryEvent(extension === '.conflux' ? 'export_conflux' : 'export_json');
     } catch (err) {
       setIoError(err instanceof Error ? err.message : 'スペースの書き出しに失敗しました。');
@@ -658,7 +664,7 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview, 
     }
     setSessionNonce((n) => n + 1);
     setEditNotice(
-      `ローカルデータの整理を完了しました（取り込み: ${result.imported.length} 件 / コピー維持: ${result.keptLocal.length} 件 / 見送り: ${result.skippedLocal.length} 件）`,
+      `ローカルデータの整理を完了しました（スペースの取り込み: ${result.imported.length} 件 / コピー維持: ${result.keptLocal.length} 件 / 見送り: ${result.skippedLocal.length} 件）`,
     );
   };
 

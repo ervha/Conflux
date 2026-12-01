@@ -108,6 +108,23 @@ export class IndexedDbStore implements MutableKeyValueStore {
     await done.catch((error: unknown) => { throw updateError ?? error; });
   }
 
+  async deleteIf(key: string, expected: string): Promise<boolean> {
+    const db = await this.open();
+    const tx = db.transaction(this.storeName, 'readwrite');
+    const store = tx.objectStore(this.storeName);
+    const done = promisifyTx(tx);
+    const request = store.get(key);
+    let deleted = false;
+    request.onsuccess = () => {
+      if (request.result === expected) {
+        store.delete(key);
+        deleted = true;
+      }
+    };
+    await done;
+    return deleted;
+  }
+
   async delete(key: string): Promise<void> {
     const db = await this.open();
     const tx = db.transaction(this.storeName, 'readwrite');

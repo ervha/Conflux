@@ -137,7 +137,7 @@ describe('LoginMigrationDialog（J1・3.6）', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: '選択した内容で続行' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('端末内のデータは削除せず保持しています');
+    expect(await screen.findByRole('alert')).toHaveTextContent('確認できなかった端末内データは保持しています');
     expect(onCompleted).not.toHaveBeenCalled();
   });
 

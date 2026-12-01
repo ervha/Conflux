@@ -31,3 +31,13 @@ export interface TemplateStorage {
   delete(id: string): Promise<void>;
   subscribe?(onUpdate: (templates: readonly SavedTemplate[]) => void, onError: (error: unknown) => void): () => void;
 }
+
+export interface MigrationTemplateStorage extends TemplateStorage {
+  listConfirmed(): Promise<readonly SavedTemplate[]>;
+  importIfMissing(draft: TemplateDraft, id: string): Promise<void>;
+  loadConfirmed(id: string): Promise<SavedTemplate | null>;
+}
+
+export interface LocalMigrationTemplateStorage extends MigrationTemplateStorage {
+  deleteIfUnchanged(entry: SavedTemplate): Promise<boolean>;
+}
