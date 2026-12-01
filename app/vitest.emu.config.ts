@@ -9,7 +9,7 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['test/emu/**/*.emu.ts'],
+    include: ['test/emu/**/*.emu.ts', 'mcp-server/test/**/*.emu.ts'],
     testTimeout: 30_000,
     fileParallelism: false,
   },
