@@ -20,6 +20,7 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import type { Part } from '@/domain';
+import { versionCollections } from '@/versions/collections';
 import { templateCollection } from '@/templates/firestoreStorage';
 import { assertCanCreateCloudSpace, type AuthState } from './auth';
 import { encodePartForFirestore, toMillis } from './codec';
@@ -163,8 +164,8 @@ export async function deleteSpace(db: Firestore, uid: string, spaceId: string): 
     await getDocFromServer(space);
   } catch (error) {
     if (!(error instanceof Error) || !('code' in error) || error.code !== 'permission-denied') throw error;
-    // 削除印の反映後に中断した場合は、オーナーに残りのテンプレートの削除を許可する。
-    await deleteSharedTemplates(db, spaceId);
+    // 削除印の反映後に中断した場合は、オーナーに残りの共有テンプレートと版の削除を許可する。
+    await deleteSpaceAssets(db, spaceId);
     return;
   }
 
@@ -193,13 +194,17 @@ export async function deleteSpace(db: Firestore, uid: string, spaceId: string): 
     updatedAt: serverTimestamp(),
   });
 
-  // 削除印で追加と更新を止めてから、共有テンプレートを列挙する。
-  await deleteSharedTemplates(db, spaceId);
+  // 削除印で追加と更新を止めてから、共有テンプレートと版を列挙する。
+  await deleteSpaceAssets(db, spaceId);
 }
 
-async function deleteSharedTemplates(db: Firestore, spaceId: string): Promise<void> {
-  const snapshot = await getDocsFromServer(templateCollection(db, { kind: 'shared', spaceId }));
-  await commitOps(snapshot.docs.map(({ ref }) => ({ kind: 'delete', ref }))).done;
+async function deleteSpaceAssets(db: Firestore, spaceId: string): Promise<void> {
+  const { metadata, payloads } = versionCollections(db, spaceId);
+  const collections = [templateCollection(db, { kind: 'shared', spaceId }), metadata, payloads];
+  for (const ref of collections) {
+    const snapshot = await getDocsFromServer(ref);
+    await commitOps(snapshot.docs.map(({ ref }) => ({ kind: 'delete', ref }))).done;
+  }
 }
 
 export async function createInvite(

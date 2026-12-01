@@ -1,4 +1,5 @@
 // データ層（Firebase / ローカルプレビュー）を統一して扱うバックエンド抽象境界。
+import type { VersionStorage } from '@/versions/storage';
 import type { TemplateStorage } from '@/templates/storage';
 import type { SendReport } from '@/reports/reportDraft';
 import type { EmailAuth } from '@/data/emailAuth';
@@ -34,6 +35,7 @@ export interface OpenSpaceOptions {
 export interface OpenedSpaceContext {
   readonly handle: SpaceHandle;
   readonly checkStorage: CheckStorage;
+  readonly versions: VersionStorage | null;
   readonly sharedTemplates: TemplateStorage | null;
   readonly historyStorage: DiffHistoryStorage;
   readonly source: SpaceSource;

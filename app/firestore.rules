@@ -280,6 +280,78 @@ service cloud.firestore {
         allow delete: if canWrite(sid) || isOwner(sid);
       }
 
+      function versionPath(vid) {
+        return /databases/$(database)/documents/spaces/$(sid)/versions/$(vid);
+      }
+
+      function versionPayloadPath(vid) {
+        return /databases/$(database)/documents/spaces/$(sid)/versionPayloads/$(vid);
+      }
+
+      function canManageVersion(createdBy) {
+        return isOwner(sid) || (canWrite(sid) && createdBy == uid());
+      }
+
+      function canSaveVersion() {
+        return canWrite(sid) && getAfter(spacePath(sid)).data.deletedAt == null;
+      }
+
+      function validVersionDetails(data) {
+        return data.name is string && data.name.size() <= 100
+          && data.name.matches('(?s).*[^\\s\\p{Z}\\x{FEFF}].*')
+          && data.get('note', '') is string && data.get('note', '').size() <= 500;
+      }
+
+      function validVersionCreate(vid) {
+        let data = request.resource.data;
+        let payload = getAfter(versionPayloadPath(vid)).data;
+        return data.keys().hasOnly([
+            'name', 'note', 'spaceName', 'partCount', 'memoCount', 'channelCount',
+            'createdBy', 'createdAt', 'snapshotVersion', 'payloadEncoding', 'payloadBytes'
+          ])
+          && validVersionDetails(data)
+          && data.spaceName is string && data.spaceName.size() > 0 && data.spaceName.size() <= 100
+          && data.partCount is int && data.partCount >= 0
+          && data.memoCount is int && data.memoCount >= 0
+          && data.channelCount is int && data.channelCount >= 0
+          && data.createdBy == uid() && data.createdAt == request.time
+          && data.snapshotVersion == 1 && data.payloadEncoding == 'gzip'
+          && data.payloadBytes is int
+          && !exists(versionPayloadPath(vid))
+          && payload.createdBy == uid() && payload.payload.size() == data.payloadBytes;
+      }
+
+      function validVersionPayloadCreate(vid) {
+        let data = request.resource.data;
+        return data.keys().hasOnly(['createdBy', 'payload'])
+          && data.createdBy == uid()
+          && data.payload is bytes && data.payload.size() > 0 && data.payload.size() <= 524288
+          && !exists(versionPath(vid)) && existsAfter(versionPath(vid));
+      }
+
+      function canDeleteVersion(otherPath) {
+        // 削除印の後はペアが片方だけ残っていてもオーナーが掃除できる。
+        return (isOwner(sid) && !isActiveSpace(sid))
+          || (canManageVersion(resource.data.createdBy) && !existsAfter(otherPath));
+      }
+
+      match /versions/{vid} {
+        allow read: if canRead(sid) || isOwner(sid);
+        allow create: if canSaveVersion() && validVersionCreate(vid);
+        allow update: if canSaveVersion() && canManageVersion(resource.data.createdBy)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'note'])
+          && validVersionDetails(request.resource.data);
+        allow delete: if canDeleteVersion(versionPayloadPath(vid));
+      }
+
+      match /versionPayloads/{vid} {
+        allow get: if canRead(sid) || isOwner(sid);
+        allow list: if isOwner(sid);
+        allow create: if canSaveVersion() && validVersionPayloadCreate(vid);
+        allow update: if false;
+        allow delete: if canDeleteVersion(versionPath(vid));
+      }
+
       match /parts/{partId} {
         allow read: if canRead(sid);
 
