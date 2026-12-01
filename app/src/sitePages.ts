@@ -12,6 +12,8 @@ export const sitePages = [
   { path: 'help/', title: 'ヘルプ', description: '基本操作、スペースの共有、データの入出力などの使い方を確認できます。', showInHeader: true, showInSitemap: true },
   { path: 'changelog/', title: '更新履歴', description: 'バージョンごとの変更内容を確認できます。', showInHeader: false, showInSitemap: true },
   { path: 'research/', title: '実機調査一覧', description: 'パーツとコネクトの実機調査項目や進捗を確認できます。', showInHeader: false, showInSitemap: false },
+  { path: 'privacy/', title: 'プライバシーポリシー', description: '利用者の情報の取り扱いについて確認できます。', showInHeader: false, showInSitemap: true },
+  { path: 'terms/', title: '利用規約', description: '本サービスの利用条件を確認できます。', showInHeader: false, showInSitemap: true },
   { path: 'sitemap/', title: 'サイトマップ', description: 'Conflux の公開ページを一覧で確認できます。', showInHeader: false, showInSitemap: true },
 ] as const satisfies readonly PageRegistration[];
 

@@ -1,3 +1,4 @@
+import { SiteFooter } from './SiteFooter';
 import { SidebarToggle } from './SidebarToggle';
 import { useId, useState, type ComponentProps, type ReactNode } from 'react';
 import { ReferencePageHeader } from './ReferencePageHeader';
@@ -40,6 +41,7 @@ export function ReferencePageShell({ current, sendReport, sidebar, sidebarLabel,
         </div>
         <div className="min-w-0 flex-1">{children}</div>
       </div>
+      <SiteFooter />
     </div>
   );
 }
