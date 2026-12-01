@@ -1,3 +1,4 @@
+import { guideResource } from './guide';
 import {
   CHANNEL_RANGE, CHOICE_PARAMS, CONNECT_TYPES, CUBE_TYPE_IDS, CUBE_TYPES, NUMBER_PARAMS, defaultCubeParams, getReceiveOptions,
   getSendOptions, isCubeTypeId, isMessageCube, isSwitchCube, type CubeTypeId,
@@ -132,10 +133,15 @@ const resources = [
 ];
 
 const mimeType = 'application/json';
-export const resourceList = resources.map(({ key, name }) => ({ uri: origin + key, name, mimeType }));
+const { uri: guideUri, name: guideName, mimeType: guideMimeType } = guideResource;
+export const resourceList = [
+  ...resources.map(({ key, name }) => ({ uri: origin + key, name, mimeType })),
+  { uri: guideUri, name: guideName, mimeType: guideMimeType },
+];
 export const resourceTemplates = [{ uriTemplate: origin + 'cubes/{cubeTypeId}', name: 'キューブの仕様', mimeType }];
 
 export function readResource(uri: string) {
+  if (uri === guideUri) return guideResource;
   const fixed = resources.find(({ key }) => origin + key === uri);
   if (fixed) return { uri, mimeType, text: JSON.stringify(fixed.read()) };
   if (!uri.startsWith(origin + 'cubes/')) return undefined;

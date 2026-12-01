@@ -44,3 +44,7 @@ IP 制限はインスタンスごとに適用し、`POST /register` は同一 IP
 緊急停止は `mcpControl/runtime` の `mode` で切り替えます。Firestore の値はインスタンスごとに最大 5 秒間キャッシュします。`read_only` では書き込みツールの公開と実行を停止し、`disabled` では MCP と確認・OAuth の操作を停止します。ヘルスチェックと OAuth メタデータは引き続き応答します。
 
 ツール実行の監査ログは stdout に構造化 JSON で出力し、同じイベントを内部コレクション `mcpAudit` に保存します。Firestore の保持期間は 90 日です。`firestore.indexes.json` の TTL 設定を適用すると、Firestore が `expireAt` を過ぎた文書を削除します。
+
+## AI 向けの使い方
+
+[Conflux MCP スキル](SKILL.md)に接続とツールの使い方をまとめています。ホスティング型では、初期化応答の `instructions` が概要を案内します。全文は `conflux-getting-started` プロンプトまたは `conflux://spec/mcp-guide` リソースから取得できます。
