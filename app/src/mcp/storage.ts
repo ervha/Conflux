@@ -1,5 +1,6 @@
+import type { ImportedSpace } from '@/data/spaceJson';
 import type { Change } from '@/data/changes';
-import type { Role, SpaceContent, SpaceState, TrashedPart } from '@/data/model';
+import type { InviteInfo, MemberRole, Role, SpaceContent, SpaceState, TrashedPart } from '@/data/model';
 
 export interface SpaceSummary {
   readonly id: string;
@@ -20,7 +21,22 @@ export interface Mutation<T> {
   readonly result: T;
 }
 
+export interface SpaceCreationStore {
+  // Persist a new space and reject ID collisions without overwriting an existing space.
+  create(uid: string, space: ImportedSpace): Promise<void>;
+}
+
+export interface InviteStore {
+  list(uid: string, spaceId: string): Promise<readonly InviteInfo[]>;
+  create(uid: string, spaceId: string, role: MemberRole): Promise<{
+    readonly invite: InviteInfo;
+    readonly url: string;
+  }>;
+}
+
 export interface SpaceStore {
+  readonly spaceCreation?: SpaceCreationStore;
+  readonly invites?: InviteStore;
   list(uid: string): Promise<readonly SpaceSummary[]>;
   read(uid: string, spaceId: string): Promise<SpaceSnapshot>;
   // The adapter must hold the read and commit in the same transaction, or retry on conflict.
