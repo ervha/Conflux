@@ -5,6 +5,7 @@ import { PRODUCTION_FIREBASE_CONFIG, resolveFirebaseConfig } from '@/data/fireba
 import { isCompactLayout } from '@/shell/useCompactLayout';
 import { createTelemetry, TELEMETRY_BUFFER_KEY, type StorageAccess, type TelemetrySink } from './core';
 import { flushTelemetry } from './flush';
+import { createGaTracker, resolveGaMeasurementId } from './ga';
 import { TELEMETRY_DELAY_MS, TELEMETRY_NOTICE_EVENT, TELEMETRY_NOTICE_KEY } from './notice';
 import { telemetryReleased } from './release';
 import type { TelemetryDimensions, TelemetryEvent, TelemetryPage } from './schema';
@@ -18,10 +19,16 @@ function browserTarget() {
 }
 
 type ActiveTelemetry = ReturnType<typeof createTelemetry>;
+type ActiveGaTracker = ReturnType<typeof createGaTracker>;
 let activeTelemetry: ActiveTelemetry | null = null;
+let activeGaTracker: ActiveGaTracker | null = null;
 
 export function recordTelemetryEvent(event: TelemetryEvent): void {
   activeTelemetry?.recordEvent(event);
+}
+
+export function recordGaPageView(page: TelemetryPage): void {
+  activeGaTracker?.trackPageView(page);
 }
 
 export function isProductionTelemetryPage() {
@@ -150,11 +157,25 @@ export function startBrowserTelemetry({
   });
 
   activeTelemetry = telemetry;
+  const ga = createGaTracker({
+    measurementId: resolveGaMeasurementId(),
+    canSend: () => (
+      !listeners.signal.aborted
+      && telemetryReleased
+      && isProductionTelemetryPage()
+      && !preview
+      && !isOwnerPreview()
+      && !isPracticeBoard()
+      && getLocalTelemetryEnabled()
+    ),
+  });
+  activeGaTracker = ga;
 
   discardPendingTelemetry();
   const unsubscribe = subscribeLocalTelemetryEnabled(() => {
     if (!getLocalTelemetryEnabled()) optOutRevision += 1;
     discardPendingTelemetry();
+    ga.sync();
   });
   if (canRun) {
     window.addEventListener(TELEMETRY_NOTICE_EVENT, () => schedule(0), options);
@@ -165,6 +186,7 @@ export function startBrowserTelemetry({
   }
   window.addEventListener('storage', (event) => {
     if (event.key === TELEMETRY_PREFERENCE_KEY && event.newValue === 'off') optOutRevision += 1;
+    if (event.key === TELEMETRY_PREFERENCE_KEY || event.key === null) ga.sync();
     if (event.key === TELEMETRY_BUFFER_KEY) discardPendingTelemetry();
     if (event.key === TELEMETRY_NOTICE_KEY) schedule(0);
   }, options);
@@ -181,6 +203,8 @@ export function startBrowserTelemetry({
   return {
     dispose() {
       if (activeTelemetry === telemetry) activeTelemetry = null;
+      if (activeGaTracker === ga) activeGaTracker = null;
+      ga.dispose();
       listeners.abort();
       clearTimeout(timer);
       unsubscribe();
