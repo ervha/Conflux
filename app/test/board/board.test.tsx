@@ -21,7 +21,7 @@ import { useBoardStore } from '@/stores/useBoardStore';
 import { useChecklistStore } from '@/stores/useChecklistStore';
 import { useSpaceStore } from '@/stores/useSpaceStore';
 import { createLocalTemplateStorage } from '@/templates/localStorage';
-import type { VersionStorage } from '@/versions/storage';
+import type { VersionMetadata, VersionStorage } from '@/versions/storage';
 import { templateSchema } from '@/templates/schema';
 import { makeTestPart } from '../data/helpers';
 
@@ -143,6 +143,7 @@ describe('BoardWorkspace (P06)', () => {
     restoreClientRects = undefined;
     useChecklistStore.getState().closeChecklist();
     useSpaceStore.getState().closeSession();
+    useSpaceStore.getState().setAuth({ kind: 'guest' });
   });
 
   it.each<Role>(['owner', 'editor', 'viewer'])('名前つき版を表示し、最新の盤面へ戻れる（%s）', async (role) => {
@@ -161,11 +162,30 @@ describe('BoardWorkspace (P06)', () => {
     });
     const handle = openGuestSpace(guest, seed.spaceId);
     const savedPart = { ...part, name: '保存時のパーツ' };
+    const saved: VersionMetadata = {
+      id: 'saved',
+      name: '保存した版',
+      note: '配線の確認用',
+      spaceName: seed.name,
+      createdBy: 'participant-a',
+      createdAt: 2,
+      partCount: 1,
+      memoCount: 0,
+      channelCount: 0,
+      snapshotVersion: 1,
+      payloadEncoding: 'gzip',
+      payloadBytes: 32,
+    };
+    const listeners = new Set<Parameters<VersionStorage['subscribe']>[0]>();
     const versions: VersionStorage = {
       spaceId: seed.spaceId,
-      requireWriter: vi.fn().mockRejectedValue(new Error('書き込み不可')),
+      requireWriter: vi.fn().mockResolvedValue(undefined),
       list: vi.fn(),
-      subscribe: vi.fn(),
+      subscribe: (listener) => {
+        listeners.add(listener);
+        listener([{ ...saved, id: 'older', name: '前の版', createdBy: 'participant-b', createdAt: 1 }, saved]);
+        return () => { listeners.delete(listener); };
+      },
       loadPayload: vi.fn().mockResolvedValue({
         name: seed.name,
         parts: new Map([[part.id, savedPart]]),
@@ -175,16 +195,71 @@ describe('BoardWorkspace (P06)', () => {
       updateMeta: vi.fn(),
       delete: vi.fn(),
     };
-    await useSpaceStore.getState().openSession(wrapHandleWithRole(handle, role), { versions });
+    await useSpaceStore.getState().openSession({ ...wrapHandleWithRole(handle, role), source: 'cloud' }, { versions });
     await useChecklistStore.getState().openChecklist(seed.spaceId, createGuestCheckStorage(guest, seed.spaceId), {
       canEdit: () => useSpaceStore.getState().canEdit,
     });
-    render(<BoardWorkspace personalTemplates={mockTemplateStorage('test')} />);
+    useSpaceStore.getState().setAuth(role === 'viewer'
+      ? { kind: 'anonymous', uid: 'participant-a' }
+      : { kind: 'email', uid: 'participant-a', email: null, emailVerified: true });
+    const duplicate = vi.fn().mockResolvedValue(undefined);
+    render(<BoardWorkspace personalTemplates={mockTemplateStorage('test')} onDuplicateVersion={duplicate} />);
 
-    await act(() => useSpaceStore.getState().openVersionPreview({ id: 'saved', name: '保存した版' }));
+    fireEvent.click(screen.getByRole('button', { name: '編集履歴' }));
+    fireEvent.mouseDown(screen.getByRole('tab', { name: '名前つき版' }), { button: 0 });
+    const list = within(screen.getByRole('tabpanel', { name: '名前つき版' }));
+    const [latest, older] = list.getAllByRole('listitem');
+    if (!latest || !older) throw new Error('名前つき版の行がそろっていません。');
+    expect(within(latest).getByRole('heading')).toHaveTextContent(saved.name);
+    expect(within(latest).getByText(saved.note ?? '')).toBeVisible();
+    expect(within(latest).getByText('保存者 自分')).toBeVisible();
+    expect(within(older).getByRole('heading')).toHaveTextContent('前の版');
+    expect(Boolean(within(latest).queryByRole('button', { name: '削除' }))).toBe(role !== 'viewer');
+    expect(Boolean(within(older).queryByRole('button', { name: '削除' }))).toBe(role === 'owner');
+    if (role === 'owner') {
+      fireEvent.click(list.getByRole('button', { name: '現在の盤面を版として保存' }));
+      const saveDialog = within(screen.getByRole('dialog', { name: '名前つき版を保存' }));
+      expect(saveDialog.getByRole('button', { name: '保存' })).toBeDisabled();
+      fireEvent.change(saveDialog.getByLabelText('版名（必須）'), { target: { value: '新しい版' } });
+      fireEvent.change(saveDialog.getByLabelText('メモ（任意）'), { target: { value: '確認用' } });
+      fireEvent.click(saveDialog.getByRole('button', { name: '保存' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(versions.create).toHaveBeenCalledWith(
+        { name: '新しい版', note: '確認用' },
+        expect.objectContaining({ parts: new Map([[part.id, part]]) }),
+      );
+    }
+
+    act(() => {
+      for (const listener of listeners) listener([{ ...saved, note: '更新されたメモ' }]);
+    });
+    expect(list.queryByText('前の版')).not.toBeInTheDocument();
+    expect(list.getByText('更新されたメモ')).toBeVisible();
+
+    fireEvent.click(list.getByRole('button', { name: 'プレビュー' }));
+    await screen.findByRole('region', { name: '版のプレビュー' });
+    expect(listeners.size).toBe(0);
     const banner = within(screen.getByRole('region', { name: '版のプレビュー' }));
     expect(banner.getByText('保存した版')).toBeVisible();
     expect(banner.getByText('読み取り専用')).toBeVisible();
+    expect(banner.getByRole('button', { name: '書き出し' })).toBeEnabled();
+    if (role === 'viewer') {
+      expect(banner.queryByRole('button', { name: '復元' })).not.toBeInTheDocument();
+      expect(banner.queryByRole('button', { name: '別スペースで開く' })).not.toBeInTheDocument();
+    } else {
+      fireEvent.click(banner.getByRole('button', { name: '別スペースで開く' }));
+      await waitFor(() => expect(duplicate).toHaveBeenCalledWith(expect.objectContaining({
+        content: expect.objectContaining({ parts: new Map([[part.id, savedPart]]) }),
+      })));
+      fireEvent.click(banner.getByRole('button', { name: '復元' }));
+      const dialog = within(await screen.findByRole('dialog', { name: '名前つき版を復元' }));
+      expect(dialog.getByText('パーツの追加 0 件、変更 1 件、ごみ箱へ移動 0 件')).toBeVisible();
+      fireEvent.click(dialog.getByRole('checkbox', { name: '復元前の盤面を版として保存する' }));
+      expect(dialog.getByRole('button', { name: '復元' })).toBeDisabled();
+      fireEvent.change(dialog.getByLabelText('版名（必須）'), { target: { value: '復元前' } });
+      expect(dialog.getByRole('button', { name: '復元' })).toBeEnabled();
+      fireEvent.click(dialog.getByRole('button', { name: 'キャンセル' }));
+    }
     expect(banner.getByText(/変更 1件、削除 0件、メモ変更 0件/)).toBeVisible();
     expect(useBoardStore.getState().circuit.partById.get(part.id)?.name).toBe(savedPart.name);
     expect(versions.requireWriter).not.toHaveBeenCalled();
@@ -209,6 +284,25 @@ describe('BoardWorkspace (P06)', () => {
     expect(screen.queryByRole('region', { name: '版のプレビュー' })).not.toBeInTheDocument();
     expect(useBoardStore.getState().circuit.partById.get(part.id)?.name).toBe('購読で届いたパーツ');
     expect(useSpaceStore.getState().canEdit).toBe(role !== 'viewer');
+
+    if (role === 'owner') {
+      fireEvent.click(screen.getByRole('button', { name: '編集履歴' }));
+      fireEvent.mouseDown(screen.getByRole('tab', { name: '名前つき版' }), { button: 0 });
+      const savedRow = screen.getByRole('heading', { name: saved.name }).closest('li');
+      if (!savedRow) throw new Error('保存した版の行がありません。');
+      fireEvent.click(within(savedRow).getByRole('button', { name: '復元' }));
+      const restoreDialog = within(await screen.findByRole('dialog', { name: '名前つき版を復元' }));
+      expect(restoreDialog.getByText('チャンネルメモの変更 1 件')).toBeVisible();
+      fireEvent.click(restoreDialog.getByRole('checkbox', { name: '復元前の盤面を版として保存する' }));
+      fireEvent.change(restoreDialog.getByLabelText('版名（必須）'), { target: { value: '復元前' } });
+      fireEvent.click(restoreDialog.getByRole('button', { name: '復元' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(versions.create).toHaveBeenLastCalledWith(
+        { name: '復元前', note: undefined },
+        expect.objectContaining({ memos: { '9': '購読で届いたメモ' } }),
+      );
+      expect(useSpaceStore.getState().content.parts.get(part.id)?.name).toBe(savedPart.name);
+    }
   });
 
   it('PC幅ではツールバーの外の右レールで補助パネルを切り替えられる', async () => {
