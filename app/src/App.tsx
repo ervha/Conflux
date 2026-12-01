@@ -430,6 +430,7 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview }
       const session = await useSpaceStore.getState().openSession(ctx.handle, {
         ...(previewControls ? { queuePolicy: { delayMs: 0 } } : {}),
         historyStorage: ctx.historyStorage,
+        versions: ctx.versions,
       });
       if (cancelled) return;
 

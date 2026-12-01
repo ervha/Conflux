@@ -21,6 +21,7 @@ import { useBoardStore } from '@/stores/useBoardStore';
 import { useChecklistStore } from '@/stores/useChecklistStore';
 import { useSpaceStore } from '@/stores/useSpaceStore';
 import { createLocalTemplateStorage } from '@/templates/localStorage';
+import type { VersionStorage } from '@/versions/storage';
 import { templateSchema } from '@/templates/schema';
 import { makeTestPart } from '../data/helpers';
 
@@ -142,6 +143,72 @@ describe('BoardWorkspace (P06)', () => {
     restoreClientRects = undefined;
     useChecklistStore.getState().closeChecklist();
     useSpaceStore.getState().closeSession();
+  });
+
+  it.each<Role>(['owner', 'editor', 'viewer'])('名前つき版を表示し、最新の盤面へ戻れる（%s）', async (role) => {
+    const seed = buildPresetSeed('showcase');
+    const [part] = seed.parts;
+    if (!part) throw new Error('テスト用のパーツがありません。');
+    const guest = new GuestStore(new MemoryStore());
+    await guest.load();
+    await guest.saveAll({
+      id: seed.spaceId,
+      name: seed.name,
+      parts: new Map([[part.id, part]]),
+      memos: {},
+      trash: [],
+      checks: {},
+    });
+    const handle = openGuestSpace(guest, seed.spaceId);
+    const savedPart = { ...part, name: '保存時のパーツ' };
+    const versions: VersionStorage = {
+      spaceId: seed.spaceId,
+      requireWriter: vi.fn().mockRejectedValue(new Error('書き込み不可')),
+      list: vi.fn(),
+      subscribe: vi.fn(),
+      loadPayload: vi.fn().mockResolvedValue({
+        name: seed.name,
+        parts: new Map([[part.id, savedPart]]),
+        memos: {},
+      }),
+      create: vi.fn(),
+      updateMeta: vi.fn(),
+      delete: vi.fn(),
+    };
+    await useSpaceStore.getState().openSession(wrapHandleWithRole(handle, role), { versions });
+    await useChecklistStore.getState().openChecklist(seed.spaceId, createGuestCheckStorage(guest, seed.spaceId), {
+      canEdit: () => useSpaceStore.getState().canEdit,
+    });
+    render(<BoardWorkspace personalTemplates={mockTemplateStorage('test')} />);
+
+    await act(() => useSpaceStore.getState().openVersionPreview({ id: 'saved', name: '保存した版' }));
+    const banner = within(screen.getByRole('region', { name: '版のプレビュー' }));
+    expect(banner.getByText('保存した版')).toBeVisible();
+    expect(banner.getByText('読み取り専用')).toBeVisible();
+    expect(banner.getByText(/変更 1件、削除 0件、メモ変更 0件/)).toBeVisible();
+    expect(useBoardStore.getState().circuit.partById.get(part.id)?.name).toBe(savedPart.name);
+    expect(versions.requireWriter).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'パーツを追加' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'テンプレート' })).not.toBeInTheDocument();
+
+    act(() => useBoardStore.getState().selectPart(part.id));
+    fireEvent.keyDown(window, { key: 'Delete' });
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    expect(useSpaceStore.getState().content.parts.get(part.id)?.name).toBe(part.name);
+    expect(() => useSpaceStore.getState().dispatch({ type: 'deletePart', id: part.id })).toThrow('読み取り専用');
+    expect(() => useChecklistStore.getState().toggle(part.id, 'row')).toThrow('閲覧専用');
+
+    await act(() => handle.apply([
+      { t: 'update', id: part.id, edits: [{ path: ['name'], value: '購読で届いたパーツ' }] },
+      { t: 'memo', ch: '9', text: '購読で届いたメモ' },
+    ]).done);
+    expect(banner.getByText(/メモ変更 1件/)).toBeVisible();
+    expect(useBoardStore.getState().circuit.partById.get(part.id)?.name).toBe(savedPart.name);
+
+    fireEvent.click(banner.getByRole('button', { name: '現在の盤面に戻る' }));
+    expect(screen.queryByRole('region', { name: '版のプレビュー' })).not.toBeInTheDocument();
+    expect(useBoardStore.getState().circuit.partById.get(part.id)?.name).toBe('購読で届いたパーツ');
+    expect(useSpaceStore.getState().canEdit).toBe(role !== 'viewer');
   });
 
   it('PC幅ではツールバーの外の右レールで補助パネルを切り替えられる', async () => {

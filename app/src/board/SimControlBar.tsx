@@ -36,7 +36,7 @@ import { orderedParts } from '@/data';
 import { formatChannel } from '@/domain';
 import { arrangeNodes } from '@/layout';
 import { useBoardStore } from '@/stores/useBoardStore';
-import { useSpaceStore } from '@/stores/useSpaceStore';
+import { selectBoardContent, useSpaceStore } from '@/stores/useSpaceStore';
 import { MobileBoardPanelControls } from './BoardPanelRail';
 import { BoardPartSearch } from './BoardPartSearch';
 import { channelColor } from './channelColors';
@@ -57,7 +57,7 @@ const ALL_CHANNELS_VALUE = '__all__';
 
 export function SimControlBar({ compact, hasTemplates = false, listOpen, onListOpenChange, onAddPart, onSelectPart, fullscreenButtonRef, onEnterFullscreen }: SimControlBarProps) {
   const { fitView } = useReactFlow();
-  const content = useSpaceStore((s) => s.content);
+  const content = useSpaceStore(selectBoardContent);
   const spaceId = useSpaceStore((s) => s.spaceId);
   const canEdit = useSpaceStore((s) => s.canEdit);
   const canUndo = useSpaceStore((s) => s.canUndo);

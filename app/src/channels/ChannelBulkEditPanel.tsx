@@ -29,7 +29,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { orderedParts } from '@/data';
 import { CHANNEL_RANGE, formatChannel } from '@/domain';
 import { useBoardStore } from '@/stores/useBoardStore';
-import { useSpaceStore } from '@/stores/useSpaceStore';
+import { selectBoardContent, useSpaceStore } from '@/stores/useSpaceStore';
 
 type BulkMode = 'shift' | 'replace';
 
@@ -59,7 +59,7 @@ function toMemoMap(memos: Readonly<Record<string, string>>): ChannelMemos {
 }
 
 export function ChannelBulkEditPanel({ onClose }: { readonly onClose: () => void }) {
-  const content = useSpaceStore((s) => s.content);
+  const content = useSpaceStore(selectBoardContent);
   const canEdit = useSpaceStore((s) => s.canEdit);
   const dispatch = useSpaceStore((s) => s.dispatch);
   const setFocus = useBoardStore((s) => s.setFocus);

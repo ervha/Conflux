@@ -12,7 +12,7 @@ import {
 import { checkKey } from '@/data';
 import type { Part } from '@/domain';
 import { useBoardStore } from '@/stores/useBoardStore';
-import { useChecklistStore } from '@/stores/useChecklistStore';
+import { useBoardChecks } from './useBoardChecks';
 import { useSpaceStore } from '@/stores/useSpaceStore';
 import type { BoardDrawer } from './types';
 
@@ -34,7 +34,7 @@ function usePanelActions({ parts, hasTemplates }: PanelControlsProps) {
   const diagnosticsCount = useBoardStore((s) => s.diagnostics.length);
   const timelineCount = useBoardStore((s) => s.sim.history.entries.length);
   const historyCount = useSpaceStore((s) => s.history.length);
-  const checked = useChecklistStore((s) => s.checked);
+  const checked = useBoardChecks();
 
   const progress = useMemo(() => {
     let total = 0;
