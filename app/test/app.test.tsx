@@ -12,6 +12,8 @@ import {
   USER_PREFS_STORAGE_KEY,
   type SpaceContent,
 } from '@/data';
+import { TELEMETRY_PREFERENCE_KEY } from '@/data/localUserPreferences';
+import { TELEMETRY_BUFFER_KEY } from '@/telemetry/core';
 import { CubeType, createPart, type Part } from '@/domain';
 import { useBoardStore } from '@/stores/useBoardStore';
 import { useChecklistStore } from '@/stores/useChecklistStore';
@@ -130,12 +132,34 @@ describe('App（スモークテスト・入出力統合）', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: '設定' }));
     const dialog = await screen.findByRole('dialog', { name: '設定' });
-    expect(within(dialog).getByText('v0.1.104')).toBeInTheDocument();
+    expect(within(dialog).getByText('v0.1.105')).toBeInTheDocument();
     expect(within(dialog).getByText('0.2.0 以降の更新をここに載せます。')).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: '更新履歴を開く' })).toHaveAttribute('href', '/changelog/');
     const sitemapLink = within(dialog).getByRole('link', { name: 'サイトマップ' });
     expect(sitemapLink).toHaveAttribute('href', '/sitemap/');
     expect(sitemapLink).not.toHaveAttribute('target');
+  });
+
+  it('設定のテレメトリをオフにすると未送信分を削除し、他タブの変更も反映する', async () => {
+    try {
+      render(<App />);
+      fireEvent.click(screen.getByRole('button', { name: '設定' }));
+      const dialog = await screen.findByRole('dialog', { name: '設定' });
+      const toggle = within(dialog).getByRole('switch', { name: '使用状況とエラー情報を送信する' });
+      expect(toggle).toBeChecked();
+
+      localStorage.setItem(TELEMETRY_BUFFER_KEY, '[]');
+      fireEvent.click(toggle);
+      expect(toggle).not.toBeChecked();
+      expect(localStorage.getItem(TELEMETRY_BUFFER_KEY)).toBeNull();
+
+      localStorage.setItem(TELEMETRY_PREFERENCE_KEY, 'on');
+      fireEvent(window, new StorageEvent('storage', { key: TELEMETRY_PREFERENCE_KEY, storageArea: localStorage }));
+      expect(toggle).toBeChecked();
+    } finally {
+      localStorage.removeItem(TELEMETRY_PREFERENCE_KEY);
+      localStorage.removeItem(TELEMETRY_BUFFER_KEY);
+    }
   });
 
   it('パーツ仕様一覧のあいまい検索を既定でオンにし、オフを端末に保存する', async () => {

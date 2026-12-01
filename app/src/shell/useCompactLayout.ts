@@ -8,10 +8,10 @@ function subscribe(onChange: () => void) {
   return () => query?.removeEventListener?.('change', onChange);
 }
 
-function getSnapshot() {
+export function isCompactLayout() {
   return window.matchMedia?.(COMPACT_LAYOUT_QUERY).matches ?? false;
 }
 
 export function useCompactLayout() {
-  return useSyncExternalStore(subscribe, getSnapshot, () => false);
+  return useSyncExternalStore(subscribe, isCompactLayout, () => false);
 }
