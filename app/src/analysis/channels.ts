@@ -20,7 +20,7 @@ export interface ChannelInfo {
 export type ChannelStatus = 'connected' | 'sender_only' | 'receiver_only';
 
 export function channelStatus(info: ChannelInfo): ChannelStatus {
-  if (info.senders.length > 0 && info.receivers.length > 0) return 'connected';
+  if (info.senders.some((sender) => info.receivers.some((receiver) => sender.part.id !== receiver.part.id))) return 'connected';
   return info.senders.length > 0 ? 'sender_only' : 'receiver_only';
 }
 

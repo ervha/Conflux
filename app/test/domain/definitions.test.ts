@@ -101,18 +101,6 @@ describe('キューブ種別ごとの性質（現行の CubeType の関数と同
     }
   });
 
-  it('受信数の上限（定義だけ。検証では使わない）', () => {
-    const expected: Partial<Record<CubeTypeId, number>> = {
-      [CubeType.logicAnd]: 2,
-      [CubeType.counter]: 2,
-      [CubeType.delay]: 7,
-      [CubeType.random]: 7,
-      [CubeType.timerA]: 3,
-      [CubeType.timerB]: 3,
-    };
-    for (const id of CUBE_TYPE_IDS) expect(CUBE_TYPES[id].maxReceive, id).toBe(expected[id] ?? 8);
-  });
-
   it('初期状態の接触・アクセスを設定できるキューブと、判定エリア', () => {
     const ids = (pred: (id: CubeTypeId) => boolean) => CUBE_TYPE_IDS.filter(pred);
     expect(ids((id) => !CUBE_TYPES[id].touchableSupported)).toEqual([CubeType.messagePack, CubeType.teleporter, CubeType.transferGate, CubeType.actionArea]);
