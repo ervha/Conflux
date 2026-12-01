@@ -30,6 +30,7 @@ import { orderedParts } from '@/data';
 import { CHANNEL_RANGE, formatChannel } from '@/domain';
 import { useBoardStore } from '@/stores/useBoardStore';
 import { selectBoardContent, useSpaceStore } from '@/stores/useSpaceStore';
+import { recordTelemetryEvent } from '@/telemetry/browser';
 
 type BulkMode = 'shift' | 'replace';
 
@@ -175,6 +176,7 @@ export function ChannelBulkEditPanel({ onClose }: { readonly onClose: () => void
         memoChoices: choiceMap,
       });
       await res.done;
+      recordTelemetryEvent('channel_bulk_edit');
 
       const latestParts = orderedParts(useSpaceStore.getState().content);
       const missed = rowsMissedByPlan(latestParts, plan);

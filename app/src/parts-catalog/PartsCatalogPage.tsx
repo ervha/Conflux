@@ -4,7 +4,7 @@ import { Card } from '@/components/ui/card';
 import { ReferencePageMain } from '@/shell/ReferencePageMain';
 import { ReferencePageShell } from '@/shell/ReferencePageShell';
 import { RotateCcw } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_CATALOG_FUZZY_SEARCH,
   loadLocalUserPreferences,
@@ -22,6 +22,8 @@ import { ConnectTypesAppendix } from './components/ConnectTypesAppendix';
 import { FilterBar } from './components/FilterBar';
 import { PartSpecArticle } from './components/PartSpecArticle';
 import { DEFAULT_CATALOG_FILTER, filterParts, hasActiveFilter } from './filterCatalog';
+import { recordTelemetryEvent } from '@/telemetry/browser';
+import { PageTelemetry } from '@/telemetry/PageTelemetry';
 import type { CatalogFilter } from './types';
 
 function loadFuzzySearchPreference(): boolean {
@@ -41,6 +43,8 @@ export function PartsCatalogPage() {
 
   const [filter, setFilter] = useState<CatalogFilter>(DEFAULT_CATALOG_FILTER);
   const [fuzzySearch, setFuzzySearch] = useState(loadFuzzySearchPreference);
+  const queryTelemetryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(queryTelemetryTimer.current), []);
   useEffect(() => {
     const restorePreference = () => setFuzzySearch(loadFuzzySearchPreference());
     const handleStorage = (event: StorageEvent) => {
@@ -62,11 +66,36 @@ export function PartsCatalogPage() {
     saveLocalUserPreferences({ ...loadLocalUserPreferences(), catalogFuzzySearch: checked });
   };
 
-  const resetFilter = () => setFilter(DEFAULT_CATALOG_FILTER);
+  const handleFilterChange = (next: CatalogFilter) => {
+    setFilter(next);
+    if (next.category !== filter.category && next.category !== 'all') {
+      recordTelemetryEvent('parts_filter_use');
+    }
+    if (next.connectType !== filter.connectType && next.connectType !== 'all') {
+      recordTelemetryEvent('parts_filter_use');
+    }
+    if (next.query !== filter.query) {
+      clearTimeout(queryTelemetryTimer.current);
+      queryTelemetryTimer.current = undefined;
+      if (next.query.trim() !== '') {
+        queryTelemetryTimer.current = setTimeout(() => {
+          queryTelemetryTimer.current = undefined;
+          recordTelemetryEvent('parts_filter_use');
+        }, 600);
+      }
+    }
+  };
+
+  const resetFilter = () => {
+    clearTimeout(queryTelemetryTimer.current);
+    queryTelemetryTimer.current = undefined;
+    setFilter(DEFAULT_CATALOG_FILTER);
+  };
   const filtering = hasActiveFilter(filter);
 
   return (
     <>
+      <PageTelemetry page="parts" />
       <a
         href="#catalog-main"
         className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-md focus:border focus:border-border-strong focus:bg-card focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground"
@@ -82,7 +111,7 @@ export function PartsCatalogPage() {
             connectTypes={connectTypes}
             fuzzySearch={fuzzySearch}
             onFuzzySearchChange={handleFuzzySearchChange}
-            onChange={setFilter}
+            onChange={handleFilterChange}
             onReset={resetFilter}
           />
           <CatalogSidebar

@@ -3,6 +3,7 @@ import { ReferencePageShell } from '@/shell/ReferencePageShell';
 
 import { ReferenceSection } from '@/shell/ReferenceSection';
 import { ReferenceSidebarNav } from '@/shell/ReferenceSidebarNav';
+import { PageTelemetry } from '@/telemetry/PageTelemetry';
 
 import { KeyboardShortcutList } from './KeyboardShortcutList';
 
@@ -73,6 +74,38 @@ const sections = [
     content: <p>ヘッダーの「問題を報告」から送信できます。</p>,
   },
   {
+    id: 'telemetry',
+    title: '収集する項目',
+    content: <>
+      <p>アプリの改善と不具合の把握のため、端末内で利用回数と構造化したエラー情報を 1 日（UTC）ごとにまとめて集計します。</p>
+      <p>収集する項目は次の種類と回数だけです。</p>
+      <ul className="reference-prose-list">
+        <li>共通情報: スキーマ版数、日付（UTC）、アプリの版番号、画面幅の区分（compact / regular）、ログイン状態の区分（guest / signed_in）。</li>
+        <li>各機能の利用回数（固定キーと回数）:
+          <ul className="reference-prose-list">
+            <li>ページ表示（エディタ、招待参加、パーツ仕様一覧、ヘルプ、更新履歴、調査一覧、サイトマップ）</li>
+            <li>案内（ガイドツアーの開始・完了・スキップ、クイックヘルプの表示）</li>
+            <li>スペース・認証・共有（ゲスト/クラウドスペースの作成・削除・退出、Google・メール・匿名ログインと移行完了、招待の作成・参加、オーナー譲渡）</li>
+            <li>盤面編集（パーツの追加・編集・複製・削除、ドラッグ接続、自動整列、CH 一括変更、元に戻す/やり直し）</li>
+            <li>シミュレーション・確認（開始・操作発火・速度変更、診断・タイムライン・編集履歴・配線チェックの表示、配線チェックの切り替え、編集履歴の巻き戻し）</li>
+            <li>テンプレート・版・入出力・報告（テンプレートの保存・適用、名前つき版の保存・プレビュー・復元、.conflux / JSON / SVG / PNG 書き出し、読み込み、問題の報告送信）</li>
+            <li>パーツ仕様一覧（絞り込みの実行）</li>
+          </ul>
+        </li>
+        <li>エラー情報: 発生ページと領域の区分、例外クラス名・エラーコード（固定の列挙値）、読み込み済み配信スクリプトの位置（チャンク名・行・列）、これらをまとめた 8 桁の識別子、発生回数。</li>
+      </ul>
+      <p>次の内容は記録・送信しません。</p>
+      <ul className="reference-prose-list">
+        <li>回路の内容（パーツ構成・配線・パラメータ）、パーツ名・タグ・説明</li>
+        <li>スペース名、チャンネルメモ、テンプレートや名前つき版の名前・メモ</li>
+        <li>検索語（盤面検索やパーツ仕様一覧の入力語）</li>
+        <li>招待リンクのトークンや参加者の情報、問題の報告に入力した件名・本文</li>
+        <li>生のエラーメッセージ、スタックトレース、端末やアカウントを特定する情報（UID・メールアドレス等）</li>
+      </ul>
+      <p>ヘッダーの「設定」にある「使用状況とエラー情報を送信する」をオフにすると、端末内の未送信データを削除し、計測と送信を停止します。</p>
+    </>,
+  },
+  {
     id: 'faq',
     title: 'FAQ',
     content: <dl className="reference-definitions">
@@ -86,6 +119,7 @@ const sections = [
 export function HelpPage() {
   return (
     <>
+      <PageTelemetry page="help" />
       <a href="#help-main" className="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:bg-card focus:p-3">本文へ移動</a>
       <ReferencePageShell current="help/" sidebarLabel="目次" sidebar={
         <ReferenceSidebarNav label="目次" trackSections links={sections.map(({ id, title }) => ({ href: `#${id}`, label: title }))} />

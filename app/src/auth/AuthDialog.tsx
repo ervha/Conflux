@@ -25,6 +25,7 @@ import {
 import { EmailAuthForm } from './EmailAuthForm';
 import type { EmailCredentials } from '@/data/emailAuth';
 import { canCreateCloudSpace, isPopupBlockedError, isPopupCancelledError, type AuthState } from '@/data';
+import { recordTelemetryEvent } from '@/telemetry/browser';
 
 export interface AuthDialogProps {
   readonly open: boolean;
@@ -63,6 +64,7 @@ function AuthDialogBody({
     try {
       const next = await backend.signInWithGoogle(method);
       if (!next) return;
+      recordTelemetryEvent('auth_login_google');
       onOpenChange(false);
       await onAuthenticated(next);
     } catch (err) {
@@ -91,6 +93,7 @@ function AuthDialogBody({
         setAlreadyInUseError(res.error);
         return;
       }
+      recordTelemetryEvent('auth_login_google');
       onOpenChange(false);
       await onAuthenticated(res.auth);
     } catch (err) {
@@ -112,6 +115,7 @@ function AuthDialogBody({
     setErrorMsg(null);
     try {
       const next = await backend.completeAlreadyInUseSignIn(alreadyInUseError);
+      recordTelemetryEvent('auth_login_google');
       setAlreadyInUseError(null);
       onOpenChange(false);
       await onAuthenticated(next);
@@ -137,6 +141,7 @@ function AuthDialogBody({
 
   const completeEmailAuth = async (next: AuthState) => {
     if (!canCreateCloudSpace(next)) return;
+    recordTelemetryEvent('auth_login_email');
     onOpenChange(false);
     await onAuthenticated(next);
   };
