@@ -7,6 +7,7 @@ import { CubeType } from '@/domain';
 import { type TimeRules } from '@/engine';
 
 export const legacyTimeRules: TimeRules = {
+  timerRemainingMs: () => Infinity,
   // 現行は増加・減少とも設定秒数から始まる（タイマーA が進まない原因）
   timerInitialMs: (part) => (part.cubeType === CubeType.timerA ? part.timerSendSeconds : part.timerInitialSeconds) * 1000,
   // 現行は経過時間によらず、呼び出し1回で ±1 秒進む

@@ -15,6 +15,7 @@ import {
   type Role,
 } from '@/data';
 import { CUBE_TYPES, CubeType, checkPart, createPart } from '@/domain';
+import { PROPAGATION_ROUND_MS } from '@/engine';
 import { buildPresetSeed, type PresetId } from '@/preview/presets';
 import { wrapHandleWithRole } from '@/preview/roleOverrideHandle';
 import { useBoardStore } from '@/stores/useBoardStore';
@@ -776,20 +777,44 @@ describe('BoardWorkspace (P06)', () => {
   });
 
   it('シミュレーション実行・receivedChannels 表示・タイムライン巻き戻しと未来ログ薄表示が動く', async () => {
+    measureNodes = true;
     await openPreviewSession('showcase', 'owner');
-    render(<BoardWorkspace />);
+    let flow: ReactFlowInstance<PartFlowNode, WireFlowEdge> | undefined;
+    const { container } = render(<BoardWorkspace onInit={(instance) => { flow = instance; }} />);
 
     await waitFor(() => {
       expect(useBoardStore.getState().nodes.length).toBe(20);
     });
 
+    await waitFor(() => expect(flow?.viewportInitialized).toBe(true));
+    await act(async () => { await flow?.setViewport({ x: 0, y: 0, zoom: 0.5 }); });
     fireEvent.click(screen.getByRole('button', { name: 'シミュレーション開始' }));
     expect(useBoardStore.getState().sim.isSimulationMode).toBe(true);
 
-    // 開始スイッチを 2 回操作し、受信側へ受信履歴が載ることを確認
-    useBoardStore.getState().userTrigger('p-btn');
-    useBoardStore.getState().userTrigger('p-btn');
-    expect(useBoardStore.getState().sim.nodes.get('p-rnd')?.receivedChannels).toContain(1);
+    fireEvent.click(screen.getByRole('button', { name: '一時停止' }));
+    await waitFor(() => expect(container.querySelector('[data-wire-id^="p-btn:"]')).toBeInTheDocument());
+    const wire = container.querySelector('[data-wire-id^="p-btn:"][data-wire-id*=">p-rnd:"]');
+    expect(wire).toBeInTheDocument();
+    // jsdom には SVG のパス計測 API がない。
+    for (const path of container.querySelectorAll('[data-wire-id] > path')) {
+      Object.assign(path, {
+        getTotalLength: () => 100,
+        getPointAtLength: (length: number) => ({ x: length, y: 0 }),
+      });
+    }
+    const orb = () => wire?.querySelector('g[aria-hidden="true"] circle');
+    const received = () => useBoardStore.getState().sim.nodes.get('p-rnd')?.receivedChannels;
+    act(() => useBoardStore.getState().userTrigger('p-btn'));
+    expect(orb()).toHaveAttribute('cx', '0');
+    expect(received()).not.toContain(1);
+
+    act(() => useBoardStore.getState().tick(PROPAGATION_ROUND_MS / 2));
+    expect(orb()).toHaveAttribute('cx', '50');
+    expect(received()).not.toContain(1);
+
+    act(() => useBoardStore.getState().tick(PROPAGATION_ROUND_MS / 2));
+    expect(orb()).toBeNull();
+    expect(received()).toContain(1);
     expect(useBoardStore.getState().sim.history.entries.length).toBeGreaterThan(2);
 
     // タイムラインを開いて 1 ステップ巻き戻すと、以降のログが未来項目（data-future="true"）になる
@@ -799,6 +824,7 @@ describe('BoardWorkspace (P06)', () => {
 
     const futureItems = document.querySelectorAll('[data-future="true"]');
     expect(futureItems.length).toBeGreaterThan(0);
+    expect(useBoardStore.getState().sim.deliveries).toHaveLength(0);
   });
 
   it.each(['Delete', 'Backspace'])('%s で選択したパーツを削除し、Ctrl+Z で復元できる', async (key) => {

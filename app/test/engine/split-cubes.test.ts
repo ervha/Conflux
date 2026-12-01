@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PROPAGATION_ROUND_MS as ROUND } from '@/engine';
 import { ConnectType as T, CubeType } from '@/domain';
 import { Sim, conn, part } from './helpers';
 
@@ -16,9 +17,11 @@ describe('分割した種別のシミュレーション', () => {
         part('target', [conn('show', T.show, 1), conn('hide', T.hide, 2)], { isVisible: false }),
       ]);
       sim.userTrigger('switch');
+      sim.tick(ROUND);
       expect(sim.node('switch').isPoweredOn).toBe(true);
       expect(sim.node('target').isVisible).toBe(true);
       sim.userTrigger('switch');
+      sim.tick(ROUND);
       expect(sim.node('switch').isPoweredOn).toBe(false);
       expect(sim.node('target').isVisible).toBe(false);
 
@@ -40,6 +43,7 @@ describe('分割した種別のシミュレーション', () => {
       part('target', [conn('hide', T.hide, 1)]),
     ]);
     sim.userTrigger('message');
+    sim.tick(ROUND);
     expect(sim.node('target').isVisible).toBe(false);
     expect(sim.receive('message', 2).messages).toEqual([]);
     expect(sim.receive('message', 1).messages).toEqual([{ partId: 'message', message: '案内' }]);
@@ -58,6 +62,7 @@ describe('分割した種別のシミュレーション', () => {
     sim.receive('decoy', 1);
     expect(sim.node('decoy').isTouchable).toBe(false);
     sim.userTrigger('decoy');
+    sim.tick(ROUND);
     expect(sim.node('target').isVisible).toBe(false);
     sim.receive('decoy', 2);
     expect(sim.node('decoy').isTouchable).toBe(true);
@@ -82,6 +87,7 @@ describe('Dart 比較から外れた回路が使っていた操作', () => {
       part('target', [conn('hide', T.hide, 2)]),
     ]);
     expect(sim.receive('effect', 0).messages).toEqual([{ partId: 'effect', message: 'CLEAR' }]);
+    sim.tick(ROUND);
     expect(sim.node('target').isVisible).toBe(false);
   });
 
@@ -94,6 +100,7 @@ describe('Dart 比較から外れた回路が使っていた操作', () => {
       part('target', [conn('hide', T.hide, 1)]),
     ]);
     sim.userTrigger('source');
+    sim.tick(ROUND);
     expect(sim.node('target').isVisible).toBe(false);
   });
 

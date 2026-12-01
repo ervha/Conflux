@@ -9,14 +9,14 @@ import { useBoardStore } from '@/stores/useBoardStore';
 import { channelBadgeTextColor, channelColor } from './channelColors';
 
 export function SimTimelinePanel({ onClose }: { readonly onClose: () => void }) {
-  const sim = useBoardStore((s) => s.sim);
+  const entries = useBoardStore((s) => s.sim.history.entries);
+  const currentIndex = useBoardStore((s) => s.sim.historyIndex);
+  const isSimulationMode = useBoardStore((s) => s.sim.isSimulationMode);
   const seekHistory = useBoardStore((s) => s.seekHistory);
   const stepHistory = useBoardStore((s) => s.stepHistory);
   const resetSimulation = useBoardStore((s) => s.resetSimulation);
 
-  const entries = sim.history.entries;
   const total = entries.length;
-  const currentIndex = sim.historyIndex;
   const sliderValue = total > 0 ? Math.max(0, Math.min(total - 1, currentIndex)) : 0;
 
   return (
@@ -39,7 +39,7 @@ export function SimTimelinePanel({ onClose }: { readonly onClose: () => void }) 
                 variant="ghost"
                 size="icon-xs"
                 aria-label="シミュレーション状態をリセット"
-                disabled={!sim.isSimulationMode}
+                disabled={!isSimulationMode}
                 onClick={resetSimulation}
               >
                 <RotateCcw />

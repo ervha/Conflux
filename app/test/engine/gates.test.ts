@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PROPAGATION_ROUND_MS as ROUND } from '@/engine';
 import { ConnectType, CubeType } from '@/domain';
 import { conn, part, Sim } from './helpers';
 
@@ -27,6 +28,7 @@ describe.each(gates)(
       ]);
 
       sim.userTrigger('switch');
+      sim.tick(ROUND);
 
       expect(sim.node('switch').isPoweredOn).toBe(allowed);
       expect(sim.node('target').isVisible).toBe(allowed && isConnectEnabled);
@@ -54,6 +56,7 @@ describe.each(gates)(
       ]);
 
       sim.send('source', 0);
+      sim.tick(ROUND);
 
       expect(sim.node('target').isVisible).toBe(isConnectEnabled);
       expect(sim.node('source').isPoweredOn).toBe(false);
@@ -73,17 +76,20 @@ describe.each(gates)(
       const propagated = new Sim(parts);
       const tested = new Sim(parts);
       propagated.send('source', 0);
+      propagated.tick(ROUND);
       tested.receive('target', 0);
       expect(propagated.node('target').isPoweredOn).toBe(isConnectEnabled);
       expect(tested.node('target').isPoweredOn).toBe(isConnectEnabled);
 
       propagated.send('source', 1);
+      propagated.tick(ROUND);
       tested.receive('target', 1);
       for (const sim of [propagated, tested]) {
         expect(sim.node('target')).toMatchObject({ ...initial, isConnectEnabled: true });
       }
 
       propagated.send('source', 0);
+      propagated.tick(ROUND);
       tested.receive('target', 0);
       expect(propagated.node('target').isPoweredOn).toBe(true);
       expect(tested.node('target').isPoweredOn).toBe(true);

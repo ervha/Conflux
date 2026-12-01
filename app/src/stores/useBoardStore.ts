@@ -113,7 +113,7 @@ export const useBoardStore = create<BoardStoreState>()((set, get) => {
 
   const applyStepResult = (result: engine.StepResult) => {
     if (result.state === get().sim) return;
-    set({ sim: result.state, highlighted: result.activatedPartIds });
+    set({ sim: result.state, ...(result.activatedPartIds.size > 0 && { highlighted: result.activatedPartIds }) });
 
     if (result.activatedPartIds.size > 0) {
       clearTimeout(highlightTimer);
