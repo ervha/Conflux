@@ -11,6 +11,7 @@ import {
   terminate,
   type Firestore,
 } from 'firebase/firestore';
+import { initializeFirebaseAppCheck } from './firebaseAppCheck';
 
 export type CacheMode = 'persistent-multi' | 'persistent-single' | 'memory';
 
@@ -38,6 +39,7 @@ export function createFirebaseClients(
   options: FirebaseClientOptions = {},
 ): FirebaseClients {
   const app = options.name ? initializeApp(config, options.name) : initializeApp(config);
+  if (!options.emulator) initializeFirebaseAppCheck(app);
   const auth = getAuth(app);
   const cache = options.cache ?? 'persistent-multi';
   const localCache =
