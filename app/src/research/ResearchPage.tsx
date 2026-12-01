@@ -47,6 +47,7 @@ export function ResearchPage({ items: base, store, connectionError, accountContr
   const items = useMemo(() => records ? applyResearchRecords(base, records) : base, [base, records]);
   const priorityItems = useMemo(() => items.filter(({ priority }) => priority), [items]);
   const filtered = useMemo(() => filterResearchItems(items, filters), [items, filters]);
+  const filteredPriorityItems = useMemo(() => filtered.filter(({ priority }) => priority), [filtered]);
   const sections = useMemo(() => items.flatMap((item) => item.sections), [items]);
   const contributions = useMemo(() => countContributions(sections), [sections]);
   const pageCount = Math.ceil(filtered.length / PAGE_SIZE);
@@ -120,12 +121,12 @@ export function ResearchPage({ items: base, store, connectionError, accountContr
           <p role="alert" className="text-sm">調査記録に接続できませんでした。ページを再読み込みしてください。</p>
         )}
         {store && !ready && !readFailed && <p className="text-sm">調査記録を読み込み中…</p>}
-        {priorityItems.length > 0 && (
+        {filteredPriorityItems.length > 0 && (
           <ReferenceSection headingId="priority-title" heading="優先調査" className="text-sm">
             <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
               <ResearchVerificationProgress items={priorityItems} showCompletion />
             </div>
-            <ResearchTable items={priorityItems} label="優先調査の表" onOpen={openItem} />
+            <ResearchTable items={filteredPriorityItems} label="優先調査の表" onOpen={openItem} />
           </ReferenceSection>
         )}
 
