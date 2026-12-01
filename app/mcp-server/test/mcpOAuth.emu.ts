@@ -229,9 +229,28 @@ describe('hosted MCP over HTTP', () => {
         protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '1' },
       }, { Origin: issuer });
       expect(initialized.headers.get('access-control-allow-origin')).toBe(issuer);
-      expect(await initialized.json()).toMatchObject({ result: { protocolVersion: '2025-11-25' } });
+      expect(await initialized.json()).toMatchObject({ result: {
+        protocolVersion: '2025-11-25',
+        capabilities: { prompts: {} },
+        instructions: expect.stringContaining('https://mcp.conflux.reiun.com/mcp'),
+      } });
       expect((await rpc('notifications/initialized', undefined, undefined, null)).status).toBe(202);
       expect((await rpc('ping', undefined, { 'MCP-Protocol-Version': 'invalid' })).status).toBe(400);
+
+      const name = 'conflux-getting-started';
+      const uri = 'conflux://spec/mcp-guide';
+      expect(await (await rpc('prompts/list')).json()).toMatchObject({ result: { prompts: [{ name }] } });
+      expect(await (await rpc('resources/list')).json()).toMatchObject({
+        result: { resources: expect.arrayContaining([{ uri, name: 'Conflux MCP の使い方', mimeType: 'text/markdown' }]) },
+      });
+      const guide = await (await rpc('resources/read', { uri })).json();
+      const text = guide.result.contents[0].text;
+      expect(text).toContain('https://mcp.conflux.reiun.com/mcp');
+      expect(text).toContain('confirmationId');
+      expect(await (await rpc('prompts/get', { name })).json()).toMatchObject({
+        result: { messages: [{ role: 'user', content: { type: 'text', text } }] },
+      });
+      expect(await (await rpc('prompts/get', { name: 'missing' })).json()).toMatchObject({ error: { code: -32602 } });
 
       const wrongScope = await rpc('tools/call', { name: 'delete_space', arguments: { spaceId } },
         { Authorization: 'Bearer ' + reader.access_token });

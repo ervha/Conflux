@@ -13,7 +13,7 @@
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": ["node"],
+    "types": ["node", "vite/client"],
     "paths": { "@/*": ["./src/*"] }
   },
   "include": ["vite.config.ts", "vitest.emu.config.ts", "eslint.config.js", "test/g1/vite.config.ts", "mcp", "mcp-server/src", "mcp-server/vite.config.ts"]

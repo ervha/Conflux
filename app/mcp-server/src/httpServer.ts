@@ -5,6 +5,7 @@ import { getAuth, type UserRecord } from 'firebase-admin/auth';
 import type { App } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { createConfirmationGate } from '@/mcp/confirmation';
+import { getGuidePrompt, guidePrompts, mcpInstructions } from '@/mcp/guide';
 import { capabilities, createCore, RequestError, type Access } from '@/mcp/core';
 import { createFirestoreSpaceStore } from './firestoreSpaceStore.ts';
 import { createFirebaseOAuth } from './oauth/index.ts';
@@ -187,9 +188,21 @@ export function createMcpHttpServer({ app, issuer, firebase, inviteOrigin, allow
         const init = initialization.safeParse(params);
         if (!init.success) return rpcError(id, -32602, 'Invalid initialization');
         const protocolVersion = versions.includes(init.data.protocolVersion) ? init.data.protocolVersion : versions[0];
-        result = { protocolVersion, capabilities, serverInfo: { name: 'conflux', version: packageInfo.version } };
+        result = {
+          protocolVersion,
+          capabilities: { ...capabilities, prompts: {} },
+          serverInfo: { name: 'conflux', version: packageInfo.version },
+          instructions: mcpInstructions,
+        };
       } else if (method === 'ping') {
         result = {};
+      } else if (method === 'prompts/list') {
+        result = guidePrompts;
+      } else if (method === 'prompts/get') {
+        const promptRequest = z.object({ name: z.string() }).safeParse(params);
+        if (!promptRequest.success) return rpcError(id, -32602, 'Invalid params');
+        result = getGuidePrompt(promptRequest.data.name);
+        if (!result) return rpcError(id, -32602, 'Unknown prompt');
       } else {
         const canWrite = writable && claims.scope !== scopes[0];
         const identity = authState(user);
