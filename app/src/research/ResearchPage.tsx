@@ -1,8 +1,10 @@
 import { ReferenceSection } from '@/shell/ReferenceSection';
 import { ReferencePageMain } from '@/shell/ReferencePageMain';
 import { ReferencePageShell } from '@/shell/ReferencePageShell';
+import { PageSettingsDialog } from '@/shell/PageSettingsDialog';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SendReport } from '@/reports/reportDraft';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ResearchFilterPanel } from './ResearchFilterPanel';
 import { ResearchProgress, ResearchVerificationProgress } from './ResearchProgress';
@@ -78,6 +80,21 @@ export function ResearchPage({ items: base, store, connectionError, accountContr
     setSelection((current) => ({ id, triggerId, kind, version: (current?.version ?? 0) + 1, open: true }));
   }
 
+  const pageActions = (store?.isAdmin || accountControls) ? (
+    <>
+      {store?.isAdmin && <Badge variant="info" className="min-h-7 px-2.5 text-xs">管理者モード</Badge>}
+      {accountControls && (
+        <PageSettingsDialog
+          title="調査設定"
+          description="管理者アカウントでのサインイン・サインアウトを行います。"
+          triggerLabel="調査設定"
+        >
+          {accountControls}
+        </PageSettingsDialog>
+      )}
+    </>
+  ) : undefined;
+
   return (
     <ReferencePageShell current="research/" sendReport={sendReport} sidebarLabel="調査の絞り込みと進捗" sidebar={
       <>
@@ -85,7 +102,10 @@ export function ResearchPage({ items: base, store, connectionError, accountContr
         <ResearchProgress items={items} sections={sections} />
       </>
     }>
-      <ReferencePageMain heading={<><span className="inline-block">クリエイティブスペース</span>{' '}<span className="inline-block">実機調査一覧</span></>}>
+      <ReferencePageMain
+        heading={<><span className="inline-block">クリエイティブスペース</span>{' '}<span className="inline-block">実機調査一覧</span></>}
+        actions={pageActions}
+      >
         <ReferenceSection headingId="workflow-title" heading="調査の進め方" className="text-sm">
           <ol className="ms-5 list-decimal space-y-1 text-pretty">
             <li>一覧からパーツを開き、調査区分を選んで担当を表明する。</li>
@@ -96,7 +116,6 @@ export function ResearchPage({ items: base, store, connectionError, accountContr
         </ReferenceSection>
 
         {!store?.isAdmin && <ResearchIdentity name={name} onSave={setName} />}
-        {accountControls}
         {(connectionError || readFailed) && (
           <p role="alert" className="text-sm">調査記録に接続できませんでした。ページを再読み込みしてください。</p>
         )}

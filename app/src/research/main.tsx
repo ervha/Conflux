@@ -1,8 +1,8 @@
 import { StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { ResearchAccountControls } from './ResearchAccountControls';
 import { ResearchPage } from './ResearchPage';
 import { signOut } from 'firebase/auth';
-import { Button } from '@/components/ui/button';
 import { observeAuth, signInAnonymous, signInWithGooglePopup } from '@/data/auth';
 import { createFirebaseClients } from '@/data/firebase';
 import { resolveFirebaseConfig } from '@/data/firebaseConfig';
@@ -68,13 +68,12 @@ if (target) {
 
   function renderAccount() {
     render(store, connectionError, (
-      <div className="text-sm">
-        {store?.isAdmin && <p>管理者モード</p>}
-        <Button type="button" variant="ghost" disabled={pending} onClick={() => void switchAccount()}>
-          {store?.isAdmin ? '管理者からサインアウト' : '管理者として Google でサインイン'}
-        </Button>
-        {accountError && <p role="alert">{accountError}</p>}
-      </div>
+      <ResearchAccountControls
+        isAdmin={store?.isAdmin === true}
+        pending={pending}
+        error={accountError}
+        onSwitchAccount={() => void switchAccount()}
+      />
     ));
   }
 
