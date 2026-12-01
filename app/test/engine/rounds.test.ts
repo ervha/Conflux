@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ConnectType } from '@/domain';
-import { PROPAGATION_ROUND_MS as ROUND } from '@/engine';
+import { PROPAGATION_ROUND_MS as ROUND, STEP_MS } from '@/engine';
 import { conn, part, relay, Sim } from './helpers';
 
 const chain = () => new Sim([
@@ -43,10 +43,11 @@ describe('コネクトのラウンド配送', () => {
     expect(sim.receivedCount('second')).toBe(0);
   });
 
-  it('100ms のステップで2ラウンド進め、履歴を戻すと次の配送が取り消される', () => {
+  it('ステップ実行は時間の規則で配送を進め、履歴を戻すと次の配送が取り消される', () => {
     const sim = chain();
     sim.send('source', 0);
-    sim.step();
+    // ステップは STEP_MS ずつ時間を進める。2ラウンド分進めると2ホップ目まで届く
+    for (let i = 0; i < Math.round((2 * ROUND) / STEP_MS); i++) sim.step();
     expect(sim.receivedCount('second')).toBe(1);
     expect(sim.state.deliveries).toHaveLength(1);
     expect(sim.node('sink').isVisible).toBe(false);
