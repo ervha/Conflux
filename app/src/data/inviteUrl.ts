@@ -15,7 +15,8 @@ export function buildInviteUrl(
   invite: Pick<InviteInfo, 'spaceId' | 'token' | 'role'>,
 ): string {
   const base = normalizeBasePath(basePath);
-  const url = new URL(`${origin.replace(/\/+$/, '')}${base}/invite`);
+  const url = new URL(origin);
+  url.pathname = `${base}/invite`;
   url.searchParams.set('space', invite.spaceId);
   url.searchParams.set('token', invite.token);
   url.searchParams.set('role', invite.role);
