@@ -256,3 +256,12 @@ it('shares hosted-capable tools while enforcing account eligibility and masking 
   expect(result).toMatchObject({ invites: [{ maskedToken: '****test', role: 'viewer' }] });
   expect(JSON.stringify(result)).not.toContain(token);
 });
+
+it.each([
+  ['timer_a', 'touch'], ['teleporter', 'access'], ['action_area', 'action'],
+])('publishes the interaction kind for %s', async (id, userTriggerKind) => {
+  const resource = z.object({ contents: z.array(z.object({ text: z.string() })) }).parse(
+    await call('resources/read', { uri: `conflux://spec/cubes/${id}` }, access),
+  );
+  expect(JSON.parse(resource.contents[0]!.text)).toMatchObject({ id, userTriggerKind });
+});

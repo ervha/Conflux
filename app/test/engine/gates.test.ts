@@ -37,7 +37,11 @@ describe.each(gates)(
     it.each([
       { cubeType: CubeType.arksDecoy, allowed: initial.isAccessible },
       { cubeType: CubeType.messagePack, allowed: initial.isAccessible },
-      { cubeType: CubeType.touchArea, allowed: true },
+      { cubeType: CubeType.touchArea, allowed: initial.isTouchable },
+      { cubeType: CubeType.actionArea, allowed: true },
+      { cubeType: CubeType.floatingMine, allowed: initial.isTouchable },
+      { cubeType: CubeType.teleporter, allowed: initial.isAccessible },
+      { cubeType: CubeType.transferGate, allowed: initial.isAccessible },
     ])('$cubeType の直接操作を判定する', ({ cubeType, allowed }) => {
       const sim = new Sim([
         part('source', [conn('interact', ConnectType.sendActionInteract, 1)], { ...settings, cubeType }),
