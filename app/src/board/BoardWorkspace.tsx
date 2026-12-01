@@ -68,7 +68,7 @@ function BoardWorkspaceInner({
   const liveContent = useSpaceStore((s) => s.content);
   const versionPreview = useSpaceStore((s) => s.versionPreview);
   const versions = useSpaceStore((s) => s.versions);
-  const versionControls = useNamedVersionActions(onDuplicateVersion);
+  const versionControls = useNamedVersionActions(onDuplicateVersion, sharedTemplates);
   const versionDialogOpen = versionControls.action !== null;
   const closeVersionPreview = useSpaceStore((s) => s.closeVersionPreview);
   const summary = useMemo(

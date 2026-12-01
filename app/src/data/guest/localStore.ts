@@ -21,6 +21,7 @@ export interface KeyValueStore {
 
 export interface MutableKeyValueStore extends KeyValueStore {
   mutate(key: string, update: (current: string | undefined) => string): Promise<void>;
+  deleteIf(key: string, expected: string): Promise<boolean>;
 }
 
 export class MemoryStore implements MutableKeyValueStore {
@@ -40,6 +41,11 @@ export class MemoryStore implements MutableKeyValueStore {
 
   async mutate(key: string, update: (current: string | undefined) => string): Promise<void> {
     this.data.set(key, update(this.data.get(key)));
+  }
+
+  async deleteIf(key: string, expected: string): Promise<boolean> {
+    if (this.data.get(key) !== expected) return false;
+    return this.data.delete(key);
   }
 
   async delete(key: string): Promise<void> {

@@ -1,5 +1,6 @@
 import { checkPart, sortConnectRows, spaceSchema, type ConnectRow, type Part } from '@/domain';
 import { TEMPLATE_FILE_FORMAT } from '@/templates/fileFormat';
+import { templateDraftSchema, type TemplateDraft } from '@/templates/storage';
 import { DEFAULT_SPACE_NAME, orderedParts, randomId, randomToken, type MemoMap, type SpaceContent } from './model';
 import { isOrderKey, keysBetween } from './orderKey';
 
@@ -19,6 +20,7 @@ export interface SpaceExportPayload {
     readonly name: string;
     readonly memos: MemoMap;
     readonly parts: readonly ExportedPart[];
+    readonly templates?: readonly TemplateDraft[];
   };
 }
 
@@ -27,6 +29,7 @@ export interface ImportedSpace {
   readonly name: string;
   readonly parts: readonly Part[];
   readonly memos: MemoMap;
+  readonly templates?: readonly TemplateDraft[];
 }
 
 export type ParseSpaceExportResult =
@@ -55,7 +58,7 @@ function stripPartIds(part: Part): ExportedPart {
   return cloned as unknown as ExportedPart;
 }
 
-export function serializeSpaceExport(content: SpaceContent, exportedAt = new Date()): SpaceExportPayload {
+export function serializeSpaceExport(content: SpaceContent, exportedAt = new Date(), templates: readonly TemplateDraft[] = []): SpaceExportPayload {
   const safeName = content.name.trim() !== '' ? content.name : DEFAULT_SPACE_NAME;
   return {
     format: SPACE_EXPORT_FORMAT,
@@ -65,15 +68,16 @@ export function serializeSpaceExport(content: SpaceContent, exportedAt = new Dat
       name: safeName,
       memos: sanitizeMemosForExport(content.memos),
       parts: orderedParts(content).map(stripPartIds),
+      templates: templates.map((template) => templateDraftSchema.parse(template)),
     },
   };
 }
 
 export function exportSpaceJson(
   content: SpaceContent,
-  options: { readonly pretty?: boolean; readonly exportedAt?: Date } = {},
+  options: { readonly pretty?: boolean; readonly exportedAt?: Date; readonly templates?: readonly TemplateDraft[] } = {},
 ): string {
-  const payload = serializeSpaceExport(content, options.exportedAt);
+  const payload = serializeSpaceExport(content, options.exportedAt, options.templates);
   return JSON.stringify(payload, null, options.pretty ? 2 : undefined);
 }
 
@@ -126,6 +130,8 @@ export function parseSpaceExport(input: unknown): ParseSpaceExportResult {
 
   const errors: string[] = [];
   const rawSpace = input.space;
+  const parsedTemplates = templateDraftSchema.array().safeParse(rawSpace.templates === undefined ? [] : rawSpace.templates);
+  if (!parsedTemplates.success) errors.push('共有テンプレートの形式が不正です。');
   const newSpaceId = randomToken();
 
   const rawName = rawSpace.name;
@@ -228,6 +234,7 @@ export function parseSpaceExport(input: unknown): ParseSpaceExportResult {
       name: nameParsed.data!,
       parts: finalParts,
       memos,
+      templates: parsedTemplates.success ? parsedTemplates.data : [],
     },
   };
 }

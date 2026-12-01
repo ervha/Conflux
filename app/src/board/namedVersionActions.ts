@@ -3,6 +3,7 @@ import { CONFLUX_FILE_EXTENSION, downloadSpaceFile, randomToken, type SpaceConte
 import { useSpaceStore } from '@/stores/useSpaceStore';
 import { recordTelemetryEvent } from '@/telemetry/browser';
 import type { DuplicateVersion } from './types';
+import type { TemplateStorage } from '@/templates/storage';
 import type { VersionDetails, VersionMetadata, VersionStorage } from '@/versions/storage';
 
 type Version = Pick<VersionMetadata, 'id' | 'name'>;
@@ -13,7 +14,7 @@ export type VersionAction =
   | { readonly kind: 'remove'; readonly version: VersionMetadata }
   | { readonly kind: 'restore'; readonly version: Version; readonly target: SpaceContent };
 
-export function useNamedVersionActions(onDuplicate: DuplicateVersion | undefined) {
+export function useNamedVersionActions(onDuplicate: DuplicateVersion | undefined, sharedTemplates: TemplateStorage | null) {
   const storage = useSpaceStore((s) => s.versions);
   const auth = useSpaceStore((s) => s.auth);
   const role = useSpaceStore((s) => s.role);
@@ -85,7 +86,8 @@ export function useNamedVersionActions(onDuplicate: DuplicateVersion | undefined
     download: (version: Version) => run(async (active) => {
       const content = await load(active, version);
       if (useSpaceStore.getState().versions === active) {
-        await downloadSpaceFile(content, CONFLUX_FILE_EXTENSION);
+        const templates = sharedTemplates ? await sharedTemplates.list() : [];
+        await downloadSpaceFile(content, CONFLUX_FILE_EXTENSION, { templates });
         recordTelemetryEvent('export_conflux');
       }
     }),
