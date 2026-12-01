@@ -265,7 +265,7 @@ export function computeInverseChanges(before: SpaceContent, forward: readonly Ch
         if (prev) {
           invList.push({ t: 'restore', part: structuredClone(prev) });
         } else {
-          invList.push({ t: 'trash', id: c.part.id });
+          invList.push(trashRestoredPart(c));
         }
         break;
       }
@@ -361,6 +361,13 @@ export function diffParts(currentPart: Part, targetPart: Part): FieldEdit[] {
   return edits;
 }
 
+/** ごみ箱から復帰するときに上書きした項目も戻す。 */
+export function trashRestoredPart(change: Extract<Change, { t: 'restore' }>): Change {
+  const { part, edits } = change;
+  if (!edits?.length) return { t: 'trash', id: part.id };
+  return { t: 'trash', id: part.id, edits: diffParts(applyEdits(part, edits), part) };
+}
+
 function compareEntries(a: DiffHistoryEntry, b: DiffHistoryEntry): number {
   if (a.seq !== b.seq) return a.seq - b.seq;
   if (a.timestamp !== b.timestamp) return a.timestamp - b.timestamp;
@@ -416,7 +423,8 @@ export function reconstructContentAt(
 export function diffSpaceContent(
   current: SpaceContent,
   target: SpaceContent,
-  options: { readonly trashedIds: ReadonlySet<string>; readonly canRename: boolean },
+  options: { readonly trashedIds: ReadonlySet<string>; readonly canRename: boolean }
+    | { readonly restoreVersion: true; readonly trash: ReadonlyMap<string, Part> },
 ): { readonly changes: Change[]; readonly skipped: string[] } {
   const changes: Change[] = [];
   const skipped: string[] = [];
@@ -435,7 +443,12 @@ export function diffSpaceContent(
 
   for (const [id, tgtPart] of target.parts) {
     if (current.parts.has(id)) continue;
-    if (options.trashedIds.has(id)) {
+    if ('restoreVersion' in options) {
+      const trashed = options.trash.get(id);
+      changes.push(trashed
+        ? { t: 'restore', part: structuredClone(trashed), edits: diffParts(trashed, tgtPart) }
+        : { t: 'create', part: structuredClone(tgtPart) });
+    } else if (options.trashedIds.has(id)) {
       changes.push({ t: 'restore', part: structuredClone(tgtPart) });
     } else {
       skipped.push(`${id}: 完全削除済み`);
@@ -444,17 +457,17 @@ export function diffSpaceContent(
 
   for (const ch of Object.keys(current.memos)) {
     const tgtText = target.memos[ch];
-    if (tgtText === undefined || tgtText === '') {
+    if (tgtText === undefined || (!('restoreVersion' in options) && tgtText === '')) {
       changes.push({ t: 'memo', ch, text: null });
     }
   }
   for (const [ch, tgtText] of Object.entries(target.memos)) {
-    if (tgtText !== '' && current.memos[ch] !== tgtText) {
+    if (('restoreVersion' in options || tgtText !== '') && current.memos[ch] !== tgtText) {
       changes.push({ t: 'memo', ch, text: tgtText });
     }
   }
 
-  if (current.name !== target.name) {
+  if (!('restoreVersion' in options) && current.name !== target.name) {
     if (options.canRename) {
       changes.push({ t: 'rename', name: target.name });
     } else {

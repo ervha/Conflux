@@ -37,6 +37,11 @@ export function createFirestoreVersionStorage(db: Firestore, spaceId: string, ui
   let pendingSave: Promise<unknown> = Promise.resolve();
 
   return {
+    spaceId,
+    async requireWriter() {
+      await requireWriter();
+    },
+
     async list() {
       return (await getDocsFromServer(ordered)).docs.map(readMetadata);
     },
