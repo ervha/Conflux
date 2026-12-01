@@ -44,6 +44,10 @@ export function createOAuthStore(db: Firestore) {
   }
 
   return {
+    async isUserRevoked(uid: string) {
+      return (await docUser(uid).get()).exists;
+    },
+
     async register(id: string, client: Client, now: number) {
       await clients.doc(id).create({ ...client, ...expires(now + 90 * day) });
     },

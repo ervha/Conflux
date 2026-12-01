@@ -1,3 +1,4 @@
+import { browserResponse } from '../browserLogin.ts';
 import { createHmac } from 'node:crypto';
 import type { Auth } from 'firebase-admin/auth';
 import { jwtVerify, SignJWT } from 'jose';
@@ -144,19 +145,9 @@ export function createOAuthServer({ issuer, store, auth, firebase, signingKeys, 
       .setProtectedHeader({ alg: 'HS256', typ: 'conflux-consent+jwt' })
       .setIssuer(issuer).setAudience(issuer + '/authorize/approve')
       .setJti(opaque()).setIssuedAt(iat).setExpirationTime(iat + consentSeconds).sign(csrfKey);
-    return new Response(consentPage({ client, request: details, ticket, nonce, firebase }), { headers: {
-      ...headers,
-      'Content-Type': 'text/html; charset=utf-8',
-      'Set-Cookie': `${cookieName}=${browser}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${consentSeconds}`,
-      'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
-      'Content-Security-Policy': [
-        "default-src 'none'", "base-uri 'none'", "frame-ancestors 'none'", "form-action 'self'",
-        `script-src 'nonce-${nonce}' https://www.gstatic.com https://apis.google.com`,
-        `style-src 'nonce-${nonce}'`,
-        "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com",
-        `frame-src https://${firebase.authDomain}`,
-      ].join('; '),
-    } });
+    const page = browserResponse({ markup: consentPage({ client, request: details, ticket, nonce, firebase }), nonce, firebase });
+    page.headers.set('Set-Cookie', `${cookieName}=${browser}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${consentSeconds}`);
+    return page;
   }
 
   async function approve(request: Request, now: number) {
@@ -295,14 +286,15 @@ export function createOAuthServer({ issuer, store, auth, firebase, signingKeys, 
       }
     },
 
-    async verifyAccessToken(token: string) {
+    async verifyAccessToken(token: string, beforeLookup?: () => Promise<void>) {
       const now = Date.now();
       const claims = await access.verify(token, now);
       if (!claims) return null;
+      await beforeLookup?.();
       const grant = await store.verifyGrant(claims.sid, claims.uid, claims.jti, now);
       if (!grant || claims.uid !== grant.uid || claims.clientId !== grant.clientId ||
         (claims.scope !== scopes[0] && claims.scope !== grant.scope)) return null;
-      return claims;
+      return { ...claims, authTime: grant.authTime };
     },
   };
 }
