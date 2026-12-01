@@ -1,4 +1,5 @@
 import { ReferencePageMain } from '@/shell/ReferencePageMain';
+import { PageTelemetry } from '@/telemetry/PageTelemetry';
 import { emptyReleaseHistoryMessage, type ReleaseEntry } from './releaseHistory';
 import { ReferencePageShell } from '@/shell/ReferencePageShell';
 
@@ -14,6 +15,7 @@ export function ChangelogPage({ entries }: { entries: readonly ReleaseEntry[] })
         links={entries.map(({ version }) => ({ href: `#version-${version}`, label: version }))}
       />
     }>
+      <PageTelemetry page="changelog" />
       <ReferencePageMain heading="更新履歴">
         {entries.length === 0 ? <p>{emptyReleaseHistoryMessage}</p> : (
           <table aria-label="更新履歴" className="w-full border-collapse wrap-anywhere bg-card text-left text-sm [&_td]:border-b [&_td]:border-border [&_td]:p-2 [&_td]:align-top [&_th]:border-b [&_th]:border-border [&_th]:p-2">

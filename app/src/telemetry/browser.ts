@@ -7,7 +7,7 @@ import { createTelemetry, TELEMETRY_BUFFER_KEY, type StorageAccess, type Telemet
 import { flushTelemetry } from './flush';
 import { TELEMETRY_DELAY_MS, TELEMETRY_NOTICE_EVENT, TELEMETRY_NOTICE_KEY } from './notice';
 import { telemetryReleased } from './release';
-import type { TelemetryDimensions, TelemetryPage } from './schema';
+import type { TelemetryDimensions, TelemetryEvent, TelemetryPage } from './schema';
 
 function browserTarget() {
   try {
@@ -15,6 +15,13 @@ function browserTarget() {
   } catch {
     return null;
   }
+}
+
+type ActiveTelemetry = ReturnType<typeof createTelemetry>;
+let activeTelemetry: ActiveTelemetry | null = null;
+
+export function recordTelemetryEvent(event: TelemetryEvent): void {
+  activeTelemetry?.recordEvent(event);
 }
 
 export function isProductionTelemetryPage() {
@@ -142,6 +149,8 @@ export function startBrowserTelemetry({
     },
   });
 
+  activeTelemetry = telemetry;
+
   discardPendingTelemetry();
   const unsubscribe = subscribeLocalTelemetryEnabled(() => {
     if (!getLocalTelemetryEnabled()) optOutRevision += 1;
@@ -171,6 +180,7 @@ export function startBrowserTelemetry({
 
   return {
     dispose() {
+      if (activeTelemetry === telemetry) activeTelemetry = null;
       listeners.abort();
       clearTimeout(timer);
       unsubscribe();

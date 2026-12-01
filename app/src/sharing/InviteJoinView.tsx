@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { isPopupBlockedError, isPopupCancelledError, type AuthState } from '@/data';
 import type { InviteParams } from '@/routing';
+import { recordTelemetryEvent } from '@/telemetry/browser';
 
 export interface InviteJoinViewProps {
   readonly backend: AppBackend;
@@ -37,6 +38,7 @@ export function InviteJoinView({
 
   const performJoin = async () => {
     await backend.joinWithInvite(invite.spaceId, invite.token, invite.role);
+    recordTelemetryEvent('share_invite_join');
     await onJoined(invite.spaceId);
   };
 
@@ -59,6 +61,7 @@ export function InviteJoinView({
     setAlreadyInUseError(null);
     try {
       await backend.signInAnonymously();
+      recordTelemetryEvent('auth_login_anonymous');
       await performJoin();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : '匿名ログインまたは参加に失敗しました。');
@@ -80,9 +83,11 @@ export function InviteJoinView({
           setAlreadyInUseError(res.error);
           return;
         }
+        recordTelemetryEvent('auth_login_google');
       } else if (auth.kind === 'guest') {
         const next = await backend.signInWithGoogle(method);
         if (!next) return;
+        recordTelemetryEvent('auth_login_google');
       }
       await performJoin();
     } catch (err) {
@@ -105,6 +110,7 @@ export function InviteJoinView({
     setErrorMsg(null);
     try {
       await backend.completeAlreadyInUseSignIn(alreadyInUseError);
+      recordTelemetryEvent('auth_login_google');
       setAlreadyInUseError(null);
       await performJoin();
     } catch (err) {

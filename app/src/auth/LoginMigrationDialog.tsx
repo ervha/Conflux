@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import type { LoginPlan, MigrationChoice, MigrationResult } from '@/data';
+import { recordTelemetryEvent } from '@/telemetry/browser';
 
 export interface LoginMigrationDialogProps {
   readonly open: boolean;
@@ -84,6 +85,7 @@ function LoginMigrationBody({
         map.set(c.id, choices[c.id] ?? 'skip');
       }
       const result = await backend.executeLoginMigration(map);
+      recordTelemetryEvent('auth_migrate_done');
       onOpenChange(false);
       await onCompleted(result);
     } catch (err) {

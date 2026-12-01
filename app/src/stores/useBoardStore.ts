@@ -18,10 +18,19 @@ import {
 } from '@/layout';
 import { loadBoardPreferences, saveBoardPreferences } from '@/board/preferences';
 import type { BoardDrawer, BoardPreferences, PartFlowNode, SimSpeed, WireFlowEdge } from '@/board/types';
+import { recordTelemetryEvent } from '@/telemetry/browser';
+import type { TelemetryEvent } from '@/telemetry/schema';
 import { NODE } from '@/theme/dimensions';
 
 const HIGHLIGHT_MS = 350;
 const MESSAGE_MS = 2500;
+
+const DRAWER_TELEMETRY: Partial<Record<BoardDrawer, TelemetryEvent>> = {
+  checklist: 'drawer_checklist',
+  diagnostics: 'drawer_diagnostics',
+  timeline: 'drawer_timeline',
+  history: 'drawer_history',
+};
 
 function toFlowNode(part: Part, selected = false): PartFlowNode {
   return {
@@ -247,17 +256,32 @@ export const useBoardStore = create<BoardStoreState>()((set, get) => {
       set({ [key]: value });
     },
 
-    setActiveDrawer: (activeDrawer) => set({ activeDrawer }),
-
-    toggleDrawer: (drawer) => {
-      set({ activeDrawer: get().activeDrawer === drawer ? 'none' : drawer });
+    setActiveDrawer: (activeDrawer) => {
+      const prev = get().activeDrawer;
+      set({ activeDrawer });
+      if (activeDrawer !== prev) {
+        const event = DRAWER_TELEMETRY[activeDrawer];
+        if (event) recordTelemetryEvent(event);
+      }
     },
 
-    setSpeed: (speed) => set({ speed }),
+    toggleDrawer: (drawer) => {
+      const next = get().activeDrawer === drawer ? 'none' : drawer;
+      get().setActiveDrawer(next);
+    },
+
+    setSpeed: (speed) => {
+      if (get().speed === speed) return;
+      set({ speed });
+      recordTelemetryEvent('sim_speed_change');
+    },
 
     toggleSimulation: () => {
       clearTimers();
-      set({ sim: engine.toggleSimulationMode(get().sim, get().circuit), highlighted: new Set() });
+      const wasSim = get().sim.isSimulationMode;
+      const sim = engine.toggleSimulationMode(get().sim, get().circuit);
+      set({ sim, highlighted: new Set() });
+      if (!wasSim && sim.isSimulationMode) recordTelemetryEvent('sim_start');
     },
 
     togglePause: () => {
@@ -284,11 +308,16 @@ export const useBoardStore = create<BoardStoreState>()((set, get) => {
         return;
       }
       const trigger = isSend ? engine.triggerPartChannelSend : engine.triggerPartChannelReceive;
-      applyStepResult(trigger(sim, circuit, partId, rowId));
+      const result = trigger(sim, circuit, partId, rowId);
+      applyStepResult(result);
+      if (result.state !== sim || result.activatedPartIds.size > 0) recordTelemetryEvent('sim_trigger');
     },
 
     userTrigger: (partId) => {
-      applyStepResult(engine.userTriggerPart(get().sim, get().circuit, partId));
+      const { sim, circuit } = get();
+      const result = engine.userTriggerPart(sim, circuit, partId);
+      applyStepResult(result);
+      if (result.state !== sim || result.activatedPartIds.size > 0) recordTelemetryEvent('sim_trigger');
     },
 
     seekHistory: (index) => {

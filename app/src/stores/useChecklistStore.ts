@@ -7,6 +7,7 @@ import {
   type CheckStorage,
   type QueuePolicy,
 } from '@/data';
+import { recordTelemetryEvent } from '@/telemetry/browser';
 
 export interface OpenChecklistOptions {
   readonly canEdit: () => boolean;
@@ -117,13 +118,15 @@ export const useChecklistStore = create<ChecklistStoreState>()((set, get) => ({
   toggle: (partId, rowId) => {
     const ctrl = get().controller;
     if (!ctrl) return false;
-    return ctrl.toggle(partId, rowId);
+    const next = ctrl.toggle(partId, rowId);
+    recordTelemetryEvent('checklist_toggle');
+    return next;
   },
 
   setMany: (entries) => {
     const ctrl = get().controller;
     if (!ctrl) return;
-    ctrl.setMany(entries);
+    if (ctrl.setMany(entries)) recordTelemetryEvent('checklist_toggle');
   },
 
   flush: () => {

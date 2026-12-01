@@ -53,6 +53,7 @@ import { CUBE_TYPES, formatChannel, getCubeLabel, sortConnectRows } from '@/doma
 import { GRID_SIZE, nodeHeight, parseRowHandleId } from '@/layout';
 import { useBoardStore } from '@/stores/useBoardStore';
 import { selectBoardContent, useSpaceStore } from '@/stores/useSpaceStore';
+import { recordTelemetryEvent } from '@/telemetry/browser';
 import { NODE } from '@/theme/dimensions';
 import { BoardEmphasisContext, partSelectionEmphasis } from './boardEmphasis';
 import { channelColor } from './channelColors';
@@ -298,6 +299,7 @@ export function BoardCanvas({
     setExportError(null);
     try {
       await exportBoardPng(parts, { orthogonal, theme });
+      recordTelemetryEvent('export_png');
     } catch (error) {
       setExportError(error instanceof Error ? error.message : 'PNG 書き出しに失敗しました。');
     } finally {
@@ -310,6 +312,7 @@ export function BoardCanvas({
     setExportError(null);
     try {
       exportBoardSvg(parts, { orthogonal, theme });
+      recordTelemetryEvent('export_svg');
     } catch (error) {
       setExportError(error instanceof Error ? error.message : 'SVG 書き出しに失敗しました。');
     }

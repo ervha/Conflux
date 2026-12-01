@@ -15,6 +15,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { deriveSpaceCapabilities, type AuthState } from '@/data';
+import { recordTelemetryEvent } from '@/telemetry/browser';
 
 export interface CreateSpaceDialogProps {
   readonly open: boolean;
@@ -49,6 +50,7 @@ function CreateSpaceBody({
     setErrorMsg(null);
     try {
       const id = await backend.createSpace(trimmed);
+      recordTelemetryEvent(auth.kind === 'guest' ? 'space_create_guest' : 'space_create_cloud');
       onOpenChange(false);
       await onCreated(id);
     } catch (err) {

@@ -8,6 +8,7 @@ import { createFirebaseClients } from '@/data/firebase';
 import { resolveFirebaseConfig } from '@/data/firebaseConfig';
 import { createResearchStore, type ResearchStore } from './researchStore';
 import { buildResearchItems } from './researchItems';
+import { PageTelemetry } from '@/telemetry/PageTelemetry';
 import { startBrowserTelemetry } from '@/telemetry/browser';
 import { TelemetryBoundary } from '@/telemetry/TelemetryBoundary';
 import '@/theme/reference.css';
@@ -34,6 +35,7 @@ function render(store?: ResearchStore, connectionError = false, accountControls?
   view.render(
     <StrictMode>
       <TelemetryBoundary onError={telemetry.recordBoundaryError}>
+        <PageTelemetry page="research" />
         <ResearchPage key={store ? `${store.isAdmin ? 'admin' : 'anonymous'}:${store.uid}` : 'offline'}
           items={items} store={store} connectionError={connectionError} accountControls={accountControls} />
       </TelemetryBoundary>
