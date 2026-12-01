@@ -1,5 +1,6 @@
 // 同期・間引き・Undo・差分履歴・再接続の見張りを1つにまとめた SpaceSession（評価ドキュメント P10・P13・J6・G0 引き継ぎ）。
 // 1つのセッションは開いた1つのスペース ID に固定し、切り替え時に他スペースへ書き込まない（#31-3）。
+import type { VersionDetails, VersionStorage } from '@/versions/storage';
 import type { PartIssue } from '@/domain';
 import type { Change } from './changes';
 import { isDebouncedCommand, toChanges, type Command } from './commands';
@@ -18,6 +19,7 @@ import {
 import type { SpaceHandle } from './handle';
 import {
   canEditWith,
+  canonicalContent,
   randomId,
   type Role,
   type SpaceContent,
@@ -400,6 +402,52 @@ export class SpaceSession {
       skipped,
       rewoundCount: reconstructed.rewoundCount,
     };
+  }
+
+  async restoreVersion(
+    storage: VersionStorage,
+    versionId: string,
+    backup?: VersionDetails,
+  ): Promise<DispatchResult> {
+    this.requireVersionRestore(storage);
+    await storage.requireWriter();
+    const target = await storage.loadPayload(versionId);
+    if (!target) throw new Error('版が見つかりません。');
+
+    this.requireVersionRestore(storage);
+    await this.queue.settle();
+    const trash = new Map((await this.handle.listTrash(this.nowFn())).map(({ part }) => [part.id, part]));
+    await storage.requireWriter();
+    this.requireVersionRestore(storage);
+    const before = this.view();
+    const { changes } = diffSpaceContent(before, target, { restoreVersion: true, trash });
+    if (changes.length === 0) {
+      return { stats: { docWrites: 0, commits: 0 }, done: Promise.resolve() };
+    }
+
+    if (backup) {
+      await storage.create(backup, before);
+      this.requireVersionRestore(storage);
+      if (canonicalContent(this.view()) !== canonicalContent(before)) {
+        throw new Error('退避の間にスペースが変更されました。差分を確認してから復元してください。');
+      }
+    }
+
+    this.undoStack.push({ forward: changes, before });
+    this.recordHistory(before, changes, 'edit', '名前つき版を復元');
+    const result = this.queue.push(changes, { immediate: true });
+    this.notify();
+    return result;
+  }
+
+  private requireVersionRestore(storage: VersionStorage): void {
+    if (this.closed) throw new Error('セッションはすでに閉じています。');
+    if (this.handle.source !== 'cloud' || storage.spaceId !== this.spaceId) {
+      throw new Error('開いているクラウドスペースの版のみ復元できます。');
+    }
+    if (this.role !== 'owner' && this.role !== 'editor') {
+      throw new Error('版を復元する権限がありません。');
+    }
   }
 
   listTrash(now?: number): Promise<TrashedPart[]> {

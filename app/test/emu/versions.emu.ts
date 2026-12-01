@@ -3,7 +3,7 @@ import {
   increment, serverTimestamp, setDoc, updateDoc, writeBatch,
 } from 'firebase/firestore';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createInvite, createSpace, deleteSpace, joinWithInvite, spaceDocRef } from '@/data';
+import { createInvite, createSpace, deleteSpace, joinWithInvite, openFirestoreSpace, SpaceSession, spaceDocRef } from '@/data';
 import { createFirestoreVersionStorage } from '@/versions/firestoreStorage';
 import { MAX_PAYLOAD_BYTES } from '@/versions/snapshot';
 import { clearEmulatorData, createEmuClient, makeEmuPart, type EmuClient } from './emulator';
@@ -141,4 +141,63 @@ describe('名前つき版', () => {
     expect((await getDocFromServer(meta(owner, 'leftover'))).exists()).toBe(false);
     expect((await getDocFromServer(payload(owner, 'leftover'))).exists()).toBe(false);
   });
+});
+
+
+it('編集者が退避付きで復元し、変更を履歴の1件として取り消せる', async () => {
+  const spaceId = await createSpace(owner.db, owner.authState(), '復元テスト');
+  for (const [client, role] of [[editor, 'editor'], [viewer, 'viewer']] as const) {
+    const invite = await createInvite(owner.db, owner.uid, spaceId, role);
+    await joinWithInvite(client.db, client.uid, spaceId, invite.token, role);
+  }
+  const editorSession = await SpaceSession.open(openFirestoreSpace(editor.db, editor.uid, spaceId));
+  const viewerSession = await SpaceSession.open(openFirestoreSpace(viewer.db, viewer.uid, spaceId));
+  const ownerStorage = storage(owner, spaceId);
+  const editorStorage = storage(editor, spaceId);
+  const dropped = makeEmuPart(10, { spaceId });
+  const trashed = makeEmuPart(11, { spaceId, name: 'ごみ箱の内容' });
+  const restored = { ...trashed, name: '保存時の内容' };
+  const missing = makeEmuPart(12, { spaceId, name: '' });
+
+  try {
+    await editorSession.handle.apply([{ t: 'create', part: dropped }, { t: 'create', part: trashed, trashed: true }]).done;
+    const before = editorSession.view();
+    const id = await ownerStorage.create({ name: '復元する版' }, {
+      name: '保存時のスペース名',
+      parts: new Map([restored, missing].map((part) => [part.id, part])),
+      memos: { '1': '保存時のメモ' },
+    });
+
+    try {
+      await expect(viewerSession.restoreVersion(storage(viewer, spaceId), id)).rejects.toThrow(/権限/);
+      await (await editorSession.restoreVersion(editorStorage, id, { name: '復元前の退避' })).done;
+      expect(editorSession.view()).toEqual({
+        name: before.name,
+        parts: new Map([restored, missing].map((part) => [part.id, part])),
+        memos: { '1': '保存時のメモ' },
+      });
+      expect((await editorSession.listTrash()).map(({ part }) => part)).toContainEqual(dropped);
+      expect(editorSession.history()).toEqual([expect.objectContaining({ summary: '名前つき版を復元' })]);
+      const backup = (await editorStorage.list()).find((version) => version.name === '復元前の退避');
+      expect(backup).toBeDefined();
+      if (backup) {
+        expect(await editorStorage.loadPayload(backup.id)).toEqual(before);
+        await editorStorage.delete(backup.id);
+      }
+
+      const noOp = await editorSession.restoreVersion(editorStorage, id);
+      expect(noOp.stats.docWrites).toBe(0);
+      expect(editorSession.history()).toHaveLength(1);
+      const undo = editorSession.undo();
+      expect(undo?.skipped).toEqual([]);
+      await undo?.done;
+      expect(editorSession.view()).toEqual(before);
+      expect((await editorSession.listTrash()).map(({ part }) => part)).toEqual(expect.arrayContaining([trashed, missing]));
+    } finally {
+      await ownerStorage.delete(id);
+    }
+  } finally {
+    editorSession.close();
+    viewerSession.close();
+  }
 });
