@@ -45,6 +45,7 @@ import {
 } from '@/data';
 import { buildAppInviteUrl } from '@/routing';
 import { useSpaceStore } from '@/stores/useSpaceStore';
+import { recordTelemetryEvent } from '@/telemetry/browser';
 
 export interface ShareSpaceDialogProps {
   readonly open: boolean;
@@ -175,6 +176,7 @@ function ShareSpaceBody({
     setNoticeMsg(null);
     try {
       const created = await backend.createInvite(spaceId, newInviteRole);
+      recordTelemetryEvent('share_invite_create');
       const url = buildAppInviteUrl(created);
       setLatestInviteUrl(url);
       setNoticeMsg(`${ROLE_NAME[created.role]}用の招待リンクを発行しました（有効期限 7 日）。`);
@@ -276,6 +278,7 @@ function ShareSpaceBody({
     setNoticeMsg(null);
     try {
       await backend.transferSpaceOwnership(spaceId, uid);
+      recordTelemetryEvent('share_owner_transfer');
       onOpenChange(false);
       onSpaceTransferred();
     } catch (err) {
@@ -313,6 +316,7 @@ function ShareSpaceBody({
     setErrorMsg(null);
     try {
       await backend.deleteSpace(spaceId);
+      recordTelemetryEvent('space_delete');
       onOpenChange(false);
       await onSpaceDeleted(spaceId);
     } catch (err) {
@@ -329,6 +333,7 @@ function ShareSpaceBody({
     setErrorMsg(null);
     try {
       await backend.leaveSpace(spaceId);
+      recordTelemetryEvent('space_leave');
       onOpenChange(false);
       await onSpaceLeft(spaceId);
     } catch (err) {

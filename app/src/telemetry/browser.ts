@@ -4,7 +4,7 @@ import {
 import { resolveFirebaseConfig } from '@/data/firebaseConfig';
 import { isCompactLayout } from '@/shell/useCompactLayout';
 import { createTelemetry, TELEMETRY_BUFFER_KEY } from './core';
-import type { TelemetryDimensions, TelemetryPage } from './schema';
+import type { TelemetryDimensions, TelemetryEvent, TelemetryPage } from './schema';
 
 function isPreview() {
   try {
@@ -41,6 +41,13 @@ function discardPendingTelemetry() {
   }
 }
 
+type ActiveTelemetry = ReturnType<typeof createTelemetry>;
+let activeTelemetry: ActiveTelemetry | null = null;
+
+export function recordTelemetryEvent(event: TelemetryEvent): void {
+  activeTelemetry?.recordEvent(event);
+}
+
 export function startBrowserTelemetry({
   page, authBucket = () => 'guest', isOwnerPreview = () => false, isPracticeBoard = () => false,
 }: {
@@ -69,6 +76,7 @@ export function startBrowserTelemetry({
     dimensions: () => ({ viewport: isCompactLayout() ? 'compact' : 'regular', authBucket: authBucket() }),
     findChunk: findLoadedChunk,
   });
+  activeTelemetry = telemetry;
 
   discardPendingTelemetry();
   const unsubscribe = subscribeLocalTelemetryEnabled(discardPendingTelemetry);
@@ -89,6 +97,7 @@ export function startBrowserTelemetry({
 
   return {
     dispose() {
+      if (activeTelemetry === telemetry) activeTelemetry = null;
       listeners.abort();
       unsubscribe();
     },

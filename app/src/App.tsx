@@ -60,6 +60,8 @@ import { useBoardStore } from '@/stores/useBoardStore';
 import { useChecklistStore } from '@/stores/useChecklistStore';
 import { useShellStore } from '@/stores/useShellStore';
 import { useSpaceStore } from '@/stores/useSpaceStore';
+import { PageTelemetry } from '@/telemetry/PageTelemetry';
+import { recordTelemetryEvent } from '@/telemetry/browser';
 
 type FlowInitInstance = Parameters<OnInit<PartFlowNode, WireFlowEdge>>[0];
 
@@ -328,6 +330,7 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview, 
       .checkRedirectResult()
       .then(async (redirected) => {
         if (!cancelled && redirected) {
+          recordTelemetryEvent('auth_login_google');
           setAuth(redirected);
           useSpaceStore.getState().setAuth(redirected);
           await checkMigrationAfterAuth(redirected);
@@ -536,6 +539,7 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview, 
     setIoError(null);
     try {
       await downloadSpaceFile(useSpaceStore.getState().content, extension);
+      recordTelemetryEvent(extension === '.conflux' ? 'export_conflux' : 'export_json');
     } catch (err) {
       setIoError(err instanceof Error ? err.message : 'スペースの書き出しに失敗しました。');
     } finally {
@@ -578,6 +582,7 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview, 
       }
 
       const newSpaceId = await backend.importSpace(parsed.space);
+      recordTelemetryEvent('import_space');
       const list = await backend.listSpaces();
       if (!mounted.current) return;
       useSpaceStore.getState().setSpaces(list);
@@ -688,6 +693,7 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview, 
   if (inviteParams) {
     return (
       <TooltipProvider delayDuration={350}>
+        <PageTelemetry page="invite" />
         <div className="flex min-h-dvh flex-col">
           {header}
           <InviteJoinView
@@ -717,6 +723,7 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview, 
 
   return (
     <TooltipProvider delayDuration={350}>
+      <PageTelemetry page="editor" />
       <div
         tabIndex={-1}
         data-tour-return
