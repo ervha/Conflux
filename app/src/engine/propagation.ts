@@ -1,10 +1,9 @@
 // lib/providers/simulation_controller.dart の伝播規則の移植（試作A の propagation.ts を本採用）。
-// 処理の順序（深さ優先・パーツ順）とログを出す位置は、結果が変わるため Dart 版に合わせている。
 import { ConnectType, CubeType, getConnectLabel, isEnableType, isSendType, type ConnectTypeId, type OrderedConnectRow, type Part } from '@/domain';
-import { type Circuit, rowsOf } from './circuit';
+import { type Circuit, connectWireId, rowsOf } from './circuit';
 import { soundEffectLabel, textEffectLabel } from './labels';
 import type { NodeState } from './state';
-import { type TimeRules, type TimerPart } from './time';
+import { PROPAGATION_ROUND_MS, type TimeRules, type TimerPart } from './time';
 import type { Transaction } from './transaction';
 
 /** 1回の伝播で処理する受信の上限。 */
@@ -15,15 +14,17 @@ export interface Environment {
   readonly randomInt: (bound: number) => number;
   /** 時間の規則（time.ts）。 */
   readonly time: TimeRules;
+  /** Dart 版との突き合わせで当時の即時配送を使う。 */
+  readonly legacyImmediateDelivery?: true;
 }
 
-/** 1回の起点（操作・ディレイ明け・タイマー満了）から、遅延なしで連鎖する信号の伝播。 */
-export interface Propagation {
+interface Propagation {
   readonly id: number;
-  /** いま処理中の経路上にある受信設定。ここへ戻ってきたら循環とみなす。 */
-  readonly activeReceives: Set<string>;
-  receiveCount: number;
-  isTruncated: boolean;
+  readonly path: ReadonlySet<string>;
+}
+
+function receiveKey(partId: string, rowId: string): string {
+  return `${partId}\u0000${rowId}`;
 }
 
 export class Propagator {
@@ -40,7 +41,7 @@ export class Propagator {
   newPropagation(): Propagation {
     // 何も起きない伝播でも番号は進む（打ち切りログの番号に出る）
     this.tx.markChanged();
-    return { id: ++this.tx.lastPropagationId, activeReceives: new Set(), receiveCount: 0, isTruncated: false };
+    return { id: ++this.tx.lastPropagationId, path: new Set() };
   }
 
   triggerSendConnects(sender: Part, propagation: Propagation, specificType?: ConnectTypeId): void {
@@ -60,7 +61,7 @@ export class Propagator {
 
   dispatch(sender: Part, sendRow: OrderedConnectRow, propagation: Propagation): void {
     // 打ち切り後は送信ログも残さない（打ち切りログが流れないようにする）
-    if (propagation.isTruncated) return;
+    if (this.tx.receiveCount(propagation.id) > MAX_EVENTS_PER_PROPAGATION) return;
 
     const senderState = this.tx.node(sender.id);
     if (senderState && !senderState.isConnectEnabled) return;
@@ -76,23 +77,51 @@ export class Propagator {
 
     for (const { part, row } of this.circuit.receiversByChannel.get(ch) ?? []) {
       if (part.id === sender.id) continue;
-      this.handleReceive(part, row, sender, propagation);
+      if (propagation.path.has(receiveKey(part.id, row.id))) continue;
+      if (this.env.legacyImmediateDelivery) {
+        this.handleReceive(part, row, sender, propagation);
+      } else {
+        this.tx.enqueue({
+          wireId: connectWireId(sender.id, sendRow.id, part.id, row.id),
+          senderId: sender.id,
+          sendRowId: sendRow.id,
+          sendType: sendRow.type,
+          receiverId: part.id,
+          receiveRowId: row.id,
+          receiveType: row.type,
+          channel: ch,
+          arrivesAtMs: this.tx.timeMs + PROPAGATION_ROUND_MS,
+          propagationId: propagation.id,
+          path: propagation.path,
+        });
+      }
+    }
+  }
+
+  deliverArrivals(): void {
+    for (const delivery of this.tx.takeArrivals()) {
+      const sender = this.circuit.partById.get(delivery.senderId);
+      const receiver = this.circuit.partById.get(delivery.receiverId);
+      const send = rowsOf(this.circuit, delivery.senderId).find((row) => row.id === delivery.sendRowId);
+      const receive = rowsOf(this.circuit, delivery.receiverId).find((row) => row.id === delivery.receiveRowId);
+      if (!sender || !receiver || send?.channel !== delivery.channel || send.type !== delivery.sendType ||
+          receive?.channel !== delivery.channel || receive.type !== delivery.receiveType) continue;
+      this.handleReceive(receiver, receive, sender, { id: delivery.propagationId, path: delivery.path });
     }
   }
 
   handleReceive(receiver: Part, recvRow: OrderedConnectRow, sender: Part, propagation: Propagation): void {
-    if (propagation.isTruncated) return;
+    if (this.tx.receiveCount(propagation.id) > MAX_EVENTS_PER_PROPAGATION) return;
 
     const state = this.tx.node(receiver.id);
     if (!state) return;
     if (!state.isConnectEnabled && !isEnableType(recvRow.type)) return;
 
     // 合流（別の経路から同じ受信設定に届く）は通し、経路を一周した再訪だけを止める
-    const visitKey = `${receiver.id}\u0000${recvRow.id}`;
-    if (propagation.activeReceives.has(visitKey)) return;
-
-    if (propagation.receiveCount >= MAX_EVENTS_PER_PROPAGATION) {
-      propagation.isTruncated = true;
+    const visitKey = receiveKey(receiver.id, recvRow.id);
+    const count = this.tx.receiveCount(propagation.id);
+    this.tx.setReceiveCount(propagation.id, count + 1);
+    if (count >= MAX_EVENTS_PER_PROPAGATION) {
       this.tx.isTruncated = true;
       this.tx.log({
         channelNumber: recvRow.channel,
@@ -104,13 +133,10 @@ export class Propagator {
       return;
     }
 
-    propagation.receiveCount++;
-    propagation.activeReceives.add(visitKey);
-    try {
-      this.applyReceive(receiver, recvRow, sender, propagation);
-    } finally {
-      propagation.activeReceives.delete(visitKey);
-    }
+    this.applyReceive(receiver, recvRow, sender, {
+      id: propagation.id,
+      path: new Set([...propagation.path, visitKey]),
+    });
   }
 
   private applyReceive(receiver: Part, recvRow: OrderedConnectRow, sender: Part, propagation: Propagation): void {

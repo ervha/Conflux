@@ -1,5 +1,6 @@
 // 試作A で追加した性質（入力を書き換えない、乱数を差し替えられる、履歴の差分保持）のテスト。
 import { describe, expect, it } from 'vitest';
+import { PROPAGATION_ROUND_MS as ROUND } from '@/engine';
 import { ConnectType, CubeType } from '@/domain';
 import * as engine from '@/engine';
 import { MAX_LOGS, MAX_SNAPSHOTS } from '@/engine';
@@ -21,9 +22,11 @@ describe('状態の扱い', () => {
   it('入力の状態と、過去のスナップショットを書き換えない', () => {
     const sim = new Sim(chain(80));
     sim.send('source', 0);
+    sim.tick(2 * ROUND);
     const before = sim.state;
     const frozen = plain(before);
     sim.send('source', 0);
+    sim.tick(2 * ROUND);
     sim.tick();
     expect(plain(before)).toBe(frozen);
     expect(sim.state).not.toBe(before);
@@ -46,12 +49,14 @@ describe('状態の扱い', () => {
     const sim = new Sim([...chain(3), part('idle', [conn('i', ConnectType.show, 900)])]);
     const idle = sim.node('idle');
     sim.send('source', 0);
+    sim.tick(2 * ROUND);
     expect(sim.node('idle')).toBe(idle);
   });
 
   it('ログとスナップショットは上限件数を保つ', () => {
     const sim = new Sim(chain(300));
-    const result = sim.send('source', 0);
+    sim.send('source', 0);
+    const result = sim.tick(300 * ROUND);
     expect(result.events.length).toBeGreaterThan(MAX_SNAPSHOTS);
     expect(sim.state.logs).toHaveLength(MAX_LOGS);
     expect(sim.state.history.entries).toHaveLength(MAX_SNAPSHOTS);
@@ -77,6 +82,7 @@ describe('状態の扱い', () => {
     ] as const) {
       const sim = new Sim(parts, { randomInt: () => pick });
       sim.send('source', 0);
+      sim.tick(2 * ROUND);
       expect(sim.receivedCount(hit)).toBe(1);
       expect(sim.receivedCount(miss)).toBe(0);
     }
@@ -110,12 +116,14 @@ describe('状態の扱い', () => {
     sim.send('btn', 0);
     sim.send('btn', 0);
     sim.send('btn', 1);
+    sim.tick(ROUND);
 
     expect(sim.node('cnt').receivedChannels).toEqual([1]);
     expect(sim.node('andGate').receivedChannels).toEqual([1, 2]);
     expect(sim.node('tmr').receivedChannels).toEqual([1]);
 
     sim.send('btn', 2);
+    sim.tick(ROUND);
     expect(sim.node('cnt').receivedChannels).toEqual([]);
     expect(sim.node('andGate').receivedChannels).toEqual([]);
     expect(sim.node('tmr').receivedChannels).toEqual([]);

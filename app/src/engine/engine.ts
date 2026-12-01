@@ -71,6 +71,9 @@ export function resetAllStates(
     history: { base: new Map(nodes), entries: [{ event: null, patch: [] }] },
     historyIndex: 0,
     unlogged: new Set(),
+    timeMs: 0,
+    deliveries: [],
+    propagationCounts: new Map(),
   };
 }
 
@@ -229,10 +232,40 @@ function advanceTime(
   }
 }
 
-/**
- * 時間を dtMs ミリ秒進める。dtMs は実際に経過した時間に速度の倍率をかけたもの（0 以上の整数）。
- * 1回の呼び出しで、ディレイ・タイマーはそれぞれ最大1回だけ明ける（満了する）。
- */
+/** 配送・満了の時刻で区切り、その時刻まで動いていたパーツの時間を先に進める。 */
+function advanceSimulation(tx: Transaction, circuit: Circuit, env: Environment, dtMs: number): void {
+  const propagator = new Propagator(circuit, tx, env);
+  if (env.legacyImmediateDelivery) {
+    advanceTime(tx, propagator, env, circuit.parts, dtMs);
+    return;
+  }
+  const end = tx.timeMs + dtMs;
+  do {
+    let next = Math.min(end, tx.deliveries[0]?.arrivesAtMs ?? Infinity);
+    for (const part of circuit.parts) {
+      const node = tx.node(part.id);
+      if (!node?.isConnectEnabled) continue;
+      if (part.cubeType === CubeType.delay && node.isDelayPending) {
+        next = Math.min(next, tx.timeMs + delayRemainingMs(part.delaySeconds, node.delayElapsedMs));
+      }
+      if (isTimerPart(part) && node.isTimerRunning) {
+        next = Math.min(next, tx.timeMs + env.time.timerRemainingMs(part, node.timerMs));
+      }
+    }
+
+    const elapsed = next - tx.timeMs;
+    tx.timeMs = next;
+    if (tx.deliveries.length) tx.markChanged();
+    advanceTime(tx, propagator, env, circuit.parts, elapsed);
+    propagator.deliverArrivals();
+  } while (tx.timeMs < end);
+}
+
+function delayRemainingMs(seconds: number, elapsedMs: number): number {
+  return Math.max(0, seconds * 1000 - elapsedMs);
+}
+
+/** dtMs は経過時間に再生速度をかけた整数ミリ秒。 */
 export function tick(
   state: SimulationState,
   circuit: Circuit,
@@ -240,12 +273,13 @@ export function tick(
   env: Environment = defaultEnvironment,
 ): StepResult {
   assertDuration(dtMs);
+  if (dtMs === 0 && !env.legacyImmediateDelivery) return unchanged(state);
   const tx = new Transaction(state);
-  advanceTime(tx, new Propagator(circuit, tx, env), env, circuit.parts, dtMs);
+  advanceSimulation(tx, circuit, env, dtMs);
   return tx.result();
 }
 
-/** 1ステップ実行。待機中のディレイを1つ明けるか、なければ STEP_MS（100ms）進める。 */
+/** 1ステップ実行。最初の待機中のディレイの残り時間、なければ STEP_MS 進める。 */
 export function stepSignal(
   state: SimulationState,
   circuit: Circuit,
@@ -257,17 +291,21 @@ export function stepSignal(
     tx.isPaused = true;
     tx.markChanged();
   }
-  const propagator = new Propagator(circuit, tx, env);
-  const pending = circuit.parts.find((p) => {
-    const node = tx.node(p.id);
-    return node?.isConnectEnabled && node.isDelayPending;
-  });
-  if (pending) {
-    tx.write(pending.id, { isDelayPending: false, delayElapsedMs: 0 });
-    propagator.triggerSendConnects(pending, propagator.newPropagation(), ConnectType.sendDelayElapsed);
-  } else {
-    advanceTime(tx, propagator, env, circuit.parts, STEP_MS);
+  let duration = STEP_MS;
+  for (const part of circuit.parts) {
+    if (part.cubeType !== CubeType.delay) continue;
+    const node = tx.node(part.id);
+    if (!node?.isConnectEnabled || !node.isDelayPending) continue;
+    if (env.legacyImmediateDelivery) {
+      tx.write(part.id, { isDelayPending: false, delayElapsedMs: 0 });
+      const propagator = new Propagator(circuit, tx, env);
+      propagator.triggerSendConnects(part, propagator.newPropagation(), ConnectType.sendDelayElapsed);
+      return tx.result();
+    }
+    duration = delayRemainingMs(part.delaySeconds, node.delayElapsedMs);
+    break;
   }
+  advanceSimulation(tx, circuit, env, duration);
   return tx.result();
 }
 
@@ -283,7 +321,7 @@ export function seekHistory(state: SimulationState, index: number): SimulationSt
   for (const [id, node] of nodes) if (tail.get(id) !== node) unlogged.add(id);
   for (const id of tail.keys()) if (!nodes.has(id)) unlogged.add(id);
 
-  return { ...state, nodes, unlogged, historyIndex: index };
+  return { ...state, nodes, unlogged, historyIndex: index, deliveries: [], propagationCounts: new Map() };
 }
 
 export function stepBack(state: SimulationState): SimulationState {

@@ -16,6 +16,9 @@ export function isTimerPart(part: Part): part is TimerPart {
 /** 1ステップ実行（stepSignal）で、待機中のディレイがないときに進める時間。現行の 0.1 秒と同じ。 */
 export const STEP_MS = 100;
 
+/** 1ホップの配送にかかるシミュレーション時間。 */
+export const PROPAGATION_ROUND_MS = 50;
+
 export interface TimerAdvance {
   readonly timerMs: number;
   readonly expired: boolean;
@@ -24,6 +27,8 @@ export interface TimerAdvance {
 export interface TimeRules {
   /** タイマーの開始前、リセット後、シミュレーション開始時の値（ミリ秒）。 */
   readonly timerInitialMs: (part: TimerPart) => number;
+  /** 満了までの時間。すでに終点にある場合は Infinity。 */
+  readonly timerRemainingMs: (part: TimerPart, timerMs: number) => number;
   /** 動いているタイマーを dtMs 進める。進まないときは null（状態を変えない）。 */
   readonly advanceTimer: (part: TimerPart, timerMs: number, dtMs: number) => TimerAdvance | null;
   /** 「秒数加算」「秒数減算」を現在値に適用する。 */
@@ -38,6 +43,10 @@ export interface TimeRules {
  */
 export const realTimeRules: TimeRules = {
   timerInitialMs: (part) => (part.cubeType === CubeType.timerA ? 0 : part.timerInitialSeconds * 1000),
+  timerRemainingMs: (part, timerMs) => {
+    const remaining = part.cubeType === CubeType.timerA ? part.timerSendSeconds * 1000 - timerMs : timerMs;
+    return remaining > 0 ? remaining : Infinity;
+  },
   advanceTimer: (part, timerMs, dtMs) => {
     if (part.cubeType === CubeType.timerA) {
       const limit = part.timerSendSeconds * 1000;
