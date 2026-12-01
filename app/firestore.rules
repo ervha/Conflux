@@ -24,6 +24,151 @@ service cloud.firestore {
         && value.matches('.*[^\\s　].*');
     }
 
+    function telemetryDate(date, expireAt) {
+      let parts = date.split('-');
+      let day = timestamp.date(int(parts[0]), int(parts[1]), int(parts[2]));
+      return day.year() == int(parts[0]) && day.month() == int(parts[1])
+        && day.day() == int(parts[2]) && day <= request.time
+        && expireAt == day + duration.value(90, 'd') && request.time < expireAt;
+    }
+
+    function telemetryOwner(date, dailyId) {
+      return isAnonymous() && date is string && date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && dailyId == date + '_' + request.auth.uid;
+    }
+
+    match /telemetryDaily/{dailyId} {
+      allow read, delete: if isAdmin();
+      allow create: if validDaily(request.resource.data, 0, [], {});
+      allow update: if validDaily(request.resource.data, resource.data.flushCount,
+        resource.data.errorTypes, resource.data.get('counts', {}));
+
+      function validDaily(data, previousFlush, previousTypes, previousCounts) {
+        let counts = data.get('counts', {});
+        return telemetryOwner(data.date, dailyId) && telemetryDate(data.date, data.expireAt)
+          && data.keys().hasOnly(['date', 'expireAt', 'counts', 'changedKeys', 'flushCount', 'errorTypes'])
+          && data.flushCount is int && data.flushCount == previousFlush + 1 && data.flushCount <= 30
+          && data.errorTypes is list && data.errorTypes.size() <= 10
+          && data.errorTypes.toSet().size() == data.errorTypes.size()
+          && data.errorTypes.hasAll(previousTypes)
+          && validFingerprints(data.errorTypes)
+          && counts is map && counts.size() <= 51 && counts.keys().hasOnly([
+          'page_editor', 'page_invite', 'page_parts', 'page_help',
+          'page_changelog', 'page_research', 'page_sitemap', 'tour_start',
+          'tour_complete', 'tour_skip', 'quick_help_open', 'space_create_guest',
+          'space_create_cloud', 'space_delete', 'space_leave', 'auth_login_google',
+          'auth_login_email', 'auth_login_anonymous', 'auth_migrate_done', 'share_invite_create',
+          'share_invite_join', 'share_owner_transfer', 'part_add', 'part_edit',
+          'part_duplicate', 'part_delete', 'part_connect_drag', 'auto_layout',
+          'channel_bulk_edit', 'undo_redo', 'sim_start', 'sim_trigger',
+          'sim_speed_change', 'drawer_checklist', 'checklist_toggle', 'drawer_diagnostics',
+          'drawer_timeline', 'drawer_history', 'history_rewind', 'template_save',
+          'template_apply', 'version_save', 'version_preview', 'version_restore',
+          'export_conflux', 'export_json', 'import_space', 'export_svg',
+          'export_png', 'report_submit', 'parts_filter_use'
+          ])
+          && validChanges(counts, previousCounts, data.changedKeys)
+          && countTotal(counts) <= 10000;
+      }
+
+      function validFingerprints(types) {
+        let joined = types.join(',');
+        return types.size() == 0
+          || (joined.matches('[0-9a-f]{8}(,[0-9a-f]{8}){0,9}') && joined.split(',') == types);
+      }
+
+      // フラッシュで変更するキーの一覧を差分と照合し、変更値だけを検証する。
+      function validChanges(counts, previous, keys) {
+        let changed = counts.diff(previous).affectedKeys();
+        return keys is list && keys.size() <= 12 && keys.toSet() == changed && keys.size() == changed.size()
+          && (keys.size() <= 0 || validCount(counts, previous, keys[0]))
+          && (keys.size() <= 1 || validCount(counts, previous, keys[1]))
+          && (keys.size() <= 2 || validCount(counts, previous, keys[2]))
+          && (keys.size() <= 3 || validCount(counts, previous, keys[3]))
+          && (keys.size() <= 4 || validCount(counts, previous, keys[4]))
+          && (keys.size() <= 5 || validCount(counts, previous, keys[5]))
+          && (keys.size() <= 6 || validCount(counts, previous, keys[6]))
+          && (keys.size() <= 7 || validCount(counts, previous, keys[7]))
+          && (keys.size() <= 8 || validCount(counts, previous, keys[8]))
+          && (keys.size() <= 9 || validCount(counts, previous, keys[9]))
+          && (keys.size() <= 10 || validCount(counts, previous, keys[10]))
+          && (keys.size() <= 11 || validCount(counts, previous, keys[11]));
+      }
+
+      function validCount(counts, previous, key) {
+        let value = counts[key];
+        return value is int && value >= previous.get(key, 0) && value <= 1000;
+      }
+
+      function countTotal(counts) {
+        let values = counts.values().concat([
+          0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+          0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+          0
+        ]);
+        return values[0] + values[1] + values[2] + values[3] + values[4] + values[5] + values[6] + values[7]
+          + values[8] + values[9] + values[10] + values[11] + values[12] + values[13] + values[14] + values[15]
+          + values[16] + values[17] + values[18] + values[19] + values[20] + values[21] + values[22] + values[23]
+          + values[24] + values[25] + values[26] + values[27] + values[28] + values[29] + values[30] + values[31]
+          + values[32] + values[33] + values[34] + values[35] + values[36] + values[37] + values[38] + values[39]
+          + values[40] + values[41] + values[42] + values[43] + values[44] + values[45] + values[46] + values[47]
+          + values[48] + values[49] + values[50];
+      }
+    }
+
+    match /telemetryErrors/{id} {
+      allow read, delete: if isAdmin();
+      allow create: if validError(request.resource.data, 0);
+      allow update: if validError(request.resource.data, resource.data.count)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count']);
+
+      function validError(data, previousCount) {
+        let dailyId = data.date + '_' + request.auth.uid;
+        let fingerprint = data.fingerprint;
+        let daily = /databases/$(database)/documents/telemetryDaily/$(dailyId);
+        let after = getAfter(daily).data;
+        return telemetryOwner(data.date, dailyId) && data.expireAt == after.expireAt
+          && telemetryDate(data.date, data.expireAt)
+          && id == dailyId + '_' + fingerprint && fingerprint.matches('[0-9a-f]{8}') && fingerprint in after.errorTypes
+          && (!exists(daily) || after.flushCount == get(daily).data.flushCount + 1)
+          && data.keys().hasOnly(['date', 'expireAt', 'count', 'fingerprint', 'page', 'area', 'exceptionClass', 'code', 'location'])
+          && data.count is int && data.count > previousCount && data.count <= 1000
+          && data.page in [
+          'editor', 'invite', 'parts', 'help',
+          'changelog', 'research', 'sitemap'
+          ]
+          && data.area in [
+          'react_boundary', 'window_error', 'unhandled_rejection', 'space_load',
+          'space_sync', 'space_malformed', 'checklist_sync', 'auth',
+          'sharing', 'io', 'image_export', 'templates',
+          'versions', 'idb', 'report'
+          ]
+          && data.exceptionClass in [
+          'Unknown', 'Error', 'TypeError', 'RangeError',
+          'ReferenceError', 'SyntaxError', 'EvalError', 'URIError',
+          'AggregateError', 'DOMException', 'FirebaseError', 'InsufficientFreeChannelsError',
+          'InviteRevocationError', 'StreamSizeError', 'OrderKeyError'
+          ]
+          && (!('code' in data) || data.code in [
+          'auth/cancelled-popup-request', 'auth/credential-already-in-use', 'auth/popup-blocked', 'auth/popup-closed-by-user',
+          'auth/user-not-found', 'aborted', 'already-exists', 'cancelled',
+          'data-loss', 'deadline-exceeded', 'failed-precondition', 'internal',
+          'invalid-argument', 'not-found', 'out-of-range', 'permission-denied',
+          'resource-exhausted', 'unauthenticated', 'unavailable', 'unimplemented',
+          'unknown'
+          ])
+          && (!('location' in data) || validLocation(data.location));
+      }
+
+      function validLocation(location) {
+        return location is map && location.keys().hasOnly(['chunk', 'line', 'column'])
+          && location.chunk is string && location.chunk.size() <= 128
+          && location.chunk.matches('[A-Za-z0-9_-]+-[A-Za-z0-9_-]{8}[.]js')
+          && location.line is int && location.line > 0
+          && location.column is int && location.column > 0;
+      }
+    }
+
     match /reports/{id} {
       allow create: if isAnonymous()
         && id.matches('[a-zA-Z0-9]{20}')
