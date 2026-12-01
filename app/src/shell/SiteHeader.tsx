@@ -1,13 +1,67 @@
+import { Check, Menu } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { SettingsDialog, type SettingsDialogProps } from '@/settings';
 import { ReportDialog } from '@/reports/ReportDialog';
 import type { SendReport } from '@/reports/reportDraft';
 import { TelemetryNotice } from '@/telemetry/TelemetryNotice';
 import { ThemeSelect } from '@/theme/ThemeSelect';
-
 import { sitePages, type SitePage } from '@/sitePages';
+import { useCompactLayout } from './useCompactLayout';
 
 const headerPages = sitePages.filter((page) => page.showInHeader);
+
+function headerLinkProps(path: SitePage, current: SitePage) {
+  const opensInNewTab = current === '' && path === 'help/';
+  return {
+    href: import.meta.env.BASE_URL + path,
+    target: opensInNewTab ? '_blank' : undefined,
+    rel: opensInNewTab ? 'noopener' : undefined,
+    'aria-current': path === current ? ('page' as const) : undefined,
+  };
+}
+
+function MobileHeaderNav({ current }: { current: SitePage }) {
+  return (
+    <nav aria-label="Conflux" className="shrink-0">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-lg"
+            aria-label="ページメニュー"
+            title="ページメニュー"
+          >
+            <Menu aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          {headerPages.map(({ path, title }) => {
+            const isCurrent = path === current;
+            return (
+              <DropdownMenuItem
+                asChild
+                key={path}
+                className="cursor-pointer aria-[current=page]:bg-accent aria-[current=page]:font-semibold"
+              >
+                <a {...headerLinkProps(path, current)}>
+                  <span className="flex-1">{title}</span>
+                  {isCurrent && <Check aria-hidden="true" className="text-foreground" />}
+                </a>
+              </DropdownMenuItem>
+            );
+          })}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </nav>
+  );
+}
 
 export function SiteHeader({ current, sendReport, settings, showTelemetryNotice = true }: {
   current: SitePage;
@@ -16,6 +70,7 @@ export function SiteHeader({ current, sendReport, settings, showTelemetryNotice 
   showTelemetryNotice?: boolean;
 }) {
   const Brand = current === '' ? 'h1' : 'span';
+  const compact = useCompactLayout();
 
   return (
     <header aria-label="Conflux" className="site-header shrink-0 border-b bg-surface-chrome text-foreground">
@@ -29,26 +84,24 @@ export function SiteHeader({ current, sendReport, settings, showTelemetryNotice 
           </svg>
           Conflux
         </Brand>
-        <div className="flex min-w-0 flex-1 items-center gap-2 max-md:overflow-x-auto md:gap-3">
-          <nav aria-label="Conflux" className="flex shrink-0 gap-1 md:min-w-0 md:shrink md:flex-wrap">
-            {headerPages.map(({ path, title }) => {
-              const opensInNewTab = current === '' && path === 'help/';
-              return (
+        <div className="flex min-w-0 flex-1 items-center gap-2 md:gap-3">
+          {compact ? (
+            <MobileHeaderNav current={current} />
+          ) : (
+            <nav aria-label="Conflux" className="flex shrink-0 gap-1 md:min-w-0 md:shrink md:flex-wrap">
+              {headerPages.map(({ path, title }) => (
                 <Button asChild key={path} variant="ghost" size="sm" className="min-h-10 max-md:px-2.5">
                   <a
-                    href={import.meta.env.BASE_URL + path}
-                    target={opensInNewTab ? '_blank' : undefined}
-                    rel={opensInNewTab ? 'noopener' : undefined}
-                    aria-current={path === current ? 'page' : undefined}
+                    {...headerLinkProps(path, current)}
                     className="aria-[current=page]:bg-accent aria-[current=page]:font-semibold"
                   >
                     {title}
                   </a>
                 </Button>
-              );
-            })}
-          </nav>
-          <div className="ms-auto shrink-0">
+              ))}
+            </nav>
+          )}
+          <div className="ms-auto min-w-0 md:shrink-0">
             <ThemeSelect
               value={settings.themePreference}
               onChange={settings.onChangeThemePreference}
