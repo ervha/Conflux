@@ -1,5 +1,7 @@
 # React 移行評価: 現行コードの棚卸し
 
+> 試作記録はリポジトリから削除済みです。本文の試作ファイルへのリンクは Git 履歴を参照します。
+
 この文書は Flutter 版（v3.0.24、コミット `11332cb`、現在凍結済み）の挙動や仕様を参照する開発者を対象とした、評価第一段階の調査記録です。最終的な移行判定、最新の設計、および実施進捗の正本は [docs/react-migration-evaluation.md](react-migration-evaluation.md) を参照してください。
 
 [Issue #27](https://github.com/ervha/Conflux/issues/27) の第一段階として、現行の Flutter 実装をパーツに分解し、挙動、依存、移行時の判定案、難所を記録しました。コードは変更していません。
@@ -656,7 +658,7 @@ Flutter 版と React 版が併存する期間の運用（どちらを利用者�
 
 ## 7. 試作で検証すること
 
-以下の項目は調査時点で挙げた検証論点であり、検証結果は [試作A](../prototype/REPORT-A.md) と [試作B](../prototype/sync/REPORT-B.md) にまとめています。
+以下の項目は調査時点で挙げた検証論点であり、検証結果は [試作A](https://github.com/ervha/Conflux/blob/dd4b7b34c23e29716137c62acfe09956dca58a26/prototype/REPORT-A.md) と [試作B](https://github.com/ervha/Conflux/blob/dd4b7b34c23e29716137c62acfe09956dca58a26/prototype/sync/REPORT-B.md) にまとめています。
 
 ### 盤面（React Flow）
 
