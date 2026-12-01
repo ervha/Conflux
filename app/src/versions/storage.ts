@@ -24,6 +24,8 @@ export type VersionDetails = z.infer<typeof versionDetailsSchema>;
 export type VersionMetadata = z.infer<typeof versionMetadataSchema> & { readonly id: string };
 
 export interface VersionStorage {
+  readonly spaceId: string;
+  requireWriter(): Promise<void>;
   list(): Promise<readonly VersionMetadata[]>;
   subscribe(onUpdate: (versions: readonly VersionMetadata[]) => void, onError: (error: Error) => void): () => void;
   loadPayload(id: string): Promise<SpaceContent | null>;

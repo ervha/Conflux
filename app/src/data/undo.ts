@@ -1,6 +1,7 @@
 // 自分の操作だけを取り消す Undo（評価ドキュメント P10・J3）。
 // 自分が書いた値がそのまま残っている項目だけを戻し、他の人が後から変えた項目は飛ばして返す。
-import { REMOVE, applyChanges, getPath, type Change, type FieldEdit } from './changes';
+import { REMOVE, applyChanges, applyEdits, getPath, type Change, type FieldEdit } from './changes';
+import { diffParts, trashRestoredPart } from './diffHistory';
 import { canonical, type SpaceContent } from './model';
 
 export const DEFAULT_UNDO_LIMIT = 100;
@@ -39,7 +40,12 @@ export function invert(entry: UndoEntry, current: SpaceContent): { changes: Chan
         if (current.parts.has(c.id)) {
           skipped.push(`${c.id}: already exists`);
         } else {
-          changes.push({ t: 'restore', part: structuredClone(old) });
+          if (c.edits?.length) {
+            const trashed = applyEdits(old, c.edits);
+            changes.push({ t: 'restore', part: trashed, edits: diffParts(trashed, old) });
+          } else {
+            changes.push({ t: 'restore', part: structuredClone(old) });
+          }
         }
         break;
       }
@@ -47,7 +53,7 @@ export function invert(entry: UndoEntry, current: SpaceContent): { changes: Chan
         const now = current.parts.get(c.part.id);
         if (!now) break;
         if (canonical(now) === canonical(after.parts.get(c.part.id))) {
-          changes.push({ t: 'trash', id: c.part.id });
+          changes.push(trashRestoredPart(c));
         } else {
           skipped.push(`${c.part.id}: edited after restore`);
         }
