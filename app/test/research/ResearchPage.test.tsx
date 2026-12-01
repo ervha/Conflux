@@ -1,10 +1,12 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import roster from '../../research/roster.json';
 import { countContributions } from '@/research/contributions';
+import { ResearchAccountControls } from '@/research/ResearchAccountControls';
 import { ResearchPage } from '@/research/ResearchPage';
 import { RESEARCH_KEY, RESEARCH_KINDS, researchKey } from '@/research/researchIds';
 import { buildResearchItems } from '@/research/researchItems';
+import type { ResearchStore } from '@/research/researchStore';
 
 const sample = [
   { id: 'R-0001', name: 'テストパーツ A', src: ['SG'], detailConfirmed: false },
@@ -123,4 +125,121 @@ it('検証済みの区分を名前ごとに数え、同じ名前が両方の役�
     { name: '協力者A', verified: 2, researched: 2, reviewed: 1 },
     { name: '協力者B', verified: 1, researched: 0, reviewed: 1 },
   ]);
+});
+
+it('accountControls がないときは調査設定の歯車ボタンを表示しない', () => {
+  render(<ResearchPage items={buildResearchItems(sample)} />);
+  expect(screen.queryByRole('button', { name: '調査設定' })).toBeNull();
+  expect(screen.getByRole('button', { name: '設定' })).toBeInTheDocument();
+});
+
+it('調査設定の歯車ボタンから開くダイアログ内で管理者サインインとエラーを表示する', async () => {
+  const onSwitchAccount = vi.fn();
+  const baseItems = buildResearchItems(sample);
+  const { rerender } = render(
+    <ResearchPage
+      items={baseItems}
+      accountControls={
+        <ResearchAccountControls
+          isAdmin={false}
+          pending={false}
+          error=""
+          onSwitchAccount={onSwitchAccount}
+        />
+      }
+    />,
+  );
+
+  expect(screen.queryByText('管理者モード')).toBeNull();
+  expect(screen.queryByRole('button', { name: '管理者として Google でサインイン' })).toBeNull();
+
+  const gearButton = screen.getByRole('button', { name: '調査設定' });
+  fireEvent.click(gearButton);
+
+  const dialog = await screen.findByRole('dialog', { name: '調査設定' });
+  const signInButton = within(dialog).getByRole('button', { name: '管理者として Google でサインイン' });
+  fireEvent.click(signInButton);
+  expect(onSwitchAccount).toHaveBeenCalledTimes(1);
+
+  rerender(
+    <ResearchPage
+      items={baseItems}
+      accountControls={
+        <ResearchAccountControls
+          isAdmin={false}
+          pending={false}
+          error="この Google アカウントには管理者権限がありません。"
+          onSwitchAccount={onSwitchAccount}
+        />
+      }
+    />,
+  );
+
+  expect(within(screen.getByRole('dialog', { name: '調査設定' })).getByRole('alert')).toHaveTextContent(
+    'この Google アカウントには管理者権限がありません。',
+  );
+  fireEvent.click(within(screen.getByRole('dialog', { name: '調査設定' })).getByRole('button', { name: '閉じる' }));
+  expect(screen.getByRole('button', { name: '設定' })).toBeInTheDocument();
+});
+
+it('管理者モード中は画面側に「管理者モード」を残し、ダイアログ内でサインアウトとエラーを表示する', async () => {
+  const onSwitchAccount = vi.fn();
+  const adminStore: ResearchStore = {
+    uid: 'admin-1',
+    isAdmin: true,
+    subscribeRecords: (read) => {
+      read(new Map());
+      return () => undefined;
+    },
+    subscribeMaster: (read) => {
+      read([]);
+      return () => undefined;
+    },
+    send: async () => undefined,
+    saveMaster: async () => undefined,
+  };
+
+  const baseItems = buildResearchItems(sample);
+  const { rerender } = render(
+    <ResearchPage
+      items={baseItems}
+      store={adminStore}
+      accountControls={
+        <ResearchAccountControls
+          isAdmin
+          pending={false}
+          error=""
+          onSwitchAccount={onSwitchAccount}
+        />
+      }
+    />,
+  );
+
+  expect(screen.getByText('管理者モード')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '管理者からサインアウト' })).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: '調査設定' }));
+  const dialog = await screen.findByRole('dialog', { name: '調査設定' });
+  fireEvent.click(within(dialog).getByRole('button', { name: '管理者からサインアウト' }));
+  expect(onSwitchAccount).toHaveBeenCalledTimes(1);
+
+  rerender(
+    <ResearchPage
+      items={baseItems}
+      store={adminStore}
+      accountControls={
+        <ResearchAccountControls
+          isAdmin
+          pending={false}
+          error="サインアウトできませんでした。"
+          onSwitchAccount={onSwitchAccount}
+        />
+      }
+    />,
+  );
+
+  expect(screen.getByText('管理者モード')).toBeInTheDocument();
+  expect(within(screen.getByRole('dialog', { name: '調査設定' })).getByRole('alert')).toHaveTextContent(
+    'サインアウトできませんでした。',
+  );
 });
