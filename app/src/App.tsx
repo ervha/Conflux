@@ -13,10 +13,12 @@ import {
 import { useOwnerPreview } from '@/backend/useOwnerPreview';
 import {
   BoardWorkspace,
+  type DuplicateVersion,
   type PartFlowNode,
   type WireFlowEdge,
 } from '@/board';
 import {
+  assertCanCreateCloudSpace,
   canCreateCloudSpace,
   decodeSpaceFile,
   downloadSpaceFile,
@@ -510,6 +512,24 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview }
     }
   };
 
+  const handleDuplicateVersion: DuplicateVersion = async ({ id, content }) => {
+    const source = useSpaceStore.getState().session;
+    const creator = backend.getAuth();
+    assertCanCreateCloudSpace(creator);
+    const newSpaceId = await backend.importSpace({
+      id,
+      name: content.name,
+      parts: [...content.parts.values()].map((part) => ({ ...part, spaceId: id })),
+      memos: content.memos,
+    });
+    const list = await backend.listSpaces();
+    const currentAuth = backend.getAuth();
+    if (!mounted.current || !canCreateCloudSpace(currentAuth) || currentAuth.uid !== creator.uid ||
+      useSpaceStore.getState().session !== source) return;
+    useSpaceStore.getState().setSpaces(list);
+    setSelectedSpaceId(newSpaceId);
+  };
+
   const handleImportFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -787,6 +807,7 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview }
                 onInit={handleBoardInit}
                 fullscreen={boardFullscreen}
                 onFullscreenChange={(open) => setFullscreenSession(open ? activeSession : null)}
+                onDuplicateVersion={handleDuplicateVersion}
                 personalTemplates={personalTemplates}
                 sharedTemplates={sharedTemplates}
               />

@@ -1,7 +1,8 @@
 // 編集の差分履歴（J6）を表示し、30 日以内の過去の版へ巻き戻す補助パネル。
 // メモリ上の元に戻す（UndoStack）およびシミュレーションタイムラインとは独立して扱う。
 import { ChevronRight, Lock, RotateCcw, X } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -40,7 +41,35 @@ interface PendingConfirm {
   readonly label: string;
 }
 
-export function EditHistoryPanel({ onClose }: { readonly onClose: () => void }) {
+export function EditHistoryPanel({ onClose, versions }: {
+  readonly onClose: () => void;
+  readonly versions?: ReactNode;
+}) {
+  return (
+    <section aria-label="編集履歴" className="flex h-full flex-col bg-card text-card-foreground">
+      <div className="flex items-center justify-between gap-2 border-b bg-board-chrome/70 px-4 py-3">
+        <h2 className="text-sm font-semibold">編集履歴</h2>
+        <Button type="button" variant="ghost" size="icon-xs" aria-label="編集履歴を閉じる" onClick={onClose}>
+          <X />
+        </Button>
+      </div>
+      {versions ? (
+        <Tabs defaultValue="edits" className="min-h-0 flex-1 gap-0">
+          <div className="border-b px-4 py-2">
+            <TabsList aria-label="履歴の種類">
+              <TabsTrigger value="edits">編集の差分</TabsTrigger>
+              <TabsTrigger value="versions">名前つき版</TabsTrigger>
+            </TabsList>
+          </div>
+          <TabsContent value="edits" className="min-h-0 data-[state=active]:flex"><EditHistory /></TabsContent>
+          <TabsContent value="versions" className="min-h-0 overflow-y-auto overscroll-contain">{versions}</TabsContent>
+        </Tabs>
+      ) : <EditHistory />}
+    </section>
+  );
+}
+
+function EditHistory() {
   const history = useSpaceStore((s) => s.history);
   const canEdit = useSpaceStore((s) => s.canEdit);
   const rewindTo = useSpaceStore((s) => s.rewindTo);
@@ -78,21 +107,8 @@ export function EditHistoryPanel({ onClose }: { readonly onClose: () => void }) 
   };
 
   return (
-    <section
-      aria-label="編集の差分履歴"
-      className="flex h-full flex-col bg-card text-card-foreground"
-    >
-      <div className="flex items-start justify-between gap-2 border-b bg-board-chrome/70 px-4 py-3">
-        <div className="min-w-0">
-          <h2 className="text-sm font-semibold">編集履歴</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            保持期間 30 日
-          </p>
-        </div>
-        <Button type="button" variant="ghost" size="icon-xs" aria-label="編集履歴を閉じる" onClick={onClose}>
-          <X />
-        </Button>
-      </div>
+    <section aria-label="編集の差分履歴" className="flex min-h-0 flex-1 flex-col">
+      <p className="border-b px-4 py-2 text-xs text-muted-foreground">保持期間 30 日</p>
 
       {!canEdit && (
         <div className="flex items-center gap-2 border-b bg-muted/60 px-4 py-2 text-xs text-muted-foreground">
