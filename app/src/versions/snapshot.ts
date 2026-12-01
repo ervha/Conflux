@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { savedPartShapeSchema } from '@/domain';
+import { partShapeSchema } from '@/domain';
 import { encodePartForFirestore } from '@/data/codec';
 import { orderedParts, type SpaceContent } from '@/data/model';
 import { readStreamBytes } from '@/data/streamBytes';
@@ -45,7 +45,7 @@ export async function decodeSnapshot(spaceId: string, bytes: Uint8Array): Promis
   const json = await readStreamBytes(stream.getReader(), MAX_JSON_BYTES);
   const raw: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(json));
   const { space } = snapshotSchema.parse(raw);
-  const parts = space.parts.map((part) => savedPartShapeSchema.parse({ ...part, spaceId }));
+  const parts = space.parts.map((part) => partShapeSchema.parse({ ...part, spaceId }));
   const byId = new Map(parts.map((part) => [part.id, part]));
   if (byId.size !== parts.length) throw new Error('版に同じ ID のパーツが複数あります。');
   return { name: space.name, memos: space.memos, parts: byId };
