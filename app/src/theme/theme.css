@@ -176,9 +176,14 @@
   }
 
   .board-toolbar {
-    padding-inline: max(0.75rem, var(--safe-left)) max(0.75rem, var(--safe-right));
+    padding-inline: max(0.375rem, var(--safe-left)) max(0.375rem, var(--safe-right));
     max-height: 40%;
-    overflow-y: auto;
+  }
+
+  .board-toolbar :is(.board-toolbar-icon, [data-size='icon-sm']) {
+    width: clamp(2rem, 10vw, 2.25rem);
+    min-width: 0;
+    min-height: 40px;
   }
 
   .board-dock {
