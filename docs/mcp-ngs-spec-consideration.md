@@ -276,9 +276,9 @@ AI 向け仕様ドキュメントの目的は「クリエイティブスペー�
 
 | # | 項目 | 現行実装・段階 1〜2 の挙動 | 根拠ファイル | ゲーム仕様の確認状態 | 対処方針（仮・要判断） |
 |---|---|---|---|---|---|
-| 1 | タイマーキューブ A（増加）の開始・進行・リセット | 現行 Dart 版は現在値が上限（`timerSeconds`）で始まり進まない（減算を受けると進む）。段階 2 の `realTimeRules` では 0 から上限まで進む形へ修正済み | [REPORT-A.md](../prototype/REPORT-A.md) 3.4、[time.ts](../app/src/engine/time.ts) | 未確認 | #40 で実機の初期値・進行・リセット・満了を再確認し、仕様と実装を一致させる |
-| 2 | 自己ループ（自分自身への送信）の到達範囲 | 盤面（旧実装）はどのキューブでも自己ループ線を描くが、エンジンが自分の送信を自分で受けるのは `common_other` のみ | [REPORT-A.md](../prototype/REPORT-A.md) 3.4、[propagation.ts](../app/src/engine/propagation.ts) 86 行目 | 未確認 | 自己送信が届くパーツを実機確認し、描画・診断（`propagationGraph.ts`）・エンジンを統一する |
-| 3 | ワイヤレス判定の数え方 | 現行は受信パーツ数ではなく、同じチャンネルを受信する「受信行の数」が 4 以上でワイヤレス扱い | [REPORT-A.md](../prototype/REPORT-A.md) 3.4、評価ドキュメント P06 | 未確認 | ゲーム内の表記上の扱い・表示仕様を確認し、必要なら判定条件を見直す |
+| 1 | タイマーキューブ A（増加）の開始・進行・リセット | 現行 Dart 版は現在値が上限（`timerSeconds`）で始まり進まない（減算を受けると進む）。段階 2 の `realTimeRules` では 0 から上限まで進む形へ修正済み | [REPORT-A.md](https://github.com/ervha/Conflux/blob/dd4b7b34c23e29716137c62acfe09956dca58a26/prototype/REPORT-A.md) 3.4、[time.ts](../app/src/engine/time.ts) | 未確認 | #40 で実機の初期値・進行・リセット・満了を再確認し、仕様と実装を一致させる |
+| 2 | 自己ループ（自分自身への送信）の到達範囲 | 盤面（旧実装）はどのキューブでも自己ループ線を描くが、エンジンが自分の送信を自分で受けるのは `common_other` のみ | [REPORT-A.md](https://github.com/ervha/Conflux/blob/dd4b7b34c23e29716137c62acfe09956dca58a26/prototype/REPORT-A.md) 3.4、[propagation.ts](../app/src/engine/propagation.ts) 86 行目 | 未確認 | 自己送信が届くパーツを実機確認し、描画・診断（`propagationGraph.ts`）・エンジンを統一する |
+| 3 | ワイヤレス判定の数え方 | 現行は受信パーツ数ではなく、同じチャンネルを受信する「受信行の数」が 4 以上でワイヤレス扱い | [REPORT-A.md](https://github.com/ervha/Conflux/blob/dd4b7b34c23e29716137c62acfe09956dca58a26/prototype/REPORT-A.md) 3.4、評価ドキュメント P06 | 未確認 | ゲーム内の表記上の扱い・表示仕様を確認し、必要なら判定条件を見直す |
 | 4 | タイマー加減算の秒数と `timerSendSeconds` | `timer_add` / `timer_sub` の増減は 5 秒固定。増加タイマーでも `timer_add` で値が増える。`timerSendSeconds` は編集・保存できるがエンジン未使用 | [time.ts](../app/src/engine/time.ts) 37 行目、[propagation.ts](../app/src/engine/propagation.ts) 270-275 行目 | 未確認（評価 J9） | 実機の増減幅・方向・送信秒数の意味を確認したうえでエンジンへ反映するか決める |
 | 5 | シミュレーション未使用パラメータ 6 項目 | `timerSendSeconds`, `teleportNum`, `mineDirection`, `mineReturnTime`, `mineDistance`, `actionType` は `affectsSimulation: false` | [cubeParams.ts](../app/src/domain/cubeParams.ts) | 未確認（評価 J9） | 仕様ドキュメントで「シミュレーション非対応」を明記し、実機仕様確認後に取り込むかを判断 |
 | 6 | 接触・アクセス無効時のトリガー操作可否 | 信号で `isTouchable` や `isAccessible` は変化するが、`userTriggerPart` は `isEnabled` しか見ず操作を止めない | [engine.ts](../app/src/engine/engine.ts) 147 行目、評価ドキュメント P03・J9 | 未確認 | 実機で「接触無効」「アクセス無効」がどのパーツの起動を止めるか確認する |
@@ -366,7 +366,7 @@ AI エージェントは短時間に大量のツール呼び出しを行った�
 
 ホスティング側はステートレスなエッジ実行であれば無料枠〜小額プランの範囲で始めやすく、主な固定費はドメイン維持費になります（各サービスの最新料金体系は導入時に公式情報を確認します）。
 
-段階 3 のパーツ単位構造における Firestore 側の試算では、300 パーツのスペースをサーバーから全件読むと 1 回あたり約 305〜310 件の読み取りが発生します（[react-migration-evaluation.md](react-migration-evaluation.md) 3.8 および [REPORT-B.md](../prototype/sync/REPORT-B.md) 5.4。無料枠はプロジェクト全体で 1 日あたり読み取り 50,000・書き込み 20,000・削除 20,000 が目安とされていますが、本番請求や同時処理の挙動は未測定です）。
+段階 3 のパーツ単位構造における Firestore 側の試算では、300 パーツのスペースをサーバーから全件読むと 1 回あたり約 305〜310 件の読み取りが発生します（[react-migration-evaluation.md](react-migration-evaluation.md) 3.8 および [REPORT-B.md](https://github.com/ervha/Conflux/blob/dd4b7b34c23e29716137c62acfe09956dca58a26/prototype/sync/REPORT-B.md) 5.4。無料枠はプロジェクト全体で 1 日あたり読み取り 50,000・書き込み 20,000・削除 20,000 が目安とされていますが、本番請求や同時処理の挙動は未測定です）。
 
 AI 接続特有の注意点として、AI が 1 タスク中に何度も `get_space` や `list_parts` を呼び直すと、1 セッションで数千読み取りに達するおそれがあります。これを抑えるため、ツール設計の `summaryOnly`・フィルタ機能、複数パーツ変更をまとめる `batch_update_parts`、および同一セッション・短時間内の読み取り結果の扱い（キャッシュ可否）を検討する必要があります。なお、想定ユーザー数・1 日の呼び出し回数・平均スペース規模（評価ドキュメント J12 と同根）は現時点で未確定です。
 
