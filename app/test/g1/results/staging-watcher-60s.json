@@ -26,7 +26,7 @@
       "cache": "memory",
       "cutMs": 60000,
       "sid": "g1-compat-mwz6z3tp-iiccer",
-      "ownerUid": "PGeqW3HMr4OKRrwAlzsmeB5imoh2",
+      "ownerUid": "redacted",
       "rows": [
         {
           "trial": 1,
@@ -219,7 +219,7 @@
       "cache": "persistent",
       "cutMs": 60000,
       "sid": "g1-compat-mwz75ywc-dvm6lr",
-      "ownerUid": "C9YohvOyjtaucjW1SG8GGPWu8Gq1",
+      "ownerUid": "redacted",
       "rows": [
         {
           "trial": 1,
