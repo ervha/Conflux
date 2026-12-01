@@ -81,6 +81,7 @@ beforeEach(async () => {
   });
 
   hostedStore = {
+    ...baseStore,
     async list(uid) {
       return (await baseStore.list(uid)).map((entry) => ({ ...entry, role: roleOverride }));
     },
