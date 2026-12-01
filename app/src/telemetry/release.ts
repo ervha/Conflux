@@ -1,4 +1,3 @@
-// プライバシーポリシーの公開時に有効にする。
-export const telemetryReleased = false;
+export const telemetryReleased = true;
 
-export const telemetryHelpHref = import.meta.env.BASE_URL + 'help/';
+export const telemetryHelpHref = import.meta.env.BASE_URL + 'privacy/';

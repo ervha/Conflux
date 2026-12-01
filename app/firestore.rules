@@ -87,9 +87,9 @@ service cloud.firestore {
           && data.errorTypes.toSet().size() == data.errorTypes.size()
           && data.errorTypes.hasAll(previousTypes)
           && validFingerprints(data.errorTypes)
-          && counts is map && counts.size() <= 51 && counts.keys().hasOnly([
+          && counts is map && counts.size() <= 53 && counts.keys().hasOnly([
           'page_editor', 'page_invite', 'page_parts', 'page_help',
-          'page_changelog', 'page_research', 'page_sitemap', 'tour_start',
+          'page_changelog', 'page_research', 'page_sitemap', 'page_privacy', 'page_terms', 'tour_start',
           'tour_complete', 'tour_skip', 'quick_help_open', 'space_create_guest',
           'space_create_cloud', 'space_delete', 'space_leave', 'auth_login_google',
           'auth_login_email', 'auth_login_anonymous', 'auth_migrate_done', 'share_invite_create',
@@ -170,7 +170,7 @@ service cloud.firestore {
           && data.count is int && data.count > previousCount && data.count <= 1000
           && data.page in [
           'editor', 'invite', 'parts', 'help',
-          'changelog', 'research', 'sitemap'
+          'changelog', 'research', 'sitemap', 'privacy', 'terms'
           ]
           && data.area in [
           'react_boundary', 'window_error', 'unhandled_rejection', 'space_load',

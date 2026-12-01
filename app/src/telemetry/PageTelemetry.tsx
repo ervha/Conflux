@@ -10,6 +10,8 @@ const PAGE_VIEW_EVENT: Readonly<Record<TelemetryPage, TelemetryEvent>> = {
   changelog: 'page_changelog',
   research: 'page_research',
   sitemap: 'page_sitemap',
+  privacy: 'page_privacy',
+  terms: 'page_terms',
 };
 
 /** 各ページの初回表示（またはページ切替後の表示完了）を 1 回だけ記録する。 */
