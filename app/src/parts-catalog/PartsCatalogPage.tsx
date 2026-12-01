@@ -148,7 +148,7 @@ export function PartsCatalogPage() {
 
           <p className="max-w-[68ch] text-sm leading-relaxed text-muted-foreground">
             シミュレータでは、表示、物理接触、アクセス、コネクト送受信を別々に設定できます。
-            直接操作には、種別に応じて接触またはアクセスを使います。
+            直接操作には、種別に応じて接触、アクセスまたはアクションを使います。
             送受信 OFF の間は「動作: 有効化」だけを受信できます。
           </p>
 
