@@ -21,8 +21,7 @@
 | [app/src/stores/README.md](../app/src/stores/README.md) | `app/src/stores/` 配下の Zustand ストアの責務分担 | 開発者 | 現行 |
 | [app/test/parity/README.md](../app/test/parity/README.md) | Dart エンジンとの突き合わせテスト（40 回路）の仕様と除外項目（フィクスチャ説明は [fixtures/README.md](../app/test/parity/fixtures/README.md)） | エンジン担当者 | 現行 |
 | [app/test/layout/fixtures/README.md](../app/test/layout/fixtures/README.md) | 自動整列比較テスト用フィクスチャの生成手順 | 自動整列担当者 | 現行 |
-| [prototype/README.md](../prototype/README.md) | 試作A（盤面とエンジン）の起動手順。結果は [REPORT-A.md](../prototype/REPORT-A.md) | 試作の根拠を確認する開発者 | 完了済み試作記録 |
-| [prototype/sync/README.md](../prototype/sync/README.md) | 試作B（同期）の起動・計測手順。結果は [REPORT-B.md](../prototype/sync/REPORT-B.md)、G0 ハーネスは [g0/README.md](../prototype/sync/g0/README.md) | 試作の根拠を確認する開発者 | 完了済み試作記録 |
+| [試作A・Bの記録](development.md#試作記録の保存先) | 盤面とエンジンの検証（REPORT-A）、同期の検証（REPORT-B）、G0 の検証記録 | 試作の根拠を確認する開発者 | 完了済み試作記録 |
 
 ## 現在の状況
 
