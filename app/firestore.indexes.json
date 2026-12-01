@@ -10,6 +10,11 @@
     }
   ],
   "fieldOverrides": [
+    { "collectionGroup": "mcpOAuthClients", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "mcpOAuthCodes", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "mcpOAuthGrants", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "mcpOAuthRefreshTokens", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "mcpOAuthRevokedTokens", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
     { "collectionGroup": "telemetryDaily", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
     { "collectionGroup": "telemetryErrors", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
     {

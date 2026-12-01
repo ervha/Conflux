@@ -7,6 +7,25 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    match /mcpOAuthClients/{document=**} {
+      allow read, write: if false;
+    }
+    match /mcpOAuthCodes/{document=**} {
+      allow read, write: if false;
+    }
+    match /mcpOAuthGrants/{document=**} {
+      allow read, write: if false;
+    }
+    match /mcpOAuthRefreshTokens/{document=**} {
+      allow read, write: if false;
+    }
+    match /mcpOAuthRevokedTokens/{document=**} {
+      allow read, write: if false;
+    }
+    match /mcpRevokedUsers/{document=**} {
+      allow read, write: if false;
+    }
+
     function signedIn() {
       return request.auth != null;
     }
