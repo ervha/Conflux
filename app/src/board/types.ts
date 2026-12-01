@@ -1,3 +1,4 @@
+import type { SpaceContent } from '@/data/model';
 // 盤面（P06）の公開境界型と定数。段階5の編集 UI との接続口もここで定義する。
 import type { Edge, Node } from '@xyflow/react';
 import type { TemplateStorage } from '@/templates/storage';
@@ -30,7 +31,13 @@ export interface WireEdgeData {
 
 export type WireFlowEdge = Edge<WireEdgeData, 'wire'>;
 
+export type DuplicateVersion = (target: {
+  readonly id: string;
+  readonly content: SpaceContent;
+}) => Promise<void>;
+
 export interface BoardWorkspaceProps {
+  readonly onDuplicateVersion?: DuplicateVersion;
   readonly fullscreen?: boolean;
   readonly onFullscreenChange?: (fullscreen: boolean) => void;
   readonly personalTemplates?: TemplateStorage;
