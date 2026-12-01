@@ -1,3 +1,4 @@
+import { createFirestoreVersionStorage } from '@/versions/firestoreStorage';
 // Firebase Auth / Firestore を使う本番・ステージング・エミュレータ用バックエンド実装。
 import {
   DEFAULT_SPACE_NAME,
@@ -253,6 +254,7 @@ export class FirebaseAppBackend implements AppBackend {
       return {
         handle: openGuestSpace(this.guestStore, spaceId, options),
         checkStorage: createGuestCheckStorage(this.guestStore, spaceId),
+        versions: null,
         sharedTemplates: null,
         historyStorage: this.historyStorage,
         source: 'guest',
@@ -262,6 +264,7 @@ export class FirebaseAppBackend implements AppBackend {
     return {
       handle: openFirestoreSpace(this.clients.db, uid, spaceId),
       checkStorage: createFirestoreCheckStorage(this.clients.db, uid, spaceId),
+      versions: createFirestoreVersionStorage(this.clients.db, spaceId, uid),
       sharedTemplates: createFirestoreTemplateStorage(this.clients.db, { kind: 'shared', spaceId }, uid),
       historyStorage: this.historyStorage,
       source: 'cloud',
