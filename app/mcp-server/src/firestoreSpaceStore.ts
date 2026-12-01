@@ -6,17 +6,19 @@ import {
 import { z } from 'zod';
 import type { AuthState } from '@/data/authState';
 import { coalesce } from '@/data/changes';
-import { decodePartFromFirestore, toMillis } from '@/data/codec';
+import { decodePartFromFirestore, toMillis } from '@/data/partDocument';
 import { isExpired, orderedParts, randomToken, type InviteInfo } from '@/data/model';
-import { buildInviteUrl, DEFAULT_INVITE_TTL_MS } from '@/data/sharing';
+import { buildInviteUrl, DEFAULT_INVITE_TTL_MS } from '@/data/inviteUrl';
 import type { Part } from '@/domain';
 import { ToolError, type SpaceSnapshot, type SpaceStore } from '@/mcp/storage';
+import { changeFields } from './audit';
 import { authorize } from './authorization';
 import { createPartDocument, writeChanges } from './firestoreWrites';
 
 interface StoreOptions {
   readonly inviteOrigin: string;
   readonly inviteBasePath?: string;
+  readonly onCommit?: (spaceId: string, fields: string[]) => void;
 }
 
 const memberRole = z.enum(['editor', 'viewer']);
@@ -173,11 +175,11 @@ export function createFirestoreSpaceStore(
       }, { readOnly: true });
     },
 
-    mutate(uid, spaceId, plan, selection) {
+    async mutate(uid, spaceId, plan, selection) {
       const ref = spaceRef(uid, spaceId);
       const parts = ref.collection('parts');
       const memosRef = ref.collection('data').doc('memos');
-      return db.runTransaction(async (tx) => {
+      const { result, changes } = await db.runTransaction(async (tx) => {
         const { access, summary } = await loadSpace(tx, ref, uid, 'write-content');
         if (summary.state !== 'ready') accessDenied();
         const docs = selection?.kind === 'parts'
@@ -204,8 +206,10 @@ export function createFirestoreSpaceStore(
         }
         const memoDoc = changes.some((change) => change.t === 'memo') ? memos ?? await tx.get(memosRef) : undefined;
         writeChanges({ tx, ref, uid, now, snapshot, changes, memoDoc });
-        return mutation.result;
+        return { result: mutation.result, changes };
       });
+      options.onCommit?.(spaceId, changeFields(changes));
+      return result;
     },
 
     spaceCreation: {
@@ -224,6 +228,7 @@ export function createFirestoreSpaceStore(
           batch.create(ref.collection('parts').doc(documentId(part.id)), createPartDocument(part, uid, null));
         }
         await batch.commit();
+        options.onCommit?.(space.id, ['name', ...(space.parts.length ? ['parts'] : []), ...(Object.keys(space.memos).length ? ['memos'] : [])]);
       },
     },
 
@@ -242,9 +247,9 @@ export function createFirestoreSpaceStore(
           }));
         }, { readOnly: true });
       },
-      create(uid, spaceId, role) {
+      async create(uid, spaceId, role) {
         const ref = spaceRef(uid, spaceId);
-        return db.runTransaction(async (tx) => {
+        const result = await db.runTransaction(async (tx) => {
           await loadSpace(tx, ref, uid, 'create-invite');
           const token = randomToken();
           const expiresAt = Date.now() + DEFAULT_INVITE_TTL_MS;
@@ -256,6 +261,8 @@ export function createFirestoreSpaceStore(
           });
           return { invite, url };
         });
+        options.onCommit?.(spaceId, ['invites']);
+        return result;
       },
     },
 
@@ -269,6 +276,7 @@ export function createFirestoreSpaceStore(
             updatedBy: uid, rev: FieldValue.increment(1),
           });
         });
+        options.onCommit?.(spaceId, ['deletedAt']);
         // Keep the parent tombstone so that the ID cannot be reused.
         for (const collection of await ref.listCollections()) await db.recursiveDelete(collection);
       },
