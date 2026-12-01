@@ -10,14 +10,14 @@ import pkg from '../../package.json';
 export const TELEMETRY_BUFFER_KEY = 'conflux.telemetry.daily.v1';
 
 export interface TelemetrySink {
-  send(record: TelemetryDaily): Promise<void>;
+  send(record: Pick<TelemetryDaily, 'date' | 'counts' | 'errors'>, canSend?: () => boolean): Promise<boolean>;
 }
 
 export const noopTelemetrySink: TelemetrySink = {
-  async send() {},
+  async send() { return false; },
 };
 
-type StorageAccess = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+export type StorageAccess = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 export interface TelemetryEnvironment {
   readonly preview: boolean;
   readonly ownerPreview: boolean;
@@ -32,13 +32,24 @@ interface TelemetryDependencies {
   readonly isEnabled?: () => boolean;
   readonly environment: () => TelemetryEnvironment;
   readonly dimensions: () => TelemetryDimensions;
+  readonly onRecord?: () => void;
   readonly findChunk: Parameters<typeof describeError>[0]['findChunk'];
 }
 
 const dailyBuffer = z.array(dailyRecord);
 
+export function readTelemetryBuffer(storage: StorageAccess): TelemetryDaily[] {
+  const stored = storage.getItem(TELEMETRY_BUFFER_KEY);
+  if (!stored) return [];
+  try {
+    return dailyBuffer.safeParse(JSON.parse(stored)).data ?? [];
+  } catch {
+    return [];
+  }
+}
+
 export function createTelemetry({
-  storage, now, environment, dimensions: getDimensions, findChunk,
+  storage, now, environment, dimensions: getDimensions, findChunk, onRecord,
   isEnabled = () => loadLocalTelemetryEnabled(storage),
 }: TelemetryDependencies) {
   function discardIfDisabled() {
@@ -52,15 +63,7 @@ export function createTelemetry({
       if (discardIfDisabled() || Object.values(environment()).some(Boolean)) return;
       const date = now().toISOString().slice(0, 10);
       const { viewport, authBucket } = dimensions.parse(getDimensions());
-      const stored = storage.getItem(TELEMETRY_BUFFER_KEY);
-      let records: TelemetryDaily[] = [];
-      if (stored) {
-        try {
-          records = dailyBuffer.safeParse(JSON.parse(stored)).data ?? [];
-        } catch {
-          // 壊れたバッファは破棄して集計を再開する。
-        }
-      }
+      const records = readTelemetryBuffer(storage);
       let record = records.find((row) => row.date === date && row.appVersion === pkg.version
         && row.viewport === viewport && row.authBucket === authBucket);
       if (!record) {
@@ -68,7 +71,9 @@ export function createTelemetry({
         records.push(record);
       }
       increment(record);
-      if (!discardIfDisabled()) storage.setItem(TELEMETRY_BUFFER_KEY, JSON.stringify(records));
+      if (discardIfDisabled()) return;
+      storage.setItem(TELEMETRY_BUFFER_KEY, JSON.stringify(records));
+      onRecord?.();
     } catch {
       // ストレージや例外の読み取りに失敗しても、アプリの動作を妨げない。
     }
