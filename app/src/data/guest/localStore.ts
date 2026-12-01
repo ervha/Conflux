@@ -1,7 +1,7 @@
 // 未ログイン（ゲスト）のデータを端末内に保存する層（評価ドキュメント P11・3.6・#31-7）。
 // スペース・パーツ・配線チェックを別々のキーに保存し、1件の破損が全体に広がらないようにする。
 // 読めない項目は上書きも削除もせず quarantine/ に原文を退避し、保存先そのものが読めなければ失敗にする。
-import { savedPartShapeSchema, type Part } from '@/domain';
+import { partShapeSchema, type Part } from '@/domain';
 import {
   DEFAULT_SPACE_NAME,
   isExpired,
@@ -168,7 +168,7 @@ export class GuestStore {
           const rawPart = value.part as Record<string, unknown> | undefined;
           if (!rawPart || typeof rawPart !== 'object') throw new Error('パーツ本体がありません。');
           if (rawPart.id !== undefined && rawPart.id !== pid) throw new Error('パーツ ID が一致しません。');
-          const parsed = savedPartShapeSchema.safeParse({ ...rawPart, id: pid, spaceId: sid });
+          const parsed = partShapeSchema.safeParse({ ...rawPart, id: pid, spaceId: sid });
           if (!parsed.success) {
             throw new Error(parsed.error.issues[0]?.message ?? 'パーツの形式が不正です。');
           }

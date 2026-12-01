@@ -54,9 +54,17 @@ function normalizeForSemanticCompare(content: SpaceContent) {
 }
 
 describe('io (P15 入出力)', () => {
+  it('旧項目だけの JSON を拒否する', async () => {
+    const { content } = toSpaceContent('showcase');
+    const { space, ...header } = serializeSpaceExport(content);
+    const part = { ...space.parts[0], initialDisabled: true };
+    Reflect.deleteProperty(part, 'isConnectEnabled');
+    const input = JSON.stringify({ ...header, space: { ...space, parts: [part] } });
+    const result = await decodeSpaceFile(new TextEncoder().encode(input));
+    expect(result.ok).toBe(false);
+  });
+
   it.each([
-    ['旧項目のみ（無効）', { initialDisabled: true }, false],
-    ['旧項目のみ（有効）', { initialDisabled: false }, true],
     ['新項目のみ', { isConnectEnabled: true }, true],
     ['両方あるときは新項目の false を優先', { isConnectEnabled: false, initialDisabled: false }, false],
     ['両方あるときは新項目の true を優先', { isConnectEnabled: true, initialDisabled: true }, true],

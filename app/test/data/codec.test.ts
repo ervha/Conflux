@@ -3,8 +3,14 @@ import { decodePartFromFirestore, encodePartForFirestore } from '@/data/codec';
 import { makeTestPart } from './helpers';
 
 describe('Firestore の送受信フラグ', () => {
+  it('旧項目だけの文書を不正なデータとして扱う', () => {
+    const part = makeTestPart(0);
+    const stored = encodePartForFirestore(part);
+    delete stored.isConnectEnabled;
+    expect(decodePartFromFirestore(part.spaceId, part.id, { ...stored, initialDisabled: true }).kind).toBe('malformed');
+  });
+
   it.each([
-    ['旧項目のみ', { initialDisabled: true }, false],
     ['新項目のみ', { isConnectEnabled: true }, true],
     ['両方あるときは新項目を優先', { isConnectEnabled: false, initialDisabled: false }, false],
   ] as const)('%s の文書を読み、新項目のみを保存する', (_, flags, expected) => {
