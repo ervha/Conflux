@@ -1,4 +1,6 @@
-// 現行の検証テスト（test/widget_test.dart）のうち、試作A（prototype/test/widget-ports.test.ts）で
+// 移植元は Git 履歴の a88fe7cbff22710c6485b5a41695fdd54727c961 にある widget-ports.test.ts。
+// 試作記録の保存先は docs/development.md を参照。
+// 現行の検証テスト（test/widget_test.dart）のうち、試作Aの widget-ports.test.ts で
 // 移植済みだった validatePart の2件。新しい ID とスキーマに合わせて書き換え、判定と文言は現行のまま確かめる。
 import { describe, expect, it } from 'vitest';
 import { ConnectType, CubeType, validatePart } from '@/domain';

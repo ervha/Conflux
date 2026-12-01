@@ -1,6 +1,6 @@
 // @vitest-environment node
 // 現行の Dart エンジンが出した結果（fixtures/dart-traces.json.gz）と、app のエンジンの結果を突き合わせる。
-// 回路と期待値は prototype/parity/ で作ったもの（fixtures/README.md）。
+// 回路と期待値の生成元と保存先は fixtures/README.md を参照。
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { gunzipSync } from 'node:zlib';

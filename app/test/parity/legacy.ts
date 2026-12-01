@@ -1,8 +1,8 @@
 // Dart との突き合わせ用に、試作A の形式（現行の PartItem に近い形）の回路を、
 // 新しい定義（app/src/domain）のパーツへ直す。
 //
-// 回路と操作列は prototype/parity/generate-cases.ts が作り、
-// 期待値は prototype/parity/export_dart_traces_test.dart が現行の Dart エンジンで書き出したもの。
+// 試作時の生成スクリプトで回路と操作列を作り、Dart エンジンで期待値を書き出した。
+// 生成スクリプトと原本の保存先は fixtures/README.md を参照。
 import {
   CONNECT_TYPE_IDS,
   CubeType,
