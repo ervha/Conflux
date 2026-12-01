@@ -11,12 +11,12 @@ import {
 
 import { KeyboardShortcutList } from './KeyboardShortcutList';
 
-export function QuickHelpDialog() {
+export function QuickHelpDialog({ control }: { control?: { onClose: () => void } } = {}) {
   return (
-    <Dialog>
-      <DialogTrigger asChild>
+    <Dialog open={control ? true : undefined} onOpenChange={(open) => { if (!open) control?.onClose(); }}>
+      {!control && <DialogTrigger asChild>
         <Button size="sm" variant="ghost">ヘルプ</Button>
-      </DialogTrigger>
+      </DialogTrigger>}
       <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>ヘルプ</DialogTitle>

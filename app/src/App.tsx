@@ -147,6 +147,11 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview }
   const [migrationPlan, setMigrationPlan] = useState<LoginPlan | null>(null);
 
   const compact = useCompactLayout();
+  const [fullscreenSession, setFullscreenSession] = useState<SpaceSession | null>(null);
+  if (fullscreenSession && (!compact || fullscreenSession !== activeSession || inviteParams)) {
+    setFullscreenSession(null);
+  }
+  const boardFullscreen = compact && fullscreenSession !== null && fullscreenSession === activeSession;
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const desktopSidebarOpen = useShellStore((s) => s.sidebarOpen);
   const toggleDesktopSidebar = useShellStore((s) => s.toggleSidebar);
@@ -664,8 +669,8 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview }
           }
         }}
       >
-      {header}
-      <EditorToolbar
+      {!boardFullscreen && header}
+      {!boardFullscreen && <EditorToolbar
         auth={auth}
         source={activeSource}
         supportsSharing={backend.supportsSharing}
@@ -674,10 +679,10 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview }
         onToggleSidebar={compact
           ? () => setMobileSidebarOpen((open) => !open)
           : toggleDesktopSidebar}
-      />
+      />}
 
       <div className="relative flex min-h-0 flex-1">
-        {compact && (
+        {compact && !boardFullscreen && (
           <div
             aria-hidden="true"
             data-state={sidebarOpen ? 'open' : 'closed'}
@@ -685,7 +690,7 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview }
             onClick={closeMobileSidebar}
           />
         )}
-        <AppSidebar
+        {!boardFullscreen && <AppSidebar
           open={sidebarOpen}
           backend={backend}
           auth={auth}
@@ -715,10 +720,10 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview }
             onPreviewMigration: () => void handlePreviewMigration(),
             onPreviewInvite: handlePreviewInvite,
           } : undefined}
-        />
+        />}
 
-        <main inert={compact && sidebarOpen} className="relative flex min-w-0 flex-1 flex-col">
-          {loadError && (
+        <main inert={compact && sidebarOpen && !boardFullscreen} className="relative flex min-w-0 flex-1 flex-col">
+          {!boardFullscreen && loadError && (
             <div
               role="alert"
               className="flex items-center justify-between gap-2 border-b bg-board-danger-subtle px-4 py-2 text-xs text-board-danger-ink"
@@ -729,7 +734,7 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview }
               </button>
             </div>
           )}
-          {malformedParts.size > 0 && (
+          {!boardFullscreen && malformedParts.size > 0 && (
             <div role="alert" className="max-h-32 overflow-auto border-b bg-board-danger-subtle px-4 py-2 text-xs text-board-danger-ink">
               <p>検証エラーのあるパーツは盤面に表示できません。元のデータは保存されています。</p>
               <ul className="list-disc pl-4">
@@ -739,7 +744,7 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview }
               </ul>
             </div>
           )}
-          {syncError !== null && (
+          {!boardFullscreen && syncError !== null && (
             <div
               role="alert"
               className="flex items-center justify-between gap-2 border-b bg-board-danger-subtle px-4 py-2 text-xs text-board-danger-ink"
@@ -752,7 +757,7 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview }
               </button>
             </div>
           )}
-          {ioError && (
+          {!boardFullscreen && ioError && (
             <div
               role="alert"
               className="flex items-center justify-between gap-2 border-b bg-board-danger-subtle px-4 py-2 text-xs text-board-danger-ink"
@@ -763,7 +768,7 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview }
               </button>
             </div>
           )}
-          {editNotice && (
+          {!boardFullscreen && editNotice && (
             <div
               role="status"
               className="flex items-center justify-between border-b bg-board-info-subtle px-4 py-1.5 text-xs text-board-info"
@@ -779,6 +784,8 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview }
               <BoardWorkspace
                 theme={resolvedTheme}
                 onInit={handleBoardInit}
+                fullscreen={boardFullscreen}
+                onFullscreenChange={(open) => setFullscreenSession(open ? activeSession : null)}
                 personalTemplates={personalTemplates}
                 sharedTemplates={sharedTemplates}
               />

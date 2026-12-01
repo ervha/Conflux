@@ -97,11 +97,40 @@ describe('App（スモークテスト・入出力統合）', () => {
     await waitFor(() => expect(helpButton).toHaveFocus());
   });
 
+  it('モバイルの全画面では盤面を維持し、終了すると操作行に戻る', async () => {
+    const matchMedia = window.matchMedia;
+    const media = vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+      ...matchMedia(query),
+      matches: query === '(width < 768px)',
+    }));
+    try {
+      render(<App />);
+      const enter = await screen.findByRole('button', { name: '盤面を全画面にする' });
+      const zoom = screen.getByRole('button', { name: '拡大' });
+      fireEvent.click(screen.getByRole('button', { name: 'パーツ一覧' }));
+      fireEvent.click(enter);
+
+      expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+      expect(screen.queryByRole('toolbar', { name: '盤面操作' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: 'パーツ一覧' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '拡大' })).toBe(zoom);
+      expect(screen.getByRole('button', { name: '全体表示' })).toBeVisible();
+
+      const exit = screen.getByRole('button', { name: '全画面を終了' });
+      expect(exit).toHaveFocus();
+      fireEvent.click(exit);
+      expect(screen.getByRole('banner')).toBeVisible();
+      expect(screen.getByRole('button', { name: '盤面を全画面にする' })).toHaveFocus();
+    } finally {
+      media.mockRestore();
+    }
+  });
+
   it('設定でアプリの版番号と更新履歴、サイトマップへのリンクを確認できる', async () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: '設定' }));
     const dialog = await screen.findByRole('dialog', { name: '設定' });
-    expect(within(dialog).getByText('v0.1.98')).toBeInTheDocument();
+    expect(within(dialog).getByText('v0.1.99')).toBeInTheDocument();
     expect(within(dialog).getByText('0.2.0 以降の更新をここに載せます。')).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: '更新履歴を開く' })).toHaveAttribute('href', '/changelog/');
     const sitemapLink = within(dialog).getByRole('link', { name: 'サイトマップ' });

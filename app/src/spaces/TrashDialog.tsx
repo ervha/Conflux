@@ -138,19 +138,22 @@ function TrashContents({ session }: { session: SpaceSession }) {
   );
 }
 
-export function TrashDialog() {
+export function TrashDialog({ control }: { control?: { onClose: () => void } } = {}) {
   const session = useSpaceStore((s) => s.session);
   const [openedFor, setOpenedFor] = useState<SpaceSession | null>(null);
-  const open = session !== null && openedFor === session;
+  const open = session !== null && (control !== undefined || openedFor === session);
 
   return (
-    <Dialog open={open} onOpenChange={(next) => setOpenedFor(next ? session : null)}>
-      <DialogTrigger asChild>
+    <Dialog open={open} onOpenChange={(next) => {
+      if (control && !next) control.onClose();
+      else setOpenedFor(next ? session : null);
+    }}>
+      {!control && <DialogTrigger asChild>
         <Button type="button" size="sm" variant="outline" aria-label="ごみ箱" disabled={!session}>
           <Trash2 />
           <span className="hidden sm:inline">ごみ箱</span>
         </Button>
-      </DialogTrigger>
+      </DialogTrigger>}
       <DialogContent>
         {open && <TrashContents session={session} />}
       </DialogContent>
