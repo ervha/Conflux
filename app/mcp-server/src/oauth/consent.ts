@@ -1,4 +1,4 @@
-import { browserStyle, html, loginMarkup, loginScript } from '../browserLogin.ts';
+import { browserLogo, browserStyle, html, loginMarkup, loginScript } from '../browserLogin.ts';
 import type { Authorization, Client } from './protocol.ts';
 
 export interface FirebaseWebConfig {
@@ -19,6 +19,7 @@ export function consentPage(input: {
 <title>Conflux への接続を許可</title>
 ${browserStyle(nonce)}
 <main>
+  ${browserLogo}
   <h1>Conflux への接続を許可</h1>
   <dl>
     <dt>クライアント名（クライアントの申告）</dt><dd><bdi>${html(client.name)}</bdi></dd>

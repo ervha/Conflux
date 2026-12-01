@@ -2,7 +2,7 @@ import type { Auth } from 'firebase-admin/auth';
 import { z } from 'zod';
 import type { ConfirmationGate } from '@/mcp/confirmation';
 import { ToolError } from '@/mcp/storage';
-import { browserResponse, browserStyle, loginMarkup, loginScript } from './browserLogin.ts';
+import { browserResponse, browserLogo, browserStyle, loginMarkup, loginScript } from './browserLogin.ts';
 import type { FirebaseWebConfig } from './oauth/consent.ts';
 import { opaque } from './oauth/protocol.ts';
 
@@ -20,6 +20,7 @@ function page(nonce: string, firebase: FirebaseWebConfig) {
 <title>削除操作の確認 | Conflux</title>
 ${browserStyle(nonce)}
 <main>
+  ${browserLogo}
   <h1>削除操作の確認</h1>
   ${loginMarkup}
   <form id="confirmation" hidden>
