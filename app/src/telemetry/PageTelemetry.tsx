@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { recordTelemetryEvent } from './browser';
+import { recordGaPageView, recordTelemetryEvent } from './browser';
 import type { TelemetryEvent, TelemetryPage } from './schema';
 
 const PAGE_VIEW_EVENT: Readonly<Record<TelemetryPage, TelemetryEvent>> = {
@@ -20,6 +20,7 @@ export function PageTelemetry({ page }: { readonly page: TelemetryPage }) {
     if (recordedPage.current === page) return;
     recordedPage.current = page;
     recordTelemetryEvent(PAGE_VIEW_EVENT[page]);
+    recordGaPageView(page);
   }, [page]);
 
   return null;
