@@ -41,6 +41,7 @@ export interface EditorToolbarProps {
   readonly auth: AuthState;
   readonly source: SpaceSource | null;
   readonly supportsSharing: boolean;
+  readonly onStartTour?: () => void;
 }
 
 const SYNC_META: Readonly<
@@ -96,7 +97,7 @@ function SyncStatusIcon({ status }: { readonly status: SyncStatus }) {
 }
 
 export function EditorToolbar({
-  auth, source, supportsSharing, sidebarOpen, sidebarToggleRef, onToggleSidebar,
+  auth, source, supportsSharing, sidebarOpen, sidebarToggleRef, onToggleSidebar, onStartTour,
 }: EditorToolbarProps) {
   const compact = useCompactLayout();
   const [mobileDialog, setMobileDialog] = useState<'trash' | 'help' | null>(null);
@@ -238,11 +239,11 @@ export function EditorToolbar({
             </Button>
 
             <TrashDialog />
-            <QuickHelpDialog />
+            <QuickHelpDialog onStartTour={onStartTour} />
           </>
         )}
         {mobileDialog === 'trash' && <TrashDialog control={{ onClose: closeMobileDialog }} />}
-        {mobileDialog === 'help' && <QuickHelpDialog control={{ onClose: closeMobileDialog }} />}
+        {mobileDialog === 'help' && <QuickHelpDialog control={{ onClose: closeMobileDialog }} onStartTour={onStartTour} />}
       </div>
     </div>
   );

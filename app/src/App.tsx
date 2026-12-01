@@ -10,6 +10,8 @@ import {
   type AppBackend,
   type OpenedSpaceContext,
 } from '@/backend';
+import { EditorTour } from '@/guide/EditorTour';
+import { hasSeenEditorTour } from '@/guide/editorTour';
 import { useOwnerPreview } from '@/backend/useOwnerPreview';
 import {
   BoardWorkspace,
@@ -79,6 +81,12 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
     });
   });
   const normalBackend = injectedBackend ?? ownedBackend;
+  const [tourOpen, setTourOpen] = useState(() =>
+    launch.dialog === 'none'
+      && !parseInviteFromLocation(window.location, resolveAppBaseUrl())
+      && !hasSeenEditorTour(),
+  );
+  const editor = useRef<HTMLDivElement>(null);
   const { previewBackend, onChange } = useOwnerPreview(normalBackend);
 
   useEffect(() => {
@@ -89,21 +97,36 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
   }, [injectedBackend, ownedBackend]);
 
   return (
-    <EditorWorkspace
-      key={previewBackend ? 'owner-preview' : 'default'}
-      backend={previewBackend ?? normalBackend}
-      launch={launch}
-      ownerPreview={Boolean(previewBackend)}
-      onChangeOwnerPreview={onChange}
-    />
+    <>
+      <div ref={editor} className="contents" inert={tourOpen}>
+        <EditorWorkspace
+          key={previewBackend ? 'owner-preview' : 'default'}
+          backend={previewBackend ?? normalBackend}
+          launch={launch}
+          ownerPreview={Boolean(previewBackend)}
+          onChangeOwnerPreview={onChange}
+          onStartTour={() => setTourOpen(true)}
+        />
+      </div>
+      {tourOpen && (
+        <EditorTour
+          theme={document.documentElement.classList.contains('dark') ? 'dark' : resolveThemeMode(loadLocalUserPreferences().theme)}
+          onClose={() => {
+            setTourOpen(false);
+            requestAnimationFrame(() => editor.current?.querySelector<HTMLElement>('[data-tour-return]')?.focus());
+          }}
+        />
+      )}
+    </>
   );
 }
 
-function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview }: {
+function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview, onStartTour }: {
   readonly backend: AppBackend;
   readonly launch: ReturnType<typeof readAppLaunchOptions>;
   readonly ownerPreview: boolean;
   readonly onChangeOwnerPreview?: (enabled: boolean) => void;
+  readonly onStartTour: () => void;
 }) {
   const baseUrl = useMemo(() => resolveAppBaseUrl(), []);
   const previewControls = (import.meta.env.CONFLUX_PREVIEW || ownerPreview) && hasPreviewControls(backend)
@@ -642,6 +665,10 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview }
             themePreference={themePreference}
             ownerPreview={ownerPreview}
             onChangeOwnerPreview={onChangeOwnerPreview}
+            onStartTour={() => {
+              setActiveDialog('none');
+              onStartTour();
+            }}
           />
         ),
         themePreference,
@@ -683,7 +710,9 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview }
   return (
     <TooltipProvider delayDuration={350}>
       <div
-        className="flex h-dvh flex-col bg-background text-foreground"
+        tabIndex={-1}
+        data-tour-return
+        className="flex h-dvh flex-col bg-background text-foreground focus:outline-none"
         onKeyDown={(event) => {
           if (compact && sidebarOpen && event.key === 'Escape' && !event.defaultPrevented) {
             closeMobileSidebar();
@@ -697,6 +726,7 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview }
         supportsSharing={backend.supportsSharing}
         sidebarOpen={sidebarOpen}
         sidebarToggleRef={sidebarToggleRef}
+        onStartTour={onStartTour}
         onToggleSidebar={compact
           ? () => setMobileSidebarOpen((open) => !open)
           : toggleDesktopSidebar}

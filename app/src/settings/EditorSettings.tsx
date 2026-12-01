@@ -7,6 +7,7 @@ import {
   type ThemePreference,
 } from '@/data/localUserPreferences';
 import type { AuthState } from '@/data';
+import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useBoardStore } from '@/stores/useBoardStore';
@@ -16,11 +17,12 @@ interface EditorSettingsProps {
   readonly auth: AuthState;
   readonly themePreference: ThemePreference;
   readonly ownerPreview: boolean;
+  readonly onStartTour?: () => void;
   readonly onChangeOwnerPreview?: (enabled: boolean) => void;
 }
 
 export function EditorSettings({
-  backend, auth, themePreference, ownerPreview, onChangeOwnerPreview,
+  backend, auth, themePreference, ownerPreview, onChangeOwnerPreview, onStartTour,
 }: EditorSettingsProps) {
   const [catalogFuzzySearch, setCatalogFuzzySearch] = useState(
     () => loadLocalUserPreferences().catalogFuzzySearch ?? DEFAULT_CATALOG_FUZZY_SEARCH,
@@ -53,6 +55,7 @@ export function EditorSettings({
 
   return (
     <>
+    {onStartTour && <Button size="sm" variant="outline" onClick={onStartTour}>ガイドツアーを再生</Button>}
     {onChangeOwnerPreview && (
       <div className="flex items-center justify-between gap-3 border-t pt-4">
         <div>

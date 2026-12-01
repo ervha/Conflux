@@ -380,6 +380,7 @@ function PartNodeComponent({ id, selected }: NodeProps<PartFlowNode>) {
               <Handle
                 type="source"
                 id={NEW_CONNECTION_HANDLE_ID}
+                data-tour="connect-parts"
                 position={Position.Right}
                 className="part-new-connection-handle"
                 title="新規接続ポート（ドラッグして接続）"
