@@ -3,16 +3,11 @@ import {
 } from '@/data/localUserPreferences';
 import { PRODUCTION_FIREBASE_CONFIG, resolveFirebaseConfig } from '@/data/firebaseConfig';
 import { isCompactLayout } from '@/shell/useCompactLayout';
-<<<<<<< HEAD
-import { createTelemetry, TELEMETRY_BUFFER_KEY } from './core';
-import type { TelemetryDimensions, TelemetryEvent, TelemetryPage } from './schema';
-=======
 import { createTelemetry, TELEMETRY_BUFFER_KEY, type StorageAccess, type TelemetrySink } from './core';
 import { flushTelemetry } from './flush';
 import { TELEMETRY_DELAY_MS, TELEMETRY_NOTICE_EVENT, TELEMETRY_NOTICE_KEY } from './notice';
 import { telemetryReleased } from './release';
-import type { TelemetryDimensions, TelemetryPage } from './schema';
->>>>>>> origin/main
+import type { TelemetryDimensions, TelemetryEvent, TelemetryPage } from './schema';
 
 function browserTarget() {
   try {
@@ -20,6 +15,13 @@ function browserTarget() {
   } catch {
     return null;
   }
+}
+
+type ActiveTelemetry = ReturnType<typeof createTelemetry>;
+let activeTelemetry: ActiveTelemetry | null = null;
+
+export function recordTelemetryEvent(event: TelemetryEvent): void {
+  activeTelemetry?.recordEvent(event);
 }
 
 export function isProductionTelemetryPage() {
@@ -52,13 +54,6 @@ function discardPendingTelemetry() {
   } catch {
     // ストレージを利用できない環境では計測も停止する。
   }
-}
-
-type ActiveTelemetry = ReturnType<typeof createTelemetry>;
-let activeTelemetry: ActiveTelemetry | null = null;
-
-export function recordTelemetryEvent(event: TelemetryEvent): void {
-  activeTelemetry?.recordEvent(event);
 }
 
 export function startBrowserTelemetry({
@@ -153,6 +148,7 @@ export function startBrowserTelemetry({
       schedule(TELEMETRY_DELAY_MS);
     },
   });
+
   activeTelemetry = telemetry;
 
   discardPendingTelemetry();
