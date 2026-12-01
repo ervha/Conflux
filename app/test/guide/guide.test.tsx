@@ -12,7 +12,7 @@ describe('ヘルプ', () => {
     render(<HelpPage />);
     const titles = [
       'はじめに', '基本操作', 'キーボードショートカット', 'CH 一括変更', '配線チェックと診断の読み方', '共有と招待',
-      'データの入出力', 'AI との連携（MCP）', '困ったとき', '収集する項目', 'FAQ',
+      'データの入出力', 'AI との連携（MCP）', '困ったとき', '収集する項目', 'プライバシーポリシーと利用規約', 'FAQ',
     ];
     const headings = screen.getAllByRole('heading', { level: 2 });
     expect(headings.map((heading) => heading.textContent)).toEqual(titles);

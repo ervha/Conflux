@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const eventKey = z.enum([
-  'page_editor', 'page_invite', 'page_parts', 'page_help', 'page_changelog', 'page_research', 'page_sitemap',
+  'page_editor', 'page_invite', 'page_parts', 'page_help', 'page_changelog', 'page_research', 'page_sitemap', 'page_privacy', 'page_terms',
   'tour_start', 'tour_complete', 'tour_skip', 'quick_help_open',
   'space_create_guest', 'space_create_cloud', 'space_delete', 'space_leave',
   'auth_login_google', 'auth_login_email', 'auth_login_anonymous', 'auth_migrate_done',
@@ -15,7 +15,7 @@ export const eventKey = z.enum([
   'parts_filter_use',
 ]);
 
-export const pageKey = z.enum(['editor', 'invite', 'parts', 'help', 'changelog', 'research', 'sitemap']);
+export const pageKey = z.enum(['editor', 'invite', 'parts', 'help', 'changelog', 'research', 'sitemap', 'privacy', 'terms']);
 
 export const errorArea = z.enum([
   'react_boundary', 'window_error', 'unhandled_rejection', 'space_load', 'space_sync',
