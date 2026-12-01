@@ -73,6 +73,7 @@ export interface AppSidebarProps {
     readonly onResetPreset: () => void;
     readonly onPreviewMigration: () => void;
     readonly onPreviewInvite: () => void;
+    readonly onStartTour: () => void;
   };
   readonly themePreference: ThemePreference;
   readonly onChangeThemePreference: (pref: ThemePreference) => void;
@@ -406,6 +407,15 @@ export function AppSidebar({
               </Button>
               <Button type="button" size="xs" variant="outline" onClick={preview.onPreviewInvite}>
                 招待参加画面
+              </Button>
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                className="col-span-2"
+                onClick={preview.onStartTour}
+              >
+                ガイドツアーを再生
               </Button>
             </div>
           </div>
