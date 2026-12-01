@@ -34,9 +34,15 @@ export interface InviteStore {
   }>;
 }
 
+export interface SpaceDeletionStore {
+  // Soft-mark spaces/{spaceId} as deleted and delete its subcollections, owner only.
+  delete(uid: string, spaceId: string): Promise<void>;
+}
+
 export interface SpaceStore {
   readonly spaceCreation?: SpaceCreationStore;
   readonly invites?: InviteStore;
+  readonly spaceDeletion?: SpaceDeletionStore;
   list(uid: string): Promise<readonly SpaceSummary[]>;
   read(uid: string, spaceId: string): Promise<SpaceSnapshot>;
   // The adapter must hold the read and commit in the same transaction, or retry on conflict.

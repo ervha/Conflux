@@ -13,13 +13,15 @@ import {
 import { arrangeNodes } from '@/layout';
 import { gameConstraints } from './resources';
 import { maxSimulationParts, operationsSchema, simulate } from './simulation';
-import { ToolError, type InviteStore, type SpaceCreationStore, type Mutation, type SpaceSnapshot, type SpaceStore } from './storage';
+import { type ConfirmationGate, type ConfirmationReceipt } from './confirmation';
+import { ToolError, type InviteStore, type SpaceCreationStore, type SpaceDeletionStore, type Mutation, type SpaceSnapshot, type SpaceStore } from './storage';
 
 export type Scope = 'read' | 'write';
 
 interface ToolContext {
   readonly store: SpaceStore;
   readonly uid: string;
+  readonly clientId: string | null;
 }
 
 function tool<S extends z.ZodObject>(
@@ -101,15 +103,18 @@ function missingPart(): never {
   throw new ToolError({ code: 'part_not_found', message: 'パーツが見つかりません。' });
 }
 
+function revisionConflict(rev: number, deleted: boolean, latest?: Part): never {
+  throw new ToolError({
+    code: 'revision_conflict', message: 'パーツの版が変わりました。', rev,
+    deleted, part: latest && partView(latest, false),
+  });
+}
+
 function getPart(space: SpaceSnapshot, id: string, expectedRev?: number) {
   const part = space.content.parts.get(id);
   const rev = space.revisions.get(id);
   if (expectedRev !== undefined && rev !== undefined && (expectedRev !== rev || !part)) {
-    const latest = part ?? space.trash.get(id)?.part;
-    throw new ToolError({
-      code: 'revision_conflict', message: 'パーツの版が変わりました。', rev,
-      deleted: !part, part: latest && partView(latest, false),
-    });
+    revisionConflict(rev, !part, part ?? space.trash.get(id)?.part);
   }
   if (!part || rev === undefined) return missingPart();
   return { part, rev };
@@ -408,4 +413,148 @@ export function inviteTools(store: InviteStore) {
         return { ...inviteMetadata(invite), url };
       }),
   };
+}
+
+const confirmationIdSchema = z.string().trim().min(1, '確認 ID が空です。');
+
+function requirePurgeablePart(space: SpaceSnapshot, partId: string, expectedRev: number, now: number) {
+  if (space.summary.state !== 'ready' || !canEditWith(space.summary.role)) {
+    throw new ToolError({ code: 'access_denied', message: 'このスペースを変更できません。' });
+  }
+  const active = space.content.parts.get(partId);
+  const rev = space.revisions.get(partId);
+  const trashed = space.trash.get(partId);
+  const available = trashed && !isExpired(trashed.deletedAt, now) ? trashed : undefined;
+  if (rev !== undefined && expectedRev !== rev) {
+    revisionConflict(rev, !active, active ?? available?.part);
+  }
+  if (active) {
+    throw new ToolError({ code: 'part_not_trashed', message: 'ごみ箱に入っていないパーツは完全削除できません。' });
+  }
+  if (!available || rev === undefined) return missingPart();
+  return available;
+}
+
+async function executeDeleteSpace(
+  ctx: ToolContext,
+  deletionStore: SpaceDeletionStore,
+  spaceId: string,
+  receipt: ConfirmationReceipt,
+) {
+  if (
+    receipt.uid !== ctx.uid ||
+    receipt.clientId !== ctx.clientId ||
+    receipt.target.action !== 'delete_space' ||
+    receipt.target.spaceId !== spaceId
+  ) {
+    throw new ToolError({ code: 'confirmation_mismatch', message: '確認リクエストの対象が一致しません。' });
+  }
+  const { summary } = await ctx.store.read(ctx.uid, spaceId);
+  if (summary.role !== 'owner') {
+    throw new ToolError({ code: 'access_denied', message: 'スペースを削除できるのはオーナーのみです。' });
+  }
+  await deletionStore.delete(ctx.uid, spaceId);
+  return { spaceId, deleted: true };
+}
+
+async function executePurgePart(
+  ctx: ToolContext,
+  spaceId: string,
+  partId: string,
+  expectedRev: number,
+  receipt: ConfirmationReceipt,
+) {
+  if (
+    receipt.uid !== ctx.uid ||
+    receipt.clientId !== ctx.clientId ||
+    receipt.target.action !== 'purge_part' ||
+    receipt.target.spaceId !== spaceId ||
+    receipt.target.partId !== partId ||
+    receipt.target.expectedRev !== expectedRev
+  ) {
+    throw new ToolError({ code: 'confirmation_mismatch', message: '確認リクエストの対象が一致しません。' });
+  }
+  return mutate(ctx, spaceId, (space, now) => {
+    requirePurgeablePart(space, partId, expectedRev, now);
+    return {
+      changes: toChanges(space.content, spaceId, { type: 'purgePart', id: partId }),
+      result: { partId, purged: true },
+    };
+  });
+}
+
+export function destructiveTools(gate: ConfirmationGate, spaceDeletion?: SpaceDeletionStore) {
+  const purgePart = tool(
+    'write',
+    'ごみ箱内の指定した版のパーツを完全に削除します。実行前にブラウザでの再確認が必要です。',
+    z.strictObject({ ...revisionArgs, confirmationId: confirmationIdSchema.optional() }),
+    async ({ spaceId, partId, expectedRev, confirmationId }, ctx) => {
+      if (confirmationId === undefined) {
+        const space = await ctx.store.read(ctx.uid, spaceId);
+        const entry = requirePurgeablePart(space, partId, expectedRev, Date.now());
+        return gate.issue({
+          uid: ctx.uid,
+          clientId: ctx.clientId,
+          target: { action: 'purge_part', spaceId, partId, expectedRev },
+          summary: {
+            action: 'purge_part',
+            spaceId,
+            spaceName: space.summary.name,
+            partId,
+            partName: entry.part.name,
+            cubeType: entry.part.cubeType,
+            expectedRev,
+          },
+        });
+      }
+      const receipt = await gate.consume({
+        confirmationId,
+        uid: ctx.uid,
+        clientId: ctx.clientId,
+        target: { action: 'purge_part', spaceId, partId, expectedRev },
+      });
+      return executePurgePart(ctx, spaceId, partId, expectedRev, receipt);
+    },
+    true,
+  );
+
+  if (!spaceDeletion) {
+    return { purge_part: purgePart };
+  }
+
+  const deleteSpace = tool(
+    'write',
+    'スペースを削除します。実行前にブラウザでの再確認が必要です。',
+    z.strictObject({ ...spaceArgs, confirmationId: confirmationIdSchema.optional() }),
+    async ({ spaceId, confirmationId }, ctx) => {
+      if (confirmationId === undefined) {
+        const { summary, content, trash } = await ctx.store.read(ctx.uid, spaceId);
+        if (summary.role !== 'owner') {
+          throw new ToolError({ code: 'access_denied', message: 'スペースを削除できるのはオーナーのみです。' });
+        }
+        return gate.issue({
+          uid: ctx.uid,
+          clientId: ctx.clientId,
+          target: { action: 'delete_space', spaceId },
+          summary: {
+            action: 'delete_space',
+            spaceId,
+            spaceName: content.name,
+            activePartCount: content.parts.size,
+            trashedPartCount: trash.size,
+          },
+        });
+      }
+      const receipt = await gate.consume({
+        confirmationId,
+        uid: ctx.uid,
+        clientId: ctx.clientId,
+        target: { action: 'delete_space', spaceId },
+      });
+      return executeDeleteSpace(ctx, spaceDeletion, spaceId, receipt);
+    },
+    true,
+  );
+
+  return { purge_part: purgePart, delete_space: deleteSpace };
 }

@@ -2,15 +2,21 @@ import { z } from 'zod';
 import { canCreateCloudSpace, type AuthState } from '@/data/authState';
 import { OrderKeyError } from '@/data/orderKey';
 import { readResource, resourceList, resourceTemplates } from './resources';
-import { inviteTools, spaceCreationTools, tools, type Scope } from './tools';
+import { type ConfirmationGate } from './confirmation';
+import { destructiveTools, inviteTools, spaceCreationTools, tools, type Scope } from './tools';
 import { ToolError, type SpaceStore } from './storage';
 
 export interface Access {
   readonly uid: string;
   readonly auth?: Exclude<AuthState, { kind: 'guest' }>;
+  readonly clientId?: string | null;
   readonly scopes: ReadonlySet<Scope>;
   // The usage-control layer owns quota accounting and supplies the decision for this request.
   readonly usage: { readonly available: boolean; readonly dailyLimit: number | null };
+}
+
+export interface CoreOptions {
+  readonly confirmationGate?: ConfirmationGate;
 }
 
 export class RequestError extends Error {
@@ -44,8 +50,13 @@ function toolResult(data: unknown, isError = false) {
 
 export const capabilities = { tools: {}, resources: {} };
 
-export function createCore(store: SpaceStore) {
-  const common = Object.entries({ ...tools, ...(store.invites && inviteTools(store.invites)) });
+export function createCore(store: SpaceStore, options?: CoreOptions) {
+  const confirmationGate = options?.confirmationGate;
+  const common = Object.entries({
+    ...tools,
+    ...(store.invites && inviteTools(store.invites)),
+    ...(confirmationGate && destructiveTools(confirmationGate, store.spaceDeletion)),
+  });
   const withCreation = store.spaceCreation
     ? [...common, ...Object.entries(spaceCreationTools(store.spaceCreation))]
     : common;
@@ -66,7 +77,7 @@ export function createCore(store: SpaceStore) {
           return toolResult({ code: 'access_denied', message: 'このツールを利用できません。' }, true);
         }
         try {
-          return toolResult(await tool.call(call.arguments ?? {}, { store, uid: access.uid }));
+          return toolResult(await tool.call(call.arguments ?? {}, { store, uid: access.uid, clientId: access.clientId ?? null }));
         } catch (error) {
           if (error instanceof ToolError) return toolResult(error.details, true);
           if (error instanceof OrderKeyError) {
