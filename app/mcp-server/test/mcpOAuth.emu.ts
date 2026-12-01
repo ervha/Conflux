@@ -1,8 +1,11 @@
 import { deleteApp, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
+import { once } from 'node:events';
 import { generateKeyPairSync } from 'node:crypto';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createMcpHttpServer } from '../src/httpServer.ts';
+import { createRuntime } from '../src/runtime.ts';
 import { createFirebaseOAuth } from '../src/oauth/index.ts';
 import { digest, opaque } from '../src/oauth/protocol.ts';
 import { clearEmulatorData, createEmuClient, PROJECT_ID } from '../../test/emu/emulator.ts';
@@ -12,7 +15,7 @@ const resource = issuer + '/mcp';
 const redirectUri = 'https://client.example.test/callback';
 const admin = initializeApp({ projectId: PROJECT_ID }, 'mcp-oauth-test');
 const { privateKey, publicKey } = generateKeyPairSync('ed25519');
-const oauth = createFirebaseOAuth({
+const options = {
   issuer, app: admin,
   firebase: { projectId: PROJECT_ID, authDomain: 'example.test', appId: 'test', apiKey: 'test' },
   env: {
@@ -22,7 +25,8 @@ const oauth = createFirebaseOAuth({
         publicKey: publicKey.export({ type: 'spki', format: 'pem' }) }],
     }),
   },
-});
+};
+const oauth = createFirebaseOAuth(options);
 
 type EmuClient = Awaited<ReturnType<typeof createEmuClient>>;
 let user: EmuClient;
@@ -47,7 +51,7 @@ function form(path: string, values: Record<string, string>, headers?: HeadersIni
   return handle(path, { method: 'POST', body: new URLSearchParams(values), headers });
 }
 
-async function start() {
+async function start(scope = 'spaces:write') {
   const registration = await handle('/register', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ client_name: '<script>unsafe</script>', redirect_uris: [redirectUri] }),
@@ -57,13 +61,13 @@ async function start() {
   const verifier = opaque();
   const parameters = new URLSearchParams({
     client_id: clientId, redirect_uri: redirectUri, state: 'example-state', response_type: 'code',
-    code_challenge_method: 'S256', code_challenge: digest(verifier), resource, scope: 'spaces:write',
+    code_challenge_method: 'S256', code_challenge: digest(verifier), resource, scope,
   });
   const page = await handle('/authorize?' + parameters);
   expect(page.status).toBe(200);
   const html = await page.text();
   expect(html).toContain('&lt;script&gt;unsafe&lt;/script&gt;');
-  expect(html).toContain('スペースや回路の作成・編集・削除');
+  if (scope === 'spaces:write') expect(html).toContain('スペースや回路の作成・編集・削除');
   const cookie = page.headers.get('set-cookie')?.split(';')[0];
   const ticket = /name="ticket" value="([^"]+)"/.exec(html)?.[1];
   if (!cookie || !ticket) throw new Error('Missing consent proof');
@@ -170,10 +174,166 @@ describe('hosted MCP OAuth', () => {
 
   it('denies client SDK reads and writes to internal OAuth collections', async () => {
     for (const name of ['mcpOAuthClients', 'mcpOAuthCodes', 'mcpOAuthGrants', 'mcpOAuthRefreshTokens',
-      'mcpOAuthRevokedTokens', 'mcpRevokedUsers']) {
+      'mcpOAuthRevokedTokens', 'mcpRevokedUsers', 'mcpAudit', 'mcpConfirmations', 'mcpControl',
+      'mcpDailyUsage', 'mcpUserDailyUsage']) {
       const ref = doc(user.db, name, 'example');
       await expect(getDoc(ref)).rejects.toMatchObject({ code: 'permission-denied' });
       await expect(setDoc(ref, { uid: user.uid })).rejects.toMatchObject({ code: 'permission-denied' });
+    }
+  });
+});
+
+async function withHttp(run: (url: string) => Promise<void>, env: NodeJS.ProcessEnv = options.env) {
+  const server = createMcpHttpServer({ ...options, env, inviteOrigin: issuer });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('Missing HTTP port');
+    await run('http://127.0.0.1:' + address.port);
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
+}
+
+describe('hosted MCP over HTTP', () => {
+  it('negotiates stateless MCP, verifies origins and executes one owner-confirmed deletion', async () => {
+    const consent = await start();
+    const { access_token } = await (await consent.exchange(await authorizeAndGetCode(consent))).json();
+    const readConsent = await start('spaces:read');
+    const reader = await (await readConsent.exchange(await authorizeAndGetCode(readConsent))).json();
+    const idToken = await user.auth.currentUser?.getIdToken();
+    const other = await createEmuClient('different-owner', { user: 'different-owner' });
+    const otherToken = await other.auth.currentUser?.getIdToken();
+    await other.dispose();
+    const db = getFirestore(admin);
+    const spaceId = 'a'.repeat(48);
+    const spaceName = '<script>private name</script>';
+    const space = db.collection('spaces').doc(spaceId);
+    await space.set({ ownerUid: user.uid, name: spaceName, deletedAt: null, rev: 1 });
+    await withHttp(async (url) => {
+      const rpc = (method: string, params?: unknown, headers?: HeadersInit, id: number | null = 1) => {
+        const all = new Headers(headers);
+        all.set('Content-Type', 'application/json');
+        all.set('Accept', 'application/json, text/event-stream');
+        if (!all.has('Authorization')) all.set('Authorization', 'Bearer ' + access_token);
+        return fetch(url + '/mcp', { method: 'POST', headers: all,
+          body: JSON.stringify({ jsonrpc: '2.0', ...(id !== null && { id }), method, params }) });
+      };
+      expect((await fetch(url + '/mcp')).status).toBe(405);
+      expect((await rpc('ping', undefined, { Origin: 'https://elsewhere.example' })).status).toBe(403);
+      const invalid = await rpc('ping', undefined, { Authorization: 'Bearer invalid' });
+      expect(invalid.status).toBe(401);
+      expect(invalid.headers.get('www-authenticate')).toContain(issuer + '/.well-known/oauth-protected-resource/mcp');
+      const initialized = await rpc('initialize', {
+        protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '1' },
+      }, { Origin: issuer });
+      expect(initialized.headers.get('access-control-allow-origin')).toBe(issuer);
+      expect(await initialized.json()).toMatchObject({ result: { protocolVersion: '2025-11-25' } });
+      expect((await rpc('notifications/initialized', undefined, undefined, null)).status).toBe(202);
+      expect((await rpc('ping', undefined, { 'MCP-Protocol-Version': 'invalid' })).status).toBe(400);
+
+      const wrongScope = await rpc('tools/call', { name: 'delete_space', arguments: { spaceId } },
+        { Authorization: 'Bearer ' + reader.access_token });
+      expect(wrongScope.status).toBe(403);
+      expect(wrongScope.headers.get('www-authenticate')).toContain('error="insufficient_scope"');
+
+      const remove = (confirmationId?: string) => rpc('tools/call', {
+        name: 'delete_space', arguments: { spaceId, confirmationId },
+      });
+      const issued = await (await remove()).json();
+      const prompt = issued.result.structuredContent.result;
+      expect(prompt.status).toBe('confirmation_required');
+      expect((await space.get()).get('deletedAt')).toBeNull();
+      const confirmation = new URL(prompt.confirmUrl);
+      const page = await fetch(url + confirmation.pathname);
+      expect(page.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+      expect(await page.text()).toContain('削除操作の確認');
+
+      const decide = (action: string, token = idToken, name = spaceName, origin = issuer) =>
+        fetch(url + confirmation.pathname, { method: 'POST', headers: {
+          Origin: origin, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json',
+        }, body: JSON.stringify({ action, spaceNameConfirmation: name }) });
+      expect((await decide('inspect', otherToken)).status).toBe(404);
+      expect((await decide('approve', idToken, spaceName, 'https://elsewhere.example')).status).toBe(403);
+      expect(await (await decide('inspect')).json()).toMatchObject({ status: 'pending', requiresSpaceNameConfirmation: true });
+      expect((await decide('approve', idToken, 'wrong')).status).toBe(409);
+      expect(await (await decide('approve')).json()).toMatchObject({ status: 'approved' });
+      expect((await space.get()).get('deletedAt')).toBeNull();
+      expect(await (await remove(prompt.confirmationId)).json()).toMatchObject({ result: { isError: false } });
+      expect((await space.get()).get('deletedAt')).not.toBeNull();
+      expect(await (await remove(prompt.confirmationId)).json()).toMatchObject({ result: {
+        structuredContent: { error: { code: 'confirmation_consumed' } },
+      } });
+      const entries = await db.collection('mcpAudit').get();
+      const audit = entries.docs.map((entry) => entry.data());
+      expect(audit.map((entry) => entry.outcome).sort()).toEqual(['confirmation_required', 'error', 'success']);
+      const success = audit.find((entry) => entry.outcome === 'success');
+      expect(success).toMatchObject({ uid: user.uid, clientId: consent.clientId, tool: 'delete_space',
+        spaceId, changedFields: ['deletedAt'] });
+      expect(JSON.stringify(audit)).not.toContain(spaceName);
+      expect(JSON.stringify(audit)).not.toContain(access_token);
+      expect(success?.expireAt.toMillis() - Date.parse(success?.timestamp)).toBe(90 * 86_400_000);
+    });
+  });
+
+  it('limits dynamic registration by IP before processing the eleventh request', async () => {
+    await withHttp(async (url) => {
+      for (let index = 0; index <= 10; index++) {
+        const response = await fetch(url + '/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '192.0.2.' + index },
+          body: JSON.stringify({ client_name: 'Client', redirect_uris: [redirectUri] }),
+        });
+        expect(response.status).toBe(index < 10 ? 201 : 429);
+      }
+    });
+  });
+
+  it('shares the circuit breaker across instances and resets counters on the next day', async () => {
+    const db = getFirestore(admin);
+    let now = Date.parse('2027-01-03T12:00:00Z');
+    const a = createRuntime(db, undefined, () => now);
+    const b = createRuntime(db, undefined, () => now);
+    expect(await a.reserve({ reads: 24_997, writes: 0 })).toBe('allowed');
+    const results = await Promise.all([a.reserve({ reads: 1, writes: 0 }), b.reserve({ reads: 1, writes: 0 })]);
+    expect(results.sort()).toEqual(['allowed', 'stopped']);
+    expect(await b.reserve({ reads: 0, writes: 0 })).toBe('stopped');
+    now += 86_400_000;
+    expect(await b.reserve({ reads: 0, writes: 9_999 })).toBe('allowed');
+    expect(await a.reserve({ reads: 0, writes: 0 })).toBe('stopped');
+  });
+
+  it('enforces per-user write budgets and honors the runtime and environment stop modes', async () => {
+    const db = getFirestore(admin);
+    const runtime = createRuntime(db, undefined, () => Date.parse('2027-01-05T12:00:00Z'));
+    const ref = db.collection('mcpUserDailyUsage').doc('2027-01-05-' + digest(user.uid));
+    await ref.set({ read: 999, write: 299 });
+    const call = { uid: user.uid, scope: 'write' } as const;
+    expect(await runtime.reserve({ reads: 0, writes: 0 }, call)).toBe('allowed');
+    expect(await runtime.reserve({ reads: 0, writes: 0 }, call)).toBe('user_limit');
+    expect(await runtime.reserve({ reads: 0, writes: 0 }, { ...call, scope: 'read' })).toBe('allowed');
+    expect(await runtime.reserve({ reads: 0, writes: 0 }, { ...call, scope: 'read' })).toBe('user_limit');
+
+    const consent = await start();
+    const { access_token } = await (await consent.exchange(await authorizeAndGetCode(consent))).json();
+    const control = db.doc('mcpControl/runtime');
+    await control.set({ mode: 'disabled' });
+    try {
+      await withHttp(async (url) => {
+        expect((await fetch(url + '/register', { method: 'POST' })).status).toBe(503);
+        expect((await fetch(url + '/healthz')).status).toBe(204);
+      });
+      await withHttp(async (url) => {
+        const list = await fetch(url + '/mcp', { method: 'POST', headers: {
+          Authorization: 'Bearer ' + access_token, 'Content-Type': 'application/json',
+        }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) });
+        const { result } = await list.json();
+        expect(result.tools).not.toHaveLength(0);
+        expect(result.tools.every((tool: { annotations: { readOnlyHint: boolean } }) => tool.annotations.readOnlyHint)).toBe(true);
+      }, { ...options.env, MCP_MODE: 'read_only' });
+    } finally {
+      await control.delete();
     }
   });
 });

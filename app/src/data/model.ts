@@ -5,6 +5,15 @@ import { sortParts } from '@/engine/circuit';
 /** チャンネルメモ。キーはチャンネル番号の10進の文字列（'1'〜'999'）。 */
 export type MemoMap = Readonly<Record<string, string>>;
 
+export function sanitizeChecks(raw: unknown): CheckMap {
+  if (!raw || typeof raw !== 'object') return {};
+  const result: Record<string, true> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (value === true) result[key] = true;
+  }
+  return result;
+}
+
 /** 配線チェック（P09）。キーは `${partId}:${rowId}`、値は常に true。 */
 export type CheckMap = Readonly<Record<string, true>>;
 

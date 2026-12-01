@@ -2,6 +2,9 @@
   "name": "conflux-mcp-server",
   "private": true,
   "type": "module",
+  "scripts": {
+    "start": "node dist/main.js"
+  },
   "dependencies": {
     "firebase-admin": "14.5.1",
     "jose": "6.2.19"
