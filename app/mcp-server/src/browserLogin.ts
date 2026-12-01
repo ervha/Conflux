@@ -23,20 +23,50 @@ export const loginMarkup = `  <section id="login" aria-label="ログイン">
   <p id="status" role="status">ログインを準備しています。</p>
 `;
 
+export const browserLogo = `<div class="brand" aria-label="Conflux">
+  <svg viewBox="-3 0 150 144" aria-hidden="true" focusable="false">
+    <rect x="0" y="6" width="62" height="48" rx="10" fill="none" stroke="#ece7db" stroke-width="4"/>
+    <rect x="82" y="90" width="62" height="48" rx="10" fill="none" stroke="#ece7db" stroke-width="4"/>
+    <path d="M62 30 C 96 30, 48 114, 82 114" stroke="#ece7db" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <circle cx="62" cy="30" r="7" fill="#c9a24d"/>
+    <circle cx="82" cy="114" r="7" fill="#22201c" stroke="#ece7db" stroke-width="3.5"/>
+    <circle cx="31" cy="30" r="4" fill="#ece7db"/>
+    <circle cx="113" cy="114" r="4" fill="#ece7db"/>
+  </svg><span>Conflux</span>
+</div>`;
+
 export function browserStyle(nonce: string) {
   return `<style nonce="${nonce}">
-  :root { color-scheme: light dark; font: 100%/1.55 system-ui, sans-serif; }
+  :root { color-scheme: light; font: 100%/1.6 'IBM Plex Sans JP', 'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', system-ui, sans-serif; color: oklch(0.18 0.012 250); background: oklch(0.975 0.004 248); }
+  * { box-sizing: border-box; }
   body { margin: 0; padding: clamp(1rem, 5vw, 3rem); }
-  main { max-width: 34rem; margin: 0 auto; }
-  h1 { font-size: 1.65rem; margin-bottom: 1.25rem; }
-  h2 { font-size: 1.15rem; margin-top: 1.5rem; }
-  dd { margin: 0 0 .75rem; overflow-wrap: anywhere; }
-  dt, label { font-weight: 600; }
-  input, button { font: inherit; padding: .5rem .75rem; }
-  input:not([type=hidden]) { display: block; box-sizing: border-box; width: 100%; margin: .25rem 0 .75rem; }
-  button { cursor: pointer; margin: .25rem .4rem .25rem 0; }
-  #decision { margin-top: 1.25rem; }
-  :focus-visible { outline: 2px solid Highlight; outline-offset: 3px; }
+  main { max-width: 36rem; margin: 0 auto; padding: clamp(1.25rem, 4vw, 2.5rem); background: oklch(0.996 0.002 248); border: 1px solid oklch(0.885 0.006 248); border-radius: .75rem; box-shadow: 0 4px 18px rgb(0 0 0 / .04); }
+  .brand { display: flex; align-items: center; gap: .65rem; margin-bottom: 1.75rem; font-size: 1.125rem; font-weight: 600; }
+  .brand svg { width: 2.5rem; height: 2.5rem; padding: .35rem; border-radius: .5rem; background: #22201c; }
+  h1 { margin: 0 0 1.5rem; font-size: 1.5rem; line-height: 1.4; }
+  h2 { margin: 1.5rem 0 .75rem; font-size: 1.0625rem; }
+  dl { margin: 0; padding: 1rem; background: oklch(0.955 0.005 248); border-radius: .5rem; }
+  dt, label { font-size: .875rem; font-weight: 600; }
+  dt { color: oklch(0.46 0.01 250); }
+  dd { margin: .2rem 0 1rem; overflow-wrap: anywhere; }
+  dd:last-child { margin-bottom: 0; }
+  ul { margin: 0; padding-left: 1.5rem; }
+  p { overflow-wrap: anywhere; }
+  input, button { font: inherit; border-radius: .5rem; }
+  input:not([type=hidden]) { display: block; width: 100%; margin: .25rem 0 .75rem; padding: .625rem .75rem; color: inherit; background: white; border: 1px solid oklch(0.865 0.008 248); }
+  button { padding: .625rem 1rem; color: oklch(0.22 0.012 250); background: oklch(0.948 0.005 248); border: 1px solid oklch(0.885 0.006 248); cursor: pointer; margin: .25rem .4rem .25rem 0; }
+  button:hover:not(:disabled) { background: oklch(0.935 0.007 248); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  #approve, #confirmation button[value=approve] { color: oklch(0.985 0.002 248); background: oklch(0.24 0.015 250); border-color: oklch(0.24 0.015 250); }
+  #approve:hover:not(:disabled), #confirmation button[value=approve]:hover:not(:disabled) { background: oklch(0.32 0.015 250); }
+  #login, #signed-in, #confirmation, #decision { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid oklch(0.885 0.006 248); }
+  #login h2, #confirmation h2 { margin-top: 0; }
+  #email-login { margin-top: 1rem; }
+  #status { color: oklch(0.46 0.01 250); font-size: .875rem; }
+  #status:empty { display: none; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid oklch(0.47 0.12 248); outline-offset: 3px; }
+  @media (max-width: 480px) { #decision button, #confirmation button { width: 100%; margin: .25rem 0; } }
 </style>
 `;
 }
