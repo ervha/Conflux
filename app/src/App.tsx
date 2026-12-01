@@ -11,7 +11,8 @@ import {
   type OpenedSpaceContext,
 } from '@/backend';
 import { EditorTour } from '@/guide/EditorTour';
-import { hasSeenEditorTour } from '@/guide/editorTour';
+import { EditorTourIntroDialog } from '@/guide/EditorTourIntroDialog';
+import { hasSeenEditorTour, recordEditorTourSeen } from '@/guide/editorTour';
 import { useOwnerPreview } from '@/backend/useOwnerPreview';
 import {
   BoardWorkspace,
@@ -84,13 +85,27 @@ export function App({ backend: injectedBackend, onOwnerPreviewChange }: AppProps
     });
   });
   const normalBackend = injectedBackend ?? ownedBackend;
-  const [tourOpen, setTourOpen] = useState(() =>
+  const [tourPhase, setTourPhase] = useState<'closed' | 'intro' | 'running'>(() =>
     launch.dialog === 'none'
       && !parseInviteFromLocation(window.location, resolveAppBaseUrl())
-      && !hasSeenEditorTour(),
+      && !hasSeenEditorTour()
+      ? 'intro'
+      : 'closed',
   );
   const editor = useRef<HTMLDivElement>(null);
   const { previewBackend, onChange } = useOwnerPreview(normalBackend);
+  const tourRunning = tourPhase === 'running';
+  const tourActive = tourPhase !== 'closed';
+
+  const focusTourReturn = () => {
+    requestAnimationFrame(() => editor.current?.querySelector<HTMLElement>('[data-tour-return]')?.focus());
+  };
+
+  const skipTourIntro = () => {
+    recordEditorTourSeen();
+    setTourPhase('closed');
+    focusTourReturn();
+  };
 
   useEffect(() => {
     if (injectedBackend) return;
@@ -105,7 +120,7 @@ export function App({ backend: injectedBackend, onOwnerPreviewChange }: AppProps
 
   return (
     <>
-      <div ref={editor} className="contents" inert={tourOpen}>
+      <div ref={editor} className="contents" inert={tourRunning}>
         <EditorWorkspace
           key={previewBackend ? 'owner-preview' : 'default'}
           backend={previewBackend ?? normalBackend}
@@ -115,16 +130,21 @@ export function App({ backend: injectedBackend, onOwnerPreviewChange }: AppProps
             if (enabled) onOwnerPreviewChange?.(true);
             onChange(enabled);
           })}
-          onStartTour={() => setTourOpen(true)}
-          tourOpen={tourOpen}
+          onStartTour={() => setTourPhase('intro')}
+          tourOpen={tourActive}
         />
       </div>
-      {tourOpen && (
+      <EditorTourIntroDialog
+        open={tourPhase === 'intro'}
+        onStart={() => setTourPhase('running')}
+        onSkip={skipTourIntro}
+      />
+      {tourRunning && (
         <EditorTour
           theme={document.documentElement.classList.contains('dark') ? 'dark' : resolveThemeMode(loadLocalUserPreferences().theme)}
           onClose={() => {
-            setTourOpen(false);
-            requestAnimationFrame(() => editor.current?.querySelector<HTMLElement>('[data-tour-return]')?.focus());
+            setTourPhase('closed');
+            focusTourReturn();
           }}
         />
       )}

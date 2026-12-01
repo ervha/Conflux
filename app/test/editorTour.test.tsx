@@ -4,11 +4,17 @@ import { App } from '@/App';
 import { EDITOR_TOUR_SEEN_KEY, editorTourSteps } from '@/guide/editorTour';
 import { PracticeBoard } from '@/guide/PracticeBoard';
 
-it('初回だけ表示し、スキップで元の盤面に戻る', async () => {
+it('初回は説明ポップアップを表示し、「ガイドを始める」でツアーを開始する', async () => {
   localStorage.removeItem(EDITOR_TOUR_SEEN_KEY);
   const first = render(<App />);
-  const tour = screen.getByRole('dialog', { name: 'ガイドツアー' });
+  expect(screen.queryByRole('dialog', { name: 'ガイドツアー' })).not.toBeInTheDocument();
+  const intro = screen.getByRole('dialog', { name: 'ガイドツアーのご案内' });
   const originalBoard = await screen.findByRole('toolbar', { name: '盤面操作', hidden: true });
+  expect(within(intro).getAllByRole('button')).toHaveLength(2);
+  fireEvent.click(within(intro).getByRole('button', { name: 'ガイドを始める' }));
+  expect(screen.queryByRole('dialog', { name: 'ガイドツアーのご案内' })).not.toBeInTheDocument();
+
+  const tour = screen.getByRole('dialog', { name: 'ガイドツアー' });
   expect(within(tour).getByRole('button', { name: '戻る' })).toBeDisabled();
   fireEvent.click(within(tour).getByRole('button', { name: '次へ' }));
   expect(within(tour).getByRole('heading')).toHaveTextContent('パーツをつなぐ');
@@ -20,14 +26,35 @@ it('初回だけ表示し、スキップで元の盤面に戻る', async () => {
   first.unmount();
 
   render(<App />);
+  expect(screen.queryByRole('dialog', { name: 'ガイドツアーのご案内' })).not.toBeInTheDocument();
   expect(screen.queryByRole('dialog', { name: 'ガイドツアー' })).not.toBeInTheDocument();
 });
 
-it.each(['ヘルプ', '設定'])('%s からガイドツアーを再生できる', async (entry) => {
+it('説明ポップアップで「スキップ」を選ぶとツアーを開始せず、以降は自動で出さない', async () => {
+  localStorage.removeItem(EDITOR_TOUR_SEEN_KEY);
+  const first = render(<App />);
+  const intro = screen.getByRole('dialog', { name: 'ガイドツアーのご案内' });
+  const originalBoard = await screen.findByRole('toolbar', { name: '盤面操作', hidden: true });
+  fireEvent.click(within(intro).getByRole('button', { name: 'スキップ' }));
+  expect(screen.queryByRole('dialog', { name: 'ガイドツアーのご案内' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('dialog', { name: 'ガイドツアー' })).not.toBeInTheDocument();
+  expect(screen.getByRole('toolbar', { name: '盤面操作' })).toBe(originalBoard);
+  expect(localStorage.getItem(EDITOR_TOUR_SEEN_KEY)).toBe('1');
+  first.unmount();
+
+  render(<App />);
+  expect(screen.queryByRole('dialog', { name: 'ガイドツアーのご案内' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('dialog', { name: 'ガイドツアー' })).not.toBeInTheDocument();
+});
+
+it.each(['ヘルプ', '設定'])('%s から説明ポップアップ経由でガイドツアーを再生できる', async (entry) => {
   render(<App />);
   fireEvent.click(screen.getByRole('button', { name: entry }));
   const dialog = await screen.findByRole('dialog', { name: entry });
   fireEvent.click(within(dialog).getByRole('button', { name: 'ガイドツアーを再生' }));
+  const intro = screen.getByRole('dialog', { name: 'ガイドツアーのご案内' });
+  expect(screen.queryByRole('dialog', { name: 'ガイドツアー' })).not.toBeInTheDocument();
+  fireEvent.click(within(intro).getByRole('button', { name: 'ガイドを始める' }));
   const replay = screen.getByRole('dialog', { name: 'ガイドツアー' });
   expect(within(replay).getByRole('heading')).toHaveTextContent('パーツを追加する');
   fireEvent.click(within(replay).getByRole('button', { name: 'スキップ' }));
