@@ -2,10 +2,10 @@
 // スペース・パーツ・配線チェックを別々のキーに保存し、1件の破損が全体に広がらないようにする。
 // 読めない項目は上書きも削除もせず quarantine/ に原文を退避し、保存先そのものが読めなければ失敗にする。
 import { savedPartShapeSchema, type Part } from '@/domain';
-import { sanitizeChecks } from '../checks';
 import {
   DEFAULT_SPACE_NAME,
   isExpired,
+  sanitizeChecks,
   type CheckMap,
   type MemoMap,
   type SpaceContent,
