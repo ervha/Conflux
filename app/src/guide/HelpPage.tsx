@@ -6,6 +6,7 @@ import { ReferenceSidebarNav } from '@/shell/ReferenceSidebarNav';
 import { PageTelemetry } from '@/telemetry/PageTelemetry';
 
 import { KeyboardShortcutList } from './KeyboardShortcutList';
+import { McpHelp } from './McpHelp';
 
 const sections = [
   {
@@ -67,6 +68,11 @@ const sections = [
       <p>.conflux は gzip で圧縮するため、ファイル容量を抑えられます。JSON は無圧縮のため、同じスペースを書き出すと .conflux より容量が大きくなる傾向があります。</p>
       <p>盤面の「SVG保存」または「PNG保存」で、盤面全体を画像として保存できます。</p>
     </>,
+  },
+  {
+    id: 'mcp',
+    title: 'AI との連携（MCP）',
+    content: <McpHelp />,
   },
   {
     id: 'support',
