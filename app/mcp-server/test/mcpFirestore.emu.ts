@@ -3,10 +3,10 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { disableNetwork, enableNetwork } from 'firebase/firestore';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { z } from 'zod';
-import { createFirestoreSpaceStore } from '../../mcp-server/src/firestoreSpaceStore';
+import { createFirestoreSpaceStore } from '../src/firestoreSpaceStore';
 import { createInvite, createSpace, joinWithInvite, openFirestoreSpace, SpaceSession } from '@/data';
 import { createCore, type Access } from '@/mcp/core';
-import { PROJECT_ID, clearEmulatorData, createEmuClient, makeEmuPart } from './emulator';
+import { PROJECT_ID, clearEmulatorData, createEmuClient, makeEmuPart } from '../../test/emu/emulator';
 
 const response = z.object({ structuredContent: z.object({ result: z.unknown().optional(), error: z.unknown().optional() }) });
 const idResult = z.object({ partId: z.string() });
