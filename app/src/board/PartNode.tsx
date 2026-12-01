@@ -326,7 +326,7 @@ function PartNodeComponent({ id, selected }: NodeProps<PartFlowNode>) {
   const badges = buildStateBadges(part, nodeState, issues);
   const hasInteractiveSend = rows.some((r) => isSendType(r.type));
   const triggerKind = CUBE_TYPES[part.cubeType].userTriggerKind;
-  const triggerAxis = triggerKind === 'touch' ? '接触' : triggerKind === 'access' ? 'アクセス' : null;
+  const triggerAxis = triggerKind === 'touch' ? '接触' : triggerKind === 'access' ? 'アクセス' : triggerKind === 'action' ? 'アクション' : null;
   const triggerEnabled = canUserTrigger(part.cubeType, nodeState);
   const triggerLabel = isSwitchCube(part.cubeType)
     ? `${triggerAxis}で${nodeState.isPoweredOn ? 'OFF' : 'ON'}にする`

@@ -1078,7 +1078,8 @@ describe('BoardWorkspace (P06)', () => {
       parts: [
         { id: 'touch', name: '接触で操作するパーツ', cubeType: CubeType.footSwitch, isTouchable: true },
         { id: 'access', name: 'アクセスで操作するパーツ', cubeType: CubeType.accessSwitch },
-        { id: 'counter', name: '直接操作のないパーツ', cubeType: CubeType.counter },
+        { id: 'counter', name: '直接操作のないパーツ', cubeType: CubeType.commonOther },
+        { id: 'action', name: 'アクションエリア', cubeType: CubeType.actionArea },
       ].map(({ isTouchable = false, ...part }, index) => ({
         ...createPart({ ...part, spaceId: seed.spaceId, order: String(index), x: index * 320 }),
         isVisible: false,
@@ -1092,6 +1093,7 @@ describe('BoardWorkspace (P06)', () => {
     const touch = within(await screen.findByTestId('rf__node-touch'));
     const access = within(await screen.findByTestId('rf__node-access'));
     const counter = within(await screen.findByTestId('rf__node-counter'));
+    const action = within(await screen.findByTestId('rf__node-action'));
     const flags = ['表示OFF', '接触OFF', 'アクセスOFF', '送受信OFF'];
     for (const flag of flags) expect(access.getByText(flag)).toBeVisible();
     expect(touch.queryByText('接触OFF')).not.toBeInTheDocument();
@@ -1104,6 +1106,7 @@ describe('BoardWorkspace (P06)', () => {
     expect(touch.getByText('送受信OFF')).toBeVisible();
     expect(access.getByRole('button', { name: 'アクセスでONにする' })).toBeDisabled();
     expect(access.queryByRole('button', { name: /^接触/ })).not.toBeInTheDocument();
+    expect(action.getByRole('button', { name: 'アクション' })).toBeEnabled();
     expect(counter.getAllByRole('button')).toEqual([
       counter.getByRole('button', { name: '直接操作のないパーツの操作メニュー' }),
     ]);

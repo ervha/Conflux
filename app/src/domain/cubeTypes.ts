@@ -68,7 +68,7 @@ export interface CubeTypeDef {
   /** 初期状態の「アクセス」を設定できるか（現行の isAccessibleSupported）。 */
   readonly accessibleSupported: boolean;
   /** 直接操作に使う経路。未割り当ての種別では省略する。 */
-  readonly userTriggerKind?: 'touch' | 'access';
+  readonly userTriggerKind?: 'touch' | 'access' | 'action';
   /** 判定エリアか（現行の isArea）。新規作成時の表示とコネクト送受信の初期値に使う。 */
   readonly area: boolean;
 }
@@ -79,28 +79,30 @@ export const CUBE_TYPES = {
   [CubeType.footSwitchB]: def('フットスイッチB', CubeCategory.basic, { userTriggerKind: 'touch', maxSend: 2, accessibleSupported: true }),
   [CubeType.accessSwitch]: def('アクセススイッチ', CubeCategory.basic, { userTriggerKind: 'access', maxSend: 2, accessibleSupported: true }),
   [CubeType.commonOther]: def('共通/その他', CubeCategory.basic, { maxSend: 0, accessibleSupported: true }),
-  [CubeType.logicAnd]: def('混合キューブ', CubeCategory.logic, { maxReceive: 2 }),
-  [CubeType.counter]: def('カウントアップキューブ', CubeCategory.logic, { maxReceive: 2 }),
-  [CubeType.delay]: def('ディレイキューブ', CubeCategory.logic, { maxReceive: 7 }),
-  [CubeType.random]: def('ランダムキューブ', CubeCategory.logic, { maxSend: 5, maxReceive: 7 }),
-  [CubeType.timerA]: def('タイマーキューブ', CubeCategory.timerSound, { maxReceive: 3 }),
-  [CubeType.timerB]: def('タイマーキューブB (減少)', CubeCategory.timerSound, { maxReceive: 3 }),
-  [CubeType.textEffect]: def('テキスト演出キューブ', CubeCategory.timerSound),
-  [CubeType.soundA]: def('サウンドキューブ', CubeCategory.timerSound),
-  [CubeType.soundB]: def('サウンドキューブB (歓声・拍手・ブーイング)', CubeCategory.timerSound),
+  [CubeType.logicAnd]: def('混合キューブ', CubeCategory.logic, { userTriggerKind: 'touch', maxReceive: 2 }),
+  [CubeType.counter]: def('カウントアップキューブ', CubeCategory.logic, { userTriggerKind: 'touch', maxReceive: 2 }),
+  [CubeType.delay]: def('ディレイキューブ', CubeCategory.logic, { userTriggerKind: 'touch', maxReceive: 7 }),
+  [CubeType.random]: def('ランダムキューブ', CubeCategory.logic, { userTriggerKind: 'touch', maxSend: 5, maxReceive: 7 }),
+  [CubeType.timerA]: def('タイマーキューブ', CubeCategory.timerSound, { userTriggerKind: 'touch', maxReceive: 3 }),
+  [CubeType.timerB]: def('タイマーキューブB (減少)', CubeCategory.timerSound, { userTriggerKind: 'touch', maxReceive: 3 }),
+  [CubeType.textEffect]: def('テキスト演出キューブ', CubeCategory.timerSound, { userTriggerKind: 'touch' }),
+  [CubeType.soundA]: def('サウンドキューブ', CubeCategory.timerSound, { userTriggerKind: 'touch' }),
+  [CubeType.soundB]: def('サウンドキューブB (歓声・拍手・ブーイング)', CubeCategory.timerSound, { userTriggerKind: 'touch' }),
   [CubeType.arksDecoy]: def('アークスデコイ', CubeCategory.gimmick, { userTriggerKind: 'access', accessibleSupported: true }),
   [CubeType.messagePack]: def('メッセージパック', CubeCategory.gimmick, { userTriggerKind: 'access', accessibleSupported: true, touchableSupported: false }),
   [CubeType.teleporter]: def('スペース内テレポーター', CubeCategory.gimmick, {
+    userTriggerKind: 'access',
     touchableSupported: false,
     accessibleSupported: true,
   }),
   [CubeType.transferGate]: def('転移門', CubeCategory.gimmick, {
+    userTriggerKind: 'access',
     touchableSupported: false,
     accessibleSupported: true,
   }),
-  [CubeType.floatingMine]: def('フローティングマイン', CubeCategory.gimmick),
-  [CubeType.touchArea]: def('接触判定エリア', CubeCategory.area, { area: true }),
-  [CubeType.actionArea]: def('アクション判定エリア', CubeCategory.area, { area: true, touchableSupported: false }),
+  [CubeType.floatingMine]: def('フローティングマイン', CubeCategory.gimmick, { userTriggerKind: 'touch' }),
+  [CubeType.touchArea]: def('接触判定エリア', CubeCategory.area, { userTriggerKind: 'touch', area: true }),
+  [CubeType.actionArea]: def('アクション判定エリア', CubeCategory.area, { userTriggerKind: 'action', area: true, touchableSupported: false }),
 } as const satisfies Record<CubeTypeId, CubeTypeDef>;
 
 function def(label: string, category: CubeCategoryId, overrides: Partial<CubeTypeDef> = {}): CubeTypeDef {
