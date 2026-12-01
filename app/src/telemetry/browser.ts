@@ -1,17 +1,25 @@
 import {
-  getLocalTelemetryEnabled, saveLocalTelemetryEnabled, subscribeLocalTelemetryEnabled,
+  getLocalTelemetryEnabled, saveLocalTelemetryEnabled, subscribeLocalTelemetryEnabled, TELEMETRY_PREFERENCE_KEY,
 } from '@/data/localUserPreferences';
-import { resolveFirebaseConfig } from '@/data/firebaseConfig';
+import { PRODUCTION_FIREBASE_CONFIG, resolveFirebaseConfig } from '@/data/firebaseConfig';
 import { isCompactLayout } from '@/shell/useCompactLayout';
-import { createTelemetry, TELEMETRY_BUFFER_KEY } from './core';
+import { createTelemetry, TELEMETRY_BUFFER_KEY, type StorageAccess, type TelemetrySink } from './core';
+import { flushTelemetry } from './flush';
+import { TELEMETRY_DELAY_MS, TELEMETRY_NOTICE_EVENT, TELEMETRY_NOTICE_KEY } from './notice';
+import { telemetryReleased } from './release';
 import type { TelemetryDimensions, TelemetryPage } from './schema';
 
-function isPreview() {
+function browserTarget() {
   try {
-    return !resolveFirebaseConfig(new URLSearchParams(window.location.search).get('backend'));
+    return resolveFirebaseConfig(new URLSearchParams(window.location.search).get('backend'));
   } catch {
-    return true;
+    return null;
   }
+}
+
+export function isProductionTelemetryPage() {
+  return !import.meta.env.CONFLUX_PREVIEW && !import.meta.env.DEV && !navigator.webdriver
+    && browserTarget()?.config.projectId === PRODUCTION_FIREBASE_CONFIG.projectId;
 }
 
 function findLoadedChunk(source: string): string | undefined {
@@ -54,7 +62,67 @@ export function startBrowserTelemetry({
     setItem: (key, value) => window.localStorage.setItem(key, value),
     removeItem: (key) => window.localStorage.removeItem(key),
   };
-  const preview = isPreview();
+  const preview = !browserTarget() || import.meta.env.MODE === 'local-preview';
+  const canRun = telemetryReleased && isProductionTelemetryPage();
+  const listeners = new AbortController();
+  const options = { signal: listeners.signal };
+  let sink: TelemetrySink | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let pending = false;
+  let flushRequested = false;
+  let optOutRevision = 0;
+  let lastRecordAt = 0;
+
+  function schedule(delay: number) {
+    if (!canRun || listeners.signal.aborted) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => void flush(), delay);
+  }
+
+  async function flush() {
+    if (!canRun) return;
+    if (pending) {
+      flushRequested = true;
+      return;
+    }
+    try {
+      const notice = storage.getItem(TELEMETRY_NOTICE_KEY);
+      if (notice === null) return;
+      const shownAt = notice === 'closed' ? 0 : Number(notice);
+      if (!Number.isSafeInteger(shownAt) || shownAt < 0) return;
+      const wait = shownAt + TELEMETRY_DELAY_MS - Date.now();
+      if (wait > 0) {
+        schedule(Math.max(wait, lastRecordAt + TELEMETRY_DELAY_MS - Date.now()));
+        return;
+      }
+      const revision = optOutRevision;
+      const canAcknowledge = () => revision === optOutRevision && getLocalTelemetryEnabled();
+      const canSend = () => canAcknowledge() && !listeners.signal.aborted && !isOwnerPreview() && !isPracticeBoard();
+      if (!canSend()) return;
+
+      pending = true;
+      const run = () => flushTelemetry({
+        storage, canSend, canAcknowledge,
+        send: async (payload, check) => {
+          const { createFirestoreTransport } = await import('./firestoreTransport');
+          if (!canSend()) return false;
+          sink ??= createFirestoreTransport({ config: PRODUCTION_FIREBASE_CONFIG, targetLabel: 'telemetry' });
+          return sink.send(payload, check);
+        },
+      });
+      if (navigator.locks) await navigator.locks.request(TELEMETRY_BUFFER_KEY, run);
+      else await run();
+    } catch {
+      // 送信やストレージのエラーは画面の動作に影響させない。
+    } finally {
+      pending = false;
+      if (flushRequested) {
+        flushRequested = false;
+        schedule(0);
+      }
+    }
+  }
+
   const telemetry = createTelemetry({
     storage,
     now: () => new Date(),
@@ -68,14 +136,28 @@ export function startBrowserTelemetry({
     }),
     dimensions: () => ({ viewport: isCompactLayout() ? 'compact' : 'regular', authBucket: authBucket() }),
     findChunk: findLoadedChunk,
+    onRecord() {
+      lastRecordAt = Date.now();
+      schedule(TELEMETRY_DELAY_MS);
+    },
   });
 
   discardPendingTelemetry();
-  const unsubscribe = subscribeLocalTelemetryEnabled(discardPendingTelemetry);
-  const listeners = new AbortController();
-  const options = { signal: listeners.signal };
+  const unsubscribe = subscribeLocalTelemetryEnabled(() => {
+    if (!getLocalTelemetryEnabled()) optOutRevision += 1;
+    discardPendingTelemetry();
+  });
+  if (canRun) {
+    window.addEventListener(TELEMETRY_NOTICE_EVENT, () => schedule(0), options);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') void flush();
+    }, options);
+    schedule(0);
+  }
   window.addEventListener('storage', (event) => {
+    if (event.key === TELEMETRY_PREFERENCE_KEY && event.newValue === 'off') optOutRevision += 1;
     if (event.key === TELEMETRY_BUFFER_KEY) discardPendingTelemetry();
+    if (event.key === TELEMETRY_NOTICE_KEY) schedule(0);
   }, options);
   window.addEventListener('error', (event) => {
     telemetry.recordError({
@@ -90,6 +172,7 @@ export function startBrowserTelemetry({
   return {
     dispose() {
       listeners.abort();
+      clearTimeout(timer);
       unsubscribe();
     },
     recordBoundaryError(reason: unknown) {
@@ -97,5 +180,3 @@ export function startBrowserTelemetry({
     },
   };
 }
-
-type StorageAccess = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
