@@ -186,6 +186,13 @@ describe('routing & firebaseConfig', () => {
       role: 'editor',
     });
 
+    const stagingInviteUrl = buildInviteUrl('https://conflux.reiun.com?backend=staging', '/', {
+      spaceId: 'space-1', token: 'token-1', role: 'viewer',
+    });
+    const staging = new URL(stagingInviteUrl);
+    expect(staging.pathname).toBe('/invite');
+    expect(Object.fromEntries(staging.searchParams)).toEqual({ backend: 'staging', space: 'space-1', token: 'token-1', role: 'viewer' });
+
     const subInviteUrl = buildInviteUrl('https://example.com', '/sub', {
       spaceId: 'sp-2',
       token: 'tok-456',
