@@ -13,6 +13,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useRef, type ChangeEvent } from 'react';
+import { BoardOverviewSection } from '@/board/BoardOverviewSection';
 import { hasPreviewControls, type AppBackend } from '@/backend';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -240,6 +241,8 @@ export function AppSidebar({
           </Button>
         )}
       </SidebarSection>
+
+      <BoardOverviewSection />
 
       <SidebarSection collapsible heading="スペースの入出力">
         <div className="flex flex-col gap-1.5">
