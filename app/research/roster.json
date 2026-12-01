@@ -22652,5 +22652,214 @@
   "rarity": "★5",
   "detailConfirmed": true,
   "wikiOnly": false
+ },
+ {
+  "id": "R-2057",
+  "name": "エアル：樹木B",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★1",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "id": "R-2058",
+  "name": "エアル：樹木C",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★1",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "id": "R-2059",
+  "name": "エアル：樹木D",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★1",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "id": "R-2060",
+  "name": "エアル：樹木E",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★1",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "id": "R-2061",
+  "name": "ノクト：コの字壁",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★1",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "id": "R-2062",
+  "name": "ノクト：タペストリーB",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★1",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "id": "R-2063",
+  "name": "ノクト：外壁B",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★1",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "id": "R-2064",
+  "name": "ノクト：外壁C",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★1",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "id": "R-2065",
+  "name": "ノクト：曲面壁",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★1",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "id": "R-2066",
+  "name": "ピッカリ",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★2",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "id": "R-2067",
+  "name": "リテナ：フロアハッチ",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★3",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "id": "R-2068",
+  "name": "リテナ：マット",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★1",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "id": "R-2069",
+  "name": "リテナ：三角外壁",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★2",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "id": "R-2070",
+  "name": "リテナ：三角外壁B",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★2",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "id": "R-2071",
+  "name": "リテナ：屋上三角床",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★2",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "id": "R-2072",
+  "name": "リテナ：斜め屋根",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★2",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "id": "R-2073",
+  "name": "リテナ：樹木B",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★1",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "id": "R-2074",
+  "name": "リテナ：樹木C",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★1",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "id": "R-2075",
+  "name": "リテナ：螺旋階段",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★3",
+  "detailConfirmed": true,
+  "wikiOnly": false
  }
 ]

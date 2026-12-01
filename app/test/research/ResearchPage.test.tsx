@@ -15,7 +15,7 @@ const sample = [
 
 it('パーツ ID は連番で、区分別の文書 ID は新形式に一致する', () => {
   expect(roster.map(({ id }) => id)).toEqual(
-    Array.from({ length: 2056 }, (_, index) => `R-${String(index + 1).padStart(4, '0')}`),
+    Array.from({ length: 2075 }, (_, index) => `R-${String(index + 1).padStart(4, '0')}`),
   );
   for (const { id } of roster) {
     for (const section of RESEARCH_KINDS) {
