@@ -1,5 +1,5 @@
 // Firebase 接続先の解決（本番 conflux-ngs、環境変数、確認用パラメータ ?backend=production / staging / emulator / preview）。
-// ローカルプレビューは確認用モードまたは ?backend=preview で有効にする。
+// ローカルプレビュー・ステージング・エミュレータは確認用ビルド（CONFLUX_PREVIEW）でのみ有効にする。
 import type { FirebaseOptions } from 'firebase/app';
 import type { EmulatorTarget } from './firebase';
 
@@ -48,19 +48,21 @@ export function resolveFirebaseConfig(
     };
   }
 
-  if (backendParam === 'staging') {
-    return {
-      config: STAGING_FIREBASE_CONFIG,
-      targetLabel: 'Firebase (ステージング: conflux-test-23667)',
-    };
-  }
+  if (import.meta.env.CONFLUX_PREVIEW) {
+    if (backendParam === 'staging') {
+      return {
+        config: STAGING_FIREBASE_CONFIG,
+        targetLabel: 'Firebase (ステージング: conflux-test-23667)',
+      };
+    }
 
-  if (backendParam === 'emulator') {
-    return {
-      config: EMULATOR_FIREBASE_CONFIG,
-      emulator: { host: '127.0.0.1', authPort: 9099, firestorePort: 8089 },
-      targetLabel: 'Firebase (エミュレータ)',
-    };
+    if (backendParam === 'emulator') {
+      return {
+        config: EMULATOR_FIREBASE_CONFIG,
+        emulator: { host: '127.0.0.1', authPort: 9099, firestorePort: 8089 },
+        targetLabel: 'Firebase (エミュレータ)',
+      };
+    }
   }
 
   const apiKey = typeof env.VITE_FIREBASE_API_KEY === 'string' ? env.VITE_FIREBASE_API_KEY.trim() : '';

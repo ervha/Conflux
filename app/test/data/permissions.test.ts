@@ -265,4 +265,45 @@ describe('routing & firebaseConfig', () => {
     expect(custom?.config.projectId).toBe('custom-proj');
     expect(custom?.targetLabel).toBe('Firebase (custom-proj)');
   });
+
+  it('resolveFirebaseConfig は本番モードでは staging/emulator/preview を無効化し、通常解決へ進む', () => {
+    const prodEnv = {
+      PROD: true,
+      MODE: 'production',
+      VITE_FIREBASE_API_KEY: 'prod-key',
+      VITE_FIREBASE_PROJECT_ID: 'conflux-ngs',
+      VITE_FIREBASE_AUTH_DOMAIN: 'conflux-ngs.firebaseapp.com',
+      VITE_FIREBASE_APP_ID: '1:603678482901:web:prod',
+    };
+
+    try {
+      vi.stubEnv('CONFLUX_PREVIEW', undefined);
+
+      const fromStaging = resolveFirebaseConfig('staging', prodEnv);
+      expect(fromStaging?.config.projectId).toBe('conflux-ngs');
+      expect(fromStaging?.targetLabel).toBe('Firebase (conflux-ngs)');
+
+      const fromEmulator = resolveFirebaseConfig('emulator', prodEnv);
+      expect(fromEmulator?.config.projectId).toBe('conflux-ngs');
+      expect(fromEmulator?.emulator).toBeUndefined();
+
+      const fromPreview = resolveFirebaseConfig('preview', prodEnv);
+      expect(fromPreview?.config.projectId).toBe('conflux-ngs');
+
+      expect(() => resolveFirebaseConfig('staging', {})).toThrow('Firebase の接続設定が不足しています');
+      expect(() => resolveFirebaseConfig('emulator', {})).toThrow('Firebase の接続設定が不足しています');
+      expect(() => resolveFirebaseConfig(undefined, { MODE: 'local-preview' })).toThrow('Firebase の接続設定が不足しています');
+
+      const explicitProd = resolveFirebaseConfig('production', {});
+      expect(explicitProd?.config.projectId).toBe('conflux-ngs');
+      expect(explicitProd?.targetLabel).toBe('Firebase (本番: conflux-ngs)');
+
+      vi.stubEnv('CONFLUX_PREVIEW', '1');
+      expect(resolveFirebaseConfig('staging', prodEnv)?.config.projectId).toBe('conflux-test-23667');
+      expect(resolveFirebaseConfig('emulator', prodEnv)?.emulator?.firestorePort).toBe(8089);
+      expect(resolveFirebaseConfig('preview', prodEnv)).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });
