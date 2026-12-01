@@ -6,6 +6,7 @@ import { createEmailAuth } from '@/data/emailAuth';
 import { MemoryStore } from '@/data/guest/localStore';
 import { templateSchema } from '@/templates/schema';
 import { createPersonalTemplateStorage } from '@/templates/personalStorage';
+import { authorize } from '../../mcp-server/src/authorization';
 import { AUTH_PORT, createEmuClient, HOST, makeEmuPart, PROJECT_ID } from './emulator';
 
 const password = 'test-password-123';
@@ -29,10 +30,14 @@ describe('メール／パスワード認証', () => {
       await expect(emailAuth.register({ email, password })).resolves.toBe(true);
       expect(publish).toHaveBeenCalledWith(expect.objectContaining({ kind: 'email', emailVerified: false }));
       const uid = client.auth.currentUser!.uid;
-      await expect(setDoc(spaceDocRef(client.db, randomToken()), {
-        name: '未確認', ownerUid: uid, state: 'ready', deletedAt: null, rev: 1,
+      const writeSpace = () => setDoc(spaceDocRef(client.db, randomToken()), {
+        name: 'メール認可', ownerUid: uid, state: 'ready', deletedAt: null, rev: 1,
         updatedBy: uid, updatedAt: serverTimestamp(), createdAt: serverTimestamp(),
-      })).rejects.toMatchObject({ code: 'permission-denied' });
+      });
+      for (const kind of ['create-space', 'import-space'] as const) {
+        expect(authorize({ auth: client.authState(), operation: { kind, ownerUid: uid } })).toBe(false);
+      }
+      await expect(writeSpace()).rejects.toMatchObject({ code: 'permission-denied' });
 
       const kv = new MemoryStore();
       const draft = {
@@ -50,6 +55,10 @@ describe('メール／パスワード認証', () => {
       await applyActionCode(client.auth, await actionCode(email, 'VERIFY_EMAIL'));
       const verified = await emailAuth.refresh();
       expect(verified).toMatchObject({ kind: 'email', emailVerified: true, uid });
+      for (const kind of ['create-space', 'import-space'] as const) {
+        expect(authorize({ auth: verified, operation: { kind, ownerUid: uid } })).toBe(true);
+      }
+      await expect(writeSpace()).resolves.toBeUndefined();
       await expect(createSpace(client.db, verified, '確認済み')).resolves.toEqual(expect.any(String));
       const cloud = createPersonalTemplateStorage(client.db, kv, verified);
       expect(await cloud.list()).toEqual([]);
