@@ -58,11 +58,6 @@ export interface CubeTypeDef {
   readonly category: CubeCategoryId;
   /** 送信行の上限（現行の getMaxSendLimit）。検証で使う。 */
   readonly maxSend: number;
-  /**
-   * 受信行の上限（現行の getMaxReceiveLimit）。現行では定義だけで呼ばれていない。
-   * 適用するかは要判断 J9 の結論に従う（評価ドキュメント P02）。検証ではまだ使わない。
-   */
-  readonly maxReceive: number;
   /** 初期状態の「接触」を設定できるか（現行の isTouchableSupported）。 */
   readonly touchableSupported: boolean;
   /** 初期状態の「アクセス」を設定できるか（現行の isAccessibleSupported）。 */
@@ -79,12 +74,12 @@ export const CUBE_TYPES = {
   [CubeType.footSwitchB]: def('フットスイッチB', CubeCategory.basic, { userTriggerKind: 'touch', maxSend: 2, accessibleSupported: true }),
   [CubeType.accessSwitch]: def('アクセススイッチ', CubeCategory.basic, { userTriggerKind: 'access', maxSend: 2, accessibleSupported: true }),
   [CubeType.commonOther]: def('共通/その他', CubeCategory.basic, { maxSend: 0, accessibleSupported: true }),
-  [CubeType.logicAnd]: def('混合キューブ', CubeCategory.logic, { userTriggerKind: 'touch', maxReceive: 2 }),
-  [CubeType.counter]: def('カウントアップキューブ', CubeCategory.logic, { userTriggerKind: 'touch', maxReceive: 2 }),
-  [CubeType.delay]: def('ディレイキューブ', CubeCategory.logic, { userTriggerKind: 'touch', maxReceive: 7 }),
-  [CubeType.random]: def('ランダムキューブ', CubeCategory.logic, { userTriggerKind: 'touch', maxSend: 5, maxReceive: 7 }),
-  [CubeType.timerA]: def('タイマーキューブ', CubeCategory.timerSound, { userTriggerKind: 'touch', maxReceive: 3 }),
-  [CubeType.timerB]: def('タイマーキューブB (減少)', CubeCategory.timerSound, { userTriggerKind: 'touch', maxReceive: 3 }),
+  [CubeType.logicAnd]: def('混合キューブ', CubeCategory.logic, { userTriggerKind: 'touch' }),
+  [CubeType.counter]: def('カウントアップキューブ', CubeCategory.logic, { userTriggerKind: 'touch' }),
+  [CubeType.delay]: def('ディレイキューブ', CubeCategory.logic, { userTriggerKind: 'touch' }),
+  [CubeType.random]: def('ランダムキューブ', CubeCategory.logic, { userTriggerKind: 'touch', maxSend: 5 }),
+  [CubeType.timerA]: def('タイマーキューブ', CubeCategory.timerSound, { userTriggerKind: 'touch' }),
+  [CubeType.timerB]: def('タイマーキューブB (減少)', CubeCategory.timerSound, { userTriggerKind: 'touch' }),
   [CubeType.textEffect]: def('テキスト演出キューブ', CubeCategory.timerSound, { userTriggerKind: 'touch' }),
   [CubeType.soundA]: def('サウンドキューブ', CubeCategory.timerSound, { userTriggerKind: 'touch' }),
   [CubeType.soundB]: def('サウンドキューブB (歓声・拍手・ブーイング)', CubeCategory.timerSound, { userTriggerKind: 'touch' }),
@@ -110,7 +105,6 @@ function def(label: string, category: CubeCategoryId, overrides: Partial<CubeTyp
     label,
     category,
     maxSend: 1,
-    maxReceive: 8,
     touchableSupported: true,
     accessibleSupported: false,
     area: false,
