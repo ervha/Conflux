@@ -1,6 +1,6 @@
 # Dart との突き合わせの入力と期待値
 
-`cases.json` と `dart-traces.json.gz` の原本は Google Drive「AI/Conflux」の `prototype-records-2026-12-01.tar.gz` と [削除前の Git 履歴](https://github.com/ervha/Conflux/tree/dd4b7b34c23e29716137c62acfe09956dca58a26/prototype/parity/fixtures) にある。
+`cases.json` と `dart-traces.json.gz` の原本は [削除前の Git 履歴](https://github.com/ervha/Conflux/tree/dd4b7b34c23e29716137c62acfe09956dca58a26/prototype/parity/fixtures) にある。
 app/ だけで CI を回せるように、ここに置く。
 
 | ファイル | 中身 | 作り方 |

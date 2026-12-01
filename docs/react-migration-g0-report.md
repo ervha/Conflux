@@ -1,6 +1,6 @@
 # ゲート G0: 再接続後の購読停止の検証
 
-> 試作記録は Google Drive「AI/Conflux」の `prototype-records-2026-12-01.tar.gz` にあります。本文の試作ファイルへのリンクは Git 履歴を参照します。
+> 試作記録はリポジトリから削除済みです。本文の試作ファイルへのリンクは Git 履歴を参照します。
 
 同期層の保守・検証担当者を対象とした、ゲート G0（[Issue #45](https://github.com/ervha/Conflux/issues/45)）の完了済み検証記録（正本）です。[評価ドキュメント 7章](react-migration-evaluation.md#7-ゲート-g0-再接続後に購読が止まる事象の確認)のゲート G0 として、[試作B 11章](https://github.com/ervha/Conflux/blob/dd4b7b34c23e29716137c62acfe09956dca58a26/prototype/sync/REPORT-B.md#11-再接続後に受信が止まる現象)の事象（再接続の後に購読が止まり、他の利用者の変更が届かなくなる現象）を確かめました。検証は、実ブラウザ（Chrome）と検証用プロジェクト `conflux-test-23667` で行いました。段階3（[#44](https://github.com/ervha/Conflux/issues/44)）への組み込み結果と後続の検証結果は [G1 報告](react-migration-g1-report.md) にまとめています。
 

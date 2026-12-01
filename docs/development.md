@@ -11,7 +11,7 @@
 
 ## 試作記録の保存先
 
-試作A・Bのレポート、ベンチマーク結果、同期の検証記録、Dart との突き合わせ用フィクスチャと生成スクリプトは Google Drive「AI/Conflux」の `prototype-records-2026-12-01.tar.gz` にあります。[削除前の Git ツリー](https://github.com/ervha/Conflux/tree/dd4b7b34c23e29716137c62acfe09956dca58a26/prototype) からも参照できます。
+試作A・Bのレポート、ベンチマーク結果、同期の検証記録、Dart との突き合わせ用フィクスチャと生成スクリプトは、リポジトリから削除済みです。[削除前の Git ツリー](https://github.com/ervha/Conflux/tree/dd4b7b34c23e29716137c62acfe09956dca58a26/prototype) を参照してください。
 
 フィクスチャの再生成は [Dart との突き合わせ](../app/test/parity/fixtures/README.md#フィクスチャの再生成) と [自動整列](../app/test/layout/fixtures/README.md#dart-の座標の再生成) を参照してください。
 
