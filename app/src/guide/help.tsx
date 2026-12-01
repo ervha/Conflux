@@ -1,4 +1,4 @@
 import { HelpPage } from './HelpPage';
 import { mountGuide } from './mountGuide';
 
-mountGuide(<HelpPage />);
+mountGuide(<HelpPage />, 'help');

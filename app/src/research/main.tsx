@@ -8,7 +8,12 @@ import { createFirebaseClients } from '@/data/firebase';
 import { resolveFirebaseConfig } from '@/data/firebaseConfig';
 import { createResearchStore, type ResearchStore } from './researchStore';
 import { buildResearchItems } from './researchItems';
+import { startBrowserTelemetry } from '@/telemetry/browser';
+import { TelemetryBoundary } from '@/telemetry/TelemetryBoundary';
 import '@/theme/reference.css';
+
+let authBucket: 'guest' | 'signed_in' = 'guest';
+const telemetry = startBrowserTelemetry({ page: () => 'research', authBucket: () => authBucket });
 
 const files = import.meta.glob<unknown>([
   '../../research/roster.json',
@@ -25,10 +30,13 @@ const items = buildResearchItems(
 const view = createRoot(root);
 const target = resolveFirebaseConfig(new URLSearchParams(window.location.search).get('backend'));
 function render(store?: ResearchStore, connectionError = false, accountControls?: ReactNode) {
+  authBucket = store ? 'signed_in' : 'guest';
   view.render(
     <StrictMode>
-      <ResearchPage key={store ? `${store.isAdmin ? 'admin' : 'anonymous'}:${store.uid}` : 'offline'}
-        items={items} store={store} connectionError={connectionError} accountControls={accountControls} />
+      <TelemetryBoundary onError={telemetry.recordBoundaryError}>
+        <ResearchPage key={store ? `${store.isAdmin ? 'admin' : 'anonymous'}:${store.uid}` : 'offline'}
+          items={items} store={store} connectionError={connectionError} accountControls={accountControls} />
+      </TelemetryBoundary>
     </StrictMode>,
   );
 }

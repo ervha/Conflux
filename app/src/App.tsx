@@ -66,9 +66,10 @@ type FlowInitInstance = Parameters<OnInit<PartFlowNode, WireFlowEdge>>[0];
 export interface AppProps {
   /** テストや埋め込み用に差し替えるバックエンド。未指定時は設定から自動解決する。 */
   readonly backend?: AppBackend;
+  readonly onOwnerPreviewChange?: (active: boolean) => void;
 }
 
-export function App({ backend: injectedBackend }: AppProps = {}) {
+export function App({ backend: injectedBackend, onOwnerPreviewChange }: AppProps = {}) {
   const launch = useMemo(() => readAppLaunchOptions(), []);
   const [ownedBackend] = useState<AppBackend>(() => {
     if (injectedBackend) return injectedBackend;
@@ -96,6 +97,10 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
     };
   }, [injectedBackend, ownedBackend]);
 
+  useLayoutEffect(() => {
+    onOwnerPreviewChange?.(Boolean(previewBackend));
+  }, [onOwnerPreviewChange, previewBackend]);
+
   return (
     <>
       <div ref={editor} className="contents" inert={tourOpen}>
@@ -104,7 +109,10 @@ export function App({ backend: injectedBackend }: AppProps = {}) {
           backend={previewBackend ?? normalBackend}
           launch={launch}
           ownerPreview={Boolean(previewBackend)}
-          onChangeOwnerPreview={onChange}
+          onChangeOwnerPreview={onChange && ((enabled) => {
+            if (enabled) onOwnerPreviewChange?.(true);
+            onChange(enabled);
+          })}
           onStartTour={() => setTourOpen(true)}
         />
       </div>

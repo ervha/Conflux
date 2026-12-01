@@ -1,7 +1,11 @@
-import type { ReactNode } from 'react';
+import { useId, useSyncExternalStore, type ReactNode } from 'react';
 import { Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import type { ThemePreference } from '@/data/localUserPreferences';
+import {
+  getLocalTelemetryEnabled, subscribeLocalTelemetryEnabled, type ThemePreference,
+} from '@/data/localUserPreferences';
+import { setTelemetryEnabled } from '@/telemetry/browser';
+import { Switch } from '@/components/ui/switch';
 import { ThemeSelect } from '@/theme/ThemeSelect';
 import { emptyReleaseHistoryMessage, releaseEntries } from '@/guide/releaseHistory';
 import { Badge } from '@/components/ui/badge';
@@ -26,6 +30,10 @@ export interface SettingsDialogProps {
 export function SettingsDialog({
   open, onOpenChange, themePreference, onChangeThemePreference, children,
 }: SettingsDialogProps) {
+  const telemetryEnabled = useSyncExternalStore(subscribeLocalTelemetryEnabled, getLocalTelemetryEnabled, () => true);
+  const telemetryLabel = useId();
+  const telemetryDescription = useId();
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
@@ -52,6 +60,22 @@ export function SettingsDialog({
           </div>
 
           {children}
+          <div className="grid gap-2 border-t pt-4">
+            <div className="flex items-center justify-between gap-3">
+              <label htmlFor={telemetryLabel} className="font-semibold text-foreground">
+                使用状況とエラー情報を送信する
+              </label>
+              <Switch
+                id={telemetryLabel}
+                aria-describedby={telemetryDescription}
+                checked={telemetryEnabled}
+                onCheckedChange={setTelemetryEnabled}
+              />
+            </div>
+            <p id={telemetryDescription} className="leading-relaxed text-muted-foreground">
+              アプリ改善のため、操作とエラーの種類や回数を端末内で集計します。現在は送信しません。
+            </p>
+          </div>
           <section className="space-y-2 border-t pt-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-semibold text-foreground">更新履歴</h3>
