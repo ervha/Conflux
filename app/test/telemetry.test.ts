@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TELEMETRY_PREFERENCE_KEY } from '@/data/localUserPreferences';
 import { setTelemetryEnabled, startBrowserTelemetry } from '@/telemetry/browser';
 import { createTelemetry, TELEMETRY_BUFFER_KEY, type TelemetryEnvironment } from '@/telemetry/core';
+import { flushTelemetry } from '@/telemetry/flush';
 
 const normalEnvironment: TelemetryEnvironment = {
   preview: false, ownerPreview: false, practiceBoard: false, dev: false, webdriver: false,
@@ -28,6 +29,7 @@ function readBuffer() {
 afterEach(() => {
   localStorage.removeItem(TELEMETRY_BUFFER_KEY);
   localStorage.removeItem(TELEMETRY_PREFERENCE_KEY);
+  localStorage.removeItem('conflux.telemetry.flush.v1');
   vi.unstubAllEnvs();
 });
 
@@ -39,8 +41,8 @@ describe('端末内のテレメトリ', () => {
     setDate(new Date('2026-12-02T00:00:00Z'));
     telemetry.recordEvent('page_editor');
     expect(JSON.parse(readBuffer() ?? '')).toEqual([
-      { schemaVersion: 1, date: '2026-12-01', appVersion: '0.1.106', viewport: 'compact', authBucket: 'guest', counts: { page_editor: 2 }, errors: [] },
-      { schemaVersion: 1, date: '2026-12-02', appVersion: '0.1.106', viewport: 'compact', authBucket: 'guest', counts: { page_editor: 1 }, errors: [] },
+      { schemaVersion: 1, date: '2026-12-01', appVersion: '0.1.108', viewport: 'compact', authBucket: 'guest', counts: { page_editor: 2 }, errors: [] },
+      { schemaVersion: 1, date: '2026-12-02', appVersion: '0.1.108', viewport: 'compact', authBucket: 'guest', counts: { page_editor: 1 }, errors: [] },
     ]);
   });
 
@@ -122,5 +124,33 @@ describe('端末内のテレメトリ', () => {
     telemetry.recordEvent('page_editor');
     telemetry.recordError({ page: 'editor', area: 'react_boundary', reason: new Error() });
     expect(readBuffer()).toBeNull();
+  });
+});
+
+describe('未送信分の処理', () => {
+  it('成功した差分だけを引き、送信中に増えた件数を保持する', async () => {
+    const { telemetry, setDate } = setup();
+    setDate(new Date());
+    telemetry.recordEvent('page_editor');
+    telemetry.recordEvent('page_editor');
+    const send = vi.fn(async () => {
+      telemetry.recordEvent('page_editor');
+      return true;
+    });
+    await flushTelemetry({ storage: localStorage, canSend: () => true, canAcknowledge: () => true, send });
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ counts: { page_editor: 2 } }), expect.any(Function));
+    expect(JSON.parse(readBuffer() ?? '')).toMatchObject([{ counts: { page_editor: 1 } }]);
+  });
+
+  it('失敗した差分を保持し、同じ日の送信を3回の連続失敗で止める', async () => {
+    const { telemetry, setDate } = setup();
+    setDate(new Date());
+    telemetry.recordEvent('page_editor');
+    const send = vi.fn(async () => { throw new Error('offline'); });
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      await flushTelemetry({ storage: localStorage, canSend: () => true, canAcknowledge: () => true, send });
+    }
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(JSON.parse(readBuffer() ?? '')).toMatchObject([{ counts: { page_editor: 1 } }]);
   });
 });

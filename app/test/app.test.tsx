@@ -132,7 +132,7 @@ describe('App（スモークテスト・入出力統合）', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: '設定' }));
     const dialog = await screen.findByRole('dialog', { name: '設定' });
-    expect(within(dialog).getByText('v0.1.106')).toBeInTheDocument();
+    expect(within(dialog).getByText('v0.1.108')).toBeInTheDocument();
     expect(within(dialog).getByText('0.2.0 以降の更新をここに載せます。')).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: '更新履歴を開く' })).toHaveAttribute('href', '/changelog/');
     const sitemapLink = within(dialog).getByRole('link', { name: 'サイトマップ' });
@@ -147,10 +147,13 @@ describe('App（スモークテスト・入出力統合）', () => {
       const dialog = await screen.findByRole('dialog', { name: '設定' });
       const toggle = within(dialog).getByRole('switch', { name: '使用状況とエラー情報を送信する' });
       expect(toggle).toBeChecked();
+      expect(within(dialog).getByText(/現在は送信を開始していません/)).toBeInTheDocument();
+      expect(within(dialog).getByRole('link', { name: '詳しく見る' })).toHaveAttribute('href', '/help/');
 
       localStorage.setItem(TELEMETRY_BUFFER_KEY, '[]');
       fireEvent.click(toggle);
       expect(toggle).not.toBeChecked();
+      expect(within(dialog).getByText('使用状況とエラー情報の送信は停止しています。')).toBeInTheDocument();
       expect(localStorage.getItem(TELEMETRY_BUFFER_KEY)).toBeNull();
 
       localStorage.setItem(TELEMETRY_PREFERENCE_KEY, 'on');

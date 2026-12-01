@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#22201c"/>
+  <!-- logo mark: two parts joined by a curved wire -->
+  <g transform="translate(268,108)">
+    <rect x="0" y="6" width="62" height="48" rx="10" fill="none" stroke="#ece7db" stroke-width="4"/>
+    <rect x="82" y="90" width="62" height="48" rx="10" fill="none" stroke="#ece7db" stroke-width="4"/>
+    <path d="M62 30 C 96 30, 48 114, 82 114" stroke="#ece7db" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <circle cx="62" cy="30" r="7" fill="#c9a24d"/>
+    <circle cx="82" cy="114" r="7" fill="#22201c" stroke="#ece7db" stroke-width="3.5"/>
+    <circle cx="31" cy="30" r="4" fill="#ece7db"/>
+    <circle cx="113" cy="114" r="4" fill="#ece7db"/>
+  </g>
+  <!-- app name -->
+  <text x="446" y="212" font-family="'Noto Sans JP', sans-serif" font-size="118" font-weight="600" letter-spacing="1" fill="#ece7db">Conflux</text>
+  <!-- one-liner -->
+  <text x="600" y="330" text-anchor="middle" font-family="'Noto Sans JP', sans-serif" font-size="34" fill="#d8d2c2">PSO2:NGS クリエイティブスペースの回路シミュレータ</text>
+  <path d="M240 452 C 440 412, 760 492, 960 452" stroke="#ece7db" stroke-width="1.5" fill="none" opacity="0.4"/>
+  <circle cx="240" cy="452" r="5.5" fill="#c9a24d"/>
+  <circle cx="960" cy="452" r="5.5" fill="#22201c" stroke="#ece7db" stroke-width="1.5"/>
+</svg>
