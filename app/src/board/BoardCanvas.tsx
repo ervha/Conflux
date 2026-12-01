@@ -52,7 +52,7 @@ import { orderedParts } from '@/data';
 import { CUBE_TYPES, formatChannel, getCubeLabel, sortConnectRows } from '@/domain';
 import { GRID_SIZE, nodeHeight, parseRowHandleId } from '@/layout';
 import { useBoardStore } from '@/stores/useBoardStore';
-import { useSpaceStore } from '@/stores/useSpaceStore';
+import { selectBoardContent, useSpaceStore } from '@/stores/useSpaceStore';
 import { NODE } from '@/theme/dimensions';
 import { BoardEmphasisContext, partSelectionEmphasis } from './boardEmphasis';
 import { channelColor } from './channelColors';
@@ -171,7 +171,7 @@ export function BoardCanvas({
   const { getZoom, setCenter } = useReactFlow<PartFlowNode, WireFlowEdge>();
 
   const spaceId = useSpaceStore((s) => s.spaceId);
-  const content = useSpaceStore((s) => s.content);
+  const content = useSpaceStore(selectBoardContent);
   const canEdit = useSpaceStore((s) => s.canEdit);
   const dispatch = useSpaceStore((s) => s.dispatch);
 

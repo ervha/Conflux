@@ -253,7 +253,7 @@ function PartNodeComponent({ id, selected }: NodeProps<PartFlowNode>) {
     return partEmphasis.partIds.has(id) ? 'focused' : 'dimmed';
   });
   const canEdit = useSpaceStore((s) => s.canEdit);
-  const issues = useSpaceStore((s) => s.partIssues.get(id));
+  const issues = useSpaceStore((s) => (s.versionPreview?.partIssues ?? s.partIssues).get(id));
   const { onOpenMenu, onEditPart, connectable } = useNodeActions();
 
   const updateNodeInternals = useUpdateNodeInternals();

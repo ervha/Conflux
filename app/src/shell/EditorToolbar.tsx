@@ -30,7 +30,7 @@ import {
 } from '@/data';
 import { useBoardStore } from '@/stores/useBoardStore';
 import { useShellStore } from '@/stores/useShellStore';
-import { useSpaceStore } from '@/stores/useSpaceStore';
+import { selectBoardContent, useSpaceStore } from '@/stores/useSpaceStore';
 import { TrashDialog } from '@/spaces/TrashDialog';
 import { QuickHelpDialog } from '@/guide/QuickHelpDialog';
 
@@ -111,7 +111,7 @@ export function EditorToolbar({
   const spaceId = useSpaceStore((s) => s.spaceId);
   const role = useSpaceStore((s) => s.role);
   const activeSpaceName = useSpaceStore((s) => s.content.name);
-  const partsCount = useSpaceStore((s) => s.content.parts.size);
+  const partsCount = useSpaceStore((s) => selectBoardContent(s).parts.size);
   const saveStatus = useSpaceStore((s) => s.saveStatus);
   const clearError = useSpaceStore((s) => s.clearError);
   const edgeCount = useBoardStore((s) => s.edges.length);

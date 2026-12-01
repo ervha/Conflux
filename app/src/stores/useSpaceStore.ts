@@ -1,7 +1,8 @@
 // P10 編集・データ状態の Zustand ストア。
 // 画面の表示状態（useShellStore）とは分離し、データの変更だけが保存を起こす。
 import { create } from 'zustand';
-import type { PartIssue } from '@/domain';
+import { checkPart, type PartIssue } from '@/domain';
+import type { VersionMetadata, VersionStorage } from '@/versions/storage';
 import { canCreateCloudSpace, type AuthState } from '@/data/auth';
 import type { Command } from '@/data/commands';
 import type { DiffHistoryEntry, RewindTarget } from '@/data/diffHistory';
@@ -21,6 +22,16 @@ import {
   type UndoResult,
 } from '@/data/session';
 
+interface VersionPreview {
+  readonly version: Pick<VersionMetadata, 'id' | 'name'>;
+  readonly content: SpaceContent;
+  readonly partIssues: ReadonlyMap<string, readonly PartIssue[]>;
+}
+
+interface OpenSpaceOptions extends SpaceSessionOptions {
+  readonly versions?: VersionStorage | null;
+}
+
 export interface SpaceStoreState {
   auth: AuthState;
   canCreateCloudSpace: boolean;
@@ -30,6 +41,8 @@ export interface SpaceStoreState {
   role: Role | null;
   canEdit: boolean;
   content: SpaceContent;
+  versionPreview: VersionPreview | null;
+  versions: VersionStorage | null;
   history: readonly DiffHistoryEntry[];
   partIssues: ReadonlyMap<string, readonly PartIssue[]>;
   malformedParts: ReadonlyMap<string, readonly PartIssue[]>;
@@ -41,7 +54,9 @@ export interface SpaceStoreState {
 
   setAuth: (auth: AuthState) => void;
   setSpaces: (spaces: readonly SpaceListItem[]) => void;
-  openSession: (handle: SpaceHandle, options?: SpaceSessionOptions) => Promise<SpaceSession>;
+  openSession: (handle: SpaceHandle, options?: OpenSpaceOptions) => Promise<SpaceSession>;
+  openVersionPreview: (version: VersionPreview['version']) => Promise<void>;
+  closeVersionPreview: () => void;
   closeSession: () => void;
   dispatch: (command: Command) => DispatchResult;
   undo: () => UndoResult | null;
@@ -54,21 +69,24 @@ export interface SpaceStoreState {
 
 let activeSub: (() => void) | null = null;
 let openGeneration = 0;
+let previewRequest = 0;
 
-function projectSession(session: SpaceSession) {
+export const selectBoardContent = (state: SpaceStoreState) => state.versionPreview?.content ?? state.content;
+
+function projectSession(session: SpaceSession, preview: VersionPreview | null) {
   return {
     session,
     spaceId: session.spaceId,
     role: session.role,
-    canEdit: session.canEdit,
+    canEdit: !preview && session.canEdit,
     content: session.view(),
     history: session.history(),
     partIssues: session.partIssues(),
     malformedParts: new Map(session.malformedParts()),
     saveStatus: session.saveStatus(),
     lastError: session.lastError,
-    canUndo: session.canUndo,
-    canRedo: session.canRedo,
+    canUndo: !preview && session.canUndo,
+    canRedo: !preview && session.canRedo,
   };
 }
 
@@ -78,6 +96,8 @@ const RESET_SESSION_FIELDS = {
   role: null,
   canEdit: false,
   content: EMPTY_CONTENT,
+  versionPreview: null,
+  versions: null,
   history: [] as readonly DiffHistoryEntry[],
   partIssues: new Map<string, readonly PartIssue[]>(),
   malformedParts: new Map<string, readonly PartIssue[]>(),
@@ -97,7 +117,7 @@ export const useSpaceStore = create<SpaceStoreState>()((set, get) => ({
   setAuth: (auth) => set({ auth, canCreateCloudSpace: canCreateCloudSpace(auth) }),
   setSpaces: (spaces) => set({ spaces }),
 
-  openSession: async (handle, options = {}) => {
+  openSession: async (handle, { versions = null, ...options } = {}) => {
     const gen = ++openGeneration;
     activeSub?.();
     activeSub = null;
@@ -112,10 +132,38 @@ export const useSpaceStore = create<SpaceStoreState>()((set, get) => ({
 
     activeSub = session.subscribe(() => {
       if (get().session !== session) return;
-      set(projectSession(session));
+      set(projectSession(session, get().versionPreview));
     });
-    set({ ...projectSession(session), lastUndoSkipped: [] });
+    set({ ...projectSession(session, null), versions, lastUndoSkipped: [] });
     return session;
+  },
+
+  openVersionPreview: async (version) => {
+    const { session, versions } = get();
+    if (!session || !versions) throw new Error('このスペースに保存された版はありません。');
+    const request = ++previewRequest;
+    const isCurrent = () => get().session === session && request === previewRequest;
+
+    try {
+      const content = await versions.loadPayload(version.id);
+      if (!isCurrent()) return;
+      if (!content) throw new Error('保存された版が見つかりません。');
+      const partIssues = new Map<string, readonly PartIssue[]>();
+      for (const [id, part] of content.parts) {
+        const checked = checkPart(part);
+        if (!checked.ok) partIssues.set(id, checked.issues);
+      }
+      const versionPreview = { version, content, partIssues };
+      set({ ...projectSession(session, versionPreview), versionPreview });
+    } catch (error) {
+      if (isCurrent()) throw error;
+    }
+  },
+
+  closeVersionPreview: () => {
+    previewRequest += 1;
+    const { session, versionPreview } = get();
+    if (session && versionPreview) set({ ...projectSession(session, null), versionPreview: null });
   },
 
   closeSession: () => {
@@ -129,12 +177,13 @@ export const useSpaceStore = create<SpaceStoreState>()((set, get) => ({
   dispatch: (command) => {
     const session = get().session;
     if (!session) throw new Error('スペースが開かれていません。');
+    if (get().versionPreview) throw new Error('版のプレビューは読み取り専用です。');
     return session.dispatch(command);
   },
 
   undo: () => {
     const session = get().session;
-    if (!session) return null;
+    if (!session || get().versionPreview) return null;
     const res = session.undo();
     if (res) set({ lastUndoSkipped: res.skipped });
     return res;
@@ -142,7 +191,7 @@ export const useSpaceStore = create<SpaceStoreState>()((set, get) => ({
 
   redo: () => {
     const session = get().session;
-    if (!session) return null;
+    if (!session || get().versionPreview) return null;
     const res = session.redo();
     if (res) set({ lastUndoSkipped: res.skipped });
     return res;
@@ -150,7 +199,7 @@ export const useSpaceStore = create<SpaceStoreState>()((set, get) => ({
 
   rewindTo: async (target) => {
     const session = get().session;
-    if (!session) return null;
+    if (!session || get().versionPreview) return null;
     const res = await session.rewindTo(target);
     set({ lastUndoSkipped: res.skipped });
     return res;

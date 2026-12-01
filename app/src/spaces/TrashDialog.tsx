@@ -40,7 +40,7 @@ function TrashContents({ session }: { session: SpaceSession }) {
   }, [session, revision]);
 
   async function changePart(item: TrashedPart, action: 'restore' | 'purge') {
-    if (!session.canEdit || busy) return;
+    if (!useSpaceStore.getState().canEdit || busy) return;
     setBusy(true);
     setNotice('');
     setError('');
@@ -53,7 +53,9 @@ function TrashContents({ session }: { session: SpaceSession }) {
         return;
       }
       const id = current.part.id;
-      await session.dispatch(
+      const space = useSpaceStore.getState();
+      if (space.session !== session || !space.canEdit) return;
+      await space.dispatch(
         action === 'restore' ? { type: 'restorePart', part: current.part } : { type: 'purgePart', id },
       ).done;
       setList({ kind: 'ready', items: items.filter(({ part }) => part.id !== id) });

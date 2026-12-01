@@ -18,14 +18,16 @@ import {
 } from '@/parts';
 import { useBoardStore } from '@/stores/useBoardStore';
 import { useChecklistStore } from '@/stores/useChecklistStore';
-import { useSpaceStore } from '@/stores/useSpaceStore';
+import { selectBoardContent, useSpaceStore } from '@/stores/useSpaceStore';
 import { TemplateDialog } from '@/templates/TemplateDialog';
 import { TemplatePanel } from '@/templates/TemplatePanel';
 import { centeredTemplateOrigin } from '@/templates/placement';
 import type { PartTemplate } from '@/templates/schema';
 import { planTemplateApplication } from '@/templates/template';
 import { useTemplateManager } from '@/templates/useTemplateManager';
+import { summarizeVersionRestore } from '@/versions/restore';
 import { NODE } from '@/theme/dimensions';
+import { useBoardChecks } from './useBoardChecks';
 import { BoardCanvas } from './BoardCanvas';
 import { BoardPanelRail } from './BoardPanelRail';
 import { BoardPartList } from './BoardPartList';
@@ -35,6 +37,7 @@ import { PartDeleteDialog } from './PartDeleteDialog';
 import { SimControlBar } from './SimControlBar';
 import { SimTimelinePanel } from './SimTimelinePanel';
 import { TemplatePlacement } from './TemplatePlacement';
+import { VersionPreviewBanner } from './VersionPreviewBanner';
 import type { BoardWorkspaceProps, PartFlowNode, WireFlowEdge } from './types';
 
 function isTextEditingTarget(target: EventTarget | null): boolean {
@@ -57,7 +60,15 @@ function BoardWorkspaceInner({
 
   const spaceId = useSpaceStore((s) => s.spaceId);
   const session = useSpaceStore((s) => s.session);
-  const content = useSpaceStore((s) => s.content);
+  const content = useSpaceStore(selectBoardContent);
+  const liveContent = useSpaceStore((s) => s.content);
+  const versionPreview = useSpaceStore((s) => s.versionPreview);
+  const closeVersionPreview = useSpaceStore((s) => s.closeVersionPreview);
+  const summary = useMemo(
+    () => versionPreview ? summarizeVersionRestore(liveContent, versionPreview.content) : null,
+    [liveContent, versionPreview],
+  );
+  const hasTemplates = !versionPreview && Boolean(personalTemplates);
   const canEdit = useSpaceStore((s) => s.canEdit);
 
   const hasSelection = useBoardStore((s) => s.nodes.some((node) => node.selected && content.parts.has(node.id)));
@@ -76,7 +87,7 @@ function BoardWorkspaceInner({
   const selectPart = useBoardStore((s) => s.selectPart);
   const setFocus = useBoardStore((s) => s.setFocus);
 
-  const checked = useChecklistStore((s) => s.checked);
+  const checked = useBoardChecks();
   const checklistLoading = useChecklistStore((s) => s.loading);
   const checklistError = useChecklistStore((s) => s.error);
   const toggleCheck = useChecklistStore((s) => s.toggle);
@@ -107,7 +118,7 @@ function BoardWorkspaceInner({
   const parts = useMemo(() => orderedParts(content), [content]);
 
   // スペース切り替え時はシミュレーション状態をリセットし、同一スペース内の編集時は状態を保って同期する。
-  useEffect(() => {
+  useLayoutEffect(() => {
     const spaceChanged = prevSpaceIdRef.current !== spaceId;
     prevSpaceIdRef.current = spaceId;
     const selection = appliedSelection.current;
@@ -318,7 +329,7 @@ function BoardWorkspaceInner({
     }
   }
 
-  const createPersonalTemplate = personalTemplates ? () => templates.create('personal') : undefined;
+  const createPersonalTemplate = hasTemplates ? () => templates.create('personal') : undefined;
   const handleJumpToPart = useCallback(
     (partId: string) => {
       const part = circuit.partById.get(partId);
@@ -337,10 +348,13 @@ function BoardWorkspaceInner({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      {versionPreview && summary && (
+        <VersionPreviewBanner name={versionPreview.version.name} summary={summary} onClose={closeVersionPreview} />
+      )}
       {!fullscreen && (
         <SimControlBar
           compact={compact}
-          hasTemplates={Boolean(personalTemplates)}
+          hasTemplates={hasTemplates}
           onAddPart={handleOpenAddPicker}
           onSelectPart={handleSelectPart}
           listOpen={listOpen}
@@ -404,9 +418,9 @@ function BoardWorkspaceInner({
         {activeDrawer !== 'none' && (
           <aside
             aria-label="補助パネル"
-            className="board-sheet fixed inset-0 z-40 w-full bg-card md:static md:z-20 md:w-92 md:shrink-0 md:border-l"
+            className={`board-sheet inset-0 z-40 w-full bg-card md:static md:z-20 md:w-92 md:shrink-0 md:border-l ${versionPreview ? 'absolute max-h-full' : 'fixed'}`}
           >
-            {activeDrawer === 'templates' && personalTemplates && (
+            {activeDrawer === 'templates' && hasTemplates && personalTemplates && (
               <TemplatePanel
                 scope={templates.scope}
                 onScopeChange={templates.setScope}
@@ -435,8 +449,8 @@ function BoardWorkspaceInner({
                 memos={content.memos}
                 checked={checked}
                 canEdit={canEdit}
-                loading={checklistLoading}
-                error={checklistError}
+                loading={!versionPreview && checklistLoading}
+                error={versionPreview ? null : checklistError}
                 onToggle={(partId, rowId) => toggleCheck(partId, rowId)}
                 onSetMany={(entries) => setManyChecks(entries)}
                 onSaveMemo={(ch, text) => {
@@ -458,7 +472,7 @@ function BoardWorkspaceInner({
             )}
           </aside>
         )}
-        {!compact && <BoardPanelRail parts={parts} hasTemplates={Boolean(personalTemplates)} />}
+        {!compact && <BoardPanelRail parts={parts} hasTemplates={hasTemplates} />}
       </div>
 
       <CubeTypePickerDialog
@@ -478,9 +492,15 @@ function BoardWorkspaceInner({
 export function BoardWorkspace(
   props: BoardWorkspaceProps & { readonly onInit?: OnInit<PartFlowNode, WireFlowEdge> },
 ) {
+  const previewId = useSpaceStore((s) => s.versionPreview?.version.id);
+  const setActiveDrawer = useBoardStore((s) => s.setActiveDrawer);
+  useLayoutEffect(() => {
+    if (previewId !== undefined) setActiveDrawer('none');
+  }, [previewId, setActiveDrawer]);
+
   return (
     <TooltipProvider delayDuration={350}>
-      <ReactFlowProvider>
+      <ReactFlowProvider key={previewId === undefined ? 'live' : `version:${previewId}`}>
         <BoardWorkspaceInner {...props} />
       </ReactFlowProvider>
     </TooltipProvider>
