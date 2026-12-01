@@ -30,7 +30,8 @@ Firestore では、認可コードとリフレッシュトークンのハッシ�
 | 環境変数 | 設定 |
 | --- | --- |
 | `MCP_ISSUER` | MCP サーバーの HTTPS オリジン |
-| `MCP_WEB_ORIGIN` | 招待 URL に使う Web アプリの HTTPS オリジン |
+| `MCP_WEB_ORIGIN` | Web アプリの HTTPS オリジン |
+| `MCP_INVITE_BASE_URL` | 任意。招待 URL 用のベース URL。同じオリジンとクエリを指定し、未設定時は `MCP_WEB_ORIGIN` を使います |
 | `MCP_FIREBASE_WEB_CONFIG` | `apiKey`、`authDomain`、`appId`、`projectId` を含む JSON |
 | `MCP_ALLOWED_ORIGINS` | ブラウザからの接続を許可する追加オリジン。複数の場合はカンマ区切り |
 | `MCP_TRUSTED_PROXY_HOPS` | 信頼するプロキシの段数。既定値は 0 で、ソケットの接続元を使います。プロキシが `X-Forwarded-For` を追記する構成では、右端から接続元 IP までの段数を設定します |
