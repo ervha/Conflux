@@ -4,7 +4,8 @@ import { Button } from '@/components/ui/button';
 import {
   getLocalTelemetryEnabled, subscribeLocalTelemetryEnabled, type ThemePreference,
 } from '@/data/localUserPreferences';
-import { setTelemetryEnabled } from '@/telemetry/browser';
+import { isProductionTelemetryPage, setTelemetryEnabled } from '@/telemetry/browser';
+import { telemetryHelpHref, telemetryReleased } from '@/telemetry/release';
 import { Switch } from '@/components/ui/switch';
 import { ThemeSelect } from '@/theme/ThemeSelect';
 import { emptyReleaseHistoryMessage, releaseEntries } from '@/guide/releaseHistory';
@@ -73,8 +74,13 @@ export function SettingsDialog({
               />
             </div>
             <p id={telemetryDescription} className="leading-relaxed text-muted-foreground">
-              アプリ改善のため、操作とエラーの種類や回数を端末内で集計します。現在は送信しません。
+              {!telemetryEnabled
+                ? '使用状況とエラー情報の送信は停止しています。'
+                : telemetryReleased && isProductionTelemetryPage()
+                  ? 'アプリの改善のため、操作とエラーの種類や回数を匿名で送信します。'
+                  : '操作とエラーの種類や回数を端末内で集計します。現在は送信を開始していません。'}
             </p>
+            <a href={telemetryHelpHref} className="w-fit text-primary underline underline-offset-2">詳しく見る</a>
           </div>
           <section className="space-y-2 border-t pt-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
