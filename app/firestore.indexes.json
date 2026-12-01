@@ -18,6 +18,11 @@
     }
   ],
   "fieldOverrides": [
+    { "collectionGroup": "mcpAudit", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "mcpConfirmations", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "mcpDailyUsage", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "mcpUserDailyUsage", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
+
     { "collectionGroup": "mcpOAuthClients", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
     { "collectionGroup": "mcpOAuthCodes", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
     { "collectionGroup": "mcpOAuthGrants", "fieldPath": "expireAt", "ttl": true, "indexes": [] },

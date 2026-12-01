@@ -26,6 +26,22 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    match /mcpAudit/{document=**} {
+      allow read, write: if false;
+    }
+    match /mcpConfirmations/{document=**} {
+      allow read, write: if false;
+    }
+    match /mcpControl/{document=**} {
+      allow read, write: if false;
+    }
+    match /mcpDailyUsage/{document=**} {
+      allow read, write: if false;
+    }
+    match /mcpUserDailyUsage/{document=**} {
+      allow read, write: if false;
+    }
+
     function signedIn() {
       return request.auth != null;
     }

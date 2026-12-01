@@ -2,7 +2,7 @@ import {
   FieldPath, FieldValue, Timestamp, type DocumentReference, type DocumentSnapshot, type Transaction,
 } from 'firebase-admin/firestore';
 import { REMOVE, applyEdits, type Change, type FieldEdit } from '@/data/changes';
-import { FIRESTORE_CUBE_PARAM_KEYS, encodePartForFirestore } from '@/data/codec';
+import { FIRESTORE_CUBE_PARAM_KEYS, encodePartForFirestore } from '@/data/partDocument';
 import { TRASH_RETENTION_MS } from '@/data/model';
 import type { Part } from '@/domain';
 import { ToolError, type SpaceSnapshot } from '@/mcp/storage';

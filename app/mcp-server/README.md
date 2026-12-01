@@ -22,3 +22,25 @@ Firestore ルールでは、オーナーは未削除のパーツも物理削除�
 Firestore では、認可コードとリフレッシュトークンのハッシュを内部コレクションに保存します。使用済みのレコードは、再利用を検知してグラントを失効できるようグラントの絶対期限まで保持します。利用者単位の失効には `mcpRevokedUsers/{uid}` を使います。UID が `/` や `%` を含むか、Firestore の予約済み文書 ID に当たる場合は、SHA-256 ハッシュを Base64url で符号化し、先頭に `%` を付けた値を文書 ID にします。
 
 `app/` で `npm ci` と `npm ci --prefix mcp-server` を実行したあと、`npm run test:emu` で Firebase Auth と Firestore を通る認可フローを検証できます。
+
+## Streamable HTTP
+
+`app/` で `npm run build:mcp:http` を実行します。起動コマンドは `npm start --prefix mcp-server` です。実行時には Firebase Admin の Application Default Credentials を使います。
+
+| 環境変数 | 設定 |
+| --- | --- |
+| `MCP_ISSUER` | MCP サーバーの HTTPS オリジン |
+| `MCP_WEB_ORIGIN` | 招待 URL に使う Web アプリの HTTPS オリジン |
+| `MCP_FIREBASE_WEB_CONFIG` | `apiKey`、`authDomain`、`appId`、`projectId` を含む JSON |
+| `MCP_ALLOWED_ORIGINS` | ブラウザからの接続を許可する追加オリジン。複数の場合はカンマ区切り |
+| `MCP_TRUSTED_PROXY_HOPS` | 信頼するプロキシの段数。既定値は 0 で、ソケットの接続元を使います。プロキシが `X-Forwarded-For` を追記する構成では、右端から接続元 IP までの段数を設定します |
+| `MCP_MODE` | 任意。 `normal`、`read_only`、`disabled` のいずれかで Firestore の運用モードを上書き |
+| `PORT` | 待受ポート。既定値は 8080 |
+
+`POST /mcp` は OAuth アクセストークンを検証し、JSON-RPC の応答を JSON で返します。破壊的操作の確認 URL では Firebase にログインし、削除対象を確認します。承認後は MCP クライアントから確認 ID を添えて再実行します。
+
+IP 制限はインスタンスごとに適用し、`POST /register` は同一 IP から毎分 10 件まで受理します。日次上限は太平洋時間の午前 0 時に切り替わります。利用者ごとの上限は読み取りツール 1,000 回、書き込みツール 300 回です。MCP 全体では、1 日あたりの推定 Firestore 使用量が読み取り 25,000 件または書き込み 10,000 件に達すると停止します。共有カウンターはツール実行前に推定量を確保し、集計用の読み書きと監査レコードの書き込みも数えます。
+
+緊急停止は `mcpControl/runtime` の `mode` で切り替えます。Firestore の値はインスタンスごとに最大 5 秒間キャッシュします。`read_only` では書き込みツールの公開と実行を停止し、`disabled` では MCP と確認・OAuth の操作を停止します。ヘルスチェックと OAuth メタデータは引き続き応答します。
+
+ツール実行の監査ログは stdout に構造化 JSON で出力し、同じイベントを内部コレクション `mcpAudit` に保存します。Firestore の保持期間は 90 日です。`firestore.indexes.json` の TTL 設定を適用すると、Firestore が `expireAt` を過ぎた文書を削除します。

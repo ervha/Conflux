@@ -13,23 +13,16 @@ import {
   type Firestore,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { checkKey, type CheckMap } from './model';
+import { checkKey, sanitizeChecks, type CheckMap } from './model';
 import { checksDocRef } from './sharing';
 import { DEFAULT_WRITE_POLICY, type QueuePolicy } from './writeQueue';
+
+export { sanitizeChecks } from './model';
 
 export interface CheckStorage {
   load(): Promise<CheckMap>;
   save(next: CheckMap, changedKeys: readonly string[]): Promise<void>;
   subscribe?(onUpdate: (next: CheckMap) => void): () => void;
-}
-
-export function sanitizeChecks(raw: unknown): CheckMap {
-  if (!raw || typeof raw !== 'object') return {};
-  const result: Record<string, true> = {};
-  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
-    if (value === true) result[key] = true;
-  }
-  return result;
 }
 
 export function createFirestoreCheckStorage(db: Firestore, uid: string, spaceId: string): CheckStorage {

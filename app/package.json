@@ -1,7 +1,7 @@
 {
   "name": "conflux-app",
   "private": true,
-  "version": "0.1.117",
+  "version": "0.1.119",
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:mcp:http": "vite build --config mcp-server/vite.config.ts",
     "build:mcp": "vite build --config mcp/vite.config.ts",
     "preview": "vite preview",
     "build:preview": "vite build --mode local-preview",
