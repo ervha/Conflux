@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
 import { LocalPreviewBackend } from '@/backend';
@@ -78,5 +78,39 @@ describe('本番の確認用モード', () => {
     expect(screen.queryByLabelText('ローカルプレビュー設定')).not.toBeInTheDocument();
     await openSettings();
     expect(screen.queryByRole('switch', { name: '確認用モード' })).not.toBeInTheDocument();
+  });
+
+  it('通常モードではサイドバーに再生ボタンを出さず、確認用モードのセクションから案内ダイアログ経由で再生できる', async () => {
+    vi.stubEnv('CONFLUX_PREVIEW', undefined);
+    const backend = normalBackend('google', true);
+    render(<App backend={backend} />);
+
+    const sidebar = () => screen.getByRole('complementary', { name: 'サイドバー' });
+    expect(within(sidebar()).queryByRole('button', { name: 'ガイドツアーを再生' })).not.toBeInTheDocument();
+
+    await openSettings();
+    expect(within(screen.getByRole('dialog', { name: '設定' })).getByRole('button', { name: 'ガイドツアーを再生' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('switch', { name: '確認用モード' }));
+    const previewSection = await screen.findByLabelText('ローカルプレビュー設定');
+    expect(screen.queryByRole('dialog', { name: '設定' })).not.toBeInTheDocument();
+
+    fireEvent.click(within(previewSection).getByRole('button', { name: 'ガイドツアーを再生' }));
+    const intro = screen.getByRole('dialog', { name: 'ガイドツアーのご案内' });
+    expect(screen.queryByRole('dialog', { name: 'ガイドツアー' })).not.toBeInTheDocument();
+
+    fireEvent.click(within(intro).getByRole('button', { name: 'ガイドを始める' }));
+    const tour = screen.getByRole('dialog', { name: 'ガイドツアー' });
+    expect(within(tour).getByRole('heading')).toHaveTextContent('パーツを追加する');
+
+    fireEvent.click(within(tour).getByRole('button', { name: 'スキップ' }));
+    expect(screen.queryByRole('dialog', { name: 'ガイドツアー' })).not.toBeInTheDocument();
+
+    await openSettings();
+    expect(within(screen.getByRole('dialog', { name: '設定' })).getByRole('button', { name: 'ガイドツアーを再生' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('switch', { name: '確認用モード' }));
+    await waitFor(() => expect(screen.queryByLabelText('ローカルプレビュー設定')).not.toBeInTheDocument());
+    expect(within(sidebar()).queryByRole('button', { name: 'ガイドツアーを再生' })).not.toBeInTheDocument();
   });
 });

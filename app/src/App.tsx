@@ -808,6 +808,10 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview, 
             onResetPreset: () => void handleResetPreset(),
             onPreviewMigration: () => void handlePreviewMigration(),
             onPreviewInvite: handlePreviewInvite,
+            onStartTour: () => {
+              if (compact) closeMobileSidebar();
+              onStartTour();
+            },
           } : undefined}
         />}
 
