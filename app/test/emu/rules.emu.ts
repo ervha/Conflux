@@ -185,6 +185,18 @@ const createRawPart = (c: EmuClient, n: number, trashed = false, cubeType: CubeT
   });
 };
 
+it('旧項目を含むパーツの作成と更新を拒否する', async () => {
+  const part = makeEmuPart(989, { spaceId: sid });
+  const data = {
+    ...encodePartForFirestore(part), deletedAt: null, expireAt: null,
+    rev: 1, updatedBy: editor.uid, updatedAt: serverTimestamp(), initialDisabled: false,
+  };
+  expect(await attempt(() => setDoc(partDocRef(editor.db, sid, part.id), data))).toBe('拒否');
+  expect(await attempt(() => updateDoc(partDocRef(editor.db, sid, P0), {
+    initialDisabled: false, rev: increment(1), updatedBy: editor.uid, updatedAt: serverTimestamp(),
+  }))).toBe('拒否');
+});
+
 it.each([
   CubeType.footSwitch,
   CubeType.footSwitchB,
