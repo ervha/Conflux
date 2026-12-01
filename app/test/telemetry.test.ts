@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TELEMETRY_PREFERENCE_KEY } from '@/data/localUserPreferences';
-import { setTelemetryEnabled, startBrowserTelemetry } from '@/telemetry/browser';
+import { setTelemetryEnabled, startBrowserTelemetry, recordGaPageView } from '@/telemetry/browser';
 import { createTelemetry, TELEMETRY_BUFFER_KEY, type TelemetryEnvironment } from '@/telemetry/core';
 import { flushTelemetry } from '@/telemetry/flush';
 
@@ -41,8 +41,8 @@ describe('端末内のテレメトリ', () => {
     setDate(new Date('2026-12-02T00:00:00Z'));
     telemetry.recordEvent('page_editor');
     expect(JSON.parse(readBuffer() ?? '')).toEqual([
-      { schemaVersion: 1, date: '2026-12-01', appVersion: '0.1.114', viewport: 'compact', authBucket: 'guest', counts: { page_editor: 2 }, errors: [] },
-      { schemaVersion: 1, date: '2026-12-02', appVersion: '0.1.114', viewport: 'compact', authBucket: 'guest', counts: { page_editor: 1 }, errors: [] },
+      { schemaVersion: 1, date: '2026-12-01', appVersion: '0.1.117', viewport: 'compact', authBucket: 'guest', counts: { page_editor: 2 }, errors: [] },
+      { schemaVersion: 1, date: '2026-12-02', appVersion: '0.1.117', viewport: 'compact', authBucket: 'guest', counts: { page_editor: 1 }, errors: [] },
     ]);
   });
 
@@ -152,5 +152,22 @@ describe('未送信分の処理', () => {
     }
     expect(send).toHaveBeenCalledTimes(3);
     expect(JSON.parse(readBuffer() ?? '')).toMatchObject([{ counts: { page_editor: 1 } }]);
+  });
+
+  it('release.ts のゲートが閉じている間は GA4 のスクリプトを読み込まず送信もしない', () => {
+    vi.stubEnv('DEV', false);
+    vi.stubEnv('VITE_GA_MEASUREMENT_ID', 'G-L44342JCDW');
+    const url = window.location.href;
+    window.history.replaceState(null, '', '/?backend=production');
+    const telemetry = startBrowserTelemetry({ page: () => 'editor' });
+    try {
+      recordGaPageView('editor');
+      expect(document.querySelector('script[src*="googletagmanager.com/gtag/js"]')).toBeNull();
+      expect(window.gtag).toBeUndefined();
+      expect(window.dataLayer).toBeUndefined();
+    } finally {
+      telemetry.dispose();
+      window.history.replaceState(null, '', url);
+    }
   });
 });
