@@ -2,16 +2,18 @@ import { Button } from '@/components/ui/button';
 import { SettingsDialog, type SettingsDialogProps } from '@/settings';
 import { ReportDialog } from '@/reports/ReportDialog';
 import type { SendReport } from '@/reports/reportDraft';
+import { TelemetryNotice } from '@/telemetry/TelemetryNotice';
 import { ThemeSelect } from '@/theme/ThemeSelect';
 
 import { sitePages, type SitePage } from '@/sitePages';
 
 const headerPages = sitePages.filter((page) => page.showInHeader);
 
-export function SiteHeader({ current, sendReport, settings }: {
+export function SiteHeader({ current, sendReport, settings, showTelemetryNotice = true }: {
   current: SitePage;
   sendReport?: SendReport;
   settings: SettingsDialogProps;
+  showTelemetryNotice?: boolean;
 }) {
   const Brand = current === '' ? 'h1' : 'span';
 
@@ -59,6 +61,7 @@ export function SiteHeader({ current, sendReport, settings }: {
           <SettingsDialog {...settings} />
         </div>
       </div>
+      <TelemetryNotice eligible={showTelemetryNotice} openSettings={() => settings.onOpenChange(true)} />
     </header>
   );
 }
