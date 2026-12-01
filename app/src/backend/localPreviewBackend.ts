@@ -41,6 +41,7 @@ import {
 import { createLocalTemplateStorage } from '@/templates/localStorage';
 import { localPersonalTemplateScope } from '@/templates/personalStorage';
 import type { TemplateStorage } from '@/templates/storage';
+import { migrateTemplate, templateMigrationCandidates } from '@/templates/migration';
 import { buildPresetSeed, type PresetId } from '@/preview/presets';
 import { wrapHandleWithRole } from '@/preview/roleOverrideHandle';
 import type { PreviewAuthKind, StorageKind } from '@/routing';
@@ -115,6 +116,8 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
 
   private storageKind: StorageKind;
   private auth: AuthState;
+  private previousAnonymousUid: string | null = null;
+  private anonymousDestinationUid: string | null = null;
   private roleOverride: Role | null;
   private readonly nowFn: () => number;
   private readonly authListeners = new Set<(auth: AuthState) => void>();
@@ -239,6 +242,14 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
   }
 
   private setAuthState(next: AuthState): void {
+    if (this.auth.kind === 'anonymous' && next.kind !== 'anonymous') {
+      this.previousAnonymousUid = this.auth.uid;
+      this.anonymousDestinationUid = null;
+    }
+    if (next.kind === 'guest') {
+      this.previousAnonymousUid = null;
+      this.anonymousDestinationUid = null;
+    }
     this.auth = next;
     for (const listener of this.authListeners) listener(next);
   }
@@ -496,6 +507,8 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
       if (this.auth.kind === 'guest') {
         const store = this.getLocalStore();
         await store.load();
+        const templates = createLocalTemplateStorage(this.getLocalKv(), `shared/${encodeURIComponent(spaceId)}`, null, this.nowFn);
+        await Promise.all((await templates.list()).map(({ id }) => templates.delete(id)));
         await store.removeSpace(spaceId);
         await this.getLocalHistory().removeSpace(spaceId);
         return;
@@ -602,7 +615,7 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
             createGuestCheckStorage(store, spaceId),
           ),
           versions: null,
-          sharedTemplates: null,
+          sharedTemplates: createLocalTemplateStorage(this.getLocalKv(), `shared/${encodeURIComponent(spaceId)}`, null, this.nowFn),
           historyStorage: this.getLocalHistory(),
           source,
         };
@@ -628,10 +641,15 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
   importSpace(imported: ImportedSpace): Promise<string> {
     return this.runKvTask(async () => {
       if (this.auth.kind === 'guest') {
-        return importSpaceToGuest(this.getLocalStore(), imported);
+        const id = await importSpaceToGuest(this.getLocalStore(), imported);
+        const storage = createLocalTemplateStorage(this.getLocalKv(), `shared/${encodeURIComponent(id)}`, null, this.nowFn);
+        for (const template of imported.templates ?? []) await storage.save(template);
+        return id;
       }
       assertCanCreateCloudSpace(this.auth);
       const id = await importSpaceToGuest(this.getCloudStore(), imported);
+      const templates = this.previewSharedTemplateStorage(id);
+      for (const template of imported.templates ?? []) await templates.save(template);
       this.ownersBySpace.set(id, this.auth.uid);
       this.invitesBySpace.set(id, []);
       this.inviteUsagesBySpace.set(id, new Map());
@@ -869,6 +887,14 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
     return matchesSpaceSnapshot(space, cloudSpace, now);
   }
 
+  private templateMigrationSources(uid: string) {
+    if (this.anonymousDestinationUid && this.anonymousDestinationUid !== uid) this.previousAnonymousUid = null;
+    this.anonymousDestinationUid = uid;
+    const scopes = new Set(['personal/guest', `personal/user/${encodeURIComponent(uid)}`]);
+    if (this.previousAnonymousUid) scopes.add(`personal/user/${encodeURIComponent(this.previousAnonymousUid)}`);
+    return [...scopes].map((scope) => ({ scope, storage: createLocalTemplateStorage(this.getLocalKv(), scope, null, this.nowFn) }));
+  }
+
   private async planLoginMigrationInternal(now = this.nowFn()): Promise<LoginPlan> {
     assertCanCreateCloudSpace(this.auth);
     if (this.simulateOfflineMigration) {
@@ -876,14 +902,18 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
     }
     const guestData = await this.getLocalStore().load(now);
     const cloud = await this.listSpacesInternal(now);
-    const candidates = guestData.spaces.filter((s) => !isPristine(s));
+    const hasTemplates = await Promise.all(guestData.spaces.map(async (space) =>
+      (await createLocalTemplateStorage(this.getLocalKv(), `shared/${encodeURIComponent(space.id)}`, null, this.nowFn).list()).length > 0));
+    const candidates = guestData.spaces.filter((s, index) => !isPristine(s) || hasTemplates[index]);
     const cloudNames = new Set(
       cloud
         .filter((c) => c.role === 'owner' && !guestData.spaces.some((g) => g.id === c.id))
         .map((c) => c.name),
     );
     const sameName = candidates.filter((s) => cloudNames.has(s.name)).map((s) => s.id);
-    return { cloud, candidates, sameName };
+    const target = createLocalTemplateStorage(this.cloudKv, localPersonalTemplateScope(this.auth), this.auth.uid, this.nowFn);
+    const templates = await templateMigrationCandidates(this.templateMigrationSources(this.auth.uid), target);
+    return { cloud, candidates, sameName, templates };
   }
 
   planLoginMigration(): Promise<LoginPlan> {
@@ -934,8 +964,19 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
           imported.push(space.id);
         }
 
+        const verifiedSpace = await this.verifyImportedInCloudStore(cloudStore, space, now);
+        let verifiedTemplates = verifiedSpace;
+        if (verifiedSpace) {
+          const scope = `shared/${encodeURIComponent(space.id)}`;
+          const source = createLocalTemplateStorage(this.getLocalKv(), scope, null, this.nowFn);
+          const target = createLocalTemplateStorage(this.cloudKv, scope, this.auth.uid, this.nowFn);
+          const entries = await templateMigrationCandidates([{ scope, storage: source }], target);
+          for (const entry of entries) {
+            if (!await migrateTemplate(source, target, entry, choice)) verifiedTemplates = false;
+          }
+        }
         if (choice === 'import') {
-          const verified = await this.verifyImportedInCloudStore(cloudStore, space, now);
+          const verified = verifiedSpace && verifiedTemplates;
           const removed = verified && (await localStore.removeSpace(space.id));
           if (removed) removedLocal.push(space.id);
           else keptLocal.push(space.id);
@@ -944,6 +985,15 @@ export class LocalPreviewBackend implements AppBackend, PreviewBackendControls {
         }
       }
 
+      const sources = this.templateMigrationSources(this.auth.uid);
+      const target = createLocalTemplateStorage(this.cloudKv, localPersonalTemplateScope(this.auth), this.auth.uid, this.nowFn);
+      for (const candidate of plan.templates ?? []) {
+        const choice = typeof choices === 'string' ? choices : choices.get(candidate.key) ?? 'skip';
+        const source = sources.find((item) => item.scope === candidate.scope);
+        if (source && choice !== 'skip' && !await migrateTemplate(source.storage, target, candidate, choice)) {
+          throw new Error('テンプレートの保存内容を確認できませんでした。');
+        }
+      }
       return { plan, imported, alreadyImported, removedLocal, keptLocal, skippedLocal };
     });
   }

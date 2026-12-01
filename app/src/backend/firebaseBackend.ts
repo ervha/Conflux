@@ -58,8 +58,10 @@ import {
   type UserPreferences,
 } from '@/data';
 import { createFirestoreTemplateStorage } from '@/templates/firestoreStorage';
+import { createLocalTemplateStorage } from '@/templates/localStorage';
 import { createPersonalTemplateStorage } from '@/templates/personalStorage';
 import type { TemplateStorage } from '@/templates/storage';
+import { migrateTemplate, templateMigrationCandidates } from '@/templates/migration';
 import { createReportSender } from '@/reports/reportStore';
 import { createEmailAuth } from '@/data/emailAuth';
 import type { AppBackend, GoogleAuthMethod, OpenSpaceOptions, OpenedSpaceContext } from './types';
@@ -81,6 +83,15 @@ export class FirebaseAppBackend implements AppBackend {
   private clients: FirebaseClients;
   private stopAuthObserver: () => void;
   private currentAuth: AuthState = { kind: 'guest' };
+  private previousAnonymousUid: string | null = null;
+  private anonymousDestinationUid: string | null = null;
+
+  private rememberAnonymous(): void {
+    if (this.currentAuth.kind === 'anonymous') {
+      this.previousAnonymousUid = this.currentAuth.uid;
+      this.anonymousDestinationUid = null;
+    }
+  }
 
   constructor(target: ResolvedFirebaseTarget) {
     this.target = target;
@@ -107,6 +118,7 @@ export class FirebaseAppBackend implements AppBackend {
 
   private attachAuthObserver(): () => void {
     return observeAuth(this.clients.auth, (next) => {
+      if (next.kind !== 'anonymous') this.rememberAnonymous();
       this.currentAuth = next;
       for (const listener of this.authListeners) listener(next);
     });
@@ -129,6 +141,8 @@ export class FirebaseAppBackend implements AppBackend {
 
   async checkRedirectResult(): Promise<AuthState | null> {
     const result = await getGoogleRedirectResult(this.clients.auth);
+    this.previousAnonymousUid ??= sessionStorage.getItem('conflux-migration-anonymous');
+    sessionStorage.removeItem('conflux-migration-anonymous');
     if (result) {
       this.currentAuth = result;
       this.notifyAuthListeners();
@@ -138,12 +152,14 @@ export class FirebaseAppBackend implements AppBackend {
 
   get emailAuth() {
     return createEmailAuth(this.clients.auth, (next) => {
+      if (next.kind !== 'anonymous') this.rememberAnonymous();
       this.currentAuth = next;
       this.notifyAuthListeners();
     });
   }
 
   async signInWithGoogle(method: GoogleAuthMethod = 'popup'): Promise<AuthState | null> {
+    this.rememberAnonymous();
     if (method === 'redirect') {
       await signInWithGoogleRedirect(this.clients.auth);
       return null;
@@ -162,7 +178,10 @@ export class FirebaseAppBackend implements AppBackend {
   }
 
   async linkAnonymousWithGoogle(method: GoogleAuthMethod = 'popup'): Promise<LinkResult | null> {
+    this.rememberAnonymous();
     if (method === 'redirect') {
+      this.rememberAnonymous();
+      if (this.previousAnonymousUid) sessionStorage.setItem('conflux-migration-anonymous', this.previousAnonymousUid);
       await linkAnonymousWithGoogleRedirect(this.clients.auth);
       return null;
     }
@@ -175,6 +194,7 @@ export class FirebaseAppBackend implements AppBackend {
   }
 
   async completeAlreadyInUseSignIn(error: unknown): Promise<AuthState> {
+    this.rememberAnonymous();
     const next = await signInWithAlreadyInUseError(this.clients.auth, error);
     this.currentAuth = next;
     this.notifyAuthListeners();
@@ -189,6 +209,9 @@ export class FirebaseAppBackend implements AppBackend {
     } finally {
       this.clients = this.initClients();
       this.currentAuth = { kind: 'guest' };
+      this.previousAnonymousUid = null;
+      this.anonymousDestinationUid = null;
+      sessionStorage.removeItem('conflux-migration-anonymous');
       this.stopAuthObserver = this.attachAuthObserver();
       this.notifyAuthListeners();
     }
@@ -229,6 +252,8 @@ export class FirebaseAppBackend implements AppBackend {
   async deleteSpace(spaceId: string): Promise<void> {
     if (this.currentAuth.kind === 'guest') {
       await this.guestStore.load();
+      const templates = this.localSharedTemplates(spaceId);
+      await Promise.all((await templates.list()).map(({ id }) => templates.delete(id)));
       await this.guestStore.removeSpace(spaceId);
       await this.historyStorage.removeSpace(spaceId);
       return;
@@ -255,7 +280,7 @@ export class FirebaseAppBackend implements AppBackend {
         handle: openGuestSpace(this.guestStore, spaceId, options),
         checkStorage: createGuestCheckStorage(this.guestStore, spaceId),
         versions: null,
-        sharedTemplates: null,
+        sharedTemplates: createLocalTemplateStorage(this.guestKv, `shared/${encodeURIComponent(spaceId)}`, null),
         historyStorage: this.historyStorage,
         source: 'guest',
       };
@@ -273,10 +298,16 @@ export class FirebaseAppBackend implements AppBackend {
 
   async importSpace(imported: ImportedSpace): Promise<string> {
     if (this.currentAuth.kind === 'guest') {
-      return importSpaceToGuest(this.guestStore, imported);
+      const id = await importSpaceToGuest(this.guestStore, imported);
+      const storage = createLocalTemplateStorage(this.guestKv, `shared/${encodeURIComponent(id)}`, null);
+      for (const template of imported.templates ?? []) await storage.save(template);
+      return id;
     }
     assertCanCreateCloudSpace(this.currentAuth);
-    return importSpaceToCloud(this.clients.db, this.currentAuth, imported);
+    const id = await importSpaceToCloud(this.clients.db, this.currentAuth, imported);
+    const storage = createFirestoreTemplateStorage(this.clients.db, { kind: 'shared', spaceId: id }, this.currentAuth.uid);
+    for (const template of imported.templates ?? []) await storage.save(template);
+    return id;
   }
 
   listInvites(spaceId: string): Promise<readonly InviteInfo[]> {
@@ -324,17 +355,61 @@ export class FirebaseAppBackend implements AppBackend {
     await joinWithInvite(this.clients.db, this.currentAuth.uid, spaceId, token, role);
   }
 
+  private localSharedTemplates(spaceId: string) {
+    return createLocalTemplateStorage(this.guestKv, `shared/${encodeURIComponent(spaceId)}`, null);
+  }
+
+  private async spacesWithLocalTemplates(ids: readonly string[]): Promise<string[]> {
+    const present = await Promise.all(ids.map(async (id) => (await this.localSharedTemplates(id).list()).length > 0));
+    return ids.filter((_, index) => present[index]);
+  }
+
+  private templateMigrationSources(uid: string) {
+    if (this.anonymousDestinationUid && this.anonymousDestinationUid !== uid) this.previousAnonymousUid = null;
+    this.anonymousDestinationUid = uid;
+    const scopes = new Set(['personal/guest', `personal/user/${encodeURIComponent(uid)}`]);
+    if (this.previousAnonymousUid) scopes.add(`personal/user/${encodeURIComponent(this.previousAnonymousUid)}`);
+    return [...scopes].map((scope) => ({ scope, storage: createLocalTemplateStorage(this.guestKv, scope, null) }));
+  }
+
   async planLoginMigration(): Promise<LoginPlan> {
     assertCanCreateCloudSpace(this.currentAuth);
     const guestData = await this.guestStore.load();
-    return planLogin(this.clients.db, this.currentAuth.uid, guestData);
+    const extraCandidateIds = await this.spacesWithLocalTemplates(guestData.spaces.map((space) => space.id));
+    const plan = await planLogin(this.clients.db, this.currentAuth.uid, guestData, extraCandidateIds);
+    const templates = await templateMigrationCandidates(this.templateMigrationSources(this.currentAuth.uid), createPersonalTemplateStorage(this.clients.db, this.guestKv, this.currentAuth));
+    return { ...plan, templates };
   }
 
   async executeLoginMigration(
     choices: MigrationChoice | ReadonlyMap<string, MigrationChoice>,
   ): Promise<MigrationResult> {
     assertCanCreateCloudSpace(this.currentAuth);
-    return executeLoginMigration(this.clients.db, this.currentAuth, this.guestStore, choices);
+    const sources = this.templateMigrationSources(this.currentAuth.uid);
+    const target = createPersonalTemplateStorage(this.clients.db, this.guestKv, this.currentAuth);
+    const candidates = await templateMigrationCandidates(sources, target);
+    const uid = this.currentAuth.uid;
+    const guest = await this.guestStore.load();
+    const extraCandidateIds = await this.spacesWithLocalTemplates(guest.spaces.map((space) => space.id));
+    const result = await executeLoginMigration(this.clients.db, this.currentAuth, this.guestStore, choices, {
+      extraCandidateIds,
+      onImported: async (space, choice) => {
+        const scope = `shared/${encodeURIComponent(space.id)}`;
+        const source = this.localSharedTemplates(space.id);
+        const destination = createFirestoreTemplateStorage(this.clients.db, { kind: 'shared', spaceId: space.id }, uid);
+        const entries = await templateMigrationCandidates([{ scope, storage: source }], destination);
+        for (const entry of entries) if (!await migrateTemplate(source, destination, entry, choice)) return false;
+        return true;
+      },
+    });
+    for (const candidate of candidates) {
+      const choice = typeof choices === 'string' ? choices : choices.get(candidate.key) ?? 'skip';
+      const source = sources.find((item) => item.scope === candidate.scope);
+      if (source && choice !== 'skip' && !await migrateTemplate(source.storage, target, candidate, choice)) {
+        throw new Error('テンプレートの保存内容を確認できませんでした。');
+      }
+    }
+    return result;
   }
 
   async loadUserPreferences(): Promise<Partial<UserPreferences> | null> {

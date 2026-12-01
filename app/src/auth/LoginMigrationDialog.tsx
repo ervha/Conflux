@@ -58,6 +58,7 @@ function LoginMigrationBody({
   onCompleted,
 }: Omit<LoginMigrationDialogProps, 'open'>) {
   const candidates = useMemo(() => plan?.candidates ?? [], [plan]);
+  const templates = plan?.templates ?? [];
   const sameNameSet = useMemo(() => new Set(plan?.sameName ?? []), [plan]);
 
   const [choices, setChoices] = useState<Readonly<Record<string, MigrationChoice>>>(() => {
@@ -65,6 +66,7 @@ function LoginMigrationBody({
     for (const c of candidates) {
       initial[c.id] = 'import';
     }
+    for (const c of templates) initial[c.key] = 'import';
     return initial;
   });
   const [busy, setBusy] = useState(false);
@@ -73,6 +75,7 @@ function LoginMigrationBody({
   const setAllChoices = (choice: MigrationChoice) => {
     const next: Record<string, MigrationChoice> = {};
     for (const c of candidates) next[c.id] = choice;
+    for (const c of templates) next[c.key] = choice;
     setChoices(next);
   };
 
@@ -84,6 +87,7 @@ function LoginMigrationBody({
       for (const c of candidates) {
         map.set(c.id, choices[c.id] ?? 'skip');
       }
+      for (const c of templates) map.set(c.key, choices[c.key] ?? 'skip');
       const result = await backend.executeLoginMigration(map);
       recordTelemetryEvent('auth_migrate_done');
       onOpenChange(false);
@@ -91,8 +95,8 @@ function LoginMigrationBody({
     } catch (err) {
       setErrorMsg(
         err instanceof Error
-          ? `${err.message}（端末内のデータは削除せず保持しています）`
-          : '取り込みに失敗しました。端末内のデータは保持されています。',
+          ? `${err.message}（確認できなかった端末内データは保持しています）`
+          : '取り込みに失敗しました。確認できなかった端末内データは保持しています。',
       );
     } finally {
       setBusy(false);
@@ -111,14 +115,14 @@ function LoginMigrationBody({
           </div>
         )}
 
-        {candidates.length === 0 ? (
+        {candidates.length === 0 && templates.length === 0 ? (
           <p className="py-4 text-center text-muted-foreground">
             取り込み対象のローカルスペースはありません。
           </p>
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-surface-subtle px-3 py-2">
-              <span className="font-medium text-foreground">一括設定 ({candidates.length} 件)</span>
+              <span className="font-medium text-foreground">一括設定 ({candidates.length + templates.length} 件)</span>
               <div className="flex flex-wrap gap-1.5">
                 <Button type="button" size="xs" variant="outline" onClick={() => setAllChoices('import')}>
                   すべて取り込む
@@ -199,6 +203,21 @@ function LoginMigrationBody({
                   </li>
                 );
               })}
+              {templates.map(({ key, entry, sameName }) => (
+                <li key={key} className="space-y-2 rounded-lg border bg-background p-3.5">
+                  <div className="font-semibold">個人用テンプレート: {entry.name}</div>
+                  {sameName && <span>クラウドに同名テンプレートあり</span>}
+                  <div className="grid gap-1.5 sm:grid-cols-3" role="radiogroup" aria-label={`${entry.name} の取り込み方法`}>
+                    {CHOICE_META.map((opt) => (
+                      <button key={opt.choice} type="button" role="radio" aria-checked={(choices[key] ?? 'import') === opt.choice}
+                        disabled={busy} onClick={() => setChoices((prev) => ({ ...prev, [key]: opt.choice }))}
+                        className="rounded-md border p-2 text-left aria-checked:border-board-info">
+                        <span className="font-semibold">{opt.label}</span><br />{opt.description}
+                      </button>
+                    ))}
+                  </div>
+                </li>
+              ))}
             </ul>
           </>
         )}
@@ -208,7 +227,7 @@ function LoginMigrationBody({
         <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => onOpenChange(false)}>
           あとで決める
         </Button>
-        {candidates.length > 0 && (
+        {(candidates.length > 0 || templates.length > 0) && (
           <Button type="button" size="sm" disabled={busy} onClick={() => void handleExecute()}>
             <CheckCircle2 />
             {busy ? '処理中...' : '選択した内容で続行'}
@@ -232,7 +251,7 @@ export function LoginMigrationDialog({
         <DialogHeader>
           <DialogTitle>端末内データのクラウド取り込み</DialogTitle>
           <DialogDescription>
-            ログイン前に作成した空でないローカルスペースが見つかりました。スペースごとに扱いを選択してください。
+            端末内のスペースと個人用テンプレートの扱いを選択してください。
           </DialogDescription>
         </DialogHeader>
 

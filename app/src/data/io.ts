@@ -3,6 +3,7 @@
 // 圧縮形式（.conflux）および同形の素の JSON を P02 検証つきで読み込む。
 // 読み込み時は常に ID を振り直して新しいスペースとして追加し、開いているスペースを置き換えない。
 import type { Firestore } from 'firebase/firestore';
+import type { TemplateDraft } from '@/templates/storage';
 import { assertCanCreateCloudSpace, type AuthState } from './auth';
 import { downloadBlob, safeFileBasename } from './browserFiles';
 import type { GuestStore } from './guest/localStore';
@@ -25,12 +26,12 @@ export const MAX_IMPORT_JSON_BYTES = 20 * 1024 * 1024;
 
 export async function encodeConfluxFile(
   content: SpaceContent,
-  options: { readonly exportedAt?: Date } = {},
+  options: { readonly exportedAt?: Date; readonly templates?: readonly TemplateDraft[] } = {},
 ): Promise<Uint8Array> {
   if (typeof CompressionStream === 'undefined') {
     throw new Error('このブラウザ環境では .conflux 圧縮に対応していません。');
   }
-  const json = exportSpaceJson(content, { exportedAt: options.exportedAt });
+  const json = exportSpaceJson(content, { exportedAt: options.exportedAt, templates: options.templates });
   const encoded = new TextEncoder().encode(json);
   const stream = new CompressionStream('gzip');
   const writer = stream.writable.getWriter();
@@ -59,12 +60,12 @@ export function defaultSpaceExportFilename(
 export async function downloadSpaceFile(
   content: SpaceContent,
   extension: SpaceExportExtension,
-  options: { readonly filename?: string; readonly exportedAt?: Date } = {},
+  options: { readonly filename?: string; readonly exportedAt?: Date; readonly templates?: readonly TemplateDraft[] } = {},
 ): Promise<void> {
   const { exportedAt = new Date(), filename = defaultSpaceExportFilename(content.name, extension, exportedAt) } = options;
   const blob = extension === CONFLUX_FILE_EXTENSION
-    ? new Blob([new Uint8Array(await encodeConfluxFile(content, { exportedAt }))], { type: 'application/octet-stream' })
-    : new Blob([exportSpaceJson(content, { exportedAt })], { type: 'application/json' });
+    ? new Blob([new Uint8Array(await encodeConfluxFile(content, { exportedAt, templates: options.templates }))], { type: 'application/octet-stream' })
+    : new Blob([exportSpaceJson(content, { exportedAt, templates: options.templates })], { type: 'application/json' });
 
   downloadBlob(blob, filename);
 }
