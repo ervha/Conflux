@@ -4,7 +4,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
 import { applyChanges, applyEdits, changeTarget, coalesce } from '@/data/changes';
 import { decodeSpaceFile } from '@/data/io';
-import { DEFAULT_SPACE_NAME, isExpired, randomToken } from '@/data/model';
+import { DEFAULT_SPACE_NAME, isExpired, orderedParts, randomToken } from '@/data/model';
 import { idSchema, savedPartShapeSchema } from '@/domain';
 import { ToolError, type SpaceSnapshot, type SpaceStore, type SpaceSummary } from '@/mcp/storage';
 
@@ -133,6 +133,20 @@ export async function openJsonStore(filename: string, seedFile?: string): Promis
     },
     async read(_uid, id) {
       return snapshot(find(await load(), id), Date.now());
+    },
+    async readDetails(_uid, id, { includeParts, includeMemos }) {
+      const details = snapshot(find(await load(), id), Date.now());
+      const { summary, content } = details;
+      return {
+        summary,
+        totalParts: content.parts.size,
+        ...(includeParts && { parts: orderedParts(content) }),
+        ...(includeMemos && { memos: content.memos }),
+      };
+    },
+    async readPart(_uid, id, partId) {
+      const entry = find(await load(), id).parts.find(({ part }) => part.id === partId);
+      if (entry?.deletedAt === null) return { part: entry.part, rev: entry.rev };
     },
     mutate(_uid, id, plan) {
       return exclusive(async () => {
