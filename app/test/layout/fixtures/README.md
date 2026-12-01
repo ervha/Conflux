@@ -11,7 +11,7 @@
 
 ## Dart の座標の再生成
 
-書き出し用スクリプトは Google Drive「AI/Conflux」の `prototype-records-2026-12-01.tar.gz` と [Git 履歴](https://github.com/ervha/Conflux/blob/4ad0a7cd511fb78d6b9d3bd75de0284872338eca/prototype/parity/export_dart_layout_test.dart) にある。リポジトリのルートから次を実行する。
+書き出し用スクリプトは [Git 履歴](https://github.com/ervha/Conflux/blob/4ad0a7cd511fb78d6b9d3bd75de0284872338eca/prototype/parity/export_dart_layout_test.dart) にある。リポジトリのルートから次を実行する。
 
 ```bash
 archive=$(mktemp -d)
