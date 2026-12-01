@@ -2,6 +2,7 @@ import { initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, type Auth } from 'firebase/auth';
 import type { Firestore } from 'firebase/firestore/lite';
 import { signInAnonymous } from '@/data/auth';
+import { initializeFirebaseAppCheck } from '@/data/firebaseAppCheck';
 import type { ResolvedFirebaseTarget } from '@/data/firebaseConfig';
 import { reportDraftSchema, type SendReport } from './reportDraft';
 
@@ -23,6 +24,7 @@ function getReportClient(
 
   // 報告の匿名認証を、メイン画面のログイン状態から切り離す。
   const app = initializeApp(config, name);
+  if (!emulator) initializeFirebaseAppCheck(app);
   const auth = getAuth(app);
   const db = firestore.getFirestore(app);
   if (emulator) {
