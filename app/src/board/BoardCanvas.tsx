@@ -319,7 +319,7 @@ export function BoardCanvas({
     <NodeActionsContext.Provider value={nodeActions}>
       <div className="flex h-full w-full flex-col bg-board-canvas">
         {hasUnconnected && (
-          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-board-warning/35 bg-board-warning-subtle/85 px-3 py-1 text-xs text-board-warning">
+          <div className="hidden shrink-0 items-center justify-between gap-2 border-b border-board-warning/35 bg-board-warning-subtle/85 px-3 py-1 text-xs text-board-warning md:flex">
             <span className="flex items-center gap-1.5 font-medium">
               <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
               未接続のチャンネルがあります

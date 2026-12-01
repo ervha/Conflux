@@ -1,9 +1,11 @@
 // 盤面（P06）と配線チェック（P09）・パーツ管理（P07）・タイムライン・診断を統合するワークスペース。
 import { ReactFlowProvider, useReactFlow, type OnInit } from '@xyflow/react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Minimize } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChannelBulkEditPanel } from '@/channels';
 import { useCompactLayout } from '@/shell/useCompactLayout';
 import { WiringChecklistPanel } from '@/checklist';
+import { Button } from '@/components/ui/button';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { orderedParts, toChannelMemos } from '@/data';
 import type { CubeTypeId } from '@/domain';
@@ -48,6 +50,8 @@ function BoardWorkspaceInner({
   sharedTemplates = null,
   theme = 'light',
   onInit,
+  fullscreen = false,
+  onFullscreenChange,
 }: BoardWorkspaceProps & { readonly onInit?: OnInit<PartFlowNode, WireFlowEdge> }) {
   const { fitView, zoomIn, zoomOut, setCenter, screenToFlowPosition } = useReactFlow<PartFlowNode, WireFlowEdge>();
 
@@ -257,6 +261,20 @@ function BoardWorkspaceInner({
   const effectiveOnEditPart = onEditPart ?? handleInternalEditPart;
 
   const compact = useCompactLayout();
+  const enterFullscreenRef = useRef<HTMLButtonElement>(null);
+  const exitFullscreenRef = useRef<HTMLButtonElement>(null);
+  const wasFullscreen = useRef(false);
+  useLayoutEffect(() => {
+    if (fullscreen) exitFullscreenRef.current?.focus();
+    else if (wasFullscreen.current) enterFullscreenRef.current?.focus();
+    wasFullscreen.current = fullscreen;
+  }, [fullscreen]);
+
+  const enterFullscreen = () => {
+    setListOpen(false);
+    setActiveDrawer('none');
+    onFullscreenChange?.(true);
+  };
 
   function applyTemplate(template: PartTemplate, origin: Point) {
     templates.clearError();
@@ -319,15 +337,19 @@ function BoardWorkspaceInner({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <SimControlBar
-        compact={compact}
-        hasTemplates={Boolean(personalTemplates)}
-        onAddPart={handleOpenAddPicker}
-        onSelectPart={handleSelectPart}
-        listOpen={listOpen}
-        onListOpenChange={setListOpen}
-      />
-      {templates.error && !templates.request && activeDrawer !== 'templates' && (
+      {!fullscreen && (
+        <SimControlBar
+          compact={compact}
+          hasTemplates={Boolean(personalTemplates)}
+          onAddPart={handleOpenAddPicker}
+          onSelectPart={handleSelectPart}
+          listOpen={listOpen}
+          onListOpenChange={setListOpen}
+          fullscreenButtonRef={enterFullscreenRef}
+          onEnterFullscreen={onFullscreenChange ? enterFullscreen : undefined}
+        />
+      )}
+      {!fullscreen && templates.error && !templates.request && activeDrawer !== 'templates' && (
         <div role="alert" className="flex items-center justify-between gap-2 border-b bg-board-danger-subtle px-3 py-1 text-xs text-board-danger-ink">
           <span>{templates.error}</span>
           <button type="button" className="underline" onClick={templates.clearError}>閉じる</button>
@@ -356,6 +378,20 @@ function BoardWorkspaceInner({
               onInit={onInit}
             />
           </div>
+          {fullscreen && (
+            <Button
+              ref={exitFullscreenRef}
+              type="button"
+              size="icon-sm"
+              variant="outline"
+              className="absolute top-[max(0.75rem,env(safe-area-inset-top))] left-[max(0.75rem,env(safe-area-inset-left))] z-10 bg-board-hud"
+              aria-label="全画面を終了"
+              title="全画面を終了"
+              onClick={() => onFullscreenChange?.(false)}
+            >
+              <Minimize />
+            </Button>
+          )}
           <BoardPartList
             key={spaceId}
             open={listOpen}

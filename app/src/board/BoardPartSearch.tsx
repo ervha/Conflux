@@ -25,9 +25,9 @@ export function BoardPartSearch({ parts, onSelectPart }: BoardPartSearchProps) {
   return (
     <Popover.Root open={open} onOpenChange={handleOpenChange}>
       <Popover.Trigger asChild>
-        <Button type="button" size="sm" variant="outline">
+        <Button type="button" size="sm" variant="outline" className="board-toolbar-icon max-md:has-[>svg]:px-0" title="パーツ検索">
           <Search />
-          パーツ検索
+          <span className="max-md:sr-only">パーツ検索</span>
         </Button>
       </Popover.Trigger>
       <Popover.Portal>

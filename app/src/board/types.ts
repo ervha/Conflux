@@ -31,6 +31,8 @@ export interface WireEdgeData {
 export type WireFlowEdge = Edge<WireEdgeData, 'wire'>;
 
 export interface BoardWorkspaceProps {
+  readonly fullscreen?: boolean;
+  readonly onFullscreenChange?: (fullscreen: boolean) => void;
   readonly personalTemplates?: TemplateStorage;
   readonly sharedTemplates?: TemplateStorage | null;
   /** 段階5で追加するパーツ編集シート・画面を開くための境界コールバック。 */

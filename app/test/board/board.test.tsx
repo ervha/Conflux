@@ -187,6 +187,10 @@ describe('BoardWorkspace (P06)', () => {
 
       const menuButton = within(controls).getByRole('button', { name: 'その他の盤面操作' });
       fireEvent.keyDown(menuButton, { key: 'Enter' });
+      expect(screen.getByRole('menuitemradio', { name: '全チャンネル表示', checked: true })).toBeVisible();
+      expect(screen.getByRole('menuitem', { name: '自動整列' })).toBeVisible();
+      expect(screen.getByRole('menuitem', { name: '元に戻す' })).toBeVisible();
+      expect(screen.getByRole('menuitem', { name: 'やり直す' })).toBeVisible();
       fireEvent.click(screen.getByRole('menuitem', { name: 'テンプレート' }));
       expect(templatePanel().getByRole('heading', { name: 'テンプレート' })).toBeVisible();
     } finally {
