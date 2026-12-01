@@ -1,11 +1,12 @@
 import { ArrowLeftRight, Clock, History, ListChecks, MoreHorizontal, PanelsTopLeft, Stethoscope } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { checkKey } from '@/data';
@@ -59,14 +60,16 @@ function usePanelActions({ parts, hasTemplates }: PanelControlsProps) {
   return { activeDrawer, toggleDrawer, diagnostics, checklist, secondaryActions };
 }
 
-function PanelActionContent({ action }: { readonly action: PanelAction }) {
+function PanelActionContent({ action, iconOnly }: { readonly action: PanelAction; readonly iconOnly?: boolean }) {
   const { Icon, label, badge, drawer } = action;
   return (
     <>
       <Icon aria-hidden="true" />
-      <span>{label}</span>
+      <span className={iconOnly ? 'sr-only' : undefined}>{label}</span>
       {Boolean(badge) && (
-        <Badge variant={drawer === 'diagnostics' ? 'warning' : 'secondary'} className="rounded-sm py-0 font-mono text-xs font-semibold tabular-nums">
+        <Badge variant={drawer === 'diagnostics' ? 'warning' : 'secondary'} className={iconOnly
+          ? 'absolute end-0 top-0 rounded-sm px-0.5 py-0 font-mono text-[9px] font-semibold leading-none tabular-nums'
+          : 'rounded-sm py-0 font-mono text-xs font-semibold tabular-nums'}>
           {badge}
         </Badge>
       )}
@@ -89,6 +92,7 @@ export function BoardPanelRail(props: PanelControlsProps) {
           size="sm"
           variant={activeDrawer === action.drawer ? 'secondary' : 'ghost'}
           className="h-auto min-h-14 w-full flex-col gap-1 border-s-2 border-transparent px-1 py-2 text-[10px] leading-tight has-[>svg]:px-1 aria-pressed:border-ring aria-pressed:font-semibold"
+          data-tour={action.drawer === 'checklist' ? 'wiring-checklist' : undefined}
           aria-pressed={activeDrawer === action.drawer}
           onClick={() => toggleDrawer(action.drawer)}
         >
@@ -99,24 +103,30 @@ export function BoardPanelRail(props: PanelControlsProps) {
   );
 }
 
-export function MobileBoardPanelControls(props: PanelControlsProps) {
+export function MobileBoardPanelControls({ menuActions, channelActions, ...props }: PanelControlsProps & {
+  readonly menuActions: ReactNode;
+  readonly channelActions: ReactNode;
+}) {
   const { activeDrawer, toggleDrawer, diagnostics, checklist, secondaryActions } = usePanelActions(props);
   return (
     <div
       role="group"
       aria-label="パネル切替"
-      className="flex flex-wrap items-center gap-1 rounded-lg border bg-surface-subtle p-1"
+      className="flex shrink-0 items-center rounded-lg border bg-surface-subtle"
     >
       {[diagnostics, checklist].map((action) => (
         <Button
           key={action.drawer}
           type="button"
-          size="sm"
+          size="icon-sm"
+          className="relative"
           variant={activeDrawer === action.drawer ? 'secondary' : 'ghost'}
+          title={action.label}
+          data-tour={action.drawer === 'checklist' ? 'wiring-checklist' : undefined}
           aria-pressed={activeDrawer === action.drawer}
           onClick={() => toggleDrawer(action.drawer)}
         >
-          <PanelActionContent action={action} />
+          <PanelActionContent action={action} iconOnly />
         </Button>
       ))}
       <DropdownMenu>
@@ -125,12 +135,16 @@ export function MobileBoardPanelControls(props: PanelControlsProps) {
             <MoreHorizontal />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent align="end" className="max-h-[var(--radix-dropdown-menu-content-available-height)]">
+          {menuActions}
+          <DropdownMenuSeparator />
           {secondaryActions.map((action) => (
             <DropdownMenuItem key={action.drawer} onSelect={() => toggleDrawer(action.drawer)}>
               <PanelActionContent action={action} />
             </DropdownMenuItem>
           ))}
+          <DropdownMenuSeparator />
+          {channelActions}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

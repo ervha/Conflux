@@ -1,17 +1,24 @@
 import { SidebarToggle } from './SidebarToggle';
-import type { Ref } from 'react';
+import { useRef, useState, type Ref } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  CircleHelp,
   Loader2,
+  MoreHorizontal,
   PanelLeft,
   Pencil,
   RefreshCw,
   Share2,
+  Trash2,
   User,
   WifiOff,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { useCompactLayout } from './useCompactLayout';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
@@ -91,8 +98,16 @@ function SyncStatusIcon({ status }: { readonly status: SyncStatus }) {
 export function EditorToolbar({
   auth, source, supportsSharing, sidebarOpen, sidebarToggleRef, onToggleSidebar,
 }: EditorToolbarProps) {
+  const compact = useCompactLayout();
+  const [mobileDialog, setMobileDialog] = useState<'trash' | 'help' | null>(null);
+  const menuRef = useRef<HTMLButtonElement>(null);
+  const closeMobileDialog = () => {
+    setMobileDialog(null);
+    menuRef.current?.focus();
+  };
   const setActiveDialog = useShellStore((s) => s.setActiveDialog);
 
+  const session = useSpaceStore((s) => s.session);
   const spaceId = useSpaceStore((s) => s.spaceId);
   const role = useSpaceStore((s) => s.role);
   const activeSpaceName = useSpaceStore((s) => s.content.name);
@@ -114,7 +129,7 @@ export function EditorToolbar({
         : 'ゲスト';
 
   return (
-    <div className="flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-surface-chrome px-3 py-1.5 sm:px-4">
+    <div className="flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-surface-chrome px-3 py-1.5 sm:px-4 max-md:flex-nowrap">
       <div className="flex min-w-0 items-center gap-2">
         <SidebarToggle
           size="icon-sm"
@@ -128,16 +143,16 @@ export function EditorToolbar({
         </SidebarToggle>
 
         {activeSpaceName && (
-          <div className="hidden min-w-0 items-center gap-1.5 sm:flex">
+          <div className="flex min-w-0 items-center gap-1.5">
             <span className="max-w-[200px] truncate text-xs font-medium text-foreground">
               {activeSpaceName}
             </span>
             {role && (
-              <Badge variant={role === 'owner' ? 'outline' : 'secondary'} className="py-0 text-xs">
+              <Badge variant={role === 'owner' ? 'outline' : 'secondary'} className="hidden py-0 text-xs md:inline-flex">
                 {ROLE_LABEL[role]}
               </Badge>
             )}
-            {caps.canRenameSpace && (
+            {!compact && caps.canRenameSpace && (
               <Button
                 type="button"
                 variant="ghost"
@@ -152,7 +167,7 @@ export function EditorToolbar({
         )}
       </div>
 
-      <div className="flex min-w-0 flex-wrap items-center gap-1 sm:gap-1.5">
+      <div className="flex min-w-0 flex-wrap items-center gap-1 max-md:shrink-0 sm:gap-1.5">
         <span className="hidden font-mono text-xs tabular-nums text-muted-foreground lg:inline">
           {partsCount} パーツ / {edgeCount} 本
         </span>
@@ -175,31 +190,59 @@ export function EditorToolbar({
           </TooltipTrigger>
           <TooltipContent>{syncInfo.detail}</TooltipContent>
         </Tooltip>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          aria-label="共有"
-          disabled={!spaceId}
-          onClick={() => setActiveDialog('share')}
-        >
-          <Share2 />
-          <span className="hidden sm:inline">共有</span>
-        </Button>
+        {compact ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button ref={menuRef} type="button" size="icon-sm" variant="ghost" aria-label="その他のスペース操作">
+                <MoreHorizontal />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem disabled={!spaceId} onSelect={() => setActiveDialog('share')}>
+                <Share2 />共有
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setActiveDialog('auth')}>
+                <User />{authButtonLabel}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={!session} onSelect={() => setMobileDialog('trash')}>
+                <Trash2 />ごみ箱
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setMobileDialog('help')}>
+                <CircleHelp />ヘルプ
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : (
+          <>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              aria-label="共有"
+              disabled={!spaceId}
+              onClick={() => setActiveDialog('share')}
+            >
+              <Share2 />
+              <span className="hidden sm:inline">共有</span>
+            </Button>
 
-        <Button
-          type="button"
-          size="sm"
-          aria-label={authButtonLabel}
-          variant={auth.kind === 'google' || auth.kind === 'email' ? 'secondary' : 'outline'}
-          onClick={() => setActiveDialog('auth')}
-        >
-          <User />
-          <span className="hidden max-w-[96px] truncate sm:inline">{authButtonLabel}</span>
-        </Button>
+            <Button
+              type="button"
+              size="sm"
+              aria-label={authButtonLabel}
+              variant={auth.kind === 'google' || auth.kind === 'email' ? 'secondary' : 'outline'}
+              onClick={() => setActiveDialog('auth')}
+            >
+              <User />
+              <span className="hidden max-w-[96px] truncate sm:inline">{authButtonLabel}</span>
+            </Button>
 
-        <TrashDialog />
-        <QuickHelpDialog />
+            <TrashDialog />
+            <QuickHelpDialog />
+          </>
+        )}
+        {mobileDialog === 'trash' && <TrashDialog control={{ onClose: closeMobileDialog }} />}
+        {mobileDialog === 'help' && <QuickHelpDialog control={{ onClose: closeMobileDialog }} />}
       </div>
     </div>
   );
