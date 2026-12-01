@@ -25,7 +25,7 @@ const discrepancies = [
   ['unused-params', 'シミュレーションで未使用の固有パラメータ', 'app/src/domain/cubeParams.ts',
     'マインの移動方向・復帰時間・移動距離、送信条件のアクションは保存されます。シミュレーションでの動作には使いません。'],
   ['interaction', '直接操作の経路と接触・アクセス設定の関係', 'app/src/engine/engine.ts',
-    '直接操作はパーツに割り当てられた接触またはアクセスの状態で判定します。送受信は isConnectEnabled で判定します。'],
+    '直接操作はパーツに割り当てられた接触、アクセスまたはアクションの経路で判定します。送受信は isConnectEnabled で判定します。'],
   ['max-receive', '受信行上限の適用', 'app/src/domain/cubeTypes.ts',
     '種別定義に maxReceive があります。入力検証では受信行数の上限に使いません。'],
   ['decoy-touchable', 'アークスデコイとメッセージパックの接触設定', 'app/src/domain/cubeTypes.ts',
@@ -68,6 +68,7 @@ const resources = [
       userTriggerKind: {
         touch: '接触経由の直接操作。isTouchable が true のとき操作できます。',
         access: 'アクセス経由の直接操作。isAccessible が true のとき操作できます。',
+        action: 'アクション経由の直接操作。接触・アクセスの状態に関係なく操作できます。',
         omitted: '直接操作の経路が未割り当てです。シミュレーション中の盤面に操作ボタンは表示されません。simulate_circuit の userTriggerPart は接触・アクセスによる制限をかけません。',
       },
       guidance: '実機で未確認の項目は推測で補わず、現行コードの定義はシミュレーターの挙動として扱います。',

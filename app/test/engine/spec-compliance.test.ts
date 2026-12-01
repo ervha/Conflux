@@ -48,16 +48,22 @@ describe('操作とコネクトの仕様', () => {
     expect(sim.node('target').isVisible).toBe(true);
   });
 
-  it.each(CUBE_TYPE_IDS.filter((cubeType) =>
-    !switchTriggerCases.some((entry) => entry.cubeType === cubeType)
-    && !accessGimmicks.some((type) => type === cubeType),
-  ))(
-    '%s は未割り当てのため現行判定を維持する',
-    (cubeType) => {
-      const sim = new Sim([part('p', [conn('s', ConnectType.sendActionInteract, 1)], { cubeType, isTouchable: false, isAccessible: false, isConnectEnabled: true })]);
-      expect(sim.userTrigger('p').activatedPartIds.has('p')).toBe(true);
-    },
-  );
+  it.each([
+    ...[CubeType.logicAnd, CubeType.counter, CubeType.delay, CubeType.random, CubeType.timerA,
+      CubeType.timerB, CubeType.textEffect, CubeType.soundA, CubeType.soundB, CubeType.floatingMine,
+      CubeType.touchArea].map((cubeType) => ({ cubeType, kind: 'touch' })),
+    ...[CubeType.teleporter, CubeType.transferGate].map((cubeType) => ({ cubeType, kind: 'access' })),
+  ])('$cubeType は割り当てられた操作経路で起動する', ({ cubeType, kind }) => {
+    const enabled = new Sim([part('p', [], { cubeType, isTouchable: kind === 'touch', isAccessible: kind === 'access' })]);
+    const blocked = new Sim([part('p', [], { cubeType, isTouchable: kind !== 'touch', isAccessible: kind !== 'access' })]);
+    expect(enabled.userTrigger('p').activatedPartIds.has('p')).toBe(true);
+    expect(blocked.userTrigger('p').activatedPartIds.has('p')).toBe(false);
+  });
+
+  it('共通/その他は未割り当てのため従来どおり操作経路による制限をかけない', () => {
+    const sim = new Sim([part('p', [], { cubeType: CubeType.commonOther, isTouchable: false, isAccessible: false })]);
+    expect(sim.userTrigger('p').activatedPartIds.has('p')).toBe(true);
+  });
 
   it.each(switchTriggerCases)('$cubeType は接触とアクセスが無効でもコネクトで送受信できる', ({ cubeType }) => {
     const sim = new Sim([
