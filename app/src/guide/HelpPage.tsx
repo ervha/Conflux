@@ -89,7 +89,7 @@ const sections = [
         <li>共通情報: スキーマ版数、日付（UTC）、アプリの版番号、画面幅の区分（compact / regular）、ログイン状態の区分（guest / signed_in）。</li>
         <li>各機能の利用回数（固定キーと回数）:
           <ul className="reference-prose-list">
-            <li>ページ表示（エディタ、招待参加、パーツ仕様一覧、ヘルプ、更新履歴、調査一覧、サイトマップ）</li>
+            <li>ページ表示（エディタ、招待参加、パーツ仕様一覧、ヘルプ、更新履歴、調査一覧、サイトマップ、プライバシーポリシー、利用規約）</li>
             <li>案内（ガイドツアーの開始・完了・スキップ、クイックヘルプの表示）</li>
             <li>スペース・認証・共有（ゲスト/クラウドスペースの作成・削除・退出、Google・メール・匿名ログインと移行完了、招待の作成・参加、オーナー譲渡）</li>
             <li>盤面編集（パーツの追加・編集・複製・削除、ドラッグ接続、自動整列、CH 一括変更、元に戻す/やり直し）</li>
@@ -110,6 +110,11 @@ const sections = [
       </ul>
       <p>ヘッダーの「設定」にある「使用状況とエラー情報を送信する」をオフにすると、端末内の未送信データを削除し、計測と送信を停止します。</p>
     </>,
+  },
+  {
+    id: 'policies',
+    title: 'プライバシーポリシーと利用規約',
+    content: <p><a href={import.meta.env.BASE_URL + 'privacy/'} className="text-ring underline">プライバシーポリシー</a>と<a href={import.meta.env.BASE_URL + 'terms/'} className="text-ring underline">利用規約</a>をご確認ください。</p>,
   },
   {
     id: 'faq',

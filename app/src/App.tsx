@@ -51,6 +51,7 @@ import {
 } from '@/routing';
 import { EditorSettings } from '@/settings/EditorSettings';
 import { SiteHeader } from '@/shell/SiteHeader';
+import { SiteFooter } from '@/shell/SiteFooter';
 import { InviteJoinView, ShareSpaceDialog } from '@/sharing';
 import { AppSidebar, EditorToolbar } from '@/shell';
 import { useCompactLayout } from '@/shell/useCompactLayout';
@@ -915,6 +916,8 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview, 
           </div>
         </main>
       </div>
+
+      {!boardFullscreen && <SiteFooter />}
 
       <ShareSpaceDialog
         open={activeDialog === 'share' || activeDialog === 'share-delete'}
