@@ -159,7 +159,7 @@ export class ChecklistController {
     this.setMany([{ partId, rowId, checked: value }]);
   }
 
-  setMany(entries: readonly { readonly partId: string; readonly rowId: string; readonly checked: boolean }[]): void {
+  setMany(entries: readonly { readonly partId: string; readonly rowId: string; readonly checked: boolean }[]): boolean {
     if (this.canEdit && !this.canEdit()) {
       throw new Error('閲覧専用のため配線チェックを変更できません。');
     }
@@ -172,10 +172,11 @@ export class ChecklistController {
       this.pendingEdits.set(key, entry.checked);
       changed = true;
     }
-    if (!changed) return;
+    if (!changed) return false;
     this.recompute();
     this.notify();
     this.scheduleFlush();
+    return true;
   }
 
   private scheduleFlush(): void {

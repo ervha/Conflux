@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { CONFLUX_FILE_EXTENSION, downloadSpaceFile, randomToken, type SpaceContent } from '@/data';
 import { useSpaceStore } from '@/stores/useSpaceStore';
+import { recordTelemetryEvent } from '@/telemetry/browser';
 import type { DuplicateVersion } from './types';
 import type { VersionDetails, VersionMetadata, VersionStorage } from '@/versions/storage';
 
@@ -83,7 +84,10 @@ export function useNamedVersionActions(onDuplicate: DuplicateVersion | undefined
     }),
     download: (version: Version) => run(async (active) => {
       const content = await load(active, version);
-      if (useSpaceStore.getState().versions === active) await downloadSpaceFile(content, CONFLUX_FILE_EXTENSION);
+      if (useSpaceStore.getState().versions === active) {
+        await downloadSpaceFile(content, CONFLUX_FILE_EXTENSION);
+        recordTelemetryEvent('export_conflux');
+      }
     }),
     duplicate: (version: Version) => run(async (active) => {
       const content = await load(active, version);
@@ -103,6 +107,7 @@ export function useNamedVersionActions(onDuplicate: DuplicateVersion | undefined
         case 'save':
           if (!details) return;
           await active.create(details, content);
+          recordTelemetryEvent('version_save');
           break;
         case 'edit':
           if (!details) return;
@@ -115,6 +120,7 @@ export function useNamedVersionActions(onDuplicate: DuplicateVersion | undefined
           if (!session) return;
           const result = await session.restoreVersion(active, action.version.id, details);
           await result.done;
+          recordTelemetryEvent('version_restore');
           break;
         }
       }

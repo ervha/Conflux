@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { orderedParts, toChannelMemos } from '@/data';
 import { useBoardStore } from '@/stores/useBoardStore';
 import { useSpaceStore } from '@/stores/useSpaceStore';
+import { recordTelemetryEvent } from '@/telemetry/browser';
 import type { SavedTemplate, TemplateStorage } from './storage';
 import { downloadTemplateFile, importedTemplateName, readTemplateFile } from './templateFile';
 import { extractTemplate } from './template';
@@ -129,6 +130,7 @@ export function useTemplateManager(personal: TemplateStorage | undefined, shared
       switch (request.kind) {
         case 'create':
           await storage.save({ ...request.draft, ...metadata });
+          recordTelemetryEvent('template_save');
           return;
         case 'delete':
           await storage.delete(request.entry.id);
@@ -143,6 +145,7 @@ export function useTemplateManager(personal: TemplateStorage | undefined, shared
             request.kind === 'edit' ? { ...draft, ...metadata } : { ...draft, template: request.template },
             current.id,
           );
+          if (request.kind === 'overwrite') recordTelemetryEvent('template_save');
         }
       }
     });

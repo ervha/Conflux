@@ -3,6 +3,7 @@ import { ReferencePageShell } from '@/shell/ReferencePageShell';
 import { ReferenceLinkItem } from '@/shell/ReferenceLinkItem';
 import { ReferenceSidebarNav } from '@/shell/ReferenceSidebarNav';
 import { sitemapPages } from '@/sitePages';
+import { PageTelemetry } from '@/telemetry/PageTelemetry';
 
 export function SitemapPage() {
   return (
@@ -13,6 +14,7 @@ export function SitemapPage() {
         current: path === 'sitemap/' ? 'page' : undefined,
       }))} />
     }>
+      <PageTelemetry page="sitemap" />
       <ReferencePageMain heading="サイトマップ">
         <ul className="reference-stack">
           {sitemapPages.map(({ path, title, description }) => (

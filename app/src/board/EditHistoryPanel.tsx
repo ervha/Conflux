@@ -17,6 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { DiffEntryOrigin, RewindTarget } from '@/data';
 import { useSpaceStore } from '@/stores/useSpaceStore';
+import { recordTelemetryEvent } from '@/telemetry/browser';
 import { formatHistoryDate, groupEditHistory } from './editHistoryRows';
 
 const ORIGIN_LABEL: Readonly<Record<DiffEntryOrigin, string>> = {
@@ -94,6 +95,7 @@ function EditHistory() {
       const res = await rewindTo(pending.target);
       if (!res) return;
       await res.done;
+      recordTelemetryEvent('history_rewind');
       if (res.skipped.length > 0) {
         setNotice(`「${pending.label}」へ巻き戻しました（一部スキップ: ${res.skipped.join(', ')}）`);
       } else {

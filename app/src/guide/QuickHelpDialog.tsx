@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -9,6 +9,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import { recordTelemetryEvent } from '@/telemetry/browser';
 
 import { KeyboardShortcutList } from './KeyboardShortcutList';
 
@@ -17,8 +18,17 @@ export function QuickHelpDialog({ control, onStartTour }: {
   readonly onStartTour?: () => void;
 } = {}) {
   const [open, setOpen] = useState(false);
+  const controlledOpened = useRef(false);
+
+  useEffect(() => {
+    if (!control || controlledOpened.current) return;
+    controlledOpened.current = true;
+    recordTelemetryEvent('quick_help_open');
+  }, [control]);
+
   return (
     <Dialog open={control ? true : open} onOpenChange={(next) => {
+      if (!control && next && !open) recordTelemetryEvent('quick_help_open');
       setOpen(next);
       if (!next) control?.onClose();
     }}>

@@ -16,6 +16,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { REPORT_CONTENT_LIMIT, REPORT_SUBJECT_LIMIT, reportDraftSchema, type SendReport } from './reportDraft';
+import { recordTelemetryEvent } from '@/telemetry/browser';
 
 type Submission = 'ready' | 'invalid' | 'sending' | 'failed' | 'sent';
 
@@ -50,6 +51,7 @@ export function ReportDialog({ sendReport }: { sendReport?: SendReport }) {
     setSubmission('sending');
     try {
       await sendReport(draft.data);
+      recordTelemetryEvent('report_submit');
       setSubmission('sent');
     } catch {
       setSubmission('failed');

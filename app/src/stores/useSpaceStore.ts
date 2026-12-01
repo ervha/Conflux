@@ -21,6 +21,19 @@ import {
   type SpaceSessionOptions,
   type UndoResult,
 } from '@/data/session';
+import { recordTelemetryEvent } from '@/telemetry/browser';
+import type { TelemetryEvent } from '@/telemetry/schema';
+
+const COMMAND_TELEMETRY: Partial<Record<Command['type'], TelemetryEvent>> = {
+  addPart: 'part_add',
+  editPart: 'part_edit',
+  duplicatePart: 'part_duplicate',
+  deletePart: 'part_delete',
+  bulkDelete: 'part_delete',
+  connectParts: 'part_connect_drag',
+  autoLayout: 'auto_layout',
+  applyTemplate: 'template_apply',
+};
 
 interface VersionPreview {
   readonly version: Pick<VersionMetadata, 'id' | 'name'>;
@@ -155,6 +168,7 @@ export const useSpaceStore = create<SpaceStoreState>()((set, get) => ({
       }
       const versionPreview = { version, content, partIssues };
       set({ ...projectSession(session, versionPreview), versionPreview });
+      recordTelemetryEvent('version_preview');
     } catch (error) {
       if (isCurrent()) throw error;
     }
@@ -178,14 +192,22 @@ export const useSpaceStore = create<SpaceStoreState>()((set, get) => ({
     const session = get().session;
     if (!session) throw new Error('スペースが開かれていません。');
     if (get().versionPreview) throw new Error('版のプレビューは読み取り専用です。');
-    return session.dispatch(command);
+    const res = session.dispatch(command);
+    if (res.stats.docWrites > 0) {
+      const event = COMMAND_TELEMETRY[command.type];
+      if (event) recordTelemetryEvent(event);
+    }
+    return res;
   },
 
   undo: () => {
     const session = get().session;
     if (!session || get().versionPreview) return null;
     const res = session.undo();
-    if (res) set({ lastUndoSkipped: res.skipped });
+    if (res) {
+      set({ lastUndoSkipped: res.skipped });
+      if (res.stats.docWrites > 0) recordTelemetryEvent('undo_redo');
+    }
     return res;
   },
 
@@ -193,7 +215,10 @@ export const useSpaceStore = create<SpaceStoreState>()((set, get) => ({
     const session = get().session;
     if (!session || get().versionPreview) return null;
     const res = session.redo();
-    if (res) set({ lastUndoSkipped: res.skipped });
+    if (res) {
+      set({ lastUndoSkipped: res.skipped });
+      if (res.stats.docWrites > 0) recordTelemetryEvent('undo_redo');
+    }
     return res;
   },
 
