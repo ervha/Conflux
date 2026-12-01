@@ -1,18 +1,19 @@
 import { z } from 'zod';
 import { channelMatrix, planReplace, planShift, spaceStats } from '@/analysis/channels';
 import { diagnose, healthScore } from '@/analysis/diagnostics';
-import { applyEdits } from '@/data/changes';
+import { applyChanges, applyEdits, type Change } from '@/data/changes';
 import { toChanges, toChannelMemos } from '@/data/commands';
 import { diffParts } from '@/data/diffHistory';
-import { canEditWith, isExpired, orderedParts, randomId, TRASH_RETENTION_MS } from '@/data/model';
+import { parseSpaceExport, serializeSpaceExport, SPACE_EXPORT_FORMAT, SPACE_EXPORT_VERSION } from '@/data/spaceJson';
+import { canEditWith, isExpired, orderedParts, randomId, randomToken, TRASH_RETENTION_MS, type InviteInfo } from '@/data/model';
 import {
   channelSchema, checkPart, createPart, cubeTypeSchema, getConnectLabel,
-  getCubeLabel, idSchema, partShapeSchema, sortConnectRows, type Part,
+  getCubeLabel, idSchema, partShapeSchema, sortConnectRows, spaceSchema, type Part,
 } from '@/domain';
 import { arrangeNodes } from '@/layout';
 import { gameConstraints } from './resources';
 import { maxSimulationParts, operationsSchema, simulate } from './simulation';
-import { ToolError, type Mutation, type SpaceSnapshot, type SpaceStore } from './storage';
+import { ToolError, type InviteStore, type SpaceCreationStore, type Mutation, type SpaceSnapshot, type SpaceStore } from './storage';
 
 export type Scope = 'read' | 'write';
 
@@ -43,8 +44,10 @@ function tool<S extends z.ZodObject>(
 
 const spaceId = idSchema;
 const spaceArgs = { spaceId };
+const spaceName = spaceSchema.shape.name.trim().max(100);
 const partArgs = { ...spaceArgs, partId: idSchema };
-const revisionArgs = { ...partArgs, expectedRev: z.int().positive() };
+const partRevisionArgs = { partId: idSchema, expectedRev: z.int().positive() };
+const revisionArgs = { ...spaceArgs, ...partRevisionArgs };
 const channelMove = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('shift'), from: channelSchema.optional(), to: channelSchema.optional(), offset: z.int() }),
   z.strictObject({ kind: z.literal('replace'), from: channelSchema, to: channelSchema }),
@@ -134,9 +137,73 @@ function stats(parts: readonly Part[]) {
   return { ...result, cubeCounts: Object.fromEntries(result.cubeCounts) };
 }
 
+const addPartArgs = { cubeType: cubeTypeSchema, name: z.string(), fields: patch.optional() };
+const updatePartArgs = { ...partRevisionArgs, cubeType: cubeTypeSchema.optional(), fields: patch.optional() };
+const batchOperation = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('add'), ...addPartArgs }),
+  z.strictObject({ kind: z.literal('update'), ...updatePartArgs }),
+  z.strictObject({ kind: z.literal('trash'), ...partRevisionArgs }),
+]);
+
+function planAddPart(spaceId: string, args: z.infer<z.ZodObject<typeof addPartArgs>>, { content, revisions }: SpaceSnapshot) {
+  let id = randomId();
+  while (revisions.has(id)) id = randomId();
+  const initial = createPart({ id, spaceId, cubeType: args.cubeType, name: args.name, order: 'a0' });
+  const part = patchPart(initial, args.fields ?? {});
+  return {
+    changes: toChanges(content, spaceId, { type: 'addPart', part }),
+    result: { partId: id, rev: 1, partIssues: [] },
+  };
+}
+
+function planUpdatePart(spaceId: string, args: z.infer<z.ZodObject<typeof updatePartArgs>>, space: SpaceSnapshot) {
+  const { content } = space;
+  const { part, rev } = getPart(space, args.partId, args.expectedRev);
+  const [change] = args.cubeType === undefined ? [] :
+    toChanges(content, spaceId, { type: 'changeCubeType', id: part.id, cubeType: args.cubeType });
+  const changed = change?.t === 'update' ? applyEdits(part, change.edits) : part;
+  const next = patchPart(changed, args.fields ?? {});
+  const edits = diffParts(part, next);
+  return {
+    changes: toChanges(content, spaceId, { type: 'editPart', id: part.id, edits }),
+    result: { partId: part.id, rev: rev + Number(edits.length > 0), partIssues: [] },
+  };
+}
+
+function planDeletePart(spaceId: string, args: z.infer<z.ZodObject<typeof partRevisionArgs>>, space: SpaceSnapshot, now: number) {
+  const { part, rev } = getPart(space, args.partId, args.expectedRev);
+  return {
+    changes: toChanges(space.content, spaceId, { type: 'deletePart', id: part.id }),
+    result: { partId: part.id, rev: rev + 1, deletedAt: now, expireAt: now + TRASH_RETENTION_MS },
+  };
+}
+
 export const tools = {
   list_spaces: tool('read', 'アクセスできるスペースの概要を取得します。', z.strictObject({}),
     async (_, { store, uid }) => ({ spaces: await store.list(uid) })),
+
+  list_trash: tool('read', 'ごみ箱のパーツの概要と削除日時を取得します。', z.strictObject(spaceArgs),
+    async ({ spaceId }, { store, uid }) => {
+      const { trash } = await store.read(uid, spaceId);
+      return { parts: [...trash.values()].map(({ part, deletedAt }) => ({
+        partId: part.id, name: part.name, cubeType: part.cubeType, deletedAt,
+        expireAt: deletedAt + TRASH_RETENTION_MS,
+      })) };
+    }),
+
+  rename_space: tool('write', 'スペースの名前を変更します。', z.strictObject({ ...spaceArgs, name: spaceName }),
+    ({ spaceId, name }, ctx) => mutate(ctx, spaceId, ({ content, summary }) => {
+      if (summary.role !== 'owner') {
+        throw new ToolError({ code: 'access_denied', message: 'スペース名を変更できるのはオーナーのみです。' });
+      }
+      return { changes: toChanges(content, spaceId, { type: 'renameSpace', name }), result: { spaceId, name } };
+    })),
+
+  export_space: tool('read', 'スペースを conflux-space バージョン 1 の JSON として取得します。',
+    z.strictObject(spaceArgs), async ({ spaceId }, { store, uid }) => {
+      const { content } = await store.read(uid, spaceId);
+      return serializeSpaceExport(content);
+    }),
 
   get_space: tool('read', 'スペースの概要と統計を取得します。詳細の有無を指定してください。',
     z.strictObject({
@@ -204,41 +271,38 @@ export const tools = {
     }),
 
   add_part: tool('write', 'パーツを作成し、スペースの末尾に追加します。',
-    z.strictObject({ ...spaceArgs, cubeType: cubeTypeSchema, name: z.string(), fields: patch.optional() }),
-    (args, ctx) => mutate(ctx, args.spaceId, ({ content, revisions }) => {
-      let id = randomId();
-      while (revisions.has(id)) id = randomId();
-      const initial = createPart({ id, spaceId: args.spaceId, cubeType: args.cubeType, name: args.name, order: 'a0' });
-      const part = patchPart(initial, args.fields ?? {});
-      return {
-        changes: toChanges(content, args.spaceId, { type: 'addPart', part }),
-        result: { partId: id, rev: 1, partIssues: [] },
-      };
-    })),
+    z.strictObject({ ...spaceArgs, ...addPartArgs }),
+    (args, ctx) => mutate(ctx, args.spaceId, (space) => planAddPart(args.spaceId, args, space))),
 
   update_part: tool('write', '指定した版のパーツを編集します。種別の変更後に fields を適用します。',
-    z.strictObject({ ...revisionArgs, cubeType: cubeTypeSchema.optional(), fields: patch.optional() }),
-    (args, ctx) => mutate(ctx, args.spaceId, (space) => {
-      const { content } = space;
-      const { part, rev } = getPart(space, args.partId, args.expectedRev);
-      const [change] = args.cubeType === undefined ? [] :
-        toChanges(content, args.spaceId, { type: 'changeCubeType', id: part.id, cubeType: args.cubeType });
-      const changed = change?.t === 'update' ? applyEdits(part, change.edits) : part;
-      const next = patchPart(changed, args.fields ?? {});
-      const edits = diffParts(part, next);
-      return {
-        changes: toChanges(content, args.spaceId, { type: 'editPart', id: part.id, edits }),
-        result: { partId: part.id, rev: rev + Number(edits.length > 0), partIssues: [] },
-      };
-    }), true),
+    z.strictObject({ ...spaceArgs, ...updatePartArgs }),
+    (args, ctx) => mutate(ctx, args.spaceId, (space) => planUpdatePart(args.spaceId, args, space)), true),
 
   delete_part: tool('write', '指定した版のパーツをごみ箱に移します。', z.strictObject(revisionArgs),
-    (args, ctx) => mutate(ctx, args.spaceId, (space, now) => {
-      const { part, rev } = getPart(space, args.partId, args.expectedRev);
-      return {
-        changes: toChanges(space.content, args.spaceId, { type: 'deletePart', id: part.id }),
-        result: { partId: part.id, rev: rev + 1, deletedAt: now, expireAt: now + TRASH_RETENTION_MS },
-      };
+    (args, ctx) => mutate(ctx, args.spaceId, (space, now) => planDeletePart(args.spaceId, args, space, now)), true),
+
+  batch_update_parts: tool('write', 'パーツの追加・更新・ごみ箱移動をまとめて適用します。エラー時は一括で取り消します。',
+    z.strictObject({ ...spaceArgs, operations: z.array(batchOperation).min(1).max(100) }),
+    ({ spaceId, operations }, ctx) => mutate(ctx, spaceId, (space, now) => {
+      const targets = operations.flatMap((operation) => operation.kind === 'add' ? [] : [operation.partId]);
+      if (new Set(targets).size !== targets.length) {
+        throw new ToolError({ code: 'duplicate_part', message: '同じパーツを複数回指定できません。' });
+      }
+      const changes: Change[] = [];
+      const results = [];
+      const revisions = new Map(space.revisions);
+      let content = space.content;
+      for (const operation of operations) {
+        const snapshot = { ...space, content, revisions };
+        const plan = operation.kind === 'add' ? planAddPart(spaceId, operation, snapshot)
+          : operation.kind === 'update' ? planUpdatePart(spaceId, operation, snapshot)
+          : planDeletePart(spaceId, operation, snapshot, now);
+        changes.push(...plan.changes);
+        results.push({ kind: operation.kind, ...plan.result });
+        content = applyChanges(content, plan.changes);
+        revisions.set(plan.result.partId, plan.result.rev);
+      }
+      return { changes, result: { results } };
     }), true),
 
   restore_part: tool('write', '保持期限内のパーツをごみ箱から復元します。', z.strictObject(partArgs),
@@ -295,6 +359,53 @@ export const tools = {
     }), true),
 };
 
-export function getTool(name: string) {
-  return Object.entries(tools).find(([key]) => key === name)?.[1];
+export function spaceCreationTools(store: SpaceCreationStore) {
+  return {
+    create_space: tool('write', '空のスペースを作成します。', z.strictObject({ name: spaceName }),
+      async ({ name }, { uid }) => {
+        const id = randomToken();
+        await store.create(uid, { id, name, parts: [], memos: {} });
+        return { spaceId: id };
+      }),
+    import_space: tool('write', 'conflux-space バージョン 1 の JSON から新しいスペースを作成します。',
+      z.strictObject({ data: z.object({
+        format: z.literal(SPACE_EXPORT_FORMAT),
+        version: z.literal(SPACE_EXPORT_VERSION),
+        space: z.object({ name: spaceName, memos: z.record(z.string(), z.string()), parts: z.array(z.json()) }),
+      }) }),
+      async ({ data }, { uid }) => {
+        const parsed = parseSpaceExport(data);
+        if (!parsed.ok) {
+          throw new ToolError({ code: 'invalid_space', message: 'スペースの検証に失敗しました。', issues: parsed.errors });
+        }
+        await store.create(uid, parsed.space);
+        return { spaceId: parsed.space.id };
+      }),
+  };
+}
+
+function maskInviteToken(token: string) {
+  const visible = Math.min(4, Math.floor(token.length / 2));
+  return '****' + token.slice(token.length - visible);
+}
+
+function inviteMetadata({ spaceId, role, expiresAt, revokedAt, createdBy }: InviteInfo) {
+  return { spaceId, role, expiresAt, revokedAt, createdBy };
+}
+
+export function inviteTools(store: InviteStore) {
+  return {
+    list_invites: tool('read', '招待の管理情報を取得します。トークンはマスクして末尾だけを表示します。',
+      z.strictObject(spaceArgs), async ({ spaceId }, { uid }) => ({
+        invites: (await store.list(uid, spaceId)).map((invite) => ({
+          ...inviteMetadata(invite),
+          maskedToken: maskInviteToken(invite.token),
+        })),
+      })),
+    create_invite: tool('write', '招待を作成します。トークンを含む URL は作成時の応答でのみ取得できます。',
+      z.strictObject({ ...spaceArgs, role: z.enum(['editor', 'viewer']) }), async ({ spaceId, role }, { uid }) => {
+        const { invite, url } = await store.create(uid, spaceId, role);
+        return { ...inviteMetadata(invite), url };
+      }),
+  };
 }

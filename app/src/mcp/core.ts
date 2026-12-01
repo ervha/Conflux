@@ -1,11 +1,13 @@
 import { z } from 'zod';
+import { canCreateCloudSpace, type AuthState } from '@/data/authState';
 import { OrderKeyError } from '@/data/orderKey';
 import { readResource, resourceList, resourceTemplates } from './resources';
-import { getTool, tools, type Scope } from './tools';
+import { inviteTools, spaceCreationTools, tools, type Scope } from './tools';
 import { ToolError, type SpaceStore } from './storage';
 
 export interface Access {
   readonly uid: string;
+  readonly auth?: Exclude<AuthState, { kind: 'guest' }>;
   readonly scopes: ReadonlySet<Scope>;
   // The usage-control layer owns quota accounting and supplies the decision for this request.
   readonly usage: { readonly available: boolean; readonly dailyLimit: number | null };
@@ -43,15 +45,22 @@ function toolResult(data: unknown, isError = false) {
 export const capabilities = { tools: {}, resources: {} };
 
 export function createCore(store: SpaceStore) {
+  const common = Object.entries({ ...tools, ...(store.invites && inviteTools(store.invites)) });
+  const withCreation = store.spaceCreation
+    ? [...common, ...Object.entries(spaceCreationTools(store.spaceCreation))]
+    : common;
+
   return async (method: string, params: unknown, access: Access): Promise<unknown> => {
+    const mayCreate = access.auth && access.auth.uid === access.uid && canCreateCloudSpace(access.auth);
+    const available = mayCreate ? withCreation : common;
     switch (method) {
       case 'tools/list':
-        return { tools: Object.entries(tools)
+        return { tools: available
           .filter(([, tool]) => allowed(access, tool.scope))
           .map(([name, { description, inputSchema, annotations }]) => ({ name, description, inputSchema, annotations })) };
       case 'tools/call': {
         const call = parse(toolCall, params);
-        const tool = getTool(call.name);
+        const tool = available.find(([name]) => name === call.name)?.[1];
         if (!tool) throw new RequestError(-32602, 'Unknown tool');
         if (!allowed(access, tool.scope)) {
           return toolResult({ code: 'access_denied', message: 'このツールを利用できません。' }, true);
