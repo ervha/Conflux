@@ -114,6 +114,7 @@ export function App({ backend: injectedBackend, onOwnerPreviewChange }: AppProps
             onChange(enabled);
           })}
           onStartTour={() => setTourOpen(true)}
+          tourOpen={tourOpen}
         />
       </div>
       {tourOpen && (
@@ -129,12 +130,13 @@ export function App({ backend: injectedBackend, onOwnerPreviewChange }: AppProps
   );
 }
 
-function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview, onStartTour }: {
+function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview, onStartTour, tourOpen }: {
   readonly backend: AppBackend;
   readonly launch: ReturnType<typeof readAppLaunchOptions>;
   readonly ownerPreview: boolean;
   readonly onChangeOwnerPreview?: (enabled: boolean) => void;
   readonly onStartTour: () => void;
+  readonly tourOpen: boolean;
 }) {
   const baseUrl = useMemo(() => resolveAppBaseUrl(), []);
   const previewControls = (import.meta.env.CONFLUX_PREVIEW || ownerPreview) && hasPreviewControls(backend)
@@ -663,6 +665,7 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview, 
     <SiteHeader
       current=""
       sendReport={backend.sendReport}
+      showTelemetryNotice={!tourOpen && !ownerPreview && !inviteParams && hasSeenEditorTour()}
       settings={{
         open: activeDialog === 'settings',
         onOpenChange: (open) => setActiveDialog(open ? 'settings' : 'none'),
