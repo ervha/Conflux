@@ -23,6 +23,7 @@ import {
   type MemoMap,
   type SpaceContent,
 } from './model';
+import { readStreamBytes, StreamSizeError } from './streamBytes';
 import { isOrderKey, keysBetween } from './orderKey';
 
 export { readFileBytes } from './browserFiles';
@@ -104,40 +105,6 @@ export function exportSpaceJson(
 ): string {
   const payload = serializeSpaceExport(content, options.exportedAt);
   return JSON.stringify(payload, null, options.pretty ? 2 : undefined);
-}
-
-function concatUint8Arrays(chunks: readonly Uint8Array[]): Uint8Array {
-  let total = 0;
-  for (const chunk of chunks) total += chunk.byteLength;
-  const merged = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    merged.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return merged;
-}
-
-class ImportSizeError extends Error {}
-
-async function readStreamBytes(
-  reader: ReadableStreamDefaultReader<Uint8Array>,
-  maxBytes?: number,
-): Promise<Uint8Array> {
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (!value || value.byteLength === 0) continue;
-    total += value.byteLength;
-    if (maxBytes !== undefined && total > maxBytes) {
-      void reader.cancel().catch(() => undefined);
-      throw new ImportSizeError(`展開後のデータサイズが上限 (${Math.floor(maxBytes / (1024 * 1024))} MiB) を超えています。`);
-    }
-    chunks.push(new Uint8Array(value));
-  }
-  return concatUint8Arrays(chunks);
 }
 
 export async function encodeConfluxFile(
@@ -412,7 +379,7 @@ export async function decodeSpaceFile(input: Uint8Array | ArrayBuffer | string):
     } catch (error) {
       return {
         ok: false,
-        errors: [error instanceof ImportSizeError
+        errors: [error instanceof StreamSizeError
           ? error.message
           : '圧縮ファイルの展開に失敗しました。ファイルが破損している可能性があります。'],
       };
