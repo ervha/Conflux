@@ -33,6 +33,8 @@ export function EditorSettings({
     if (!ownerPreview) saveLocalUserPreferences({ ...loadLocalUserPreferences(), catalogFuzzySearch: checked });
   };
 
+  const propagationRoundMs = useBoardStore((s) => s.propagationRoundMs);
+  const setPropagationRoundMs = useBoardStore((s) => s.setPropagationRoundMs);
   const snapToGrid = useBoardStore((s) => s.snapToGrid);
   const orthogonal = useBoardStore((s) => s.orthogonal);
   const showMinimap = useBoardStore((s) => s.showMinimap);
@@ -74,6 +76,13 @@ export function EditorSettings({
     )}
     <div className="space-y-3 border-t pt-4">
       <span className="block font-semibold text-foreground">盤面の操作設定</span>
+      <div className="flex items-center justify-between gap-3">
+        <Label htmlFor="setting-propagation-interval">伝搬の間隔</Label>
+        <div className="flex items-center gap-2">
+          <input id="setting-propagation-interval" type="range" min={100} max={300} step={1} value={propagationRoundMs} onChange={(event) => setPropagationRoundMs(Number(event.target.value), !ownerPreview)} />
+          <span>{propagationRoundMs} ms</span>
+        </div>
+      </div>
 
       <div className="flex items-center justify-between gap-3">
         <div>

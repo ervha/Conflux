@@ -812,9 +812,20 @@ describe('BoardWorkspace (P06)', () => {
     expect(orb()).toHaveAttribute('cx', '50');
     expect(received()).not.toContain(1);
 
-    act(() => useBoardStore.getState().tick(PROPAGATION_ROUND_MS / 2));
+    act(() => useBoardStore.getState().setPropagationRoundMs(300, false));
+    expect(orb()).toHaveAttribute('cx', '50');
+    act(() => useBoardStore.getState().tick(149));
+    expect(received()).not.toContain(1);
+    act(() => useBoardStore.getState().tick(1));
+    act(() => useBoardStore.getState().setPropagationRoundMs(PROPAGATION_ROUND_MS, false));
     expect(orb()).toBeNull();
     expect(received()).toContain(1);
+    act(() => useBoardStore.getState().setPropagationRoundMs(250, false));
+    act(() => useBoardStore.getState().userTrigger('p-btn'));
+    const beforeStep = useBoardStore.getState().sim.timeMs;
+    act(() => useBoardStore.getState().step());
+    expect(useBoardStore.getState().sim.timeMs - beforeStep).toBe(250);
+    act(() => useBoardStore.getState().setPropagationRoundMs(PROPAGATION_ROUND_MS, false));
     expect(useBoardStore.getState().sim.history.entries.length).toBeGreaterThan(2);
 
     // タイムラインを開いて 1 ステップ巻き戻すと、以降のログが未来項目（data-future="true"）になる
