@@ -2,7 +2,6 @@
 // React Flow が渡す端子の座標は使わず、両ノードの現在位置と固定寸法から端子の左右と形を決める。
 import { useInternalNode, useViewportStore, type EdgeProps, type ViewportStore } from '@xyflow/react';
 import { memo, useContext, useLayoutEffect, useRef } from 'react';
-import { PROPAGATION_ROUND_MS } from '@/engine';
 import { wireGeometry, wirePath } from '@/layout';
 import { useBoardStore } from '@/stores/useBoardStore';
 import { BoardEmphasisContext } from './boardEmphasis';
@@ -23,6 +22,7 @@ function WireEdgeComponent({ id, source, target, data }: EdgeProps<WireFlowEdge>
   const partEmphasis = useContext(BoardEmphasisContext);
 
   const deliveries = useBoardStore((s) => deliveriesByWire(s.sim.deliveries).get(id));
+  const propagationRoundMs = useBoardStore((s) => s.propagationRoundMs);
   const timeMs = useBoardStore((s) => deliveries ? s.sim.timeMs : 0);
   const pathRef = useRef<SVGPathElement>(null);
   const orbsRef = useRef<SVGGElement>(null);
@@ -45,13 +45,13 @@ function WireEdgeComponent({ id, source, target, data }: EdgeProps<WireFlowEdge>
     if (!line || !orbs || !deliveries) return;
     const length = line.getTotalLength();
     deliveries.forEach(({ arrivesAtMs }, index) => {
-      const progress = 1 - (arrivesAtMs - timeMs) / PROPAGATION_ROUND_MS;
+      const progress = 1 - (arrivesAtMs - timeMs) / propagationRoundMs;
       const { x, y } = line.getPointAtLength(length * progress);
       const orb = orbs.children.item(index);
       orb?.setAttribute('cx', String(x));
       orb?.setAttribute('cy', String(y));
     });
-  }, [deliveries, path, timeMs]);
+  }, [deliveries, path, timeMs, propagationRoundMs]);
 
   if (!geometry || !path || !data) return null;
 

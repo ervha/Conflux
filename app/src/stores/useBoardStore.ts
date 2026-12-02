@@ -4,6 +4,7 @@ import type { NodeChangeset } from '@xyflow/react';
 import { create } from 'zustand';
 import { diagnose, hasUnconnectedChannel, type Diagnostic } from '@/analysis';
 import type { Command, DispatchResult } from '@/data';
+import { loadLocalUserPreferences, saveLocalUserPreferences } from '@/data/localUserPreferences';
 import type { Part } from '@/domain';
 import * as engine from '@/engine';
 import {
@@ -71,6 +72,8 @@ export interface BoardStoreState extends BoardPreferences {
   readonly persistPreferences: boolean;
   readonly sim: engine.SimulationState;
   readonly speed: SimSpeed;
+  readonly propagationRoundMs: number;
+  setPropagationRoundMs: (value: number, persist?: boolean) => void;
   readonly highlighted: ReadonlySet<string>;
 
   syncParts: (parts: readonly Part[], options?: { readonly resetSimulation?: boolean; readonly selectIds?: ReadonlySet<string> }) => void;
@@ -150,6 +153,17 @@ export const useBoardStore = create<BoardStoreState>()((set, get) => {
     persistPreferences: true,
     sim: engine.emptyState(),
     speed: 1,
+    propagationRoundMs: loadLocalUserPreferences().propagationRoundMs ?? engine.PROPAGATION_ROUND_MS,
+    setPropagationRoundMs: (value, persist = true) => {
+      if (!Number.isInteger(value) || value < 100 || value > 300) return;
+      const { sim, propagationRoundMs } = get();
+      const deliveries = sim.deliveries.map((delivery) => ({
+        ...delivery,
+        arrivesAtMs: sim.timeMs + Math.round((delivery.arrivesAtMs - sim.timeMs) * value / propagationRoundMs),
+      }));
+      set({ propagationRoundMs: value, sim: { ...sim, deliveries } });
+      if (persist) saveLocalUserPreferences({ ...loadLocalUserPreferences(), propagationRoundMs: value });
+    },
     highlighted: new Set(),
 
     syncParts: (parts, options = {}) => {
@@ -294,11 +308,11 @@ export const useBoardStore = create<BoardStoreState>()((set, get) => {
     },
 
     step: () => {
-      applyStepResult(engine.stepSignal(get().sim, get().circuit));
+      applyStepResult(engine.stepSignal(get().sim, get().circuit, { ...engine.defaultEnvironment, propagationRoundMs: get().propagationRoundMs }));
     },
 
     tick: (dtMs) => {
-      applyStepResult(engine.tick(get().sim, get().circuit, dtMs));
+      applyStepResult(engine.tick(get().sim, get().circuit, dtMs, { ...engine.defaultEnvironment, propagationRoundMs: get().propagationRoundMs }));
     },
 
     tapRow: (partId, rowId, isSend, channel) => {
@@ -308,14 +322,14 @@ export const useBoardStore = create<BoardStoreState>()((set, get) => {
         return;
       }
       const trigger = isSend ? engine.triggerPartChannelSend : engine.triggerPartChannelReceive;
-      const result = trigger(sim, circuit, partId, rowId);
+      const result = trigger(sim, circuit, partId, rowId, { ...engine.defaultEnvironment, propagationRoundMs: get().propagationRoundMs });
       applyStepResult(result);
       if (result.state !== sim || result.activatedPartIds.size > 0) recordTelemetryEvent('sim_trigger');
     },
 
     userTrigger: (partId) => {
       const { sim, circuit } = get();
-      const result = engine.userTriggerPart(sim, circuit, partId);
+      const result = engine.userTriggerPart(sim, circuit, partId, { ...engine.defaultEnvironment, propagationRoundMs: get().propagationRoundMs });
       applyStepResult(result);
       if (result.state !== sim || result.activatedPartIds.size > 0) recordTelemetryEvent('sim_trigger');
     },

@@ -16,8 +16,8 @@ export function isTimerPart(part: Part): part is TimerPart {
 /** 1ステップ実行（stepSignal）で、待機中のディレイがないときに進める時間。現行の 0.1 秒と同じ。 */
 export const STEP_MS = 100;
 
-/** 1ホップの配送にかかるシミュレーション時間。仮置きの値で、最終判断は実機確認の後に行う。 */
-export const PROPAGATION_ROUND_MS = 200;
+/** 1ホップの配送にかかるシミュレーション時間。既定値。 */
+export const PROPAGATION_ROUND_MS = 100;
 
 export interface TimerAdvance {
   readonly timerMs: number;
