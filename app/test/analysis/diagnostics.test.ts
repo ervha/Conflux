@@ -143,7 +143,7 @@ describe('zero_delay_loop: ディレイなしの循環（P03 の伝播規則に�
   });
 });
 
-describe('disabled_without_enable: 初期送受信 OFF', () => {
+describe('disabled_without_enable: 送受信の有効化なし', () => {
   it('他の送受信行があり有効化がなければ警告する', () => {
     const part = p('x', [['show', 1]], { isConnectEnabled: false });
     expect(only([part], 'disabled_without_enable')).toMatchObject([{ severity: 'warning', partIds: ['x'] }]);
@@ -151,6 +151,14 @@ describe('disabled_without_enable: 初期送受信 OFF', () => {
   it('有効化あり、行なし、初期 ON は警告しない', () => {
     const parts = [p('a', [['enable', 1]], { isConnectEnabled: false }), p('b', [], { isConnectEnabled: false }), p('c', [['show', 1]])];
     expect(only(parts, 'disabled_without_enable')).toEqual([]);
+  });
+  it.each(['common_other', 'timer_b', 'delay'] as const)('初期 ON の %s に無効化のみがあれば警告する', (cubeType) => {
+    const part = p('x', [['disable', 1]], { cubeType, isConnectEnabled: true });
+    expect(only([part], 'disabled_without_enable')).toMatchObject([{ severity: 'warning', partIds: ['x'] }]);
+  });
+  it('初期 ON で無効化と有効化の両方があれば警告しない', () => {
+    const part = p('x', [['disable', 1], ['enable', 2]], { isConnectEnabled: true });
+    expect(only([part], 'disabled_without_enable')).toEqual([]);
   });
   it('初期 ON のカウンターや非表示のパーツにリセットを要求しない', () => {
     expect(only([p('a', [['increment_count', 1]], { cubeType: 'counter' }), p('b', [['hide', 1]], { isVisible: false })], 'disabled_without_enable')).toEqual([]);
