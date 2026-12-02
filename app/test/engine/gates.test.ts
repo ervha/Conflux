@@ -102,7 +102,38 @@ describe.each(gates)(
 );
 
 describe('送受信が無効な間の時間進行', () => {
-  it('ディレイは無効な間は進まず、有効化後に再開する', () => {
+  it('ディレイは無効な間も進行し、受信とリセットと満了時の送信は行わない', () => {
+    const sim = new Sim([
+      part('delay', [
+        conn('start', ConnectType.receiveDelay, 1),
+        conn('disable', ConnectType.disable, 2),
+        conn('enable', ConnectType.enable, 3),
+        conn('elapsed', ConnectType.sendDelayElapsed, 4),
+      ], { cubeType: CubeType.delay, delaySeconds: 2 }),
+      part('target', [conn('show', ConnectType.show, 4)], { isVisible: false }),
+    ]);
+    sim.receive('delay', 1);
+    sim.receive('delay', 0);
+    expect(sim.node('delay')).toMatchObject({ isDelayPending: false, delayElapsedMs: 0 });
+    sim.receive('delay', 2);
+    sim.receive('delay', 0);
+    sim.tick(500);
+    sim.receive('delay', 1);
+    sim.tick(500);
+    sim.receive('delay', 0);
+    expect(sim.node('delay')).toMatchObject({ delayElapsedMs: 1000, isDelayPending: true });
+    sim.tick(1000 + ROUND);
+    expect(sim.node('delay')).toMatchObject({ delayElapsedMs: 0, isDelayPending: false });
+    expect(sim.node('target').isVisible).toBe(false);
+    sim.receive('delay', 2);
+    sim.tick(1000 + ROUND);
+    expect(sim.node('target').isVisible).toBe(false);
+    sim.receive('delay', 0);
+    sim.tick(2000 + ROUND);
+    expect(sim.node('target').isVisible).toBe(true);
+  });
+
+  it('ディレイは満了前に有効化すると残り時間の後に送信する', () => {
     const sim = new Sim([
       part('delay', [
         conn('start', ConnectType.receiveDelay, 1),
@@ -113,14 +144,27 @@ describe('送受信が無効な間の時間進行', () => {
       part('target', [conn('show', ConnectType.show, 4)], { isVisible: false }),
     ]);
     sim.receive('delay', 0);
-    sim.tick(1000);
     sim.receive('delay', 1);
-    sim.tick(2000);
-    expect(sim.node('delay')).toMatchObject({ delayElapsedMs: 1000, isDelayPending: true });
-    expect(sim.node('target').isVisible).toBe(false);
+    sim.tick(1000);
     sim.receive('delay', 2);
     sim.tick(1000 + ROUND);
     expect(sim.node('target').isVisible).toBe(true);
+  });
+
+  it('ステップ実行でも無効なディレイの満了まで進める', () => {
+    const sim = new Sim([
+      part('delay', [
+        conn('start', ConnectType.receiveDelay, 1),
+        conn('disable', ConnectType.disable, 2),
+        conn('elapsed', ConnectType.sendDelayElapsed, 3),
+      ], { cubeType: CubeType.delay, delaySeconds: 2 }),
+      part('target', [conn('show', ConnectType.show, 3)], { isVisible: false }),
+    ]);
+    sim.receive('delay', 0);
+    sim.receive('delay', 1);
+    sim.step();
+    expect(sim.node('delay')).toMatchObject({ delayElapsedMs: 0, isDelayPending: false });
+    expect(sim.node('target').isVisible).toBe(false);
   });
 
   it.each([
