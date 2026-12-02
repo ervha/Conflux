@@ -26656,5 +26656,236 @@
   "rarity": "★5",
   "detailConfirmed": true,
   "wikiOnly": false
+ },
+ {
+  "name": "壁紙：コラベル",
+  "id": "R-2421",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★1",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "name": "壁紙：レンガB",
+  "id": "R-2422",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★1",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "name": "壁紙：サークル",
+  "id": "R-2423",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★1",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "name": "柵：ラティス",
+  "id": "R-2424",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★1",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "name": "柵：ボーダーフェンス",
+  "id": "R-2425",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★1",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "name": "床：ダイヤ柄",
+  "id": "R-2426",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★1",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "name": "ワフウ：アジサイB",
+  "id": "R-2427",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★3",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "name": "ワフウ：マットB",
+  "id": "R-2428",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★1",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "name": "ワフウ：座椅子B",
+  "id": "R-2429",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★1",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "name": "ワフウ：椅子B",
+  "id": "R-2430",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★1",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "name": "ワフウ：布団B",
+  "id": "R-2431",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★1",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "name": "ワフウ：座布団B",
+  "id": "R-2432",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★2",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "name": "ワフウ：テーブル/2",
+  "id": "R-2433",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★1",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "name": "ワフウ：テーブルB/2",
+  "id": "R-2434",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★1",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "name": "ワフウ：机B",
+  "id": "R-2435",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★2",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "name": "ワフウ：収納棚B",
+  "id": "R-2436",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★2",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "name": "ワフウ：スタンドライトB",
+  "id": "R-2437",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★1",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "name": "ワフウ：シーリングライトB",
+  "id": "R-2438",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★1",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "name": "ワフウ：岩B",
+  "id": "R-2439",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★1",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "name": "ワフウ：岩群B",
+  "id": "R-2440",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★1",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "name": "灯籠B",
+  "id": "R-2441",
+  "src": [
+   "GP"
+  ],
+  "price": "-",
+  "rarity": "★2",
+  "detailConfirmed": true,
+  "wikiOnly": false
  }
 ]
