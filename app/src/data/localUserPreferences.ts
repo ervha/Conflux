@@ -58,6 +58,7 @@ function defaultStorage(): Storage | null {
 type LocalCatalogPreferences = {
   readonly catalogThemeOverride?: true;
   readonly catalogFuzzySearch?: boolean;
+  readonly propagationRoundMs?: number;
 };
 
 export const DEFAULT_CATALOG_FUZZY_SEARCH = true;
@@ -69,10 +70,12 @@ export function loadLocalUserPreferences(
   try {
     const raw = storage.getItem(USER_PREFS_STORAGE_KEY);
     if (!raw) return DEFAULT_USER_PREFERENCES;
-    const parsed = JSON.parse(raw) as Partial<{ theme: unknown; board: unknown; catalogThemeOverride: unknown; catalogFuzzySearch: unknown }>;
+    const parsed = JSON.parse(raw) as Partial<{ theme: unknown; board: unknown; catalogThemeOverride: unknown; catalogFuzzySearch: unknown; propagationRoundMs: unknown }>;
     return {
       theme: isValidThemePreference(parsed?.theme) ? parsed.theme : DEFAULT_USER_PREFERENCES.theme,
       board: sanitizeBoardPreferences(parsed?.board, DEFAULT_USER_PREFERENCES.board),
+      ...(typeof parsed?.propagationRoundMs === 'number' && Number.isInteger(parsed.propagationRoundMs) && parsed.propagationRoundMs >= 100 && parsed.propagationRoundMs <= 300
+        ? { propagationRoundMs: parsed.propagationRoundMs } : {}),
       ...(typeof parsed?.catalogFuzzySearch === 'boolean'
         ? { catalogFuzzySearch: parsed.catalogFuzzySearch }
         : {}),

@@ -128,11 +128,22 @@ describe('App（スモークテスト・入出力統合）', () => {
     }
   });
 
+  it('伝搬の間隔を変更すると端末に保存される', async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: '設定' }));
+    const dialog = await screen.findByRole('dialog', { name: '設定' });
+    const slider = within(dialog).getByRole('slider', { name: '伝搬の間隔' });
+    fireEvent.change(slider, { target: { value: '250' } });
+    expect(slider).toHaveValue('250');
+    expect(JSON.parse(localStorage.getItem(USER_PREFS_STORAGE_KEY) ?? '{}').propagationRoundMs).toBe(250);
+    useBoardStore.getState().setPropagationRoundMs(100);
+  });
+
   it('設定でアプリの版番号と更新履歴、サイトマップへのリンクを確認できる', async () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: '設定' }));
     const dialog = await screen.findByRole('dialog', { name: '設定' });
-    expect(within(dialog).getByText('v0.1.145')).toBeInTheDocument();
+    expect(within(dialog).getByText('v0.1.147')).toBeInTheDocument();
     expect(within(dialog).getByText('0.2.0 以降の更新をここに載せます。')).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: '更新履歴を開く' })).toHaveAttribute('href', '/changelog/');
     const sitemapLink = within(dialog).getByRole('link', { name: 'サイトマップ' });

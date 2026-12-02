@@ -291,7 +291,7 @@ export function stepSignal(
     tx.isPaused = true;
     tx.markChanged();
   }
-  let duration = STEP_MS;
+  let duration = env.propagationRoundMs ?? STEP_MS;
   for (const part of circuit.parts) {
     if (part.cubeType !== CubeType.delay) continue;
     const node = tx.node(part.id);

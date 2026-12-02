@@ -252,10 +252,11 @@ function EditorWorkspace({ backend, launch, ownerPreview, onChangeOwnerPreview, 
 
   useLayoutEffect(() => {
     if (!ownerPreview) return;
-    const { snapToGrid, orthogonal, showMinimap, activeDrawer, persistPreferences } = useBoardStore.getState();
+    const { snapToGrid, orthogonal, showMinimap, activeDrawer, persistPreferences, propagationRoundMs } = useBoardStore.getState();
     useBoardStore.setState({ persistPreferences: false });
     const { sidebarOpen } = useShellStore.getState();
     return () => {
+      useBoardStore.getState().setPropagationRoundMs(propagationRoundMs, false);
       useBoardStore.setState({ snapToGrid, orthogonal, showMinimap, activeDrawer, persistPreferences });
       useShellStore.setState({ sidebarOpen });
     };
