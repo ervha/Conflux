@@ -14,6 +14,7 @@ export interface Environment {
   readonly randomInt: (bound: number) => number;
   /** 時間の規則（time.ts）。 */
   readonly time: TimeRules;
+  readonly propagationRoundMs?: number;
   /** Dart 版との突き合わせで当時の即時配送を使う。 */
   readonly legacyImmediateDelivery?: true;
 }
@@ -90,7 +91,7 @@ export class Propagator {
           receiveRowId: row.id,
           receiveType: row.type,
           channel: ch,
-          arrivesAtMs: this.tx.timeMs + PROPAGATION_ROUND_MS,
+          arrivesAtMs: this.tx.timeMs + (this.env.propagationRoundMs ?? PROPAGATION_ROUND_MS),
           propagationId: propagation.id,
           path: propagation.path,
         });
