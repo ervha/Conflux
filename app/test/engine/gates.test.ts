@@ -100,3 +100,55 @@ describe.each(gates)(
     });
   },
 );
+
+describe('送受信が無効な間の時間進行', () => {
+  it('ディレイは無効な間は進まず、有効化後に再開する', () => {
+    const sim = new Sim([
+      part('delay', [
+        conn('start', ConnectType.receiveDelay, 1),
+        conn('disable', ConnectType.disable, 2),
+        conn('enable', ConnectType.enable, 3),
+        conn('elapsed', ConnectType.sendDelayElapsed, 4),
+      ], { cubeType: CubeType.delay, delaySeconds: 2 }),
+      part('target', [conn('show', ConnectType.show, 4)], { isVisible: false }),
+    ]);
+    sim.receive('delay', 0);
+    sim.tick(1000);
+    sim.receive('delay', 1);
+    sim.tick(2000);
+    expect(sim.node('delay')).toMatchObject({ delayElapsedMs: 1000, isDelayPending: true });
+    expect(sim.node('target').isVisible).toBe(false);
+    sim.receive('delay', 2);
+    sim.tick(1000 + ROUND);
+    expect(sim.node('target').isVisible).toBe(true);
+  });
+
+  it.each([
+    { cubeType: CubeType.timerA, initial: 0, midway: 1000, expired: 2000 },
+    { cubeType: CubeType.timerB, initial: 2000, midway: 1000, expired: 0 },
+  ])('$cubeType は進行するが受信と満了時の送信は行わない', ({ cubeType, initial, midway, expired }) => {
+    const sim = new Sim([
+      part('timer', [
+        conn('start', ConnectType.timerStart, 1),
+        conn('disable', ConnectType.disable, 2),
+        conn('stop', ConnectType.timerStop, 3),
+        conn('enable', ConnectType.enable, 4),
+        conn('expire', ConnectType.sendTimerExpire, 5),
+      ], { cubeType, timerSendSeconds: 2, timerInitialSeconds: 2 }),
+      part('target', [conn('show', ConnectType.show, 5)], { isVisible: false }),
+    ]);
+
+    expect(sim.node('timer').timerMs).toBe(initial);
+    sim.receive('timer', 0);
+    sim.receive('timer', 1);
+    sim.receive('timer', 2);
+    sim.tick(1000);
+    expect(sim.node('timer')).toMatchObject({ timerMs: midway, isTimerRunning: true });
+    sim.tick(1000);
+    expect(sim.node('timer')).toMatchObject({ timerMs: expired, isTimerRunning: false });
+    expect(sim.node('target').isVisible).toBe(false);
+    sim.receive('timer', 3);
+    sim.tick(1000);
+    expect(sim.node('target').isVisible).toBe(false);
+  });
+});
