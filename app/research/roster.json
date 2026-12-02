@@ -22643,8 +22643,8 @@
   "wikiOnly": false
  },
  {
-  "id": "R-2056",
   "name": "エアル：樹木B",
+  "id": "R-2056",
   "src": [
    "GP"
   ],
@@ -22654,8 +22654,8 @@
   "wikiOnly": false
  },
  {
-  "id": "R-2057",
   "name": "エアル：樹木C",
+  "id": "R-2057",
   "src": [
    "GP"
   ],
@@ -22665,8 +22665,8 @@
   "wikiOnly": false
  },
  {
-  "id": "R-2058",
   "name": "エアル：樹木D",
+  "id": "R-2058",
   "src": [
    "GP"
   ],
@@ -22676,8 +22676,8 @@
   "wikiOnly": false
  },
  {
-  "id": "R-2059",
   "name": "エアル：樹木E",
+  "id": "R-2059",
   "src": [
    "GP"
   ],
@@ -22687,8 +22687,8 @@
   "wikiOnly": false
  },
  {
-  "id": "R-2060",
   "name": "ノクト：コの字壁",
+  "id": "R-2060",
   "src": [
    "GP"
   ],
@@ -22698,8 +22698,8 @@
   "wikiOnly": false
  },
  {
-  "id": "R-2061",
   "name": "ノクト：タペストリーB",
+  "id": "R-2061",
   "src": [
    "GP"
   ],
@@ -22709,8 +22709,8 @@
   "wikiOnly": false
  },
  {
-  "id": "R-2062",
   "name": "ノクト：外壁B",
+  "id": "R-2062",
   "src": [
    "GP"
   ],
@@ -22720,8 +22720,8 @@
   "wikiOnly": false
  },
  {
-  "id": "R-2063",
   "name": "ノクト：外壁C",
+  "id": "R-2063",
   "src": [
    "GP"
   ],
@@ -22731,8 +22731,8 @@
   "wikiOnly": false
  },
  {
-  "id": "R-2064",
   "name": "ノクト：曲面壁",
+  "id": "R-2064",
   "src": [
    "GP"
   ],
@@ -22742,8 +22742,8 @@
   "wikiOnly": false
  },
  {
-  "id": "R-2065",
   "name": "ピッカリ",
+  "id": "R-2065",
   "src": [
    "GP"
   ],
@@ -22753,8 +22753,8 @@
   "wikiOnly": false
  },
  {
-  "id": "R-2066",
   "name": "リテナ：フロアハッチ",
+  "id": "R-2066",
   "src": [
    "GP"
   ],
@@ -22764,8 +22764,8 @@
   "wikiOnly": false
  },
  {
-  "id": "R-2067",
   "name": "リテナ：マット",
+  "id": "R-2067",
   "src": [
    "GP"
   ],
@@ -22775,8 +22775,8 @@
   "wikiOnly": false
  },
  {
-  "id": "R-2068",
   "name": "リテナ：三角外壁",
+  "id": "R-2068",
   "src": [
    "GP"
   ],
@@ -22786,8 +22786,8 @@
   "wikiOnly": false
  },
  {
-  "id": "R-2069",
   "name": "リテナ：三角外壁B",
+  "id": "R-2069",
   "src": [
    "GP"
   ],
@@ -22797,8 +22797,8 @@
   "wikiOnly": false
  },
  {
-  "id": "R-2070",
   "name": "リテナ：屋上三角床",
+  "id": "R-2070",
   "src": [
    "GP"
   ],
@@ -22808,8 +22808,8 @@
   "wikiOnly": false
  },
  {
-  "id": "R-2071",
   "name": "リテナ：斜め屋根",
+  "id": "R-2071",
   "src": [
    "GP"
   ],
@@ -22819,8 +22819,8 @@
   "wikiOnly": false
  },
  {
-  "id": "R-2072",
   "name": "リテナ：樹木B",
+  "id": "R-2072",
   "src": [
    "GP"
   ],
@@ -22830,8 +22830,8 @@
   "wikiOnly": false
  },
  {
-  "id": "R-2073",
   "name": "リテナ：樹木C",
+  "id": "R-2073",
   "src": [
    "GP"
   ],
@@ -22841,8 +22841,8 @@
   "wikiOnly": false
  },
  {
-  "id": "R-2074",
   "name": "リテナ：螺旋階段",
+  "id": "R-2074",
   "src": [
    "GP"
   ],
@@ -26546,5 +26546,115 @@
   "rarity": "-",
   "detailConfirmed": false,
   "wikiOnly": true
+ },
+ {
+  "name": "五条新菜アクスタ",
+  "id": "R-2411",
+  "src": [
+   "コラボ"
+  ],
+  "price": "-",
+  "rarity": "★5",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "name": "海夢（雫）アクスタ",
+  "id": "R-2412",
+  "src": [
+   "コラボ"
+  ],
+  "price": "-",
+  "rarity": "★5",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "name": "海夢（リズ）アクスタ",
+  "id": "R-2413",
+  "src": [
+   "コラボ"
+  ],
+  "price": "-",
+  "rarity": "★5",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "name": "海夢（ありさ）アクスタ",
+  "id": "R-2414",
+  "src": [
+   "コラボ"
+  ],
+  "price": "-",
+  "rarity": "★5",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "name": "着せ恋：ポスター",
+  "id": "R-2415",
+  "src": [
+   "コラボ"
+  ],
+  "price": "-",
+  "rarity": "★5",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "name": "着せ恋：ポスターB",
+  "id": "R-2416",
+  "src": [
+   "コラボ"
+  ],
+  "price": "-",
+  "rarity": "★5",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "name": "着せ恋：ポスターC",
+  "id": "R-2417",
+  "src": [
+   "コラボ"
+  ],
+  "price": "-",
+  "rarity": "★5",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "name": "着せ恋：ポスターD",
+  "id": "R-2418",
+  "src": [
+   "コラボ"
+  ],
+  "price": "-",
+  "rarity": "★5",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "name": "『ヌル女2』ポスター",
+  "id": "R-2419",
+  "src": [
+   "コラボ"
+  ],
+  "price": "-",
+  "rarity": "★5",
+  "detailConfirmed": true,
+  "wikiOnly": false
+ },
+ {
+  "name": "『フラワープリンセス烈!!』ポスター",
+  "id": "R-2420",
+  "src": [
+   "コラボ"
+  ],
+  "price": "-",
+  "rarity": "★5",
+  "detailConfirmed": true,
+  "wikiOnly": false
  }
 ]
