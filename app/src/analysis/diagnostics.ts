@@ -40,8 +40,8 @@ export const DIAGNOSTIC_RULES = {
     description: '受信行があるのに、同じチャンネルで別のパーツからの送信行がない',
   },
   disabled_without_enable: {
-    severity: 'warning', label: '初期送受信 OFF で有効化なし',
-    description: '初期送受信が OFF で、他の送受信設定があるのに有効化する受信設定がない',
+    severity: 'warning', label: '送受信を有効化する設定がない',
+    description: '有効化する受信設定がなく、初期送受信が OFF で他の送受信設定があるか、無効化する受信設定がある',
   },
   connect_overload_risk: {
     severity: 'warning', label: 'コネクト通信過剰の恐れ',
@@ -145,9 +145,13 @@ export function diagnose(parts: readonly Part[]): Diagnostic[] {
 
   for (const part of circuit.parts) {
     const receives = rowsOf(circuit, part.id).filter((r) => !isSendType(r.type));
-    if (!part.isConnectEnabled && !receives.some((r) => r.type === ConnectType.enable) && rowsOf(circuit, part.id).length > 0) {
+    const hasEnable = receives.some((r) => r.type === ConnectType.enable);
+    if (!part.isConnectEnabled && !hasEnable && rowsOf(circuit, part.id).length > 0) {
       add('disabled_without_enable', `初期送受信 OFF: ${part.name}`,
         `${part.name} は初期状態のコネクト送受信が OFF ですが、送受信を有効にする受信設定がありません。他のパーツから有効化されないまま、設定した送受信が動作しない恐れがあります。`, [part.id]);
+    } else if (!hasEnable && receives.some((r) => r.type === ConnectType.disable)) {
+      add('disabled_without_enable', `送受信の無効化後に有効化できない: ${part.name}`,
+        `${part.name} には送受信を無効にする受信設定がありますが、有効にする受信設定がありません。一度無効になると送受信を再び有効にできません。`, [part.id]);
     }
     if (part.cubeType !== CubeType.logicAnd) continue;
     const has = (type: ConnectTypeId) => receives.some((r) => r.type === type);
