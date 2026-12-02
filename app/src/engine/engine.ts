@@ -202,10 +202,9 @@ function advanceTime(
 ): void {
   for (const part of parts) {
     const atStart = tx.node(part.id);
-    // 送受信が無効な間は、従来どおりタイマーとディレイを進めない。
-    if (!atStart?.isConnectEnabled) continue;
+    if (!atStart) continue;
 
-    if (atStart.isDelayPending && part.cubeType === CubeType.delay) {
+    if (atStart.isConnectEnabled && atStart.isDelayPending && part.cubeType === CubeType.delay) {
       // 整数ミリ秒で数えるので、1秒の遅延は 100ms の tick 10回でちょうど明ける（現行は浮動小数点の加算で11回）
       const elapsed = atStart.delayElapsedMs + dtMs;
       if (elapsed >= part.delaySeconds * 1000) {
@@ -227,6 +226,7 @@ function advanceTime(
       advance.expired ? { timerMs: advance.timerMs, isTimerRunning: false } : { timerMs: advance.timerMs },
     );
     if (advance.expired) {
+      // OFF 中の満了時の実機挙動は未確認。暫定的に送受信ゲートで送信を抑止する。
       propagator.triggerSendConnects(part, propagator.newPropagation(), ConnectType.sendTimerExpire);
     }
   }
@@ -244,8 +244,8 @@ function advanceSimulation(tx: Transaction, circuit: Circuit, env: Environment, 
     let next = Math.min(end, tx.deliveries[0]?.arrivesAtMs ?? Infinity);
     for (const part of circuit.parts) {
       const node = tx.node(part.id);
-      if (!node?.isConnectEnabled) continue;
-      if (part.cubeType === CubeType.delay && node.isDelayPending) {
+      if (!node) continue;
+      if (node.isConnectEnabled && part.cubeType === CubeType.delay && node.isDelayPending) {
         next = Math.min(next, tx.timeMs + delayRemainingMs(part.delaySeconds, node.delayElapsedMs));
       }
       if (isTimerPart(part) && node.isTimerRunning) {
