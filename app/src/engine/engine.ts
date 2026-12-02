@@ -204,11 +204,12 @@ function advanceTime(
     const atStart = tx.node(part.id);
     if (!atStart) continue;
 
-    if (atStart.isConnectEnabled && atStart.isDelayPending && part.cubeType === CubeType.delay) {
+    if (atStart.isDelayPending && part.cubeType === CubeType.delay) {
       // 整数ミリ秒で数えるので、1秒の遅延は 100ms の tick 10回でちょうど明ける（現行は浮動小数点の加算で11回）
       const elapsed = atStart.delayElapsedMs + dtMs;
       if (elapsed >= part.delaySeconds * 1000) {
         tx.write(part.id, { isDelayPending: false, delayElapsedMs: 0 });
+        // OFF 中の満了時の送信はタイマーと同様、暫定的に送受信ゲートで抑止する。
         propagator.triggerSendConnects(part, propagator.newPropagation(), ConnectType.sendDelayElapsed);
       } else {
         tx.write(part.id, { delayElapsedMs: elapsed });
@@ -245,7 +246,7 @@ function advanceSimulation(tx: Transaction, circuit: Circuit, env: Environment, 
     for (const part of circuit.parts) {
       const node = tx.node(part.id);
       if (!node) continue;
-      if (node.isConnectEnabled && part.cubeType === CubeType.delay && node.isDelayPending) {
+      if (part.cubeType === CubeType.delay && node.isDelayPending) {
         next = Math.min(next, tx.timeMs + delayRemainingMs(part.delaySeconds, node.delayElapsedMs));
       }
       if (isTimerPart(part) && node.isTimerRunning) {
@@ -295,7 +296,7 @@ export function stepSignal(
   for (const part of circuit.parts) {
     if (part.cubeType !== CubeType.delay) continue;
     const node = tx.node(part.id);
-    if (!node?.isConnectEnabled || !node.isDelayPending) continue;
+    if (!node?.isDelayPending) continue;
     if (env.legacyImmediateDelivery) {
       tx.write(part.id, { isDelayPending: false, delayElapsedMs: 0 });
       const propagator = new Propagator(circuit, tx, env);
