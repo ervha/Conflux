@@ -41,8 +41,8 @@ describe('端末内のテレメトリ', () => {
     setDate(new Date('2026-12-02T00:00:00Z'));
     telemetry.recordEvent('page_editor');
     expect(JSON.parse(readBuffer() ?? '')).toEqual([
-      { schemaVersion: 1, date: '2026-12-01', appVersion: '0.1.151', viewport: 'compact', authBucket: 'guest', counts: { page_editor: 2 }, errors: [] },
-      { schemaVersion: 1, date: '2026-12-02', appVersion: '0.1.151', viewport: 'compact', authBucket: 'guest', counts: { page_editor: 1 }, errors: [] },
+      { schemaVersion: 1, date: '2026-12-01', appVersion: '0.1.152', viewport: 'compact', authBucket: 'guest', counts: { page_editor: 2 }, errors: [] },
+      { schemaVersion: 1, date: '2026-12-02', appVersion: '0.1.152', viewport: 'compact', authBucket: 'guest', counts: { page_editor: 1 }, errors: [] },
     ]);
   });
 
