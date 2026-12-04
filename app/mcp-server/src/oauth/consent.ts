@@ -25,14 +25,13 @@ ${browserStyle(nonce)}
     <dt>クライアント名（クライアントの申告）</dt><dd><bdi>${html(client.name)}</bdi></dd>
     <dt>接続先</dt><dd><bdi>${html(request.redirectUri)}</bdi></dd>
   </dl>
-  <h2>許可する操作</h2>
-  <ul>
-    <li>アクセスできるスペースの読み取り</li>
-    ${request.scope.includes('spaces:write') ? '<li>スペースや回路の作成・編集・削除</li>' : ''}
-  </ul>
-  ${request.scope.includes('spaces:write') ? '<p>スペースの削除とごみ箱からの完全削除には、実行時にもう一度確認が必要です。</p>' : ''}
 ${loginMarkup}
   <form id="decision" method="post" action="/authorize/approve">
+    <fieldset>
+      <legend>許可する操作</legend>
+      <label class="scope-option"><input type="radio" name="scope" value="spaces:read" ${request.scope === 'spaces:read' ? 'checked' : ''}> 読み取りのみ（spaces:read）</label>
+      ${request.scope !== 'spaces:read' ? '<label class="scope-option"><input type="radio" name="scope" value="spaces:read spaces:write" checked> 読み取りと編集（spaces:read + spaces:write）</label><p>スペースや回路の作成・編集・削除を許可します。スペースの削除とごみ箱からの完全削除には、実行時にもう一度確認が必要です。</p>' : ''}
+    </fieldset>
     <input type="hidden" name="ticket" value="${html(ticket)}">
     <button id="approve" name="decision" value="approve" disabled>接続を許可</button>
     <button name="decision" value="deny" formnovalidate>キャンセル</button>
