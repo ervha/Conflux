@@ -74,13 +74,13 @@ async function start(scope = 'spaces:write') {
   const exchange = (code: string, overrides?: Record<string, string>) =>
     form('/token', { code, client_id: clientId, grant_type: 'authorization_code',
       redirect_uri: redirectUri, code_verifier: verifier, resource, ...overrides });
-  return { clientId, cookie, ticket, exchange };
+  return { clientId, cookie, ticket, exchange, html, defaultScope: scope === 'spaces:read' ? 'spaces:read' : 'spaces:read spaces:write' };
 }
 
-async function approve(consent: Awaited<ReturnType<typeof start>>, client: EmuClient, cookie = consent.cookie) {
+async function approve(consent: Awaited<ReturnType<typeof start>>, client: EmuClient, cookie = consent.cookie, scope = consent.defaultScope) {
   const idToken = await client.auth.currentUser?.getIdToken();
   if (!idToken) throw new Error('Missing Firebase ID token');
-  return form('/authorize/approve', { ticket: consent.ticket, decision: 'approve', id_token: idToken },
+  return form('/authorize/approve', { ticket: consent.ticket, decision: 'approve', id_token: idToken, scope },
     { Origin: issuer, Cookie: cookie, Accept: 'application/json' });
 }
 
@@ -123,7 +123,7 @@ describe('hosted MCP OAuth', () => {
       const denied = await form('/authorize/approve', { ticket: consent.ticket, decision: 'deny' }, headers);
       expect(new URL((await denied.json()).redirect_uri).searchParams.get('error')).toBe('access_denied');
       const invalid = await form('/authorize/approve', {
-        ticket: consent.ticket, decision: 'approve', id_token: 'invalid-token',
+        ticket: consent.ticket, decision: 'approve', id_token: 'invalid-token', scope: consent.defaultScope,
       }, headers);
       expect(new URL((await invalid.json()).redirect_uri).searchParams.get('error')).toBe('access_denied');
       expect(new URL((await (await approve(consent, anonymous)).json()).redirect_uri).searchParams.get('error'))
@@ -153,6 +153,34 @@ describe('hosted MCP OAuth', () => {
     expect(await oauth.verifyAccessToken(tokens.access_token)).toMatchObject({ uid: user.uid, clientId: consent.clientId });
     expect((await consent.exchange(code)).status).toBe(400);
     expect(await oauth.verifyAccessToken(tokens.access_token)).toBeNull();
+  });
+
+  it('defaults to editing and preserves a read-only approval through refresh', async () => {
+    const consent = await start();
+    expect(consent.html).toContain('value="spaces:read spaces:write" checked');
+    const response = await approve(consent, user, consent.cookie, 'spaces:read');
+    const code = new URL((await response.json()).redirect_uri).searchParams.get('code');
+    if (!code) throw new Error('Missing authorization code');
+    const first = await (await consent.exchange(code)).json();
+    expect(first.scope).toBe('spaces:read');
+    expect(await oauth.verifyAccessToken(first.access_token)).toMatchObject({ scope: 'spaces:read' });
+    const refresh = (scope?: string) => form('/token', {
+      client_id: consent.clientId, grant_type: 'refresh_token', refresh_token: first.refresh_token, resource,
+      ...(scope ? { scope } : {}),
+    });
+    expect((await refresh('spaces:read spaces:write')).status).toBe(400);
+    const renewed = await (await refresh()).json();
+    expect(renewed.scope).toBe('spaces:read');
+    expect(await oauth.verifyAccessToken(renewed.access_token)).toMatchObject({ scope: 'spaces:read' });
+  });
+
+  it('prevents editing when the client requests read-only access', async () => {
+    const consent = await start('spaces:read');
+    expect(consent.html).toContain('value="spaces:read" checked');
+    expect(consent.html).not.toContain('value="spaces:read spaces:write"');
+    expect((await approve(consent, user, consent.cookie, 'spaces:read spaces:write')).status).toBe(400);
+    const tokens = await (await consent.exchange(await authorizeAndGetCode(consent))).json();
+    expect(tokens.scope).toBe('spaces:read');
   });
 
   it('exchanges a code only once across concurrent requests', async () => {

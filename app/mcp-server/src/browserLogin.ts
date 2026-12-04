@@ -53,7 +53,11 @@ export function browserStyle(nonce: string) {
   ul { margin: 0; padding-left: 1.5rem; }
   p { overflow-wrap: anywhere; }
   input, button { font: inherit; border-radius: .5rem; }
-  input:not([type=hidden]) { display: block; width: 100%; margin: .25rem 0 .75rem; padding: .625rem .75rem; color: inherit; background: white; border: 1px solid oklch(0.865 0.008 248); }
+  input:not([type=hidden]):not([type=radio]) { display: block; width: 100%; margin: .25rem 0 .75rem; padding: .625rem .75rem; color: inherit; background: white; border: 1px solid oklch(0.865 0.008 248); }
+  fieldset { margin: 0 0 1rem; padding: 0; border: 0; }
+  legend { font-size: 1.0625rem; font-weight: 600; margin-bottom: .75rem; }
+  .scope-option { display: block; margin: .5rem 0; }
+  .scope-option input { margin-right: .35rem; }
   button { padding: .625rem 1rem; color: oklch(0.22 0.012 250); background: oklch(0.948 0.005 248); border: 1px solid oklch(0.885 0.006 248); cursor: pointer; margin: .25rem .4rem .25rem 0; }
   button:hover:not(:disabled) { background: oklch(0.935 0.007 248); }
   button:disabled { opacity: .5; cursor: not-allowed; }

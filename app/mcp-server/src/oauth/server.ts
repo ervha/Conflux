@@ -176,6 +176,10 @@ export function createOAuthServer({ issuer, store, auth, firebase, signingKeys, 
     }
     const idToken = parameter(params, 'id_token');
     if (decision !== 'approve' || !idToken) throw new OAuthError('invalid_request');
+    const selectedScope = parameter(params, 'scope');
+    if (!isScope(selectedScope) || (details.scope === scopes[0] && selectedScope !== scopes[0])) {
+      throw new OAuthError('invalid_scope');
+    }
     const identity = await auth.verifyIdToken(idToken, true).catch(() => null);
     const provider = identity?.firebase.sign_in_provider;
     if (!identity || (provider !== 'google.com' && provider !== 'password')) {
@@ -186,7 +190,7 @@ export function createOAuthServer({ issuer, store, auth, firebase, signingKeys, 
     // A ticket can create at most one code, including across concurrent approvals.
     const code = createHmac('sha256', csrfKey).update('oauth-code:' + p.jti).digest('base64url');
     const grant = {
-      sid: opaque(), uid: identity.uid, clientId: details.clientId, scope: details.scope,
+      sid: opaque(), uid: identity.uid, clientId: details.clientId, scope: selectedScope,
       authTime: identity.auth_time, absoluteExpiresAt: now + 90 * day,
     };
     try {
