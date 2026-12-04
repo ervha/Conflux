@@ -38,7 +38,7 @@ describe('SiteHeader', () => {
     const header = within(screen.getByRole('banner', { name: 'Conflux' }));
     const nav = within(header.getByRole('navigation', { name: 'Conflux' }));
     expect(nav.queryByRole('button', { name: 'ページメニュー' })).not.toBeInTheDocument();
-    expect(nav.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/', '/parts/', '/help/']);
+    expect(nav.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/', '/parts/', '/help/', '/mcp/']);
     expect(nav.getByRole('link', { current: 'page' })).toHaveTextContent('エディタ');
   });
 
@@ -61,8 +61,8 @@ describe('SiteHeader', () => {
     fireEvent.keyDown(screen.getByRole('button', { name: 'ページメニュー' }), { key: 'Enter' });
     const menu = within(screen.getByRole('menu'));
     const items = menu.getAllByRole('menuitem');
-    expect(items.map((item) => item.textContent)).toEqual(['エディタ', 'パーツ仕様一覧', 'ヘルプ']);
-    expect(items.map((item) => item.getAttribute('href'))).toEqual(['/', '/parts/', '/help/']);
+    expect(items.map((item) => item.textContent)).toEqual(['エディタ', 'パーツ仕様一覧', 'ヘルプ', 'AI との連携（MCP）']);
+    expect(items.map((item) => item.getAttribute('href'))).toEqual(['/', '/parts/', '/help/', '/mcp/']);
     expect(menu.queryByRole('menuitem', { name: /更新履歴/ })).not.toBeInTheDocument();
 
     const currentItem = menu.getByRole('menuitem', { current: 'page' });
