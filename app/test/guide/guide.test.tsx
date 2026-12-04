@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ChangelogPage } from '@/guide/ChangelogPage';
+import { McpPage } from '@/guide/McpPage';
 import { HelpPage } from '@/guide/HelpPage';
 import { ReferenceSidebarNav } from '@/shell/ReferenceSidebarNav';
 import { SHELL } from '@/theme/dimensions';
@@ -83,13 +84,14 @@ describe('更新履歴', () => {
 it.each([
   { Page: PartsCatalogPage, current: '/parts/' },
   { Page: HelpPage, current: '/help/' },
+  { Page: McpPage, current: '/mcp/' },
   { Page: () => <ChangelogPage entries={[]} />, current: null },
   { Page: () => <ResearchPage items={[]} />, current: null },
 ])('案内ページで共通の移動先と設定を利用できる ($current)', ({ Page, current }) => {
   render(<Page />);
   const header = within(screen.getByRole('banner', { name: 'Conflux' }));
   const nav = within(header.getByRole('navigation', { name: 'Conflux' }));
-  expect(nav.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/', '/parts/', '/help/']);
+  expect(nav.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/', '/parts/', '/help/', '/mcp/']);
   expect(nav.getByRole('link', { name: 'ヘルプ' })).not.toHaveAttribute('target');
   expect(nav.queryByRole('link', { current: 'page' })?.getAttribute('href') ?? null).toBe(current);
   expect(header.getByRole('button', { name: '問題を報告' })).toBeVisible();
@@ -127,4 +129,28 @@ it('モバイルの目次は閉じた状態で始まり、共通の幅で開閉�
   } finally {
     media.mockRestore();
   }
+});
+
+it('MCP の接続先と各クライアントの手順を専用ページに表示する', () => {
+  render(<McpPage />);
+  expect(screen.getAllByText(/https:\/\/mcp\.conflux\.reiun\.com\/mcp/).length).toBeGreaterThan(0);
+  for (const client of ['Claude', 'ChatGPT', 'Cursor', 'Claude Code', 'Gemini CLI', 'Codex']) {
+    expect(screen.getByRole('link', { name: `${client} の接続手順` })).toHaveAttribute('href');
+  }
+});
+
+it('接続先と依頼文をそれぞれコピーできる', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+  render(<McpPage />);
+  fireEvent.click(screen.getByRole('button', { name: '接続先 URLをコピー' }));
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith('https://mcp.conflux.reiun.com/mcp'));
+  expect(await screen.findByText('接続先 URLをコピー済み')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: '接続と操作の依頼文をコピー' }));
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith('Conflux（https://conflux.reiun.com）について、https://conflux.reiun.com/llms.txt を読んで使い方を説明してください。そのあと、MCP サーバー https://mcp.conflux.reiun.com/mcp に接続して、操作もお願いします。接続には Conflux のアカウント登録と、ブラウザでの認可が必要です。接続できたら、私のスペースの一覧を見せてください。'));
+  expect(await screen.findByText('接続と操作の依頼文をコピー済み')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: '使い方の依頼文をコピー' }));
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith('Conflux（https://conflux.reiun.com）について、https://conflux.reiun.com/llms.txt を読んで、使い方を説明してください。'));
+  expect(await screen.findByText('使い方の依頼文をコピー済み')).toBeVisible();
+  Reflect.deleteProperty(navigator, 'clipboard');
 });
