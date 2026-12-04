@@ -1,0 +1,21 @@
+# Conflux
+
+> PSO2:NGS のクリエイティブスペースで使うパーツと配線を、ブラウザの盤面に組んで動きをシミュレーションできるツールです。
+
+各ページは JavaScript で描画されます。本文の取得が難しい場合は、このファイルと MCP の案内を起点にしてください。
+
+## 案内
+
+- [使い方と仕様](https://conflux.reiun.com/help/): 操作方法と、パーツやコネクトの仕様
+- [パーツ仕様一覧](https://conflux.reiun.com/parts/): パーツごとの仕様
+- [更新履歴](https://conflux.reiun.com/changelog/)
+- [サイトマップ](https://conflux.reiun.com/sitemap/)
+
+## AI との連携（MCP）
+
+Conflux は MCP サーバーを公開しています。接続先は https://mcp.conflux.reiun.com/mcp です。
+
+- 接続には、利用者がブラウザで Conflux にログインして認可することが必要です。AI は利用者にその手順を案内してください
+- 接続後は、サーバーが返す案内（instructions）と仕様リソースに従って操作できます
+- 接続を頼むときの文例: 「Conflux の MCP サーバー https://mcp.conflux.reiun.com/mcp に接続して、私のスペースの一覧を見せて」
+- 詳しい接続手順は https://conflux.reiun.com/mcp/ にあります
