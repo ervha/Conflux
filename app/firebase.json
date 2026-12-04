@@ -14,7 +14,7 @@
     ],
     "redirects": [
       {
-        "source": "!{/,/index.html,/invite,/{parts,help,changelog,sitemap,privacy,terms,research,mcp}{,/index.html,/},/assets/**,/llms.txt,/robots.txt,/sitemap.xml,/.well-known/security.txt,/favicon.svg,/ogp.png,/ogp.svg}",
+        "source": "!{/,/index.html,/invite,/__/**,/{parts,help,changelog,sitemap,privacy,terms,research,mcp}{,/index.html,/},/assets/**,/llms.txt,/robots.txt,/sitemap.xml,/.well-known/security.txt,/favicon.svg,/ogp.png,/ogp.svg}",
         "destination": "/",
         "type": 302
       }
