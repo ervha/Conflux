@@ -1,5 +1,5 @@
 import { Timestamp, type Firestore } from 'firebase-admin/firestore';
-import { day, digest, isScope, OAuthError, scopes, type Authorization, type Client, type Scope } from './protocol.ts';
+import { day, digest, isOpaque, isScope, OAuthError, scopes, type Authorization, type Client, type Scope } from './protocol.ts';
 
 export interface Grant {
   sid: string;
@@ -52,19 +52,49 @@ export function createOAuthStore(db: Firestore) {
       await clients.doc(id).create({ ...client, ...expires(now + 90 * day) });
     },
 
+    async registerOwned(id: string, client: Client, uid: string) {
+      await clients.doc(id).create({ ...client, owner: uid, deleted: false });
+    },
+
+    async ownedClients(uid: string) {
+      const snapshot = await clients.where('owner', '==', uid).get();
+      return snapshot.docs.filter((doc) => doc.data().deleted === false).map((doc) => {
+        const data = doc.data();
+        return { id: doc.id, name: data.name, redirects: data.redirects };
+      });
+    },
+
+    async deleteOwned(id: string, uid: string) {
+      return db.runTransaction(async (tx) => {
+        const ref = clients.doc(id);
+        const data = (await tx.get(ref)).data();
+        if (!data || data.owner !== uid || data.deleted !== false) return false;
+        tx.set(ref, { deleted: true });
+        return true;
+      });
+    },
+
     async client(id: string, now: number): Promise<unknown> {
       return db.runTransaction(async (tx) => {
         const ref = clients.doc(id);
         const data = (await tx.get(ref)).data();
-        if (!data || !(data.expireAt instanceof Timestamp) || data.expireAt.toMillis() <= now) return null;
-        tx.update(ref, expires(now + 90 * day));
+        if (!data || data.deleted === true) return null;
+        if (data.owner === undefined) {
+          if (!(data.expireAt instanceof Timestamp) || data.expireAt.toMillis() <= now) return null;
+          tx.update(ref, expires(now + 90 * day));
+        }
         return { client_name: data.name, redirect_uris: data.redirects };
       });
     },
 
     async saveCode(code: string, { grant, ticketExpiresAt, ...details }: Code) {
-      await codes.doc(digest(code)).create({ ...details, ...grant, used: false,
-        ...expires(Math.max(details.validUntil, ticketExpiresAt)) });
+      await db.runTransaction(async (tx) => {
+        if (isOpaque(details.clientId) && (await tx.get(clients.doc(details.clientId))).data()?.deleted === true) {
+          throw new OAuthError('invalid_client');
+        }
+        tx.create(codes.doc(digest(code)), { ...details, ...grant, used: false,
+          ...expires(Math.max(details.validUntil, ticketExpiresAt)) });
+      });
     },
 
     async exchangeCode(input: { code: string; clientId: string; redirectUri: string; challenge: string;
@@ -74,6 +104,7 @@ export function createOAuthStore(db: Firestore) {
         const data = (await tx.get(ref)).data();
         if (!data || data.clientId !== input.clientId || data.redirectUri !== input.redirectUri ||
           data.challenge !== input.challenge || typeof data.sid !== 'string') return null;
+        if (isOpaque(input.clientId) && (await tx.get(clients.doc(input.clientId))).data()?.deleted === true) return null;
         const grantRef = docGrant(data.sid);
         if (data.used === true) {
           if ((await tx.get(grantRef)).exists) tx.update(grantRef, { revokedAt: Timestamp.fromMillis(input.now) });
@@ -104,6 +135,7 @@ export function createOAuthStore(db: Firestore) {
         const data = token?.data();
         const grant = activeGrant(record?.data(), input.now);
         if (!data || !grant || data.clientId !== input.clientId || data.sid !== grant.sid || blocked?.exists !== false) return null;
+        if (isOpaque(input.clientId) && (await tx.get(clients.doc(input.clientId))).data()?.deleted === true) return null;
         if (data.used === true || !userActive) {
           tx.update(grantRef, { revokedAt: Timestamp.fromMillis(input.now) });
           return null;

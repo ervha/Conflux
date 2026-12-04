@@ -31,9 +31,11 @@ const initialization = z.object({
 });
 const oauthCosts = new Map([
   ['/register', { reads: 0, writes: 1 }],
+  ['/clients', { reads: 0, writes: 0 }],
+  ['/clients/manage', { reads: 5, writes: 1 }],
   ['/authorize', { reads: 1, writes: 1 }],
-  ['/authorize/approve', { reads: 0, writes: 1 }],
-  ['/token', { reads: 5, writes: 4 }],
+  ['/authorize/approve', { reads: 1, writes: 1 }],
+  ['/token', { reads: 6, writes: 4 }],
   ['/revoke', { reads: 2, writes: 1 }],
 ]);
 const normalBodyLimit = 256 * 1024;

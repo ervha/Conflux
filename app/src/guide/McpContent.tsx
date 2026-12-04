@@ -42,6 +42,7 @@ export function McpContent() {
       <p>使い方の説明だけの場合</p>
       <CopyText label="使い方の依頼文" text={explanationRequest} />
       <p>自分で設定する場合は、使うクライアントに合わせて次の手順で追加してください。</p>
+      <p>クライアント ID を手入力する環境では、<a className="text-ring underline" href={new URL('/clients', hostedMcpUrl).href}>クライアント ID の発行ページ</a>で、利用するツールの戻り先 URL を指定して発行してください。</p>
       <ul className="reference-prose-list">
         <li>Claude（Web・デスクトップ）では、Customize → Connectors でカスタム Web コネクタを追加し、接続先の URL を入力します。OAuth クライアントを指定する場合は「Register automatically」を選べます。<a className="text-ring underline" href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp">Claude の接続手順</a></li>
         <li>ChatGPT（Web）では、設定の「アプリ」で開発者モードを有効にし、カスタムアプリを作成します。接続先の URL を入力し、認証方式に OAuth を選びます。利用できる操作はプランやワークスペースの設定により異なります。<a className="text-ring underline" href="https://help.openai.com/en/articles/12584461-developer-mode-and-full-mcp-connectors-in-chatgpt-beta">ChatGPT の接続手順</a></li>

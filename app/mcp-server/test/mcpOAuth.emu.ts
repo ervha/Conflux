@@ -51,13 +51,13 @@ function form(path: string, values: Record<string, string>, headers?: HeadersIni
   return handle(path, { method: 'POST', body: new URLSearchParams(values), headers });
 }
 
-async function start(scope = 'spaces:write') {
-  const registration = await handle('/register', {
+async function start(scope = 'spaces:write', existingClientId?: string) {
+  const registration = existingClientId ? null : await handle('/register', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ client_name: '<script>unsafe</script>', redirect_uris: [redirectUri] }),
   });
-  expect(registration.status).toBe(201);
-  const { client_id: clientId } = await registration.json();
+  if (registration) expect(registration.status).toBe(201);
+  const clientId: string = registration ? (await registration.json()).client_id : existingClientId!;
   const verifier = opaque();
   const parameters = new URLSearchParams({
     client_id: clientId, redirect_uri: redirectUri, state: 'example-state', response_type: 'code',
@@ -66,7 +66,7 @@ async function start(scope = 'spaces:write') {
   const page = await handle('/authorize?' + parameters);
   expect(page.status).toBe(200);
   const html = await page.text();
-  expect(html).toContain('&lt;script&gt;unsafe&lt;/script&gt;');
+  if (!existingClientId) expect(html).toContain('&lt;script&gt;unsafe&lt;/script&gt;');
   if (scope === 'spaces:write') expect(html).toContain('スペースや回路の作成・編集・削除');
   const cookie = page.headers.get('set-cookie')?.split(';')[0];
   const ticket = /name="ticket" value="([^"]+)"/.exec(html)?.[1];
@@ -96,6 +96,49 @@ async function authorizeAndGetCode(consent: Awaited<ReturnType<typeof start>>) {
 }
 
 describe('hosted MCP OAuth', () => {
+  it('manages owned clients and rejects deleted clients at authorization and token exchange', async () => {
+    const other = await createEmuClient('oauth-other', { user: 'other' });
+    try {
+      const userToken = await user.auth.currentUser!.getIdToken();
+      const otherToken = await other.auth.currentUser!.getIdToken();
+      const anonymousToken = await anonymous.auth.currentUser!.getIdToken();
+      const manage = (id_token: string, values: Record<string, string>) =>
+        form('/clients/manage', { id_token, ...values }, { Origin: issuer });
+      expect((await manage('', { action: 'create', redirect_uri: redirectUri })).status).toBe(401);
+      expect((await manage(anonymousToken, { action: 'create', redirect_uri: redirectUri })).status).toBe(401);
+      expect((await form('/clients/manage', { action: 'create', id_token: userToken, redirect_uri: redirectUri })).status).toBe(400);
+      for (const uri of ['http://example.com/cb', 'http://[::1]/cb', 'javascript:alert(1)', 'https://example.com/#fragment']) {
+        expect((await manage(userToken, { action: 'create', redirect_uri: uri })).status).toBe(400);
+      }
+      for (const uri of ['http://localhost:123/cb', 'http://127.0.0.1/cb']) {
+        expect((await manage(userToken, { action: 'create', redirect_uri: uri })).status).toBe(201);
+      }
+      const created = await manage(userToken, { action: 'create', redirect_uri: redirectUri, name: 'Example' });
+      expect(created.status).toBe(201);
+      const { client_id: id } = await created.json();
+      const record = (await getFirestore(admin).collection('mcpOAuthClients').doc(id).get()).data();
+      expect(record).toMatchObject({ owner: user.uid, name: 'Example', redirects: [redirectUri] });
+      expect(record?.expireAt).toBeUndefined();
+      expect((await (await manage(otherToken, { action: 'list' })).json()).clients).toEqual([]);
+      expect((await (await manage(userToken, { action: 'list' })).json()).clients).toEqual(expect.arrayContaining([
+        expect.objectContaining({ id, name: 'Example' }),
+      ]));
+      expect((await manage(otherToken, { action: 'delete', client_id: id })).status).toBe(400);
+      const consent = await start('spaces:write', id);
+      const code = await authorizeAndGetCode(consent);
+      const anotherConsent = await start('spaces:write', id);
+      const issuedConsent = await start('spaces:write', id);
+      const issued = await (await issuedConsent.exchange(await authorizeAndGetCode(issuedConsent))).json();
+      expect((await manage(userToken, { action: 'delete', client_id: id })).status).toBe(200);
+      expect((await consent.exchange(code)).status).toBe(400);
+      expect((await form('/token', { client_id: id, grant_type: 'refresh_token', refresh_token: issued.refresh_token })).status).toBe(400);
+      expect((await approve(anotherConsent, user)).status).toBe(400);
+      expect((await handle('/authorize?' + new URLSearchParams({ client_id: id, redirect_uri: redirectUri }))).status).toBe(400);
+      expect((await (await manage(userToken, { action: 'list' })).json()).clients).not.toEqual(expect.arrayContaining([
+        expect.objectContaining({ id }),
+      ]));
+    } finally { await other.dispose(); }
+  });
   it('advertises PKCE, DCR and CIMD discovery', async () => {
     expect(await (await handle('/.well-known/oauth-authorization-server')).json()).toMatchObject({
       issuer, registration_endpoint: issuer + '/register', code_challenge_methods_supported: ['S256'],
