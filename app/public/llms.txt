@@ -15,7 +15,8 @@
 
 Conflux は MCP サーバーを公開しています。接続先は https://mcp.conflux.reiun.com/mcp です。
 
-- 接続には、利用者がブラウザで Conflux にログインして認可することが必要です。AI は利用者にその手順を案内してください
+- 接続には、Conflux のアカウント登録と、利用者がブラウザでログインして認可することが必要です。AI は利用者にその手順を案内してください
 - 接続後は、サーバーが返す案内（instructions）と仕様リソースに従って操作できます
-- 接続を頼むときの文例: 「Conflux の MCP サーバー https://mcp.conflux.reiun.com/mcp に接続して、私のスペースの一覧を見せて」
+- 接続して操作まで任せる場合の依頼文: Conflux（https://conflux.reiun.com）について、https://conflux.reiun.com/llms.txt を読んで使い方を説明してください。そのあと、MCP サーバー https://mcp.conflux.reiun.com/mcp に接続して、操作もお願いします。接続には Conflux のアカウント登録と、ブラウザでの認可が必要です。接続できたら、私のスペースの一覧を見せてください。
+- 使い方の説明だけを頼む場合の依頼文: Conflux（https://conflux.reiun.com）について、https://conflux.reiun.com/llms.txt を読んで、使い方を説明してください。
 - 詳しい接続手順は https://conflux.reiun.com/mcp/ にあります

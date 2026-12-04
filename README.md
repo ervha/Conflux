@@ -20,10 +20,16 @@ Conflux は、『PHANTASY STAR ONLINE 2 NEW GENESIS』（PSO2:NGS）のクリエ
 
 MCP 対応の AI から、クラウドに保存したスペースの診断、シミュレーション、編集を依頼できます。接続先は `https://mcp.conflux.reiun.com/mcp` です。詳しい接続方法は [AI との連携](https://conflux.reiun.com/mcp/) をご覧ください。
 
-依頼文の例:
+接続して操作まで任せる場合の依頼文:
 
 ```text
-Conflux（https://conflux.reiun.com）について、https://conflux.reiun.com/llms.txt を読んで使い方を説明してください。そのあと、MCP サーバー https://mcp.conflux.reiun.com/mcp への接続もお願いします。接続できたら、私のスペースの一覧を見せてください。
+Conflux（https://conflux.reiun.com）について、https://conflux.reiun.com/llms.txt を読んで使い方を説明してください。そのあと、MCP サーバー https://mcp.conflux.reiun.com/mcp に接続して、操作もお願いします。接続には Conflux のアカウント登録と、ブラウザでの認可が必要です。接続できたら、私のスペースの一覧を見せてください。
+```
+
+使い方の説明だけを頼む場合の依頼文:
+
+```text
+Conflux（https://conflux.reiun.com）について、https://conflux.reiun.com/llms.txt を読んで、使い方を説明してください。
 ```
 
 ## 免責事項
