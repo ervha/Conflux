@@ -14,7 +14,7 @@
     ],
     "rewrites": [
       {
-        "source": "**",
+        "source": "/invite",
         "destination": "/index.html"
       }
     ],
