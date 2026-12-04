@@ -19,6 +19,7 @@ description: Conflux の MCP に接続し、PSO2:NGS のクリエイティブス
 ## 回路を変更する
 
 - `add_part` で追加し、`update_part` で必要な項目だけを変える。更新時は `get_part` で取得した `rev` を `expectedRev` に渡す。競合したら読み直して変更内容を見直す。
+- パーツを追加・移動したあとは、盤面が見やすくなるよう自分の判断で `auto_layout` を使うか、重ならない座標を指定する。追加直後のパーツは同じ位置に重なるため、そのままにしない。細かい変更のたびに整列し直すのではなく、追加が一区切りついた時点などで使う。
 - チャンネルをまとめて変更する前に `plan_channel_move` を呼び、影響とメモの衝突を確認する。残すメモを決めてから `apply_channel_move` を使う。
 - `delete_part` はパーツをごみ箱に移す。期限前なら `restore_part` で戻せる。スペースの入出力は `export_space` と `import_space` を使う。形式は素の JSON（`conflux-space` v1）で、取り込みは新規スペースを作る。
 
