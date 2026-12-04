@@ -80,6 +80,11 @@ const sections = [
     content: <p>ヘッダーの「問題を報告」から送信できます。</p>,
   },
   {
+    id: 'sponsor',
+    title: '開発を支援する',
+    content: <p>GitHub Sponsors から Conflux の開発を支援できます。<a href="https://github.com/sponsors/ervha" target="_blank" rel="noreferrer" className="text-ring underline">開発を支援する</a></p>,
+  },
+  {
     id: 'telemetry',
     title: '収集する項目',
     content: <>

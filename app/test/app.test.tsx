@@ -146,6 +146,10 @@ describe('App（スモークテスト・入出力統合）', () => {
     expect(within(dialog).getByText('v0.2.0')).toBeInTheDocument();
     expect(within(dialog).getByText('Conflux を公開しました。ブラウザで回路を組んで、動きをシミュレーションできます。')).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: '更新履歴を開く' })).toHaveAttribute('href', '/changelog/');
+    const sponsorLink = within(dialog).getByRole('link', { name: '開発を支援する' });
+    expect(sponsorLink).toHaveAttribute('href', 'https://github.com/sponsors/ervha');
+    expect(sponsorLink).toHaveAttribute('target', '_blank');
+    expect(sponsorLink).toHaveAttribute('rel', 'noreferrer');
     const sitemapLink = within(dialog).getByRole('link', { name: 'サイトマップ' });
     expect(sitemapLink).toHaveAttribute('href', '/sitemap/');
     expect(sitemapLink).not.toHaveAttribute('target');

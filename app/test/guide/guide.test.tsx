@@ -12,7 +12,7 @@ describe('ヘルプ', () => {
     render(<HelpPage />);
     const titles = [
       'はじめに', '基本操作', 'キーボードショートカット', 'CH 一括変更', '配線チェックと診断の読み方', '共有と招待',
-      'データの入出力', 'AI との連携（MCP）', '困ったとき', '収集する項目', 'プライバシーポリシーと利用規約', 'FAQ',
+      'データの入出力', 'AI との連携（MCP）', '困ったとき', '開発を支援する', '収集する項目', 'プライバシーポリシーと利用規約', 'FAQ',
     ];
     const headings = screen.getAllByRole('heading', { level: 2 });
     expect(headings.map((heading) => heading.textContent)).toEqual(titles);
@@ -22,6 +22,10 @@ describe('ヘルプ', () => {
     }
     expect(screen.getByRole('link', { name: '本文へ移動' })).toHaveAttribute('href', '#help-main');
     expect(screen.getByRole('region', { name: '困ったとき' })).toHaveTextContent('「問題を報告」');
+    const sponsorLink = within(screen.getByRole('region', { name: '開発を支援する' })).getByRole('link', { name: '開発を支援する' });
+    expect(sponsorLink).toHaveAttribute('href', 'https://github.com/sponsors/ervha');
+    expect(sponsorLink).toHaveAttribute('target', '_blank');
+    expect(sponsorLink).toHaveAttribute('rel', 'noreferrer');
     const telemetrySection = screen.getByRole('region', { name: '収集する項目' });
     expect(telemetrySection).toHaveTextContent('使用状況とエラー情報を送信する');
     expect(telemetrySection).toHaveTextContent('回路の内容');
