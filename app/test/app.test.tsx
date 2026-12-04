@@ -150,6 +150,9 @@ describe('App（スモークテスト・入出力統合）', () => {
     expect(sponsorLink).toHaveAttribute('href', 'https://github.com/sponsors/ervha');
     expect(sponsorLink).toHaveAttribute('target', '_blank');
     expect(sponsorLink).toHaveAttribute('rel', 'noreferrer');
+    const mcpLink = within(dialog).getByRole('link', { name: 'AI との連携' });
+    expect(mcpLink).toHaveAttribute('href', '/mcp/');
+    expect(mcpLink).toHaveAttribute('target', '_blank');
     const sitemapLink = within(dialog).getByRole('link', { name: 'サイトマップ' });
     expect(sitemapLink).toHaveAttribute('href', '/sitemap/');
     expect(sitemapLink).not.toHaveAttribute('target');

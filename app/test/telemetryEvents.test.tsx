@@ -19,6 +19,7 @@ import { TELEMETRY_PREFERENCE_KEY } from '@/data/localUserPreferences';
 import { ConnectType, CubeType, createPart, type Part } from '@/domain';
 import { ChangelogPage } from '@/guide/ChangelogPage';
 import { EditorTour } from '@/guide/EditorTour';
+import { McpPage } from '@/guide/McpPage';
 import { HelpPage } from '@/guide/HelpPage';
 import { QuickHelpDialog } from '@/guide/QuickHelpDialog';
 import { SitemapPage } from '@/guide/SitemapPage';
@@ -97,6 +98,9 @@ describe('テレメトリイベントの組み込み', () => {
     const help = render(<HelpPage />);
     help.unmount();
 
+    const mcp = render(<McpPage />);
+    mcp.unmount();
+
     const changelog = render(<ChangelogPage entries={[]} />);
     changelog.unmount();
 
@@ -120,7 +124,7 @@ describe('テレメトリイベントの組み込み', () => {
     await backend.dispose();
 
     expect(readCounts()).toEqual({
-      page_help: 1,
+      page_help: 2,
       page_changelog: 1,
       page_sitemap: 1,
       page_parts: 1,
