@@ -9,6 +9,9 @@ import { initialThemeScript } from './src/theme/initialTheme.ts';
 // 公開先のベースパス。専用ドメイン（conflux.reiun.com）のルートから配信する。
 const BASE_PATH = '/';
 const editorEntry = path.resolve(import.meta.dirname, 'index.html');
+const adPages = new Set(['parts/', 'help/', 'changelog/', 'mcp/', 'sitemap/', 'privacy/', 'terms/']);
+const adEntries = new Set(sitePages.filter(({ path: pagePath }) => adPages.has(pagePath))
+  .map(({ path: pagePath }) => path.resolve(import.meta.dirname, pagePath, 'index.html')));
 
 export default defineConfig(({ command, mode }) => {
   const previewEnabled = command === 'serve' || mode === 'local-preview';
@@ -22,6 +25,24 @@ export default defineConfig(({ command, mode }) => {
       react(),
       tailwindcss(),
       sitemapPlugin(),
+      {
+        name: 'conflux-adsense',
+        transformIndexHtml: {
+          order: 'pre',
+          handler(_html, { filename }) {
+            if (!adEntries.has(path.resolve(filename))) return [];
+            return [{
+              tag: 'script',
+              attrs: {
+                async: true,
+                src: 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7030945622234491',
+                crossorigin: 'anonymous',
+              },
+              injectTo: 'head',
+            }];
+          },
+        },
+      },
       {
         name: 'conflux-initial-theme',
         transformIndexHtml: {

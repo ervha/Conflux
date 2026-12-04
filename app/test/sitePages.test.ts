@@ -34,6 +34,15 @@ test('ビルドしたサイトマップには掲載対象のページだけが�
     await expect(readFile(join(outDir, 'sitemap/index.html'), 'utf8')).resolves.toContain(
       '<title>サイトマップ | Conflux</title>',
     );
+    const adPages = new Set(['parts/', 'help/', 'changelog/', 'mcp/', 'sitemap/', 'privacy/', 'terms/']);
+    for (const { path } of sitePages) {
+      const html = await readFile(join(outDir, path, 'index.html'), 'utf8');
+      const head = html.split('</head>')[0] ?? '';
+      expect(head.includes('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7030945622234491')).toBe(adPages.has(path));
+    }
+    await expect(readFile(join(outDir, 'ads.txt'), 'utf8')).resolves.toBe(
+      'google.com, pub-7030945622234491, DIRECT, f08c47fec0942fa0\n',
+    );
   } finally {
     await rm(outDir, { recursive: true, force: true });
   }
