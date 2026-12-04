@@ -98,12 +98,14 @@ export function SettingsDialog({
               更新履歴を開く
             </a>
           </section>
-          <a href="https://github.com/sponsors/ervha" target="_blank" rel="noreferrer" className="inline-block text-muted-foreground underline underline-offset-2">
-            開発を支援する
-          </a>
-          <a href={import.meta.env.BASE_URL + 'sitemap/'} className="inline-block text-muted-foreground underline underline-offset-2">
-            サイトマップ
-          </a>
+          <div className="flex flex-col items-start gap-2">
+            <a href="https://github.com/sponsors/ervha" target="_blank" rel="noreferrer" className="text-muted-foreground underline underline-offset-2">
+              開発を支援する
+            </a>
+            <a href={import.meta.env.BASE_URL + 'sitemap/'} className="text-muted-foreground underline underline-offset-2">
+              サイトマップ
+            </a>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
