@@ -3,7 +3,8 @@ import { Check, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { hostedMcpUrl } from '@/mcp/guide';
 
-const exampleRequest = `Conflux（https://conflux.reiun.com）について、https://conflux.reiun.com/llms.txt を読んで使い方を説明してください。そのあと、MCP サーバー ${hostedMcpUrl} への接続もお願いします。接続できたら、私のスペースの一覧を見せてください。`;
+const connectRequest = `Conflux（https://conflux.reiun.com）について、https://conflux.reiun.com/llms.txt を読んで使い方を説明してください。そのあと、MCP サーバー ${hostedMcpUrl} に接続して、操作もお願いします。接続には Conflux のアカウント登録と、ブラウザでの認可が必要です。接続できたら、私のスペースの一覧を見せてください。`;
+const explanationRequest = 'Conflux（https://conflux.reiun.com）について、https://conflux.reiun.com/llms.txt を読んで、使い方を説明してください。';
 
 function CopyText({ label, text }: { label: string; text: string }) {
   const [copied, setCopied] = useState(false);
@@ -32,10 +33,14 @@ export function McpContent() {
   return (
     <>
       <h2 id="connect" className="text-xl font-bold">接続する</h2>
+      <p>MCP の利用には Conflux のアカウント登録と、ブラウザでの認可が必要です。</p>
       <p>接続先 URL</p>
       <CopyText label="接続先 URL" text={hostedMcpUrl} />
-      <p>接続設定を扱える AI には、次の依頼文を渡せます。</p>
-      <CopyText label="依頼文" text={exampleRequest} />
+      <p>AI への依頼文</p>
+      <p>接続して操作まで任せる場合</p>
+      <CopyText label="接続と操作の依頼文" text={connectRequest} />
+      <p>使い方の説明だけの場合</p>
+      <CopyText label="使い方の依頼文" text={explanationRequest} />
       <p>自分で設定する場合は、使うクライアントに合わせて次の手順で追加してください。</p>
       <ul className="reference-prose-list">
         <li>Claude（Web・デスクトップ）では、Customize → Connectors でカスタム Web コネクタを追加し、接続先の URL を入力します。OAuth クライアントを指定する場合は「Register automatically」を選べます。<a className="text-ring underline" href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp">Claude の接続手順</a></li>

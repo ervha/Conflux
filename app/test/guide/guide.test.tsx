@@ -146,8 +146,11 @@ it('接続先と依頼文をそれぞれコピーできる', async () => {
   fireEvent.click(screen.getByRole('button', { name: '接続先 URLをコピー' }));
   await waitFor(() => expect(writeText).toHaveBeenCalledWith('https://mcp.conflux.reiun.com/mcp'));
   expect(await screen.findByText('接続先 URLをコピー済み')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: '依頼文をコピー' }));
-  await waitFor(() => expect(writeText).toHaveBeenCalledWith('Conflux（https://conflux.reiun.com）について、https://conflux.reiun.com/llms.txt を読んで使い方を説明してください。そのあと、MCP サーバー https://mcp.conflux.reiun.com/mcp への接続もお願いします。接続できたら、私のスペースの一覧を見せてください。'));
-  expect(await screen.findByText('依頼文をコピー済み')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: '接続と操作の依頼文をコピー' }));
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith('Conflux（https://conflux.reiun.com）について、https://conflux.reiun.com/llms.txt を読んで使い方を説明してください。そのあと、MCP サーバー https://mcp.conflux.reiun.com/mcp に接続して、操作もお願いします。接続には Conflux のアカウント登録と、ブラウザでの認可が必要です。接続できたら、私のスペースの一覧を見せてください。'));
+  expect(await screen.findByText('接続と操作の依頼文をコピー済み')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: '使い方の依頼文をコピー' }));
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith('Conflux（https://conflux.reiun.com）について、https://conflux.reiun.com/llms.txt を読んで、使い方を説明してください。'));
+  expect(await screen.findByText('使い方の依頼文をコピー済み')).toBeVisible();
   Reflect.deleteProperty(navigator, 'clipboard');
 });
