@@ -6,7 +6,6 @@ import { ReferenceSidebarNav } from '@/shell/ReferenceSidebarNav';
 import { PageTelemetry } from '@/telemetry/PageTelemetry';
 
 import { KeyboardShortcutList } from './KeyboardShortcutList';
-import { McpHelp } from './McpHelp';
 
 const sections = [
   {
@@ -72,7 +71,7 @@ const sections = [
   {
     id: 'mcp',
     title: 'AI との連携（MCP）',
-    content: <McpHelp />,
+    content: <p>Conflux を MCP 対応の AI につなぐと、クラウドに保存したスペースの回路の調査や編集、動作確認を頼めます。接続方法は<a href={import.meta.env.BASE_URL + 'mcp/'} className="text-ring underline">AI との連携</a>をご覧ください。</p>,
   },
   {
     id: 'support',
@@ -94,7 +93,7 @@ const sections = [
         <li>共通情報: スキーマ版数、日付（UTC）、アプリの版番号、画面幅の区分（compact / regular）、ログイン状態の区分（guest / signed_in）。</li>
         <li>各機能の利用回数（固定キーと回数）:
           <ul className="reference-prose-list">
-            <li>ページ表示（エディタ、招待参加、パーツ仕様一覧、ヘルプ、更新履歴、調査一覧、サイトマップ、プライバシーポリシー、利用規約）</li>
+            <li>ページ表示（エディタ、招待参加、パーツ仕様一覧、ヘルプ（AI との連携を含む）、更新履歴、調査一覧、サイトマップ、プライバシーポリシー、利用規約）</li>
             <li>案内（ガイドツアーの開始・完了・スキップ、クイックヘルプの表示）</li>
             <li>スペース・認証・共有（ゲスト/クラウドスペースの作成・削除・退出、Google・メール・匿名ログインと移行完了、招待の作成・参加、オーナー譲渡）</li>
             <li>盤面編集（パーツの追加・編集・複製・削除、ドラッグ接続、自動整列、CH 一括変更、元に戻す/やり直し）</li>

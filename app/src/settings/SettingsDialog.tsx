@@ -102,6 +102,9 @@ export function SettingsDialog({
             <a href="https://github.com/sponsors/ervha" target="_blank" rel="noreferrer" className="text-muted-foreground underline underline-offset-2">
               開発を支援する
             </a>
+            <a href={import.meta.env.BASE_URL + 'mcp/'} target="_blank" rel="noopener noreferrer" className="text-muted-foreground underline underline-offset-2">
+              AI との連携
+            </a>
             <a href={import.meta.env.BASE_URL + 'sitemap/'} className="text-muted-foreground underline underline-offset-2">
               サイトマップ
             </a>
