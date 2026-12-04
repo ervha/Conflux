@@ -4,6 +4,7 @@ import type { Auth } from 'firebase-admin/auth';
 import { jwtVerify, SignJWT } from 'jose';
 import { fetchClientMetadata } from './client-metadata.ts';
 import { consentPage, type FirebaseWebConfig } from './consent.ts';
+import { clientsPage } from './clients-page.ts';
 import { createAccessTokens, loadSigningKeys } from './jwt.ts';
 import {
   day, digest, isOpaque, isRedirect, isScope, matchesRedirect, OAuthError, opaque, parameter, parseClient, parseScope, redirectTo, scopes,
@@ -109,6 +110,37 @@ export function createOAuthServer({ issuer, store, auth, firebase, signingKeys, 
       token_endpoint_auth_method: 'none', grant_types: authorizationMetadata.grant_types_supported,
       response_types: authorizationMetadata.response_types_supported,
     }, 201);
+  }
+
+  async function manageClients(request: Request) {
+    if (request.headers.get('origin') !== issuer) throw new OAuthError('invalid_request');
+    const params = new URLSearchParams(await readBody(request, 'application/x-www-form-urlencoded'));
+    const token = parameter(params, 'id_token');
+    const identity = token ? await auth.verifyIdToken(token, true).catch(() => null) : null;
+    const provider = identity?.firebase.sign_in_provider;
+    if (!identity || (provider !== 'google.com' && provider !== 'password') || await store.isUserRevoked(identity.uid)) {
+      throw new OAuthError('invalid_token', 401);
+    }
+    const action = parameter(params, 'action');
+    if (action === 'list') return json({ clients: await store.ownedClients(identity.uid) });
+    if (action === 'create') {
+      const redirectUri = parameter(params, 'redirect_uri') ?? '';
+      const uri = URL.parse(redirectUri);
+      if (!isRedirect(redirectUri) || (uri?.protocol === 'http:' && uri.hostname !== 'localhost' && uri.hostname !== '127.0.0.1')) {
+        throw new OAuthError('invalid_redirect_uri');
+      }
+      const name = parameter(params, 'name')?.trim();
+      const client = parseClient({ redirect_uris: [redirectUri], ...(name ? { client_name: name } : {}) });
+      const id = opaque();
+      await store.registerOwned(id, client, identity.uid);
+      return json({ client_id: id }, 201);
+    }
+    if (action === 'delete') {
+      const id = parameter(params, 'client_id') ?? '';
+      if (!isOpaque(id) || !await store.deleteOwned(id, identity.uid)) throw new OAuthError('invalid_client');
+      return json({});
+    }
+    throw new OAuthError('invalid_request');
   }
 
   async function authorize(request: Request, params: URLSearchParams, now: number) {
@@ -276,6 +308,13 @@ export function createOAuthServer({ issuer, store, auth, firebase, signingKeys, 
             return request.method === 'POST' ? await approve(request, now) : methodNotAllowed('POST');
           case '/register':
             return request.method === 'POST' ? await register(request, now) : methodNotAllowed('POST');
+          case '/clients': {
+            if (request.method !== 'GET') return methodNotAllowed('GET');
+            const nonce = opaque();
+            return browserResponse({ markup: clientsPage({ nonce, firebase }), nonce, firebase });
+          }
+          case '/clients/manage':
+            return request.method === 'POST' ? await manageClients(request) : methodNotAllowed('POST');
           case '/token':
           case '/revoke': {
             if (request.method !== 'POST') return methodNotAllowed('POST');
