@@ -1,7 +1,7 @@
 import path from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 import { sitemapPlugin } from './sitemapPlugin.ts';
 import { sitePages } from './src/sitePages.ts';
 import { initialThemeScript } from './src/theme/initialTheme.ts';
@@ -82,6 +82,7 @@ export default defineConfig(({ command, mode }) => {
       environment: 'jsdom',
       environmentOptions: { jsdom: { url: 'http://localhost:3000/?backend=preview' } },
       include: ['test/**/*.test.{ts,tsx}'],
+      exclude: [...configDefaults.exclude, 'test/tear/**'],
       setupFiles: ['./test/setup.ts'],
     },
   };
