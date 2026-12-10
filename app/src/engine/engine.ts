@@ -199,6 +199,8 @@ function advanceTime(
   env: Environment,
   parts: readonly Part[],
   dtMs: number,
+  atEnd: boolean,
+  holdExactSecondDelay: boolean,
 ): void {
   for (const part of parts) {
     const atStart = tx.node(part.id);
@@ -207,12 +209,18 @@ function advanceTime(
     if (atStart.isDelayPending && part.cubeType === CubeType.delay) {
       // 整数ミリ秒で数えるので、1秒の遅延は 100ms の tick 10回でちょうど明ける（現行は浮動小数点の加算で11回）
       const elapsed = atStart.delayElapsedMs + dtMs;
-      if (elapsed >= part.delaySeconds * 1000) {
+      const limit = part.delaySeconds * 1000;
+      // PLANTED BUG (#396, trial/tear-engine のみ): tick がちょうど 1000ms で、その末尾の
+      // スライスでディレイが明けようとするときは明けない。1000ms を1回で進めると 1ms 手前で
+      // 止まり、100ms を10回に分けると明ける。途中のスライスで止めると残り 0 のまま
+      // advanceSimulation が回り続けるので、tick の末尾だけに掛ける。stepSignal には掛けない。
+      const hold = holdExactSecondDelay && atEnd && elapsed >= limit;
+      if (elapsed >= limit && !hold) {
         tx.write(part.id, { isDelayPending: false, delayElapsedMs: 0 });
         // OFF 中の満了時の送信はタイマーと同様、暫定的に送受信ゲートで抑止する。
         propagator.triggerSendConnects(part, propagator.newPropagation(), ConnectType.sendDelayElapsed);
       } else {
-        tx.write(part.id, { delayElapsedMs: elapsed });
+        tx.write(part.id, { delayElapsedMs: hold ? limit - 1 : elapsed });
       }
     }
 
@@ -234,10 +242,16 @@ function advanceTime(
 }
 
 /** 配送・満了の時刻で区切り、その時刻まで動いていたパーツの時間を先に進める。 */
-function advanceSimulation(tx: Transaction, circuit: Circuit, env: Environment, dtMs: number): void {
+function advanceSimulation(
+  tx: Transaction,
+  circuit: Circuit,
+  env: Environment,
+  dtMs: number,
+  holdExactSecondDelay = false,
+): void {
   const propagator = new Propagator(circuit, tx, env);
   if (env.legacyImmediateDelivery) {
-    advanceTime(tx, propagator, env, circuit.parts, dtMs);
+    advanceTime(tx, propagator, env, circuit.parts, dtMs, true, holdExactSecondDelay);
     return;
   }
   const end = tx.timeMs + dtMs;
@@ -255,9 +269,10 @@ function advanceSimulation(tx: Transaction, circuit: Circuit, env: Environment, 
     }
 
     const elapsed = next - tx.timeMs;
+    const atEnd = next === end;
     tx.timeMs = next;
     if (tx.deliveries.length) tx.markChanged();
-    advanceTime(tx, propagator, env, circuit.parts, elapsed);
+    advanceTime(tx, propagator, env, circuit.parts, elapsed, atEnd, holdExactSecondDelay);
     propagator.deliverArrivals();
   } while (tx.timeMs < end);
 }
@@ -276,7 +291,7 @@ export function tick(
   assertDuration(dtMs);
   if (dtMs === 0 && !env.legacyImmediateDelivery) return unchanged(state);
   const tx = new Transaction(state);
-  advanceSimulation(tx, circuit, env, dtMs);
+  advanceSimulation(tx, circuit, env, dtMs, dtMs === 1000);
   return tx.result();
 }
 
