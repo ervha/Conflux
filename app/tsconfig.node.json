@@ -16,5 +16,5 @@
     "types": ["node", "vite/client"],
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["vite.config.ts", "vitest.emu.config.ts", "eslint.config.js", "test/g1/vite.config.ts", "mcp", "mcp-server/src", "mcp-server/vite.config.ts"]
+  "include": ["vite.config.ts", "vitest.emu.config.ts", "vitest.tear.config.ts", "eslint.config.js", "test/g1/vite.config.ts", "mcp", "mcp-server/src", "mcp-server/vite.config.ts"]
 }

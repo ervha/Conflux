@@ -6,3 +6,4 @@ test/g1/dist/
 *.tsbuildinfo
 
 dist-preview/
+.tear-failures/
